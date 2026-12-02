@@ -1,16 +1,24 @@
 'use client';
-// 시안용 저장소: 브라우저 localStorage에 저장한다.
-// 운영 단계에서는 같은 함수 이름을 유지한 채 Supabase 호출로 바꾼다 (supabase/schema.sql 참고).
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+// 저장소. 시안 모드: 브라우저 localStorage. 운영 모드(CLOUD, lib/supabase.ts): Supabase hub_kv에 모음별로 저장하고
+// 다른 교사가 바꾼 모음을 Realtime으로 받는다 (lib/cloudSync.ts). 함수 이름은 그대로라 화면 코드는 바꾸지 않는다.
+// 운영 모드에서 Supabase가 비어 있으면 이 브라우저의 기록을 보여 주고 "Supabase로 올리기"를 기다린다 (그 전에는 아무 데도 저장하지 않는다).
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { CLOUD } from './supabase';
+import { loadCloud, pushChanged, snapshot, subscribe, uploadLocal } from './cloudSync';
+import { applyRemote, fromStored, json, toStored } from './kv';
+import { listFiles } from './fileStore';
+import { useAuth } from './auth';
 import type {
   HubState, Student, StudentRecord, PurchaseRequest, Teacher, RoadmapCell, ProgressReport, TimetableBlock,
-  AttendanceEntry, GradeSheet, FormRecord, RoadmapDef, ReportTemplate, GedExam, SyllabusPlan, ArchiveEntry, Submission, GradCheck, GradSettings, SchoolRecordDoc, DiagnosticExam, Textbook,
+  AttendanceEntry, GradeSheet, SchoolInfo, CertificateIssue, CertRequest, StudyPlan, CareerPlan, FormRecord, RoadmapDef, ReportTemplate, GedExam, SyllabusPlan, ArchiveEntry, Submission, GradCheck, GradSettings, SchoolRecordDoc, DiagnosticExam, Textbook,
 } from './types';
 import { normalizeRecord } from './schoolRecordModel';
 import { normalizeRound } from './diagnosis';
+import { withCurrentStages } from './curriculum';
 import { seed } from './seed';
 import { demeritsInQuarter, guidanceCount, quarterOf, stageFor } from './rules';
 import { assignHomerooms } from './homeroom';
+import { toast } from '@/lib/toast';
 
 const KEY = 'hils-hub-demo-v2';
 
@@ -93,6 +101,7 @@ interface Hub extends HubState {
   removeForm: (id: string) => void;
   newId: (prefix: string) => string;
   setRoadmaps: (r: RoadmapDef[]) => void;
+  setRoadmapProposal: (r: RoadmapDef[] | undefined) => void;
   setReportTemplate: (t: ReportTemplate) => void;
   updateTeacher: (id: string, patch: Partial<Teacher>) => void;
   removeTeacher: (id: string) => void;
@@ -113,6 +122,15 @@ interface Hub extends HubState {
   removeArchive: (id: string) => void;
   removeSyllabus: (id: string) => void;
   removeGed: (id: string) => void;
+  setSchoolInfo: (i: SchoolInfo) => void;
+  saveStudyPlan: (p: StudyPlan) => void;
+  saveCareerPlan: (p: CareerPlan) => void;
+  addCertificate: (c: Omit<CertificateIssue, 'id' | 'no' | 'issuedAt'>) => CertificateIssue;
+  saveCertRequest: (r: CertRequest) => void;
+  /** 재무 모음(비용표 · 감면 · 청구 · 은행 거래 · 규칙)을 한 번에 고친다. fn은 바뀐 모음만 돌려준다 */
+  updateFinance: (fn: (f: FinanceState) => Partial<FinanceState>) => void;
+  /** 운영 모드 상태: off(시안) · wait(로그인 전) · empty(Supabase 비어 있음, 올리기 전) · ready · error */
+  cloud: { status: 'off' | 'wait' | 'empty' | 'ready' | 'error'; message: string; upload: (onStep?: (m: string) => void) => Promise<string> };
 }
 
 const Ctx = createContext<Hub | null>(null);
@@ -121,12 +139,19 @@ const upsert = <T extends { id: string }>(list: T[], item: T) =>
   list.some(x => x.id === item.id) ? list.map(x => (x.id === item.id ? item : x)) : [...list, item];
 
 /** 예전 버전에서 저장한 데이터에 없는 칸을 채운다 */
+export type FinanceState = Required<Pick<HubState, 'feeItems' | 'discounts' | 'invoices' | 'bankTx' | 'matchRules'>>;
+/** 재무 모음 (없으면 빈 목록). 기본값을 state에 넣지 않는 것은, 권한 없는 교직원이 빈 모음을 올리지 않게 하려고 (RLS) */
+export const financeOf = (x: HubState): FinanceState => ({
+  feeItems: x.feeItems || [], discounts: x.discounts || [], invoices: x.invoices || [], bankTx: x.bankTx || [], matchRules: x.matchRules || [],
+});
+
 const withDefaults = (s: Partial<HubState>): HubState => {
   const out = { ...seed, ...s } as HubState;
   if (!out.gradSettings || !('고등' in out.gradSettings)) out.gradSettings = seed.gradSettings; // 예전 한 가지 기준 → 학교급별
   else for (const t of ['초등', '중등', '고등'] as const) out.gradSettings[t] = { ...seed.gradSettings[t], ...out.gradSettings[t] };
   out.schoolRecords = (out.schoolRecords || []).map(normalizeRecord); // 예전 글 칸 → 표 행
   out.diagnostics = (out.diagnostics || []).map(d => ({ ...d, round: normalizeRound(d.round) }));
+  out.roadmaps = withCurrentStages(out.roadmaps); // 현행: 학습 진도 보고서에 적힌 교재·방식 (빈 것은 미정)
   if (!s.diagnostics) out.diagnostics = out.students.some(x => seed.students.some(y => y.id === x.id)) ? seed.diagnostics : []; // 시연 진단평가는 가상 명단일 때만
   return out;
 };
@@ -136,7 +161,77 @@ export function HubProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [source, setSource] = useState<'roster' | 'demo'>('demo');
 
+  const auth = useAuth();
+  const staffId = auth.me && auth.me.role !== 'student' && auth.me.status === '승인' ? auth.me.id : null;
+  const [cloudStatus, setCloudStatus] = useState<Hub['cloud']['status']>(CLOUD ? 'wait' : 'off');
+  const [cloudMsg, setCloudMsg] = useState('');
+  const snap = useRef<Record<string, string>>({});
+
+  /** 이 브라우저(localStorage)의 기록, 없으면 명단·시연 데이터 */
+  const loadLocal = async (): Promise<{ state: HubState; source: 'roster' | 'demo' }> => {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as HubState & { source?: 'roster' | 'demo' };
+        return { state: saved.source === 'roster' ? await mergeRoster(withDefaults(saved)) : withDefaults(saved), source: saved.source || 'demo' };
+      }
+    } catch {}
+    return initialState();
+  };
+
+  // 운영 모드: 교직원이 로그인하면 Supabase에서 읽는다
   useEffect(() => {
+    if (!CLOUD) return;
+    if (!staffId) { setCloudStatus('wait'); setLoaded(false); return; }
+    let stop = () => {};
+    (async () => {
+      try {
+        const cloud = await loadCloud();
+        if (!cloud) {
+          const local = await loadLocal();
+          setState(local.state); setSource(local.source); setCloudStatus('empty'); setLoaded(true);
+          return;
+        }
+        const s = withDefaults(fromStored(cloud));
+        snap.current = snapshot(toStored(s));
+        setState(s); setSource('roster'); setCloudStatus('ready'); setLoaded(true);
+        stop = subscribe((key, value) => {
+          const v = json(value);
+          const prev = snap.current[key];
+          if (value === undefined ? prev === undefined : prev === v) return;
+          const base = prev === undefined ? undefined : JSON.parse(prev);
+          const next = { ...snap.current };
+          if (value === undefined) delete next[key]; else next[key] = v;
+          snap.current = next;
+          // 내 화면에서 아직 안 올린 수정은 살리고 다른 사람이 바꾼 것만 합친다
+          setState(x => applyRemote(x, { [key]: { base, value } }));
+        });
+      } catch (e) { setCloudStatus('error'); setCloudMsg(e instanceof Error ? e.message : String(e)); }
+    })();
+    return () => stop();
+  }, [staffId]);
+
+  // 운영 모드: 바뀐 모음만 0.6초 뒤에 올린다. 저장은 한 번에 하나씩 (앞 저장이 끝난 뒤 그때의 화면 상태로)
+  const latest = useRef(state);
+  latest.current = state;
+  const pushing = useRef<Promise<void>>(Promise.resolve());
+  useEffect(() => {
+    if (!CLOUD || cloudStatus !== 'ready') return;
+    const t = setTimeout(() => {
+      pushing.current = pushing.current.then(async () => {
+        try {
+          const { snap: n, merged } = await pushChanged(toStored(latest.current), snap.current);
+          snap.current = n;
+          if (Object.keys(merged).length) setState(x => applyRemote(x, merged)); // 서버에서 합쳐진 다른 사람 수정
+          setCloudMsg('');
+        } catch (e) { setCloudMsg(`저장하지 못했습니다: ${e instanceof Error ? e.message : String(e)}`); }
+      });
+    }, 600);
+    return () => clearTimeout(t);
+  }, [state, cloudStatus]);
+
+  useEffect(() => {
+    if (CLOUD) return;
     (async () => {
       try {
         const raw = localStorage.getItem(KEY);
@@ -156,7 +251,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!loaded) return;
+    if (!loaded || CLOUD) return; // 운영 모드에서는 이 브라우저 기록(이관 원본)을 덮어쓰지 않는다
     try { localStorage.setItem(KEY, JSON.stringify({ ...state, source })); } catch {}
   }, [state, loaded, source]);
 
@@ -226,6 +321,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
     removeForm: (id) => setState(x => ({ ...x, forms: x.forms.filter(f => f.id !== id) })),
     newId: uid,
     setRoadmaps: (roadmaps) => setState(x => ({ ...x, roadmaps })),
+    setRoadmapProposal: (roadmapProposal) => setState(x => ({ ...x, roadmapProposal })),
     setReportTemplate: (reportTemplate) => setState(x => ({ ...x, reportTemplate })),
     updateTeacher: (id, patch) => setState(x => ({ ...x, teachers: x.teachers.map(t => (t.id === id ? { ...t, ...patch } : t)) })),
     removeTeacher: (id) => setState(x => ({ ...x, teachers: x.teachers.filter(t => t.id !== id), students: x.students.map(s => (s.homeroom === id ? { ...s, homeroom: '' } : s)) })),
@@ -249,14 +345,42 @@ export function HubProvider({ children }: { children: ReactNode }) {
     setCalendar: (calendar, theme) => setState(x => ({ ...x, calendar, ...(theme !== undefined ? { calendarTheme: theme } : {}) })),
     saveGed: (g) => setState(x => ({ ...x, gedExams: upsert(x.gedExams, g) })),
     removeGed: (id) => setState(x => ({ ...x, gedExams: x.gedExams.filter(g => g.id !== id) })),
+    setSchoolInfo: (schoolInfo) => setState(x => ({ ...x, schoolInfo })),
+    saveStudyPlan: (p) => setState(x => ({ ...x, studyPlans: upsert(x.studyPlans || [], { ...p, updatedAt: new Date().toISOString() }) })),
+    saveCareerPlan: (p) => setState(x => ({ ...x, careerPlans: { ...(x.careerPlans || {}), [p.studentId]: { ...p, updatedAt: new Date().toISOString() } } })),
+    addCertificate: (c) => {
+      const year = new Date().getFullYear();
+      // 원본 양식 번호 HILS-연도-0001: 그해 마지막 번호 + 1 (해가 바뀌면 0001부터). 이 시스템 전에 그해 낸 번호(학교 정보)에 이어 붙인다
+      const prefix = `HILS-${year}-`;
+      const before = state.schoolInfo?.certIssuedBefore;
+      const base = typeof before === 'object' && before ? before[String(year)] || 0 : 0;
+      const last = Math.max(base, ...(state.certificates || []).filter(x => x.no.startsWith(prefix)).map(x => Number(x.no.slice(prefix.length)) || 0));
+      const n = last + 1;
+      const cert: CertificateIssue = { ...c, id: uid('cert'), no: `HILS-${year}-${String(n).padStart(4, '0')}`, issuedAt: new Date().toISOString() };
+      setState(x => ({ ...x, certificates: [...(x.certificates || []), cert], certRequests: c.requestId ? (x.certRequests || []).map(r => (r.id === c.requestId ? { ...r, status: '발급' as const, certificateId: cert.id } : r)) : x.certRequests }));
+      return cert;
+    },
+    saveCertRequest: (r) => setState(x => ({ ...x, certRequests: upsert(x.certRequests || [], r) })),
+    updateFinance: (fn) => setState(x => ({ ...x, ...fn(financeOf(x)) })),
     setHomerooms: (map) => setState(x => ({ ...x, students: x.students.map(s => (map[s.id] !== undefined ? { ...s, homeroom: map[s.id] } : s)) })),
+    cloud: {
+      status: cloudStatus, message: cloudMsg,
+      upload: async (onStep) => {
+        const files = await listFiles();
+        const r = await uploadLocal(state, files, onStep);
+        snap.current = r.snap;
+        setCloudStatus('ready');
+        return `기록과 파일 ${r.files}개를 Supabase로 올렸습니다`;
+      },
+    },
     reset: async () => {
+      if (CLOUD) { toast('운영 모드에서는 데이터 초기화를 쓰지 않습니다', 'info'); return; }
       try { localStorage.removeItem(KEY); } catch {}
       const init = await initialState();
       setState(init.state);
       setSource(init.source);
     },
-  }), [state, source, loaded]);
+  }), [state, source, loaded, cloudStatus, cloudMsg]);
 
   return <Ctx.Provider value={hub}>{children}</Ctx.Provider>;
 }

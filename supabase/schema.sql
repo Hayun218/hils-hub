@@ -16,6 +16,13 @@ create table if not exists staff (
   leaving boolean not null default false,       -- 다음 학년도 이직 예정
   strengths text[] not null default '{}',       -- Gallup 강점 TOP 5 (역할 배치 참고, 담당 교직원만)
   note text,
+  employ_status text not null default '재직' check (employ_status in ('재직', '휴직', '퇴직')), -- 인사
+  hire_date date,                               -- 입사일
+  leave_date date,                              -- 퇴직일
+  position text,                                -- 직위 (재직증명서)
+  birth_date date,                              -- 생년월일 (재직증명서, 담당 교직원만)
+  address text,                                 -- 주소 (재직증명서, 담당 교직원만)
+  duties text,                                  -- 담당 업무 (재직·경력증명서)
   active boolean not null default true,
   email text,
   status text not null default '대기' check (status in ('대기', '승인', '거절')), -- 가입 후 관리자 승인
@@ -144,7 +151,8 @@ create table if not exists report_templates (
   title text not null,
   elem_subjects text[] not null default '{}',
   sec_subjects text[] not null default '{}',
-  roadmaps jsonb not null default '[]'          -- [{id, subject, title, level, cols, rowLabels, rows, items, guides{초등|중등|고등: {goal, method, operation, evaluation}}}]
+  roadmaps jsonb not null default '[]',         -- 현행: [{id, subject, title, level, cols, rowLabels, rows, items, guides, stages{열: {books, method, evaluation}}, blocks{반: [1–4쿼터 주당 블록]}, inReport}]
+  roadmap_proposal jsonb                        -- 제안: 같은 모양. 채택하면 roadmaps로 옮기고 지난 현행은 archives에 보관
 );
 
 create table if not exists report_prayers (
@@ -277,13 +285,16 @@ create table if not exists school_records (
 create table if not exists submissions (
   id uuid primary key default gen_random_uuid(),
   student_id uuid not null references students (id) on delete cascade,
-  kind text not null check (kind in ('독서록', '독서 보고서', '포트폴리오', '진로 탐색 보고서', '진로 계획서', '말씀·기도 노트', '프로젝트 결과물', '기타')),
+  kind text not null check (kind in ('독서록', '독서 보고서', '포트폴리오', '발표', '실적', '진로 탐색 보고서', '진로 계획서', '말씀·기도 노트', '프로젝트 결과물', '기타')),
   title text not null,
   author text,
   date date not null,
   file_path text,                               -- Supabase Storage
   url text,
-  note text
+  note text,
+  content jsonb,                                -- 웹에서 쓴 독서록
+  by_role text check (by_role in ('student', 'teacher')), -- 올린 사람
+  present_type text check (present_type in ('포트폴리오 발표', '3분 발표', '영어 발표', '프로젝트 발표', '진로 발표', '기타 발표'))
 );
 create table if not exists grad_checks (
   student_id uuid not null references students (id) on delete cascade,
@@ -432,3 +443,105 @@ create policy submissions_all on submissions for all using ((select me()) is not
 create policy grad_checks_all on grad_checks for all using ((select me()) is not null) with check ((select me()) is not null);
 create policy grad_settings_all on grad_settings for all using ((select me()) is not null) with check ((select me()) is not null);
 create policy school_records_all on school_records for all using ((select me()) is not null) with check ((select me()) is not null);
+
+-- 학교 정보 (학교 이름으로 내는 문서) · 증명서 발급 대장
+create table if not exists school_info (
+  id int primary key default 1 check (id = 1),
+  name text not null, address text, phone text, principal text, registration text,
+  history text,                                 -- 연혁 (증명서 아래)
+  seal_file text,                               -- 직인 이미지 (Storage 경로)
+  cert_issued_before jsonb not null default '{}' -- 연도 → 시스템 전에 그해 낸 마지막 번호
+);
+create table if not exists certificates (
+  id uuid primary key default gen_random_uuid(),
+  no text not null unique,                      -- 발급 번호 (예: HILS-2026-0001, 해마다 0001부터)
+  kind text not null check (kind in ('재직증명서', '경력증명서', '재학증명서', '졸업증명서', '수료증명서', '성적증명서')),
+  staff_id uuid references staff (id),          -- 교직원 증명서
+  student_id uuid references students (id),    -- 학생 증명서
+  purpose text not null, submit_to text,
+  year int,                                     -- 성적증명서 학년도
+  issued_at timestamptz not null default now(),
+  issued_by uuid references staff (id),
+  request_id uuid
+);
+create table if not exists cert_requests (     -- 본인 신청 → 관리자 발급·반려
+  id uuid primary key default gen_random_uuid(),
+  kind text not null, staff_id uuid references staff (id), student_id uuid references students (id),
+  purpose text not null, submit_to text, year int,
+  requested_by text not null, requested_at timestamptz not null default now(),
+  status text not null default '신청' check (status in ('신청', '발급', '반려')),
+  certificate_id uuid references certificates (id), note text
+);
+
+-- 학생 계정: 자기주도 학습 주간 계획 · 진로 설계 (학생이 쓰고 담임이 피드백)
+create table if not exists study_plans (
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references students (id) on delete cascade,
+  week date not null,                           -- 그 주 월요일
+  goals text not null default '', reading text not null default '', reflection text not null default '',
+  feedback text, feedback_by text,
+  updated_at timestamptz not null default now(),
+  unique (student_id, week)
+);
+create table if not exists career_plans (
+  student_id uuid primary key references students (id) on delete cascade,
+  vision text not null default '', strengths text not null default '', interests text not null default '',
+  goals jsonb not null default '[]',            -- [{id, term: 올해|졸업까지|졸업 후, text, done}]
+  steps text not null default '',
+  feedback jsonb not null default '[]',         -- [{id, by, date, text}]
+  updated_at timestamptz not null default now()
+);
+
+-- ───────── 재무 (lib/types.ts FeeItem · Discount · Invoice · BankTx · MatchRule, 회계 권한만) ─────────
+create table if not exists fee_items (          -- 비용표: 등록금 · 입학금 · 기숙비 …
+  id text primary key,
+  name text not null,
+  amount int not null check (amount >= 0),
+  cycle text not null check (cycle in ('한 번', '매월', '쿼터', '학기')),
+  due_day int not null default 10,
+  class_amounts jsonb,                          -- 반 이름 → 금액
+  boarding_only boolean not null default false,
+  active boolean not null default true
+);
+create table if not exists discounts (          -- 감면: 형제 · 장학
+  id text primary key,
+  student_id uuid not null references students (id) on delete cascade,
+  fee_id text references fee_items (id),
+  percent int,
+  amount int,
+  from_month text not null,                     -- YYYY-MM
+  to_month text,
+  reason text not null
+);
+create table if not exists invoices (           -- 학생별 청구 (비용 × 기간)
+  id text primary key,                          -- inv-학생-비용-기간
+  student_id uuid not null references students (id) on delete cascade,
+  fee_id text not null,
+  fee_name text not null,
+  period text not null,                         -- YYYY-MM
+  amount int not null,
+  paid int not null default 0,
+  due date not null,
+  status text not null check (status in ('청구', '일부', '납부', '면제', '취소')),
+  tx_ids text[] not null default '{}',
+  note text
+);
+create table if not exists bank_tx (            -- 은행 거래 (거래내역 파일 올리기). id는 내용으로 만든 값
+  id text primary key,
+  account text not null,
+  date date not null,
+  in_amount int not null default 0,
+  out_amount int not null default 0,
+  memo text not null default '',
+  balance bigint,
+  category text,
+  link jsonb,                                   -- {kind: invoice|purchase|other, ids: []}
+  confirmed_by text,
+  uploaded_at timestamptz not null default now()
+);
+create table if not exists match_rules (        -- 입금자명 · 거래처 → 학생 또는 항목
+  id text primary key,
+  pattern text not null unique,
+  student_id uuid references students (id) on delete cascade,
+  category text
+);

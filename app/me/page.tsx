@@ -1,0 +1,76 @@
+'use client';
+// 마이페이지 (교직원): 내 정보 · 비밀번호 바꾸기 · 내 증명서 신청 · 로그아웃. 오른쪽 위 프로필 → "마이페이지" (사용자 결정 2026-12-03).
+// 다른 사람의 계정 · 권한은 "계정" 탭(관리자)에서 다룬다.
+import Link from 'next/link';
+import { useState } from 'react';
+import { useAuth } from '@/lib/auth';
+import { useHub } from '@/lib/store';
+import { PERMISSIONS, can } from '@/lib/permissions';
+import { PageHead } from '@/components/ui';
+import { toast } from '@/lib/toast';
+
+export default function MyPage() {
+  const auth = useAuth();
+  const hub = useHub();
+  const me = auth.me;
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (!me) return null;
+  const teacher = hub.teachers.find(t => t.id === me.teacherId);
+  const homeroom = teacher ? hub.students.filter(s => s.status === '재학' && s.homeroom === teacher.id) : [];
+  const isAdmin = can(me, 'admin');
+  const perms = isAdmin ? ['관리자 (모든 권한)'] : PERMISSIONS.filter(p => p.key !== 'admin' && me.permissions.includes(p.key)).map(p => p.label);
+  const myReqs = (hub.certRequests || []).filter(r => r.requestedBy === me.name).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
+
+  const change = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pw !== pw2) { toast('두 비밀번호가 다릅니다', 'error'); return; }
+    setBusy(true);
+    const r = await auth.changePassword(pw);
+    setBusy(false);
+    toast(r.message, r.ok ? 'ok' : 'error');
+    if (r.ok) { setPw(''); setPw2(''); }
+  };
+
+  return (
+    <div className="page flat">
+      <PageHead title="마이페이지" desc="내 계정 정보와 비밀번호, 내 증명서 신청을 봅니다." right={<button className="btn" onClick={auth.logout}>로그아웃</button>} />
+
+      <section className="me-sec">
+        <h2>내 정보</h2>
+        <dl className="me-dl">
+          <dt>이름</dt><dd>{me.name}</dd>
+          <dt>아이디</dt><dd>{me.email}</dd>
+          <dt>역할</dt><dd>{isAdmin ? '관리자(운영자)' : '교사'}{teacher?.role && teacher.role !== '교사' ? ` · ${teacher.role}` : ''}</dd>
+          <dt>권한</dt><dd>{perms.join(', ') || <span className="muted">없음 · 관리자에게 요청하세요</span>}</dd>
+          <dt>담임</dt><dd>{teacher?.homeroomFor ? `${teacher.homeroomFor} 담임 · 학생 ${homeroom.length}명` : <span className="muted">-</span>}</dd>
+          <dt>과목</dt><dd>{teacher?.subjects.join(', ') || <span className="muted">-</span>}</dd>
+        </dl>
+        {!teacher && <p className="small muted">교사 명단과 연결되어 있지 않습니다. 관리자가 계정 화면에서 연결하면 담임 · 과목이 보입니다.</p>}
+      </section>
+
+      <section className="me-sec">
+        <h2>비밀번호 바꾸기</h2>
+        {auth.cloud ? (
+          <form className="me-form" onSubmit={change}>
+            <label className="field">새 비밀번호<input className="input" type="password" value={pw} onChange={e => setPw(e.target.value)} autoComplete="new-password" minLength={8} required /></label>
+            <label className="field">한 번 더<input className="input" type="password" value={pw2} onChange={e => setPw2(e.target.value)} autoComplete="new-password" minLength={8} required /></label>
+            <p className="small muted" style={{ margin: 0 }}>8자 이상. 아이디와 같은 비밀번호는 쓰지 않습니다.</p>
+            <div><button className="btn primary" type="submit" disabled={busy}>비밀번호 바꾸기</button></div>
+          </form>
+        ) : <p className="small muted">시안 모드에서는 비밀번호를 바꾸지 않습니다. 운영 서버에서 바꿀 수 있습니다.</p>}
+      </section>
+
+      <section className="me-sec">
+        <div className="spread"><h2>내 증명서</h2><Link className="small" href="/admin/certificates">재직 · 경력증명서 신청</Link></div>
+        {myReqs.length ? (
+          <table className="t">
+            <thead><tr><th>신청일</th><th>종류</th><th>용도</th><th>상태</th></tr></thead>
+            <tbody>{myReqs.map(r => <tr key={r.id}><td>{r.requestedAt.slice(0, 10)}</td><td>{r.kind}</td><td>{r.purpose}</td><td>{r.status}</td></tr>)}</tbody>
+          </table>
+        ) : <p className="small muted">신청한 증명서가 없습니다.</p>}
+      </section>
+    </div>
+  );
+}

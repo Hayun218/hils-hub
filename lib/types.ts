@@ -115,7 +115,31 @@ export interface Teacher {
   leaving?: boolean; // 다음 학년도 이직 예정
   strengths?: string[]; // Gallup 강점 TOP 5 (역할 배치 참고)
   note?: string;
+  // 인사 (재직증명서 자동 발행)
+  employStatus?: EmployStatus; // 없으면 재직
+  hireDate?: string; // 입사일 YYYY-MM-DD
+  leaveDate?: string; // 퇴직일 (퇴직일 때)
+  position?: string; // 직위 (재직증명서에 적는 이름, 예: 교사·교장·교목·행정실장). 없으면 역할
+  birthDate?: string; // 생년월일 (재직증명서)
+  address?: string; // 주소 (재직증명서)
+  duties?: string; // 담당 업무 (재직·경력증명서)
 }
+export type EmployStatus = '재직' | '휴직' | '퇴직';
+/** 학교 정보 (재직증명서 등 학교 이름으로 내는 문서) */
+export interface SchoolInfo {
+  name: string; // 기관명 (예: 대안교육기관 HILS)
+  address: string; phone: string; principal: string;
+  registration?: string; // 등록번호
+  history?: string; // 연혁 (증명서 아래 기관 정보)
+  sealFileId?: string; // 직인 이미지 (파일 저장소, 저장소에는 올리지 않는다)
+  certIssuedBefore?: Record<string, number>; // 연도 → 이 시스템 전에 그해 이미 낸 마지막 번호 (예: { '2026': 3 } → 다음은 0004)
+}
+/** 증명서 종류: 교직원(재직·경력), 학생(재학·졸업·수료·성적) */
+export type CertKind = '재직증명서' | '경력증명서' | '재학증명서' | '졸업증명서' | '수료증명서' | '성적증명서';
+/** 증명서 발급 대장 (번호 HILS-연도-0001) */
+export interface CertificateIssue { id: string; no: string; kind: CertKind; teacherId?: string; studentId?: string; purpose: string; submitTo?: string; year?: number; issuedAt: string; issuedBy?: string; requestId?: string }
+/** 증명서 신청: 교직원·학생 본인이 신청 → 관리자가 발급 또는 반려 */
+export interface CertRequest { id: string; kind: CertKind; teacherId?: string; studentId?: string; purpose: string; submitTo?: string; year?: number; requestedBy: string; requestedAt: string; status: '신청' | '발급' | '반려'; certificateId?: string; note?: string }
 
 export type RecordType =
   | 'diagnosis' // 진단 (별지 2)
@@ -171,6 +195,54 @@ export interface PurchaseRequest {
   };
 }
 
+// ───────── 재무: 비용표 → 청구 → 은행 거래 매칭 (docs/plan/system-spec.md 4장, 회계 권한만) ─────────
+
+export type FeeCycle = '한 번' | '매월' | '쿼터' | '학기';
+/** 비용표 한 줄: 등록금 · 입학금 · 기숙비 등. 반마다 금액이 다르면 classAmounts */
+export interface FeeItem {
+  id: string;
+  name: string;
+  amount: number; // 원
+  cycle: FeeCycle; // 매월 = 매달, 쿼터 = 3·6·9·12월, 학기 = 3·9월, 한 번 = 입학 때 손으로
+  dueDay: number; // 그달 납부 기한 (일)
+  classAmounts?: Record<string, number>; // 반 이름 → 금액
+  boardingOnly?: boolean; // 기숙 학생만 (기숙비)
+  active: boolean;
+}
+/** 감면: 형제 · 장학 등. feeId가 없으면 모든 비용에 */
+export interface Discount { id: string; studentId: string; feeId?: string; percent?: number; amount?: number; from: string; to?: string; reason: string }
+export type InvoiceStatus = '청구' | '일부' | '납부' | '면제' | '취소';
+/** 학생별 청구 한 건 (비용 × 기간) */
+export interface Invoice {
+  id: string; // inv-학생-비용-기간
+  studentId: string;
+  feeId: string;
+  feeName: string;
+  period: string; // 2027-03 (한 번 청구는 청구한 달)
+  amount: number;
+  paid: number;
+  due: string; // YYYY-MM-DD
+  status: InvoiceStatus;
+  txIds: string[]; // 연결된 은행 거래
+  note?: string;
+}
+/** 은행 거래 한 줄 (거래내역 파일 올리기). id는 내용으로 만든 값이라 같은 파일을 두 번 올려도 겹치지 않는다 */
+export interface BankTx {
+  id: string;
+  account: string; // 계좌 이름 (예: 운영 계좌)
+  date: string; // YYYY-MM-DD
+  inAmount: number;
+  outAmount: number;
+  memo: string; // 적요 · 입금자명 · 받는 분
+  balance?: number;
+  category?: string; // 예산 항목 (출금)
+  link?: { kind: 'invoice' | 'purchase' | 'other'; ids: string[] };
+  confirmedBy?: string; // 'auto' 또는 교직원 이름
+  uploadedAt: string;
+}
+/** 매칭 규칙: memo에 pattern이 들어 있으면 그 학생(입금) 또는 항목(출금). 손으로 한 번 고르면 생긴다 */
+export interface MatchRule { id: string; pattern: string; studentId?: string; category?: string }
+
 // ───────── 교직원 계정 (시안: localStorage, 운영: Supabase auth.users + staff) ─────────
 
 export type AccountStatus = '대기' | '승인' | '거절';
@@ -187,6 +259,10 @@ export interface Account {
   approvedBy?: string; // Account.id
   salt: string; // 시안 전용: 비밀번호 해시. 운영에서는 Supabase Auth가 맡는다
   hash: string;
+  // 운영(Supabase profiles, supabase/hub_phase1.sql)
+  role?: 'staff' | 'student'; // 학생 계정은 본인 대시보드만 본다
+  studentId?: string; // 학생 계정과 연결된 Student.id
+  mustChangePassword?: boolean; // 관리자가 만든 첫 비밀번호는 첫 로그인 때 바꾼다
 }
 
 // ───────── 학습 진도 보고서 (학부모 전달용, reference/private/2025-1학기-3월-학습진도보고서-원본.docx) ─────────
@@ -195,6 +271,9 @@ export type RoadmapState = '진행중' | '이수완료' | '면제';
 
 /** 로드맵 양식 (학교 공통). 고치면 모든 학생 보고서에 함께 적용된다. r: 행 범위, c: 열 범위 (0부터, 끝 포함) */
 export interface RoadmapItem { id: string; label: string; r: [number, number]; c: [number, number] }
+/** 단계(로드맵 열: 학년 또는 레벨)별 교재·수업 방식·평가 (제21조 제1항). 빈 칸은 "미정" */
+export interface StageInfo { books: string; method: string; evaluation: string }
+export type ClassGroupName = '어니스트반' | '드림반' | '콜링반';
 /** 학교급 과정 안내 (교과 로드맵의 초등·중등·고등 탭): 이 과정의 목표, 학습 방법, 수업 운영, 평가 */
 export interface RoadmapGuide { goal: string; method: string; operation: string; evaluation: string }
 export interface RoadmapDef {
@@ -207,6 +286,9 @@ export interface RoadmapDef {
   rows: number;
   items: RoadmapItem[];
   guides?: Partial<Record<'초등' | '중등' | '고등', RoadmapGuide>>; // 학교급 과정 안내
+  stages?: Record<string, StageInfo>; // 열 이름 → 단계별 교재·수업 방식·평가
+  blocks?: Partial<Record<ClassGroupName, (number | null)[]>>; // 반 → 쿼터 1–4 주당 블록 (null·없음 = 미정)
+  inReport?: boolean; // 학습 진도 보고서에 넣는지 (기본: 국어·영어·수학만, 원본 서식)
 }
 export interface ReportTemplate {
   title: string; // 보고서 제목
@@ -258,7 +340,9 @@ export interface SyllabusPlan {
 
 // ───────── 졸업 과제 제출·졸업 요건 (제16조, 별표 2) ─────────
 
-export type SubmissionKind = '독서록' | '독서 보고서' | '포트폴리오' | '진로 탐색 보고서' | '진로 계획서' | '말씀·기도 노트' | '프로젝트 결과물' | '기타';
+export type SubmissionKind = '독서록' | '독서 보고서' | '포트폴리오' | '발표' | '실적' | '진로 탐색 보고서' | '진로 계획서' | '말씀·기도 노트' | '프로젝트 결과물' | '기타';
+/** 발표 종류 (별표 2): 초등 3분 발표·진로 발표, 중등 영어 발표, 고등 포트폴리오 발표(제30조), 쿼터 프로젝트 발표 */
+export type PresentType = '포트폴리오 발표' | '3분 발표' | '영어 발표' | '프로젝트 발표' | '진로 발표' | '기타 발표';
 export interface Submission {
   id: string;
   studentId: string;
@@ -271,11 +355,39 @@ export interface Submission {
   url?: string; // 드라이브 링크
   note?: string;
   content?: Record<string, string>; // 웹에서 쓴 독서록 (lib/readingLog.ts 칸)
+  presentType?: PresentType; // 발표: 종류 (졸업 지표 자동 반영에 씀)
+  by?: 'student' | 'teacher'; // 올린 사람 (학생 계정이 올린 자료는 student)
+}
+
+// ───────── 학생 계정: 자기주도 학습 · 진로 설계 (학생이 쓰고 담임이 피드백) ─────────
+/** 한 주 자기주도 학습 계획: 월요일에 목표, 금요일에 돌아보기, 담임 피드백 */
+export interface StudyPlan {
+  id: string;
+  studentId: string;
+  week: string; // 그 주 월요일 YYYY-MM-DD
+  goals: string; // 이번 주 목표 (과목·분량·방법)
+  reading: string; // 이번 주 읽을 책·분량
+  reflection: string; // 돌아보기: 지킨 것·못 지킨 것·다음 주
+  feedback?: string; // 담임 피드백
+  feedbackBy?: string;
+  updatedAt: string;
+}
+export type CareerTerm = '올해' | '졸업까지' | '졸업 후';
+/** 진로 설계: 학생이 직접 쓰고 고치며, 담임·교사가 피드백을 남긴다 (별표 2 비전과 진로) */
+export interface CareerPlan {
+  studentId: string;
+  vision: string; // 하나님이 주신 소명·되고 싶은 사람
+  strengths: string; // 나의 강점·좋아하는 것
+  interests: string; // 관심 분야·직업
+  goals: { id: string; term: CareerTerm; text: string; done?: boolean }[];
+  steps: string; // 실천 계획 (활동·자격·진학)
+  feedback: { id: string; by: string; date: string; text: string }[];
+  updatedAt: string;
 }
 export interface GradCheck { done: boolean; date?: string; note?: string }
 export type GradTrack = '초등' | '중등' | '고등'; // 초등 수료 · 중등 수료 · 고등 졸업 (별표 2)
 export interface GradTrackSettings {
-  readingCount: number | null; // 독서 권수 (제16조 제2항: 매년 12월 확정, 지금 값은 별표 2 초안)
+  readingCount: number | null; // 독서 권수 (제16조 제2항: 학교장이 정해 별표 2에 적음, 지금 값은 확정 전 초안)
   enMin: string; // 영어 최소 레벨
   mathMin: string; // 수학 최소 도달 수준
   volunteerHours: number | null; // 봉사 시간 (생기부 봉사활동 실적 합계)
@@ -412,6 +524,17 @@ export interface HubState {
   gradSettings: GradSettings;
   calendar: CalendarEvent[]; // 학사일정 (기본: 2027학년도, lib/calendar.ts)
   calendarTheme?: string;
-  roadmaps: RoadmapDef[]; // 보고서 공통 양식
+  roadmaps: RoadmapDef[]; // 교과 로드맵 "현행" (학습 진도 보고서 기준)
+  roadmapProposal?: RoadmapDef[]; // 교과 로드맵 "제안" (현행과 나란히 비교, 채택하면 현행이 된다)
   reportTemplate: ReportTemplate;
+  schoolInfo?: SchoolInfo;
+  certificates?: CertificateIssue[]; // 증명서 발급 대장
+  certRequests?: CertRequest[]; // 증명서 신청
+  studyPlans?: StudyPlan[]; // 학생 자기주도 학습 주간 계획
+  careerPlans?: Record<string, CareerPlan>; // studentId → 진로 설계
+  feeItems?: FeeItem[]; // 재무: 비용표
+  discounts?: Discount[]; // 재무: 감면
+  invoices?: Invoice[]; // 재무: 학생별 청구
+  bankTx?: BankTx[]; // 재무: 은행 거래
+  matchRules?: MatchRule[]; // 재무: 매칭 규칙
 }

@@ -8,12 +8,16 @@
 // 4. 시안 단계 편의: 개발 서버와 Vercel 시안 배포 모두 로그인 없이 관리자로 바로 들어간다.
 //    로그아웃하면 그 탭에서는 로그인 화면이 보인다. 끄려면 환경 변수 NEXT_PUBLIC_AUTO_ADMIN=off
 //    (Supabase Auth로 바꿀 때 이 자동 진입은 없앤다)
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+// 운영 모드(CLOUD, lib/supabase.ts): Supabase Auth + profiles 표(supabase/hub_phase1.sql). 아이디(예: hils1103) 또는 이메일로 로그인하고,
+// 자동 관리자 진입은 없다. 관리자가 만든 계정은 첫 로그인 때 비밀번호를 바꾼다.
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Account, AccountStatus, Permission } from './types';
+import { CLOUD, supabase, toEmail, toLoginId } from './supabase';
+import { toast } from '@/lib/toast';
 
 const KEY = 'hils-hub-auth-v1';
 const MANUAL = 'hils-hub-manual-login'; // sessionStorage: 이 탭에서 로그아웃함
-export const AUTO_ADMIN = process.env.NEXT_PUBLIC_AUTO_ADMIN !== 'off';
+export const AUTO_ADMIN = !CLOUD && process.env.NEXT_PUBLIC_AUTO_ADMIN !== 'off';
 const DEV_ADMIN_EMAIL = 'admin@hils.local';
 
 /** 승인된 관리자 계정을 찾고, 없으면 개발용 관리자 계정을 만든다 */
@@ -31,10 +35,15 @@ interface Saved { accounts: Account[]; session: string | null }
 
 interface Auth {
   ready: boolean;
+  cloud: boolean; // Supabase 운영 모드
+  /** 관리자가 계정을 만들거나 고치는 서버 호출에 붙이는 토큰 (운영 모드) */
+  token: () => Promise<string | null>;
+  changePassword: (password: string) => Promise<{ ok: boolean; message: string }>;
+  reloadAccounts: () => Promise<void>;
   me: Account | null;
   accounts: Account[];
   signup: (name: string, email: string, password: string) => Promise<{ ok: boolean; message: string }>;
-  login: (email: string, password: string) => Promise<{ ok: boolean; message: string }>;
+  login: (email: string, password: string, as?: 'staff' | 'student') => Promise<{ ok: boolean; message: string }>;
   logout: () => void;
   enterAsAdmin: () => void;
   setStatus: (id: string, status: AccountStatus) => void;
@@ -52,7 +61,7 @@ async function hashPassword(password: string, salt: string) {
   return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+function LocalAuthProvider({ children }: { children: ReactNode }) {
   const [saved, setSaved] = useState<Saved>({ accounts: [], session: null });
   const [ready, setReady] = useState(false);
 
@@ -80,6 +89,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const me = saved.accounts.find(a => a.id === saved.session) || null;
     return {
       ready,
+      cloud: false,
+      token: async () => null,
+      changePassword: async () => ({ ok: false, message: '시안 모드에서는 비밀번호를 바꿀 수 없습니다' }),
+      reloadAccounts: async () => {},
       me,
       accounts: saved.accounts,
       signup: async (name, email, password) => {
@@ -130,6 +143,95 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return <Ctx.Provider value={auth}>{children}</Ctx.Provider>;
 }
+
+/** 운영: Supabase Auth 세션 + profiles 한 줄 = 계정 */
+type ProfileRow = { id: string; login_id: string; name: string; role: 'staff' | 'student'; status: AccountStatus; permissions: string[]; teacher_id: string | null; student_id: string | null; must_change_password: boolean; approved_by: string | null; created_at: string };
+const toAccount = (p: ProfileRow): Account => ({
+  id: p.id, email: p.login_id, name: p.name, status: p.status, permissions: p.permissions as Permission[], teacherId: p.teacher_id || undefined,
+  createdAt: p.created_at, approvedBy: p.approved_by || undefined, salt: '', hash: '', role: p.role, studentId: p.student_id || undefined, mustChangePassword: p.must_change_password,
+});
+
+function CloudAuthProvider({ children }: { children: ReactNode }) {
+  const sb = supabase!;
+  const [ready, setReady] = useState(false);
+  const [me, setMe] = useState<Account | null>(null);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+
+  const loadMe = useCallback(async (uid: string | undefined) => {
+    if (!uid) { setMe(null); setAccounts([]); return; }
+    const { data } = await sb.from('profiles').select('*').eq('id', uid).maybeSingle();
+    const a = data ? toAccount(data as ProfileRow) : null;
+    setMe(a);
+    if (a && a.role !== 'student' && a.status === '승인') {
+      const { data: all } = await sb.from('profiles').select('*').order('created_at');
+      setAccounts(((all || []) as ProfileRow[]).map(toAccount));
+    } else setAccounts(a ? [a] : []);
+  }, [sb]);
+
+  useEffect(() => {
+    sb.auth.getSession().then(async ({ data }) => { await loadMe(data.session?.user.id); setReady(true); });
+    const { data: sub } = sb.auth.onAuthStateChange((_e, session) => { loadMe(session?.user.id); });
+    return () => sub.subscription.unsubscribe();
+  }, [sb, loadMe]);
+
+  const auth = useMemo<Auth>(() => {
+    const patch = async (id: string, p: Partial<ProfileRow>) => {
+      const { error } = await sb.from('profiles').update(p).eq('id', id);
+      if (error) toast(`저장하지 못했습니다: ${error.message}`, 'error');
+      await loadMe(me?.id);
+    };
+    return {
+      ready, cloud: true, me, accounts,
+      token: async () => (await sb.auth.getSession()).data.session?.access_token || null,
+      reloadAccounts: () => loadMe(me?.id),
+      signup: async (name, email, password) => {
+        if (!name.trim() || !email.trim()) return { ok: false, message: '이름과 이메일을 입력하세요' };
+        if (password.length < 8) return { ok: false, message: '비밀번호는 8자 이상으로 정하세요' };
+        const { data, error } = await sb.auth.signUp({ email: toEmail(email), password });
+        if (error || !data.user) return { ok: false, message: error?.message || '가입하지 못했습니다' };
+        if (data.session) {
+          await sb.from('profiles').insert({ id: data.user.id, login_id: toLoginId(toEmail(email)), name: name.trim(), role: 'staff', status: '대기', permissions: [] });
+          await sb.auth.signOut();
+        }
+        return { ok: true, message: data.session ? '가입 신청을 받았습니다. 관리자가 승인하면 로그인할 수 있습니다' : '확인 메일을 보냈습니다. 메일의 링크를 누른 뒤 관리자 승인을 기다리세요' };
+      },
+      login: async (id, password, as) => {
+        const { data, error } = await sb.auth.signInWithPassword({ email: toEmail(id), password });
+        if (error || !data.user) return { ok: false, message: '아이디 또는 비밀번호가 맞지 않습니다' };
+        const { data: p } = await sb.from('profiles').select('*').eq('id', data.user.id).maybeSingle();
+        if (!p) { await sb.auth.signOut(); return { ok: false, message: '계정 정보가 없습니다. 관리자에게 문의하세요' }; }
+        if (as && p.role !== as) { await sb.auth.signOut(); return { ok: false, message: p.role === 'student' ? '학생 계정입니다. 처음 화면에서 "학생"을 골라 들어오세요' : '교직원 계정입니다. 처음 화면에서 "교직원"을 골라 들어오세요' }; }
+        if (p.status === '대기') { await sb.auth.signOut(); return { ok: false, message: '관리자 승인을 기다리는 중입니다' }; }
+        if (p.status === '거절') { await sb.auth.signOut(); return { ok: false, message: '가입이 승인되지 않았습니다. 관리자에게 문의하세요' }; }
+        await loadMe(data.user.id);
+        return { ok: true, message: '' };
+      },
+      changePassword: async (password) => {
+        if (password.length < 8) return { ok: false, message: '비밀번호는 8자 이상으로 정하세요' };
+        const { error } = await sb.auth.updateUser({ password });
+        if (error) return { ok: false, message: error.message };
+        await sb.rpc('password_changed');
+        await loadMe(me?.id);
+        return { ok: true, message: '비밀번호를 바꿨습니다' };
+      },
+      logout: () => { sb.auth.signOut(); },
+      enterAsAdmin: () => {},
+      setStatus: (id, status) => patch(id, { status, approved_by: status === '승인' ? me?.id || null : null }),
+      setPermissions: (id, permissions) => patch(id, { permissions }),
+      linkTeacher: (id, teacherId) => patch(id, { teacher_id: teacherId || null }),
+      removeAccount: async (id) => {
+        const t = (await sb.auth.getSession()).data.session?.access_token;
+        const r = await fetch('/api/accounts', { method: 'DELETE', headers: { 'content-type': 'application/json', authorization: `Bearer ${t}` }, body: JSON.stringify({ id }) });
+        if (!r.ok) toast((await r.json().catch(() => ({}))).error || '지우지 못했습니다', 'error');
+        await loadMe(me?.id);
+      },
+    };
+  }, [sb, ready, me, accounts, loadMe]);
+
+  return <Ctx.Provider value={auth}>{children}</Ctx.Provider>;
+}
+
+export const AuthProvider = CLOUD ? CloudAuthProvider : LocalAuthProvider;
 
 export function useAuth(): Auth {
   const v = useContext(Ctx);
