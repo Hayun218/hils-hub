@@ -24,3 +24,6 @@ reference/private/
 
 # ── 학칙·서식 편집 시 자동 백업 ──
 .hakchik-history/
+
+# ── Supabase CLI 임시 파일 (프로젝트 연결 정보) ──
+supabase/.temp/
