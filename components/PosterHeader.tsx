@@ -22,7 +22,7 @@ export default function PosterHeader({ name, sub }: { name: string; sub?: string
         {sub && <div className="poster-sub">{sub}</div>}
       </div>
       <div className="poster-motto" onDoubleClick={() => setEditing(true)} title="더블클릭해서 표어 고치기">
-        <img src="/hils-logo.png" alt="" />
+        <img src="/hils-emblem.svg" alt="" />
         {editing ? (
           <div className="stack no-print" style={{ flex: 1 }}>
             <input className="input" value={m.motto} onChange={e => save({ ...m, motto: e.target.value })} aria-label="표어" />

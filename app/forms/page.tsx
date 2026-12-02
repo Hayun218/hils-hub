@@ -8,7 +8,7 @@ export default function FormsPage() {
   const hub = useHub();
   const count = (no: number) => hub.forms.filter(f => f.formNo === no).length;
   return (
-    <div className="page">
+    <div className="page flat">
       <PageHead
         title="별지 서식"
         desc="학칙이 정한 서식 8종. 웹에서 바로 작성해 기록으로 남기거나, Word로 내려받아 씁니다."
@@ -31,7 +31,7 @@ export default function FormsPage() {
                 <td className="small">{f.writer}</td>
                 <td className="num">{count(f.no) || ''}</td>
                 <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
-                  <Link className="btn sm primary" href={`/forms/${f.no}?new=1`}>작성</Link>
+                  <Link className="btn sm" href={`/forms/${f.no}?new=1`}>작성</Link>
                 </td>
               </tr>
             ))}

@@ -27,6 +27,13 @@ export function Badge({ children, tone }: { children: ReactNode; tone?: 'green' 
   return <span className={`badge ${tone || ''}`}>{children}</span>;
 }
 
+/** 과목 구분 배지 (별표 3): 코어는 학칙 제17조로 가는 링크(화면에서 바꾸지 않음), 기초교과·특강은 표시만 */
+export function SubjectKindBadge({ kind }: { kind: '코어' | '기초교과' | '특강' }) {
+  return kind === '코어'
+    ? <Link href="/hakchik#art17" className="badge kind-core" title="코어 과목은 학칙 제17조가 정합니다">코어</Link>
+    : <span className={`badge kind-${kind === '특강' ? 'special' : 'basic'}`}>{kind}</span>;
+}
+
 /** 조문 링크 칩: 제33조 → /hakchik#art33 */
 export function ArtLink({ no, label }: { no: number; label?: string }) {
   return <Link className="chip" href={`/hakchik#art${no}`}>{label || `제${no}조`}</Link>;
@@ -42,4 +49,81 @@ const STATUS_TONE: Record<string, 'green' | 'gold' | 'orange' | 'red' | 'deep' |
 };
 export function StatusBadge({ s }: { s: string }) {
   return <Badge tone={STATUS_TONE[s]}>{s}</Badge>;
+}
+
+/* ── 목록 거르기 (공통 부품) ──
+   규칙: 무엇을 볼지(상태·화면 전환)는 밑줄 탭(ListTabs), 좁히기(반 등)는 옅은 칩(FilterChips), 2~3개 모드 전환만 세그먼트(.seg).
+   한 줄에 세그먼트 두 개를 나란히 두지 않는다 — 같은 모양이 붙어 있으면 다른 조건인지 알기 어렵다. */
+export const CLASS_OPTIONS = ['전체', '어니스트반', '드림반', '콜링반'] as const;
+
+/** 밑줄 탭: 목록의 상태를 고른다. 수가 0인 탭은 흐리게 (없애지는 않는다) */
+export function ListTabs<T extends string>({ items, value, onChange }: { items: { key: T; label?: string; count?: number }[]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div className="tabs list-tabs" role="tablist">
+      {items.map(i => (
+        <button key={i.key} role="tab" aria-selected={value === i.key} className={`${value === i.key ? 'on' : ''}${i.count === 0 ? ' empty' : ''}`} onClick={() => onChange(i.key)}>
+          {i.label || i.key}{i.count !== undefined && <span className="tab-count">{i.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** 칩 고르기: 이름표 + 옅은 알약 (선택은 브랜드 옅은 바탕) */
+export function FilterChips<T extends string>({ label, options, value, onChange }: { label?: string; options: readonly T[]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div className="filter-chips" role="group" aria-label={label}>
+      {label && <span className="filter-label">{label}</span>}
+      {options.map(o => <button key={o} type="button" aria-pressed={value === o} className={value === o ? 'on' : ''} onClick={() => onChange(o)}>{o}</button>)}
+    </div>
+  );
+}
+
+/** 반 거르기 (학생 명단·출석·생기부·진도 보고서·졸업 요건 공통) */
+export function ClassFilter({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return <FilterChips label="반" options={CLASS_OPTIONS as readonly string[]} value={value} onChange={onChange} />;
+}
+
+/** 거르기 줄: 왼쪽 거르기들, 오른쪽 검색 등 */
+export function FilterBar({ children, right }: { children: ReactNode; right?: ReactNode }) {
+  return <div className="filter-bar"><div className="filter-bar-left">{children}</div>{right && <div className="filter-bar-right">{right}</div>}</div>;
+}
+
+/* ── 상태 색 (app/tokens.css --tone-*) ── */
+export type Tone = 'ok' | 'caution' | 'danger' | 'neutral';
+
+/** 수 요약 한 줄: "출석 18 · 지각 1 · 결석 0 …". 수가 0이 아닐 때만 그 상태의 색 점과 숫자 색을 쓴다 (상자·알약 없음) */
+export function CountStrip({ items }: { items: { label: string; n: number; tone?: Tone }[] }) {
+  return (
+    <div className="count-strip">
+      {items.map(i => (
+        <span key={i.label} className={`count-item ${i.n ? `t-${i.tone || 'neutral'}` : 'zero'}`}>
+          <span className="count-label">{i.label}</span><b>{i.n}</b>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/* ── 펼침 목록 (Select) ──
+   여러 값 중 하나를 고르는 "기간·버전·대상" (학년도, 쿼터, 회차, 학생)은 가로 토글이 아니라 펼침 목록으로 고른다.
+   값이 늘어나도 자리가 그대로이고, 지금 고른 값 하나만 보여서 화면이 조용하다. */
+export function Select<T extends string | number>({ value, onChange, options, label, title }: {
+  value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label?: string; title?: string;
+}) {
+  return (
+    <label className="pick" title={title}>
+      {label && <span className="pick-label">{label}</span>}
+      <select value={String(value)} aria-label={label || title}
+        onChange={e => { const o = options.find(x => String(x.value) === e.target.value); if (o) onChange(o.value); }}>
+        {options.map(o => <option key={String(o.value)} value={String(o.value)}>{o.label}</option>)}
+      </select>
+    </label>
+  );
+}
+
+/** 학년도 고르기: 최근 학년도가 위로 */
+export function YearSelect({ value, onChange, years, suffix }: { value: number; onChange: (y: number) => void; years: number[]; suffix?: (y: number) => string }) {
+  const list = [...new Set([...years, value])].sort((a, b) => b - a);
+  return <Select value={value} onChange={onChange} title="학년도" options={list.map(y => ({ value: y, label: `${y}학년도${suffix ? suffix(y) : ''}` }))} />;
 }

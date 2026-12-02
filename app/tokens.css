@@ -1,0 +1,161 @@
+/* ───────── 디자인 토큰 (Montage 기반 + HILS 색) ─────────
+   원티드 Montage 디자인 시스템(@montage-ui/theme 4.3.2, MIT, THIRD_PARTY_NOTICES.md)의 기초값을 CSS 변수로 옮겼다.
+   - 글자 크기·줄 높이·자간, 간격(4의 배수), 모서리, 회색(coolNeutral), 의미 색(글자·선·바탕), 그림자: Montage 그대로
+   - 브랜드 색: Montage 파랑 대신 HILS BI. deep #124046이 기본, green #1E8D8B는 큰 글자·아이콘에만, 노랑 #FFC90F은 배경·강조선에만
+   기존 BI 변수(--deep, --green, --gold …)는 globals.css에 그대로 있다. 이 파일은 새 변수만 더한다. */
+:root {
+  /* 회색: coolNeutral */
+  --cn-10: #171719; --cn-15: #1b1c1e; --cn-20: #292a2d; --cn-22: #2e2f33; --cn-25: #37383c; --cn-30: #46474c;
+  --cn-40: #5a5c63; --cn-50: #70737c; --cn-60: #878a93; --cn-70: #989ba2; --cn-80: #aeb0b6; --cn-90: #c2c4c8;
+  --cn-95: #dbdcdf; --cn-96: #e1e2e4; --cn-97: #eaebec; --cn-98: #f4f4f5; --cn-99: #f7f7f8;
+
+  /* 글자 (foreground.neutral) */
+  --fg-strong: #000;
+  --fg-primary: var(--cn-10);
+  --fg-secondary: rgba(46, 47, 51, 0.88);   /* cn-22 · 88% */
+  --fg-tertiary: rgba(55, 56, 60, 0.61);    /* cn-25 · 61% */
+  --fg-quaternary: rgba(55, 56, 60, 0.28);  /* cn-25 · 28% (빈 칸, 비활성) */
+  --fg-inverse: var(--cn-99);
+
+  /* 바탕 (background, surface) */
+  --bg-primary: #fff;
+  --bg-secondary: var(--cn-99);
+  --surface-tertiary: rgba(112, 115, 124, 0.05);  /* cn-50 · 5%  (줄 hover) */
+  --surface-secondary: rgba(112, 115, 124, 0.08); /* cn-50 · 8%  (채운 칸, 세그먼트) */
+  --surface-strong: rgba(112, 115, 124, 0.16);    /* cn-50 · 16% */
+
+  /* 선 (line.neutral) */
+  --line-primary: rgba(112, 115, 124, 0.22);   /* 입력 칸 테두리 */
+  --line-secondary: rgba(112, 115, 124, 0.16); /* 구역 나눔 */
+  --line-tertiary: rgba(112, 115, 124, 0.08);  /* 표 줄 */
+
+  /* 브랜드 (HILS) */
+  --brand: #124046;          /* deep */
+  --brand-hover: #0d3236;
+  --brand-press: #0a2a2e;
+  --brand-weak: rgba(18, 64, 70, 0.08);   /* 선택된 줄·옅은 배지 */
+  --brand-weak-2: rgba(18, 64, 70, 0.14);
+  --brand-icon: #1e8d8b;     /* green: 큰 글자·아이콘에만 */
+  --accent: #ffc90f;         /* gold: 배경·강조선에만 (글자색 금지) */
+  --accent-weak: #fffae7;
+  --danger: #c2410c;
+  --danger-weak: #fdeee6;
+  --focus-ring: 0 0 0 3px rgba(30, 141, 139, 0.24);
+
+  /* 그림자 (Montage elevation, normal) */
+  --elev-xs: 0 1px 2px -1px rgba(23, 23, 23, 0.1);
+  --elev-sm: 0 2px 4px -2px rgba(23, 23, 23, 0.06), 0 4px 6px -1px rgba(23, 23, 23, 0.06);
+  --elev-md: 0 4px 6px -2px rgba(23, 23, 23, 0.07), 0 10px 15px -3px rgba(23, 23, 23, 0.07);
+  --elev-lg: 0 6px 10px -4px rgba(23, 23, 23, 0.08), 0 16px 24px -6px rgba(23, 23, 23, 0.08);
+  --elev-xl: 0 10px 15px -5px rgba(23, 23, 23, 0.1), 0 24px 38px -10px rgba(23, 23, 23, 0.12);
+
+  /* 모서리 */
+  --r-4: 4px; --r-6: 6px; --r-8: 8px; --r-10: 10px; --r-12: 12px; --r-16: 16px; --r-20: 20px; --r-full: 9999px;
+
+  /* 간격 (4의 배수) */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px; --s-16: 64px;
+
+  /* 글자: 크기/줄 높이와 자간 (Montage typography) */
+  --font-ui: 'Pretendard Variable', Pretendard, 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+  --t-title2: 28px/38px var(--font-ui);     --ls-title2: -0.0236em;
+  --t-title3: 24px/32px var(--font-ui);     --ls-title3: -0.023em;
+  --t-heading1: 22px/30px var(--font-ui);   --ls-heading1: -0.0194em;
+  --t-heading2: 20px/28px var(--font-ui);   --ls-heading2: -0.012em;
+  --t-headline1: 18px/26px var(--font-ui);  --ls-headline1: -0.002em;
+  --t-headline2: 17px/24px var(--font-ui);  --ls-headline2: 0;
+  --t-body1: 16px/24px var(--font-ui);      --ls-body1: 0.0057em;
+  --t-body2: 15px/22px var(--font-ui);      --ls-body2: 0.0096em;
+  --t-label1: 14px/20px var(--font-ui);     --ls-label1: 0.0145em;
+  --t-label2: 13px/18px var(--font-ui);     --ls-label2: 0.0194em;
+  --t-caption1: 12px/16px var(--font-ui);   --ls-caption1: 0.0252em;
+  --t-caption2: 11px/14px var(--font-ui);   --ls-caption2: 0.0311em;
+}
+
+/* ───────── 컴포넌트 토큰: 튜닝은 여기서 ─────────
+   app/system.css의 공통 부품은 숫자를 직접 쓰지 않고 아래 변수만 쓴다.
+   "메뉴 글자를 키워 줘", "버튼을 낮게" 같은 조정은 이 블록의 값 하나만 바꾸면 모든 화면에 한 번에 반영된다.
+   글자는 위의 Montage 단계(--t-*, --ls-*)에서 고른다. */
+:root {
+  /* 사이드 메뉴 */
+  --side-w: 240px;
+  --nav-font: var(--t-body2);        --nav-ls: var(--ls-body2);        /* 메뉴 항목 15px */
+  --nav-sub-font: var(--t-label1);   --nav-sub-ls: var(--ls-label1);   /* 셋째 단계 메뉴 14px */
+  --nav-group-font: var(--t-label2); --nav-group-ls: var(--ls-label2); /* 묶음 이름 13px */
+  --nav-item-pad: 0 12px; --nav-item-h: 40px;
+  --nav-radius: var(--r-8);
+  --brand-name-font: var(--t-headline1);
+
+  /* 화면 머리 */
+  --page-title-font: var(--t-title3);   --page-title-ls: var(--ls-title3);   /* 24px */
+  --page-desc-font: var(--t-label1);    --page-desc-ls: var(--ls-label1);
+  --page-head-gap: 32px; --section-gap: 48px; --page-top: 40px; --page-x: 40px;
+
+  /* 구역 (상자 없는 화면의 카드) */
+  --section-title-font: var(--t-headline1); --section-title-ls: var(--ls-headline1); /* 18px */
+  --section-pad: 0;
+  --section-line: var(--line-secondary);
+  --col-gap: 40px;
+
+  /* 숫자 칸 */
+  --tile-bg: var(--bg-secondary);
+  --tile-bg-hover: var(--surface-secondary);
+  --tile-radius: var(--r-12);
+  --tile-pad: 20px;
+  --tile-value-font: var(--t-title3);
+
+  /* 버튼 */
+  --btn-h: 40px; --btn-h-sm: 32px; --btn-h-lg: 52px;
+  --btn-pad: 0 16px; --btn-pad-sm: 0 12px; --btn-pad-lg: 0 20px;
+  --btn-radius: var(--r-10); --btn-radius-sm: var(--r-8); --btn-radius-lg: var(--r-12);
+  --btn-font: var(--t-label1); --btn-ls: var(--ls-label1);
+  --btn-font-sm: var(--t-label2); --btn-ls-sm: var(--ls-label2);
+
+  /* 입력 */
+  --input-h: 40px; --input-h-sm: 32px;
+  --input-radius: var(--r-10);
+  --input-font: var(--t-label1); --input-ls: var(--ls-label1);
+  --label-font: var(--t-label2); --label-ls: var(--ls-label2);
+
+  /* 탭 · 세그먼트 · 배지 · 표 */
+  --tab-font: var(--t-body2); --tab-ls: var(--ls-body2); --tab-gap: 24px;
+  --seg-font: var(--t-label1); --seg-ls: var(--ls-label1);
+  --badge-font: var(--t-caption1); --badge-ls: var(--ls-caption1); --badge-radius: var(--r-6);
+  --table-font: var(--t-label1); --table-ls: var(--ls-label1);
+  --table-head-font: var(--t-label2); --table-head-ls: var(--ls-label2);
+  --table-cell-pad: 16px;
+  --table-line: var(--line-tertiary);
+
+  /* 창 */
+  --modal-radius: var(--r-20);
+  --modal-pad: 24px;
+}
+
+/* 거르기 (FilterChips · FilterBar · ListTabs) */
+:root {
+  --chip-h: 32px;
+  --chip-pad: 0 12px;
+  --chip-font: var(--t-label2); --chip-ls: var(--ls-label2);
+  --chip-bg: transparent;
+  --chip-bg-on: var(--brand-weak);
+  --chip-fg: var(--fg-tertiary);
+  --chip-fg-on: var(--brand);
+  --filter-gap: 24px;
+}
+
+/* 상태 색 (의미 하나에 색 하나, 모든 화면 공통): 좋음 · 주의 · 문제 · 없음
+   예) 출석·충족 = ok, 지각·조퇴·외출·진행 = caution, 결석·미충족 = danger, 미기록·해당 없음 = neutral.
+   노랑 BI는 글자색으로 못 쓰므로 주의 글자는 짙은 주황으로 쓴다. 수가 0이면 색을 칠하지 않는다. */
+:root {
+  --tone-ok-fg: var(--brand);          --tone-ok-bg: var(--brand-weak);
+  --tone-caution-fg: #8a4b00;          --tone-caution-bg: #fff4e2;
+  --tone-danger-fg: var(--danger);     --tone-danger-bg: var(--danger-weak);
+  --tone-neutral-fg: var(--fg-tertiary); --tone-neutral-bg: var(--surface-secondary);
+}
+
+/* 펼침 목록 (Select · YearSelect) */
+:root {
+  --pick-h: var(--btn-h);
+  --pick-radius: var(--btn-radius);
+  --pick-font: var(--t-label1); --pick-ls: var(--ls-label1);
+  --pick-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%2370737C' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}

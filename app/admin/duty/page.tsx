@@ -32,7 +32,7 @@ export default function DutyPage() {
   const setZone = (i: number, patch: Partial<CleanZone>) => setZones(zones.map((z, j) => (j === i ? { ...z, ...patch } : z)));
 
   return (
-    <div className="page print-solo">
+    <div className="page print-solo flat">
       <LandscapePage />
       <PageHead
         title="당번표 생성"

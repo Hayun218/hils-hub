@@ -5,7 +5,7 @@ import { LandscapePage, usePrintFit } from '@/components/usePrintFit';
 import { useHub } from '@/lib/store';
 import { fmtRange, type EventKind } from '@/lib/calendar';
 import type { CalendarEvent } from '@/lib/types';
-import { ArtLink } from '@/components/ui';
+import { ArtLink, YearSelect } from '@/components/ui';
 
 const KINDS: EventKind[] = ['학사', '방학', '휴일', '행사', '검정고시', '상담'];
 const THEMES = [
@@ -94,15 +94,11 @@ export default function CalendarPage() {
   ));
 
   return (
-    <div className="page wide print-solo">
+    <div className="page wide print-solo flat">
       <LandscapePage />
       <div className="spread no-print" style={{ marginBottom: 12 }}>
         <div className="row">
-          <label className="year-pick" title="이전 학년도 내역을 고릅니다">
-            <select value={year} onChange={e => { setYear(Number(e.target.value)); setEditId(null); }} aria-label="학년도">
-              {years.map(y => <option key={y} value={y}>{y}학년도{!dataYears.includes(y) ? ' · 지난 원본' : ''}</option>)}
-            </select>
-          </label>
+          <YearSelect value={year} onChange={y => { setYear(y); setEditId(null); }} years={years} suffix={y => (!dataYears.includes(y) ? ' · 지난 원본' : '')} />
           <button className="btn sm" onClick={startNext} title="작년 일정을 복사해 새 학년도 시작">+ {nextYear}학년도</button>
           <span className="small muted">{img ? '지난 학년도 원본 (보기만)' : '줄을 누르면 고칩니다 · 빨간 글씨는 휴일·방학'} <ArtLink no={24} /> <ArtLink no={27} /></span>
         </div>
@@ -110,7 +106,7 @@ export default function CalendarPage() {
           <span className="xl-tools"><button onClick={undo} disabled={!past.length} title="되돌리기 (⌘Z)">↶</button><button onClick={redo} disabled={!future.length} title="다시 실행 (⌘⇧Z)">↷</button></span>
           <button className="btn" disabled title="나중에 공공데이터포털 특일 정보(한국천문연구원) API로 공휴일·대체공휴일을 불러옵니다">공휴일 불러오기 (준비 중)</button>
           {!img && <button className="btn" onClick={() => setPicking(true)}>디자인 변경</button>}
-          <button className="btn primary" onClick={() => window.print()}>인쇄</button>
+          <button className="btn" onClick={() => window.print()}>인쇄</button>
         </div>
       </div>
 
@@ -121,9 +117,9 @@ export default function CalendarPage() {
         </div></div>
       ) : (
       <div className="print-target"><div ref={sheetRef} className={`cal-poster print-sheet theme-${theme}`}>
-        {theme === 'wave' && <div className="cal-side"><img src="/hils-logo.png" alt="" /><p>하나님의 임재와 영광을<br />운반하게 하소서!</p></div>}
+        {theme === 'wave' && <div className="cal-side"><img src="/hils-emblem.svg" alt="" /><p>하나님의 임재와 영광을<br />운반하게 하소서!</p></div>}
         <div className="cal-main">
-          <div className="cal-title"><img src="/hils-logo.png" alt="" /><h1>HILS {year}학년도 학사일정</h1></div>
+          <div className="cal-title"><img src="/hils-emblem.svg" alt="" /><h1>HILS {year}학년도 학사일정</h1></div>
           <div className="cal-cols">
             <div>{half(MONTHS.slice(0, 6))}</div>
             <div>{half(MONTHS.slice(6))}</div>
@@ -145,7 +141,7 @@ export default function CalendarPage() {
                 </label>
               ))}
             </div>
-            <div className="row" style={{ justifyContent: 'flex-end', marginTop: 14 }}><button className="btn primary" onClick={() => setPicking(false)}>닫기</button></div>
+            <div className="row" style={{ justifyContent: 'flex-end', marginTop: 14 }}><button className="btn" onClick={() => setPicking(false)}>닫기</button></div>
           </div>
         </div>
       )}

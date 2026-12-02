@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useHub } from '@/lib/store';
+import { financeOf, useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { DEMO_TODAY, QUARTER_LABEL, guidanceCount, lateDishes, quarterOf, stageFor, won } from '@/lib/rules';
@@ -8,6 +8,7 @@ import { fmtRange, upcoming } from '@/lib/calendar';
 import { periodLabel, periodOf } from '@/lib/reports';
 import { Badge } from '@/components/ui';
 import CadenceTodos from '@/components/CadenceTodos';
+import { unpaidInvoices } from '@/lib/finance';
 
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -39,6 +40,12 @@ export default function Dashboard() {
   });
   const waitingPurchase = hub.purchases.filter(p => p.status === '신청');
   const pendingAccounts = can(auth.me, 'admin') ? auth.accounts.filter(a => a.status === '대기').length : 0;
+  // 재무 (회계 권한): 미납 학생 · 확인할 입금
+  const fin = financeOf(hub);
+  const money = can(auth.me, 'accounting') ? {
+    unpaid: new Set(unpaidInvoices(fin.invoices, today).map(i => i.studentId)).size,
+    toCheck: fin.bankTx.filter(t => t.inAmount > 0 && !t.link).length,
+  } : null;
 
   const todos: { label: string; href: string; n: number; tone?: 'red' | 'gold' }[] = [
     { label: `${periodLabel(period)} 학습 진도 보고서 작성 전`, href: '/reports', n: noReport.length + (reports.length - reportDone), tone: 'gold' },
@@ -46,6 +53,10 @@ export default function Dashboard() {
     { label: '지도 면담 대기 (제33조)', href: '/records/interviews', n: pendingGuidance.length, tone: 'red' },
     { label: '구입 신청 결재 대기', href: '/admin/accounting', n: waitingPurchase.length },
     ...(pendingAccounts ? [{ label: '가입 승인 대기', href: '/admin/users', n: pendingAccounts, tone: 'red' as const }] : []),
+    ...(money ? [
+      { label: '미납 학생', href: '/admin/finance', n: money.unpaid, tone: 'red' as const },
+      { label: '확인할 입금', href: '/admin/finance', n: money.toCheck, tone: 'gold' as const },
+    ] : []),
   ];
   const d = new Date(today);
 
@@ -65,23 +76,59 @@ export default function Dashboard() {
     return { s, items };
   }).sort((a, b) => b.items.length - a.items.length);
 
+  // 주기별 할 일(출석 · 진도 보고서 등)과 겹치지 않는, 지금 처리할 일만 (0건은 숨김)
+  const now = todos.filter(t => t.n > 0 && t.href !== '/reports' && t.href !== '/records/attendance');
+  const dishes = lateDishes(hub.records, today);
+
   return (
-    <div className="page">
+    <div className="page flat">
       <div className="dash-head">
         <div>
           <h1>안녕하세요, {auth.me?.name}님</h1>
           <p>{today} ({DOW[d.getDay()]}) · {QUARTER_LABEL[quarterOf(today)]}</p>
         </div>
-        <div className="row">
-          <Link className="btn" href="/records/attendance">출석 체크</Link>
-          <Link className="btn" href="/records/grades">성적 입력</Link>
-          <Link className="btn primary" href="/reports">진도 보고서 쓰기</Link>
+      </div>
+
+      <p className="summary-line dash-summary">
+        <Link href="/students">재학생 <b>{active.length}</b>명</Link>
+        <Link href="/records/attendance">오늘 출석 <b>{checked}</b>/{active.length}{checked > 0 && (absent || late) ? ` (결석 ${absent} · 지각 ${late})` : ''}</Link>
+        <Link href="/reports">{quarterOf(today)}쿼터 진도 보고서 <b>{reportDone}</b>/{active.length}</Link>
+        {waitingPurchase.length > 0 && <Link href="/admin/accounting">결재 대기 <b>{waitingPurchase.length}</b>건 · {won(waitingPurchase.reduce((x, p) => x + p.amount, 0))}</Link>}
+      </p>
+
+      <div className="dash-grid">
+        <div className="card dash-box">
+          <h2>지금 처리할 일</h2>
+          {now.length || dishes.length ? (
+            <ul className="todo">
+              {now.map(t => (
+                <li key={t.label}><Link href={t.href}>{t.label}</Link><Badge tone={t.tone || 'line'}>{t.n}</Badge></li>
+              ))}
+              {dishes.length > 0 && <li><span>오늘 저녁 설거지 (지각, 별표 8)</span><span className="small muted">{dishes.map(id => hub.students.find(s => s.id === id)?.name).join(', ')}</span></li>}
+            </ul>
+          ) : <p className="muted">지금 바로 처리할 일은 없어요. 아래 주기별 할 일을 확인하세요.</p>}
+          {pendingGuidance.length > 0 && (
+            <p className="small muted" style={{ marginTop: 8 }}>지도 면담: {pendingGuidance.map(({ s, st }) => `${s.name}(${st.step}단계)`).join(', ')}</p>
+          )}
+        </div>
+
+        <div className="card dash-line">
+          <div className="spread"><h2>다가오는 학사일정</h2><Link className="small" href="/admin/calendar">전체 보기</Link></div>
+          <ul className="events">
+            {upcoming(today, 7, hub.calendar).map(e => (
+              <li key={e.start + e.title}>
+                <span className="when">{fmtRange(e)}</span>
+                <span className={`kind k-${e.kind}`}>{e.kind}</span>
+                <span>{e.title}{e.note && <span className="tiny muted"> · {e.note}</span>}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
 
-      {me ? (
-        <div className="card my-students">
-          <div className="spread"><h2 style={{ margin: 0 }}>내 담임 학생 {mine.length}명</h2><Link className="small" href="/students">학생 명단 →</Link></div>
+      {me && (
+        <div className="card dash-line my-students">
+          <div className="spread"><h2>내 담임 학생 {mine.length}명</h2><Link className="small" href="/students">학생 명단</Link></div>
           {mine.length === 0 ? <p className="small muted">담임 학생이 없습니다. 학생 명단이나 교직원 화면에서 담임을 배정하세요.</p> : (
             <ul className="todo">
               {myTodos.map(({ s, items }) => (
@@ -95,68 +142,14 @@ export default function Dashboard() {
             </ul>
           )}
         </div>
-      ) : (
-        <div className="callout small" style={{ marginBottom: 16 }}>
-          이 계정은 교사와 연결되어 있지 않습니다. {can(auth.me, 'admin') ? <><Link href="/admin/users">계정 승인 · 권한</Link>에서 교사와 연결하면 </> : '관리자가 교사와 연결하면 '}내 담임 학생의 할 일이 여기에 먼저 나옵니다.
-        </div>
       )}
 
       <CadenceTodos students={mine.length ? mine : active} today={today} scope={mine.length ? '내 담임 학생' : '전체 재학생'} />
 
-      <div className="grid g4">
-        <Tile k="재학생" v={`${active.length}명`} s={`초등 ${active.filter(s => s.schoolLevel === '초등').length} · 중고등 ${active.filter(s => s.schoolLevel === '중고등').length}`} href="/students" />
-        <Tile k="오늘 출석" v={`${checked}/${active.length}`} s={checked ? `결석 ${absent} · 지각 ${late}` : '아직 기록 전'} href="/records/attendance" />
-        <Tile k={`${quarterOf(today)}쿼터 진도 보고서`} v={`${reportDone}/${active.length}`} s="검토 완료 · 발송" href="/reports" bar={active.length ? reportDone / active.length : 0} />
-        <Tile k="결재 대기" v={`${waitingPurchase.length}건`} s={won(waitingPurchase.reduce((a, p) => a + p.amount, 0))} href="/admin/accounting" />
-      </div>
-
-      <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1.2fr) minmax(0, 1fr)', marginTop: 16 }}>
-        <div className="card">
-          <h2>할 일</h2>
-          <ul className="todo">
-            {todos.map(t => (
-              <li key={t.label}>
-                <Link href={t.href}>{t.label}</Link>
-                {t.n > 0 ? <Badge tone={t.tone || 'line'}>{t.n}</Badge> : <span className="tiny muted">완료</span>}
-              </li>
-            ))}
-          </ul>
-          {lateDishes(hub.records, today).length > 0 && (
-            <div className="callout gold small" style={{ marginTop: 10 }}>
-              오늘 저녁 설거지 (지각, 별표 8 즉시 조치): {lateDishes(hub.records, today).map(id => hub.students.find(s => s.id === id)?.name).join(', ')}
-            </div>
-          )}
-          {pendingGuidance.length > 0 && (
-            <div className="tiny muted" style={{ marginTop: 10 }}>
-              지도 면담: {pendingGuidance.map(({ s, st }) => `${s.name}(${st.step}단계)`).join(', ')}
-            </div>
-          )}
-        </div>
-
-        <div className="card">
-          <div className="spread"><h2>다가오는 학사일정</h2><span className="tiny muted">2027학년도</span></div>
-          <ul className="events">
-            {upcoming(today, 7, hub.calendar).map(e => (
-              <li key={e.start + e.title}>
-                <span className="when">{fmtRange(e)}</span>
-                <span className={`kind k-${e.kind}`}>{e.kind}</span>
-                <span>{e.title}{e.note && <span className="tiny muted"> · {e.note}</span>}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
+      {!me && can(auth.me, 'admin') && (
+        <p className="small muted">이 계정은 교사와 연결되어 있지 않습니다. <Link href="/admin/users">계정 · 권한</Link>에서 교사와 연결하면 내 담임 학생의 할 일이 먼저 나옵니다.</p>
+      )}
     </div>
   );
 }
 
-function Tile({ k, v, s, href, bar }: { k: string; v: string; s: string; href: string; bar?: number }) {
-  return (
-    <Link href={href} className="card stat tile">
-      <div className="k">{k}</div>
-      <div className="v">{v}</div>
-      {bar !== undefined && <div className="bar"><span style={{ width: `${Math.round(bar * 100)}%` }} /></div>}
-      <div className="s">{s}</div>
-    </Link>
-  );
-}

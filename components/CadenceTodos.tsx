@@ -48,7 +48,7 @@ export default function CadenceTodos({ students, today, scope }: { students: Stu
   ];
 
   return (
-    <div className="card cadence">
+    <div className="card dash-line cadence">
       <div className="spread"><h2 style={{ margin: 0 }}>주기별 할 일</h2><span className="tiny muted">{scope} {n}명 기준</span></div>
       <div className="cadence-grid">
         <Col title="매일" due="오늘" items={daily} />

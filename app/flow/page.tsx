@@ -40,7 +40,7 @@ const GUIDE = [
 
 export default function FlowPage() {
   return (
-    <div className="page">
+    <div className="page flat">
       <PageHead
         title="학생 여정과 기록 흐름"
         desc="학생 한 명이 문의부터 졸업까지 거치는 단계, 각 단계에서 쓰는 서식과 쌓이는 기록. 모든 기록은 학생별로 한곳(학생 기록)에 모입니다."
