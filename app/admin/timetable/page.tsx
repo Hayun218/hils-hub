@@ -3,10 +3,12 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useHub } from '@/lib/store';
-import { DEFAULT_CONDITIONS, generateTimetable, type TimetableConditions } from '@/lib/generators';
+import { DEFAULT_CONDITIONS, generateTimetable, type ClassPlan, type TimetableConditions } from '@/lib/generators';
+import { CLASSES, blockOf } from '@/lib/curriculum';
+import { quarterKind, subjectKey } from '@/lib/rules';
 import { DAY_NAMES, checkRules, dur, fromGenerated, fromMin, groupPresets, layoutDay, newBlock, toMin, type Issue } from '@/lib/timetable';
 import type { TimetableBlock } from '@/lib/types';
-import { PageHead, ArtLink, Badge } from '@/components/ui';
+import { PageHead, ArtLink, Badge, Select } from '@/components/ui';
 import PosterHeader from '@/components/PosterHeader';
 import ArchiveBar from '@/components/ArchiveBar';
 import { DEMO_TODAY, quarterOf } from '@/lib/rules';
@@ -156,7 +158,7 @@ export default function TimetablePage() {
   const hours = Array.from({ length: Math.floor((endMin - startMin) / 60) + 1 }, (_, i) => startMin + i * 60);
 
   return (
-    <div className="page wide print-solo">
+    <div className="page wide print-solo flat">
       <LandscapePage />
       <PageHead
         title="시간표"
@@ -336,7 +338,19 @@ function Generate({ onClose, hasBlocks, onApply }: { onClose: () => void; hasBlo
   const hub = useHub();
   const [c, setC] = useState<TimetableConditions>(DEFAULT_CONDITIONS);
   const [seed, setSeed] = useState(0);
-  const res = useMemo(() => generateTimetable(hub.students, hub.teachers, c, seed), [hub.students, hub.teachers, c, seed]);
+  // 조건: 직접 입력 또는 교과 로드맵(현행·제안)의 쿼터 주당 블록 (제21조 제2항)
+  const [src, setSrc] = useState<'직접' | '현행' | '제안'>('현행');
+  const [q, setQ] = useState(1);
+  const rms = src === '제안' ? hub.roadmapProposal : src === '현행' ? hub.roadmaps : undefined;
+  const plan = useMemo<ClassPlan | undefined>(() => {
+    if (!rms) return undefined;
+    const out: ClassPlan = {};
+    for (const cl of CLASSES) { out[cl] = {}; for (const r of rms) { const v = blockOf(r, cl, q); if (v !== null) out[cl][subjectKey(r.subject)] = v; } }
+    return out;
+  }, [rms, q]);
+  const planEmpty = !!plan && Object.values(plan).every(x => !Object.keys(x).length);
+  const cond = { ...c, quarterType: src === '직접' ? c.quarterType : quarterKind(q) };
+  const res = useMemo(() => generateTimetable(hub.students, hub.teachers, cond, seed, planEmpty ? undefined : plan), [hub.students, hub.teachers, c, seed, plan, planEmpty, q, src]); // eslint-disable-line react-hooks/exhaustive-deps
   const num = (k: keyof TimetableConditions, label: string) => (
     <label className="field">{label}<input type="number" min={0} max={8} value={c[k] as number} onChange={e => setC({ ...c, [k]: Number(e.target.value) })} /></label>
   );
@@ -351,11 +365,22 @@ function Generate({ onClose, hasBlocks, onApply }: { onClose: () => void; hasBlo
         <h2>학칙 기준으로 자동 생성</h2>
         <p className="small muted" style={{ marginTop: 0 }}>학교급·레벨(별표 7)과 교사 과목으로 75분 블록을 배치하고, 교사가 겹치지 않게 합니다.</p>
         <div className="stack">
+          <div className="row">
+            <span className="small">조건</span>
+            <div className="seg">{(['현행', '제안', '직접'] as const).map(x => <button key={x} className={src === x ? 'on' : ''} disabled={x === '제안' && !hub.roadmapProposal} onClick={() => setSrc(x)}>{x === '직접' ? '직접 입력' : `교과 로드맵 ${x}`}</button>)}</div>
+            {src !== '직접' && <Select value={q} onChange={setQ} title="쿼터" options={[1, 2, 3, 4].map(n => ({ value: n, label: `${n}쿼터` }))} />}
+          </div>
+          {src !== '직접' && plan && (planEmpty
+            ? <div className="callout gold small">교과 로드맵 {src}에 {q}쿼터 주당 블록이 아직 미정입니다. 교과 로드맵에서 반별 블록을 정하거나 &ldquo;직접 입력&rdquo;을 고르세요. 지금은 아래 숫자로 만듭니다.</div>
+            : <table className="t small"><thead><tr><th>{q}쿼터 ({quarterKind(q)})</th><th>과목별 주당 블록 (교과 로드맵 {src})</th></tr></thead>
+                <tbody>{CLASSES.map(cl => <tr key={cl}><td><b>{cl}</b></td><td className="small">{Object.entries(plan[cl]).map(([k, v]) => `${k} ${v}`).join(' · ') || '미정'}</td></tr>)}</tbody></table>)}
+          {(src === '직접' || planEmpty) && <>
           <div className="seg">{(['집중학습', '프로젝트'] as const).map(q => <button key={q} className={c.quarterType === q ? 'on' : ''} onClick={() => setC({ ...c, quarterType: q })}>{q} 쿼터</button>)}</div>
           <div className="tiny muted">중고등 · 주당 블록</div>
           <div className="grid g4">{num('english', '영어 (레벨별)')}{num('math', '수학 (레벨별)')}{num('reading', '사고력·독서')}{num('basics', '기초교과')}</div>
           <div className="tiny muted">초등 · 주당 블록</div>
           <div className="grid g4">{num('elemEnglish', '영어')}{num('elemMath', '수학')}{num('elemReading', '사고력·독서')}{num('minGroup', '레벨 최소 인원')}</div>
+          </>}
           {res.warnings.slice(0, 5).map(w => <div key={w} className="callout gold small">{w}</div>)}
           <div className="small muted">수업 {res.lessons.length}블록 · 레벨 그룹 {res.groups.filter(g => g.lane === '영어 레벨' || g.lane === '수학 레벨').length}개</div>
         </div>

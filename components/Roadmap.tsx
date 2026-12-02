@@ -29,10 +29,10 @@ export default function RoadmapView({ rm, progress, onCell, onEmpty, selected, b
 
   return (
     <div className="rm">
-      <div className="rm-head">
+      {(rm.title || showProgress) && <div className="rm-head">
         <b>{rm.title}</b>
         {showProgress && <span className="rm-legend"><i className="rm-doing" /> 현재 이수 중 <i className="rm-done" /> 이수 완료 <i className="rm-skip" /> 면제</span>}
-      </div>
+      </div>}
       <div className="rm-grid" style={style}>
         <div className={`rm-h${bands ? ' rm-band-corner' : ''}`} style={{ gridRow: bands ? '1 / 3' : 1, gridColumn: 1 }} />
         {bands && spans.map(b => (

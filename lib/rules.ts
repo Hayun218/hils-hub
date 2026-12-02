@@ -37,6 +37,43 @@ export const QUARTER_LABEL: Record<number, string> = {
   3: '3쿼터 · 프로젝트',
   4: '4쿼터 · 프로젝트',
 };
+/** 쿼터 성격 (별표 4): 1·2쿼터 집중학습, 3·4쿼터 프로젝트 */
+export const quarterKind = (q: number): '집중학습' | '프로젝트' => (QUARTER_LABEL[q]?.includes('프로젝트') ? '프로젝트' : '집중학습');
+
+// ───────── 과목 구분과 코어 최소 시간 (학칙 제17조, 제21조, 별표 3) ─────────
+
+/** 코어 과목 (학칙 제17조 제1항). 조문을 고치면 함께 수정. 화면에서 켜고 끄지 않는다 */
+export const CORE_SUBJECTS = ['영성', '사고력·독서', '영어', '수학'] as const;
+export type CoreSubject = (typeof CORE_SUBJECTS)[number];
+export type SubjectKind = '코어' | '기초교과' | '특강';
+
+/** 별표 3 최소 블록: 코어 과목별 주당 최소 블록 (집중학습 / 프로젝트 쿼터). 학교장 확정 전 숫자라 화면에 "(안)"을 붙인다 */
+export const CORE_MIN: Record<CoreSubject, { 집중학습: number; 프로젝트: number; note?: string }> = {
+  영어: { 집중학습: 4, 프로젝트: 2 },
+  수학: { 집중학습: 3, 프로젝트: 2 },
+  '사고력·독서': { 집중학습: 2, 프로젝트: 1 },
+  영성: { 집중학습: 1, 프로젝트: 1, note: '매일 고정 일과 + 예배자 학교' },
+};
+export const CORE_MIN_DRAFT = true; // 학교장이 확정하면 false로 ("(안)" 표시가 사라짐)
+
+/** 과목 이름 맞추기: "사고력·독서(역사 포함)" → "사고력·독서", 공백 정리 */
+export const subjectKey = (name: string) => name.replace(/\s*\(.*?\)\s*/g, '').replace(/\s+/g, ' ').trim();
+/** 과목 구분 (별표 3): 코어 4과목, AI·코딩 등 특강, 그 밖(국어·과학·사회 등)은 기초교과 */
+export function subjectKind(name: string): SubjectKind {
+  const k = subjectKey(name);
+  if ((CORE_SUBJECTS as readonly string[]).includes(k)) return '코어';
+  if (/AI|코딩|특강/i.test(name)) return '특강';
+  return '기초교과';
+}
+export const coreOf = (name: string): CoreSubject | null => (subjectKind(name) === '코어' ? (subjectKey(name) as CoreSubject) : null);
+
+/** 별표 5로 계산한 주당 가용 블록 (75분 블록 + 15분 휴식, 오전·오후). 초등은 오후가 15:00까지 */
+export function weeklyBlocks(level: '초등' | '중고등', days = 5) {
+  const toM = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+  const fit = (a: string, b: string) => Math.max(0, Math.floor((toM(b) - toM(a) + 15) / 90));
+  const perDay = fit(CLASS_HOURS.amStart, CLASS_HOURS.amEnd) + fit(CLASS_HOURS.pmStart, level === '초등' ? CLASS_HOURS.pmEndElementary : CLASS_HOURS.pmEndSecondary);
+  return perDay * days;
+}
 
 const inYear = (r: StudentRecord, year = SCHOOL_YEAR) => r.date.startsWith(String(year));
 

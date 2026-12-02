@@ -30,7 +30,7 @@ export function newReport(s: Student, period: string, id: string, tpl: ReportTem
   return {
     id, studentId: s.id, period, date: lastDay(period),
     sections: { grades: true, career: isHigh(s), life: true },
-    roadmapsOff: roadmaps.filter(rm => rm.level !== '전체' && rm.level !== s.schoolLevel).map(rm => rm.id),
+    roadmapsOff: roadmaps.filter(rm => rm.inReport === false || (rm.level !== '전체' && rm.level !== s.schoolLevel)).map(rm => rm.id),
     comments: (s.schoolLevel === '초등' ? tpl.elemSubjects : tpl.secSubjects).map(subject => ({ subject, text: '' })),
     career: '', status: '작성중', updatedAt: new Date().toISOString(),
   };

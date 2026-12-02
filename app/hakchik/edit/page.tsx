@@ -53,7 +53,7 @@ export default function HakchikEditPage() {
   const preview = useMemo(() => renderMarkdown(text, { skipTitle: true }).nodes, [text]);
 
   if (!can(auth.me, 'hakchik')) {
-    return <div className="page"><PageHead title="학칙 편집" /><div className="callout red">학칙 편집 권한이 없습니다. 관리자에게 권한을 요청하세요.</div></div>;
+    return <div className="page flat"><PageHead title="학칙 편집" /><div className="callout red">학칙 편집 권한이 없습니다. 관리자에게 권한을 요청하세요.</div></div>;
   }
 
   const save = async () => {
@@ -74,7 +74,7 @@ export default function HakchikEditPage() {
   };
 
   return (
-    <div className="page">
+    <div className="page flat">
       <PageHead
         title="학칙 편집"
         desc={<>왼쪽에서 원문(마크다운)을 고치면 오른쪽에 바로 보입니다. 조문 제목은 <code>### 제N조(제목)</code> 형식을 지켜야 링크와 목차가 작동합니다. 개정 승인은 <ArtLink no={5} /> 절차를 따릅니다.</>}

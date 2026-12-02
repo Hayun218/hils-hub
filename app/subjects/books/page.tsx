@@ -9,7 +9,7 @@ import { can } from '@/lib/permissions';
 import { SCHOOL_YEAR } from '@/lib/rules';
 import { newerEdition, storeLinks } from '@/lib/books';
 import type { BookEdition, Textbook, TextbookUse } from '@/lib/types';
-import { Badge, PageHead } from '@/components/ui';
+import { Badge, PageHead, FilterChips } from '@/components/ui';
 import CellInput from '@/components/CellInput';
 
 const USES: TextbookUse[] = ['주교재', '부교재', '필독서', '검정고시', '참고'];
@@ -68,14 +68,14 @@ export default function BooksPage() {
   const checked = hub.textbooks.filter(t => t.checkedYear === SCHOOL_YEAR).length;
 
   return (
-    <div className="page wide">
+    <div className="page wide flat">
       <PageHead
         title="교재"
         desc={<>교과 로드맵의 교과·학년(레벨)별로 쓰는 교재를 소개합니다. 학년도가 바뀌면 한 번씩 최신판을 자동으로 확인하고 구매 링크를 잡습니다. 과목 운영안의 교재 칸과 함께 씁니다 (제21조).</>}
         right={<><Link className="btn" href="/subjects/roadmap">← 교과 로드맵</Link>{editable && <button className="btn primary" onClick={() => setAdding(true)}>+ 교재 추가</button>}</>}
       />
       <div className="row" style={{ marginBottom: 12 }}>
-        <div className="seg">{['전체', ...subjects].map(x => <button key={x} className={subject === x ? 'on' : ''} onClick={() => setSubject(x)}>{x}</button>)}</div>
+        <FilterChips label="과목" options={['전체', ...subjects]} value={subject} onChange={setSubject} />
         <span className="tiny muted">{SCHOOL_YEAR}학년도 최신판 확인 {checked}/{hub.textbooks.length}{checking ? ` · 「${checking}」 확인 중…` : ''}</span>
       </div>
       {msg && <div className="callout gold small" style={{ marginBottom: 12 }}>{msg}</div>}

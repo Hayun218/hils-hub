@@ -6,13 +6,17 @@ import { age, gradeLabel } from './rules';
 export const DAYS = ['월', '화', '수', '목', '금'] as const;
 
 export interface Block { no: number; time: string; elementary: boolean }
-/** 별표 5: 75분 블록, 휴식 15분. 초등 오후는 13:30–15:00이므로 1블록만 */
+/** 별표 5: 75분 블록, 휴식 15분. 초등 오후는 13:30–15:00이므로 1블록, 중고등 오후는 18:00까지 3블록 */
 export const BLOCKS: Block[] = [
   { no: 1, time: '09:00–10:15', elementary: true },
   { no: 2, time: '10:30–11:45', elementary: true },
   { no: 3, time: '13:30–14:45', elementary: true },
   { no: 4, time: '15:00–16:15', elementary: false },
+  { no: 5, time: '16:30–17:45', elementary: false },
 ];
+
+/** 교과 로드맵(현행·제안)의 쿼터 주당 블록: 반 → 과목 → 블록 수 (제21조 제2항). 있으면 아래 조건 숫자 대신 쓴다 */
+export type ClassPlan = Record<string, Record<string, number>>;
 
 export interface TimetableConditions {
   quarterType: '집중학습' | '프로젝트';
@@ -62,7 +66,7 @@ const jitter = (seed: number, ...xs: number[]) => {
   return ((h >>> 0) % 1000) / 1000;
 };
 
-export function generateTimetable(students: Student[], teachers: Teacher[], c: TimetableConditions, seed = 0): TimetableResult {
+export function generateTimetable(students: Student[], teachers: Teacher[], c: TimetableConditions, seed = 0, plan?: ClassPlan): TimetableResult {
   const warnings: string[] = [];
   const active = students.filter(s => s.status === '재학');
   const individual = active.filter(s => s.gedThisQuarter);
@@ -89,7 +93,7 @@ export function generateTimetable(students: Student[], teachers: Teacher[], c: T
   const can = (t: Teacher, subject: string) =>
     t.leaving || t.role === '행정' || t.role === '학교장' ? false
       : subject === '예배자 학교' ? t.id === 'pastor' || t.role === '목사'
-      : subject === '프로젝트' ? t.role !== '목사' && t.id !== 'pastor'
+      : subject === '프로젝트' || /AI|코딩|특강/.test(subject) ? t.role !== '목사' && t.id !== 'pastor'
       : subject === '기초교과' ? t.subjects.some(x => ['국어', '과학', '사회'].includes(x))
       : subject === '사고력·독서' ? t.subjects.some(x => ['국어', '독서'].includes(x))
       : t.subjects.includes(subject);
@@ -99,7 +103,22 @@ export function generateTimetable(students: Student[], teachers: Teacher[], c: T
   const reqs: Req[] = [];
   const scale = c.quarterType === '프로젝트' ? 0.5 : 1;
   const n = (x: number) => Math.max(1, Math.round(x * scale));
-  for (const g of classGroups) {
+  // 로드맵 기준이면: 반마다 로드맵의 과목·블록 수 그대로 (영성 = 예배자 학교, 중고등 영어·수학은 레벨 그룹으로)
+  if (plan) {
+    for (const g of classGroups) {
+      const elemClass = g.name === '어니스트반';
+      if (c.quarterType === '프로젝트') reqs.push({ group: g, subject: '프로젝트', count: elemClass ? 3 : 4, span: 2 });
+      for (const [subject, count] of Object.entries(plan[g.name] || {})) {
+        if (count <= 0) continue;
+        const name = subject === '영성' ? '예배자 학교' : subject;
+        if (!elemClass && ((name === '영어' && g.students.some(id => leveled('enLevel', id))) || (name === '수학' && g.students.some(id => leveled('mathLevel', id))))) continue;
+        reqs.push({ group: g, subject: name, count });
+      }
+    }
+    const secMax = (k: string, fallback: number) => Math.max(...['드림반', '콜링반'].map(x => plan[x]?.[k] ?? -1)) >= 0 ? Math.max(...['드림반', '콜링반'].map(x => plan[x]?.[k] ?? 0)) : fallback;
+    en.forEach(x => reqs.push({ group: groups.find(g => g.name === x.name)!, subject: '영어', count: secMax('영어', c.english) }));
+    ma.forEach(x => reqs.push({ group: groups.find(g => g.name === x.name)!, subject: '수학', count: secMax('수학', c.math) }));
+  } else for (const g of classGroups) {
     const elemClass = g.name === '어니스트반';
     if (c.quarterType === '프로젝트') reqs.push({ group: g, subject: '프로젝트', count: elemClass ? 3 : 4, span: 2 }); // 제26조 제2항: 2블록 묶음
     reqs.push({ group: g, subject: '예배자 학교', count: 1 });
@@ -109,8 +128,10 @@ export function generateTimetable(students: Student[], teachers: Teacher[], c: T
     if (elemClass || !g.students.some(id => leveled('enLevel', id))) reqs.push({ group: g, subject: '영어', count: n(elemClass ? c.elemEnglish : c.english) });
     if (elemClass || !g.students.some(id => leveled('mathLevel', id))) reqs.push({ group: g, subject: '수학', count: n(elemClass ? c.elemMath : c.math) });
   }
-  en.forEach(x => reqs.push({ group: groups.find(g => g.name === x.name)!, subject: '영어', count: n(c.english) }));
-  ma.forEach(x => reqs.push({ group: groups.find(g => g.name === x.name)!, subject: '수학', count: n(c.math) }));
+  if (!plan) {
+    en.forEach(x => reqs.push({ group: groups.find(g => g.name === x.name)!, subject: '영어', count: n(c.english) }));
+    ma.forEach(x => reqs.push({ group: groups.find(g => g.name === x.name)!, subject: '수학', count: n(c.math) }));
+  }
   // 가능한 교사가 적은 수업부터 배치
   reqs.sort((a, b) => (b.span || 1) - (a.span || 1) || teachers.filter(t => can(t, a.subject)).length - teachers.filter(t => can(t, b.subject)).length);
 

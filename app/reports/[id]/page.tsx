@@ -17,8 +17,8 @@ export default function ReportEditor() {
   const hub = useHub();
   const r = hub.reports.find(x => x.id === id);
   const open = useOpenReport(r?.period || '');
-  if (!hub.loaded) return <div className="page muted">불러오는 중…</div>;
-  if (!r) return <div className="page"><p>보고서를 찾을 수 없습니다. <Link href="/reports">목록으로</Link></p></div>;
+  if (!hub.loaded) return <div className="page muted flat">불러오는 중…</div>;
+  if (!r) return <div className="page flat"><p>보고서를 찾을 수 없습니다. <Link href="/reports">목록으로</Link></p></div>;
   const s = hub.students.find(x => x.id === r.studentId)!;
 
   const active = hub.students.filter(x => x.status === '재학').sort((a, b) => b.birthYear - a.birthYear || a.name.localeCompare(b.name));

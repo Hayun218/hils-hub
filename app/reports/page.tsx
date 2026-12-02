@@ -7,11 +7,10 @@ import { currentItems } from '@/lib/roadmaps';
 import { filled, newReport, periodLabel, periodOf, quarterPeriods } from '@/lib/reports';
 import { useOpenReport } from '@/components/useOpenReport';
 import type { ProgressReport, Student } from '@/lib/types';
-import { PageHead, Badge } from '@/components/ui';
+import { PageHead, Badge, ClassFilter } from '@/components/ui';
 import ReportSettings from '@/components/ReportSettings';
 
 const TONE = { 작성중: 'gold', 검토완료: 'green', 발송: 'deep' } as const;
-const CLASSES = ['전체', '어니스트반', '드림반', '콜링반'];
 type Tab = '학생별' | '과목별' | '기도제목';
 
 export default function ReportsPage() {
@@ -31,7 +30,7 @@ export default function ReportsPage() {
   };
 
   return (
-    <div className="page">
+    <div className="page flat">
       <PageHead
         title="학습 진도 보고서"
         desc={<>학부모에게 쿼터마다 보내는 보고서 (제29조, 별지 3). 로드맵·평가 결과·상점·벌점은 학생 기록에서 이어지고, 교사는 과목 평가만 씁니다.</>}
@@ -62,9 +61,7 @@ export default function ReportsPage() {
       </div>
 
       {tab !== '기도제목' && (
-        <div className="seg" style={{ marginBottom: 12 }}>
-          {CLASSES.map(c => <button key={c} className={cls === c ? 'on' : ''} onClick={() => setCls(c)}>{c}</button>)}
-        </div>
+        <div style={{ marginBottom: 16 }}><ClassFilter value={cls} onChange={setCls} /></div>
       )}
 
       {tab === '학생별' && (
@@ -84,7 +81,7 @@ export default function ReportsPage() {
                     <td className="small">{now.length ? `${now.slice(0, 2).join(', ')}${now.length > 2 ? ` 외 ${now.length - 2}` : ''}` : <span className="muted">로드맵 미입력</span>}</td>
                     <td className="small">{r ? `${filled(r)} / ${r.comments.length}` : '-'}</td>
                     <td>{r ? <Badge tone={TONE[r.status]}>{r.status}</Badge> : <Badge tone="line">미작성</Badge>}</td>
-                    <td style={{ textAlign: 'right' }}><button className={`btn sm${r ? '' : ' primary'}`} onClick={() => open(s)}>{r ? '열기' : '작성'}</button></td>
+                    <td style={{ textAlign: 'right' }}><button className="btn sm" onClick={() => open(s)}>{r ? '열기' : '작성'}</button></td>
                   </tr>
                 );
               })}

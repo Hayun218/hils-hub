@@ -112,7 +112,7 @@ export async function studentArchive(s: Student, hub: HubState, mode: ArchiveMod
       const b = await getFile(x.fileId).catch(() => undefined);
       if (b) dir.file(`${base}_${safe(x.fileName || '')}`, b); else missing.push(`${x.kind} · ${x.title} (${x.fileName})`);
     } else if (x.content) dir.file(`${base}.docx`, await readingLogDocx(x.content, s.name));
-    else if (x.url) dir.file(`${base}_링크.txt`, x.url);
+    if (x.url) dir.file(`${base}_링크.txt`, x.url);
   }
 
   // 별지 서식: 입학·체험 입학·졸업 심사는 학적, 생활·훈육 기록지와 면담 일지는 생활, 나머지는 교과 (모두 작성한 학년도)

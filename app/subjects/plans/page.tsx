@@ -7,9 +7,14 @@ import { useAuth } from '@/lib/auth';
 import { SCHOOL_YEAR, QUARTER_LABEL } from '@/lib/rules';
 import { md, quarterRange, weeksOf, type Week } from '@/lib/weeks';
 import type { CalendarEvent } from '@/lib/types';
-import type { SyllabusPlan } from '@/lib/types';
-import { PageHead, ArtLink, Badge } from '@/components/ui';
+import type { RoadmapDef, SyllabusPlan } from '@/lib/types';
+import { PageHead, ArtLink, Badge, YearSelect } from '@/components/ui';
 import CellInput from '@/components/CellInput';
+import { CLASSES, CLASS_BAND, QUARTERS, blockOf, stageOf } from '@/lib/curriculum';
+import { bandOf } from '@/lib/roadmaps';
+import { subjectKey, subjectKind } from '@/lib/rules';
+import { SubjectKindBadge } from '@/components/ui';
+import { toast } from '@/lib/toast';
 
 /** 학사일정으로 주차별 계획 채우기: 빈 칸만 채운다 (수업 없는 주·진단·점검·수업일이 줄어든 주) */
 function autoWeekly(cal: CalendarEvent[], weekly: SyllabusPlan['weekly']) {
@@ -30,11 +35,25 @@ function autoWeekly(cal: CalendarEvent[], weekly: SyllabusPlan['weekly']) {
   return out;
 }
 
-const SUBJECTS = ['영어', '수학', '사고력·독서', '영성', '국어', '통합사회 / 통합과학', '한자', '기초교과'];
+// 과목: 별표 3의 모든 과목 (코어·기초교과·특강) + 로드맵에 있는 과목 (제21조 제1항)
+const BASE_SUBJECTS = ['영성', '사고력·독서', '영어', '수학', '국어', '과학', '사회', '특강 (AI·코딩)', '한자'];
+
+/** 로드맵(버전)에서 교재·수업 방식·평가·쿼터 블록을 가져온다. 대상에 반 이름이 있으면 그 반(학교급)만 */
+function fromRoadmap(rm: RoadmapDef, target: string): Partial<SyllabusPlan> {
+  const cls = CLASSES.find(c => target.includes(c));
+  const cols = cls ? rm.cols.filter(c => bandOf(c) === CLASS_BAND[cls]) : rm.cols;
+  const uniq = (k: 'books' | 'method' | 'evaluation') => [...new Set(cols.map(c => stageOf(rm, c)[k].trim()).filter(Boolean))];
+  const line = (k: 'books' | 'method' | 'evaluation') => cols.map(c => stageOf(rm, c)[k].trim() ? `${c}: ${stageOf(rm, c)[k].trim()}` : '').filter(Boolean);
+  const pick = (k: 'books' | 'method' | 'evaluation') => (uniq(k).length <= 1 ? uniq(k).join('') : line(k).join('\n'));
+  const blocks: Record<number, number> = {};
+  if (cls) QUARTERS.forEach(q => { const v = blockOf(rm, cls, q); if (v !== null) blocks[q] = v; });
+  return { textbooks: pick('books'), method: pick('method'), evaluation: { diagnosis: '', formative: pick('evaluation'), final: '' }, blocks };
+}
 const TONE = { 작성중: 'gold', 검토: 'orange', 승인: 'green' } as const;
 
 export default function PlansPage() {
   const hub = useHub();
+  const SUBJECTS = [...new Set([...BASE_SUBJECTS, ...hub.roadmaps.map(r => subjectKey(r.subject)), ...(hub.roadmapProposal || []).map(r => subjectKey(r.subject))])];
   const auth = useAuth();
   const [openId, setOpenId] = useState<string | null>(null);
   const plan = hub.syllabi.find(p => p.id === openId);
@@ -57,20 +76,20 @@ export default function PlansPage() {
   if (plan) return <PlanSheet plan={plan} onBack={() => setOpenId(null)} />;
 
   return (
-    <div className="page">
+    <div className="page flat">
       <PageHead
         title="과목 운영안"
-        desc={<>코어 과목마다 한 부: 목표, 레벨, 수업 방식·교재, 평가, 쿼터별 시간과 주차별 계획. 교육과정 담당 검토 → 학교장 승인, 매년 12월 다음 학년도 확정 <ArtLink no={21} /></>}
+        desc={<>모든 과목(코어·기초교과·특강)마다 한 부: 목표, 단계, 수업 방식·교재, 평가, 쿼터별 블록과 주차별 계획. 교과 로드맵의 교재·방식·블록을 불러와 시작합니다. 교육과정 담당 검토 → 학교장 승인, 매년 12월 다음 학년도 확정 <ArtLink no={21} /></>}
         right={<button className="btn primary" onClick={newPlan}>+ 새 과목 운영안</button>}
       />
-      <div className="seg" style={{ marginBottom: 10 }}>{years.map(y => <button key={y} className={yf === y ? 'on' : ''} onClick={() => setYf(y)}>{y}학년도</button>)}</div>
+      <div style={{ marginBottom: 16 }}><YearSelect value={yf} onChange={setYf} years={years} /></div>
       <div className="card" style={{ padding: 0 }}>
         <table className="t">
           <thead><tr><th>과목</th><th>대상</th><th>학년도</th><th>담당</th><th>주차 계획</th><th>상태</th><th /></tr></thead>
           <tbody>
             {hub.syllabi.filter(p => p.year === yf).map(p => (
               <tr key={p.id} className="clickable" onClick={() => setOpenId(p.id)}>
-                <td><b>{p.subject}</b></td><td className="small">{p.target || '-'}</td><td className="small">{p.year}</td>
+                <td><b>{p.subject}</b> <SubjectKindBadge kind={subjectKind(p.subject)} /></td><td className="small">{p.target || '-'}</td><td className="small">{p.year}</td>
                 <td className="small">{p.teacher ? hub.teacherName(p.teacher) : '-'}</td><td className="small">{filled(p)}주 작성</td>
                 <td><Badge tone={TONE[p.status]}>{p.status}</Badge></td>
                 <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}><button className="btn sm" onClick={e => { e.stopPropagation(); copyNext(p); }} title="목표·교재·평가는 그대로, 주차는 새 학사일정으로">{p.year + 1}학년도로 복사</button></td>
@@ -87,6 +106,7 @@ export default function PlansPage() {
 
 function PlanSheet({ plan: p, onBack }: { plan: SyllabusPlan; onBack: () => void }) {
   const hub = useHub();
+  const SUBJECTS = [...new Set([...BASE_SUBJECTS, ...hub.roadmaps.map(r => subjectKey(r.subject)), p.subject])];
   const [q, setQ] = useState(1);
   const up = (patch: Partial<SyllabusPlan>) => hub.saveSyllabus({ ...p, ...patch });
   const weeks = useMemo(() => weeksOf(hub.calendar, q), [hub.calendar, q]);
@@ -99,10 +119,11 @@ function PlanSheet({ plan: p, onBack }: { plan: SyllabusPlan; onBack: () => void
   const area = (v: string, on: (x: string) => void, ph: string, label: string) => <textarea className="paper-area" value={v} onChange={e => on(e.target.value)} placeholder={ph} aria-label={label} />;
 
   return (
-    <div className="page">
+    <div className="page flat">
       <div className="paper-wrap">
         <div className="paper-top no-print">
           <button className="btn sm" onClick={onBack}>← 목록</button>
+          <RoadmapImport plan={p} onApply={patch => up(patch)} />
           <div className="seg">{(['작성중', '검토', '승인'] as const).map(s => <button key={s} className={p.status === s ? 'on' : ''} onClick={() => up({ status: s })}>{s}</button>)}</div>
           <span style={{ flex: 1 }} />
           <button className="btn sm warn" onClick={() => { if (confirm('이 운영안을 지울까요?')) { hub.removeSyllabus(p.id); onBack(); } }}>삭제</button>
@@ -116,7 +137,7 @@ function PlanSheet({ plan: p, onBack }: { plan: SyllabusPlan; onBack: () => void
           <table className="paper-table"><tbody>
             <tr>
               <th>과목</th>
-              <td><select value={SUBJECTS.includes(p.subject) ? p.subject : ''} onChange={e => up({ subject: e.target.value })} aria-label="과목">{!SUBJECTS.includes(p.subject) && <option value="">{p.subject}</option>}{SUBJECTS.map(x => <option key={x}>{x}</option>)}</select></td>
+              <td><SubjectKindBadge kind={subjectKind(p.subject)} /> <select value={SUBJECTS.includes(p.subject) ? p.subject : ''} onChange={e => up({ subject: e.target.value })} aria-label="과목">{!SUBJECTS.includes(p.subject) && <option value="">{p.subject}</option>}{SUBJECTS.map(x => <option key={x}>{x}</option>)}</select></td>
               <th>대상</th>
               <td><CellInput value={p.target} onChange={e => up({ target: e.target.value })} placeholder="반·레벨 (예: 콜링반, EN-B)" aria-label="대상" /></td>
             </tr>
@@ -158,7 +179,7 @@ function PlanSheet({ plan: p, onBack }: { plan: SyllabusPlan; onBack: () => void
           <section className="paper-sec">
             <h2>4. 주차별 계획</h2>
             <div className="row no-print" style={{ marginBottom: 6 }}>
-              <div className="seg">{[1, 2, 3, 4].map(n => <button key={n} className={q === n ? 'on' : ''} onClick={() => setQ(n)}>{n}쿼터</button>)}</div>
+              <div className="tabs sm" style={{ marginBottom: 0 }}>{[1, 2, 3, 4].map(n => <button key={n} className={q === n ? 'on' : ''} onClick={() => setQ(n)}>{n}쿼터</button>)}</div>
               <span className="tiny muted">{range ? `${md(range.start)}–${md(range.end)} · 수업 ${onWeeks.length}주` : '학사일정에 이 쿼터 개학·방학이 없습니다'}</span>
               <button className="btn sm" style={{ marginLeft: 'auto' }} onClick={() => up({ weekly: autoWeekly(hub.calendar, p.weekly) })} title="빈 칸만 채웁니다">학사일정으로 다시 채우기</button>
             </div>
@@ -192,5 +213,23 @@ function PlanSheet({ plan: p, onBack }: { plan: SyllabusPlan; onBack: () => void
         </div>
       </div>
     </div>
+  );
+}
+
+/** 교과 로드맵(현행·제안)에서 교재·수업 방식·평가·쿼터 블록 불러오기 (대상에 반 이름이 있으면 그 반만) */
+function RoadmapImport({ plan, onApply }: { plan: SyllabusPlan; onApply: (p: Partial<SyllabusPlan>) => void }) {
+  const hub = useHub();
+  const versions = [['현행', hub.roadmaps], ['제안', hub.roadmapProposal]] as const;
+  const run = (name: string, list?: RoadmapDef[]) => {
+    const rm = list?.find(r => subjectKey(r.subject) === subjectKey(plan.subject));
+    if (!rm) { toast(`${name} 교과 로드맵에 「${plan.subject}」이(가) 없습니다. 교과 로드맵에서 먼저 만드세요.`, 'error'); return; }
+    const filledNow = plan.textbooks.trim() || plan.method.trim() || plan.evaluation.formative.trim() || Object.keys(plan.blocks).length;
+    if (filledNow && !confirm(`${name} 로드맵의 교재·수업 방식·평가·쿼터 블록으로 덮어쓸까요?`)) return;
+    onApply(fromRoadmap(rm, plan.target));
+  };
+  return (
+    <span className="row" style={{ gap: 4 }}>
+      {versions.filter(([, l]) => l).map(([n, l]) => <button key={n} className="btn sm" onClick={() => run(n, l as RoadmapDef[])}>로드맵({n})에서 불러오기</button>)}
+    </span>
   );
 }
