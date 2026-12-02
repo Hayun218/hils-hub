@@ -1,0 +1,143 @@
+// 증명서: 교직원(재직·경력)과 학생(재학·졸업·수료·성적). 모두 학교 원본 양식(HILS 경력증명서, 2026-12)의 모양을 따른다:
+// 발급번호 · 기관명 · 제목 · 항목 표 · 증명 문장 · 날짜 · 기관명 직인 · 아래 기관 정보(기관명·주소·연혁).
+import type { CertKind, CertificateIssue, HubState, SchoolInfo } from './types';
+import { gradeLabel } from './rules';
+import { trackOf } from './graduation';
+import { toast } from '@/lib/toast';
+
+export const STAFF_KINDS: CertKind[] = ['재직증명서', '경력증명서'];
+export const STUDENT_KINDS: CertKind[] = ['재학증명서', '졸업증명서', '수료증명서', '성적증명서'];
+export const isStaffKind = (k: CertKind) => STAFF_KINDS.includes(k);
+
+export const koDate = (d?: string) => (d ? `${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일` : '');
+/** 근무 햇수: 2020-01-06 ~ 2026-12-01 → 6년 10개월 */
+export function served(from?: string, to?: string) {
+  if (!from) return '';
+  const a = new Date(from), b = to ? new Date(to) : new Date();
+  let m = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth());
+  if (b.getDate() < a.getDate()) m -= 1;
+  if (m < 0) return '';
+  return [Math.floor(m / 12) && `${Math.floor(m / 12)}년`, m % 12 && `${m % 12}개월`].filter(Boolean).join(' ') || '1개월 미만';
+}
+
+/** 이 사람에게 낼 수 있는 증명서 */
+export function kindsFor(hub: HubState, who: { teacherId?: string; studentId?: string }): CertKind[] {
+  if (who.teacherId) {
+    const t = hub.teachers.find(x => x.id === who.teacherId);
+    return t?.employStatus === '퇴직' ? ['경력증명서'] : STAFF_KINDS;
+  }
+  const s = hub.students.find(x => x.id === who.studentId);
+  if (!s) return [];
+  if (s.status === '졸업') return ['졸업증명서', '성적증명서'];
+  if (s.status === '재학') return ['재학증명서', '수료증명서', '성적증명서'];
+  return ['성적증명서'];
+}
+
+type Row = [string, string] | [string, string, string, string];
+export interface CertBody { title: CertKind; rows: Row[]; sentence: string; table?: { head: string[]; body: string[][] }; missing: string[] }
+
+/** 증명서 내용 (미리보기와 인쇄가 같이 쓴다) */
+export function certBody(hub: HubState, c: { kind: CertKind; teacherId?: string; studentId?: string; purpose: string; year?: number }, today = new Date().toISOString().slice(0, 10)): CertBody {
+  const school = hub.schoolInfo || { name: '대안교육기관 HILS', address: '', phone: '', principal: '' };
+  const missing: string[] = [];
+  if (!school.address) missing.push('학교 주소');
+  if (c.teacherId) {
+    const t = hub.teachers.find(x => x.id === c.teacherId)!;
+    const retired = t.employStatus === '퇴직';
+    const until = retired ? t.leaveDate : today;
+    if (!t.hireDate) missing.push('입사일');
+    if (!t.birthDate) missing.push('생년월일');
+    if (!t.duties) missing.push('담당업무');
+    const period = t.hireDate ? `${koDate(t.hireDate)} ~ ${retired ? koDate(t.leaveDate) : '현재'} (${served(t.hireDate, until)})` : '';
+    return {
+      title: c.kind, missing,
+      rows: [['성명', t.name, '생년월일', koDate(t.birthDate)], ['소속 / 학교명', school.name, '직위', t.position || t.role || '교사'], ['근무기간', period], ['담당업무', t.duties || ''], ['용도', c.purpose]],
+      sentence: `위 사람은 본 기관에서 위와 같이 ${retired ? '근무하였음을' : c.kind === '재직증명서' ? '재직하고 있음을' : '근무하고 있음을'} 증명합니다.`,
+    };
+  }
+  const s = hub.students.find(x => x.id === c.studentId)!;
+  const track = trackOf(s);
+  const course = track === '초등' ? '초등 과정' : track === '중등' ? '중등 과정' : '고등 과정';
+  if (!s.admittedAt) missing.push('입학일');
+  const birth = `${s.birthYear}년생`;
+  const end = s.status === '졸업' || s.status === '퇴교' ? s.statusDate : undefined;
+  const period = s.admittedAt ? `${koDate(s.admittedAt)} ~ ${end ? koDate(end) : '현재'}` : '';
+  const base: Row[] = [['성명', s.name, '생년', birth], ['소속 / 학교명', school.name, '과정 · 반', `${course} · ${s.classGroup || s.schoolLevel}`]];
+  if (c.kind === '성적증명서') {
+    const y = String(c.year || today.slice(0, 4));
+    const grades = hub.grades.filter(g => g.date.startsWith(y) && g.scores[s.id] && Object.values(g.scores[s.id]).some(v => String(v).trim()))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    if (!grades.length) missing.push(`${y}학년도 성적`);
+    return {
+      title: c.kind, missing,
+      rows: [...base, ['학년도', `${y}학년도 (${gradeLabel(s.birthYear, Number(y))})`], ['용도', c.purpose]],
+      table: { head: ['과목', '평가', '날짜', '결과'], body: grades.map(g => [g.subject, `${g.kind} · ${g.title}`, g.date, g.columns.map(k => `${k} ${g.scores[s.id][k] || '-'}`).join(' / ')]) },
+      sentence: '위 학생의 성적이 위와 같음을 증명합니다.',
+    };
+  }
+  if (c.kind === '졸업증명서' && !end) missing.push('졸업일 (학생 상태를 졸업으로)');
+  const label = c.kind === '졸업증명서' ? '재학기간' : c.kind === '수료증명서' ? '수료 과정' : '재학기간';
+  return {
+    title: c.kind, missing,
+    rows: [...base, [label, c.kind === '수료증명서' ? `${course} (${period})` : period], ['용도', c.purpose]],
+    sentence: c.kind === '졸업증명서' ? `위 학생은 본 기관의 ${course}을 마치고 졸업하였음을 증명합니다.`
+      : c.kind === '수료증명서' ? `위 학생은 본 기관의 ${course}을 수료하였음을 증명합니다.`
+        : '위 학생은 본 기관에 재학하고 있음을 증명합니다.',
+  };
+}
+
+const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const spaced = (t: string) => t.split('').join(' ');
+
+/** 새 창에 A4 한 장으로 그리고 인쇄 (PDF 저장 가능) */
+export function printCert(hub: HubState, cert: CertificateIssue, sealDataUrl = '') {
+  const school: SchoolInfo = hub.schoolInfo || { name: '대안교육기관 HILS', address: '', phone: '', principal: '' };
+  const b = certBody(hub, cert, cert.issuedAt.slice(0, 10));
+  const who = cert.teacherId ? hub.teachers.find(t => t.id === cert.teacherId)?.name : hub.students.find(s => s.id === cert.studentId)?.name;
+  const w = window.open('', '_blank', 'width=820,height=1100');
+  if (!w) { toast('팝업이 막혀 있습니다. 이 사이트의 팝업을 허용해 주세요.', 'error'); return; }
+  const row = (r: Row) => r.length === 4
+    ? `<tr><th>${r[0]}</th><td>${esc(r[1])}</td><th>${r[2]}</th><td>${esc(r[3])}</td></tr>`
+    : `<tr><th>${r[0]}</th><td colspan="3">${esc(r[1])}</td></tr>`;
+  w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${cert.kind}_${esc(who || '')}_${cert.no}</title>
+<style>
+@page { size: A4 portrait; margin: 18mm 18mm; }
+* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; color: #111; margin: 0; }
+.no { font-size: 12px; color: #333; }
+.org { text-align: center; font-size: 15px; margin: 34px 0 6px; letter-spacing: 0.05em; }
+h1 { text-align: center; font-size: 32px; font-weight: 700; margin: 0 0 36px; letter-spacing: 0.1em; }
+table { width: 100%; border-collapse: collapse; }
+.main { font-size: 14.5px; }
+.main th { width: 17%; background: #eef1f1; font-weight: 600; text-align: center; }
+.main td { width: 33%; }
+.main th, .main td { border: 1px solid #333; padding: 13px 14px; }
+.grades { font-size: 13px; margin-top: 16px; }
+.grades th { background: #eef1f1; font-weight: 600; }
+.grades th, .grades td { border: 1px solid #333; padding: 8px 10px; }
+.body { text-align: center; font-size: 17px; margin: 52px 0 26px; }
+.date { text-align: center; font-size: 16px; margin: 0 0 38px; }
+.sign { text-align: center; font-size: 22px; font-weight: 700; letter-spacing: 0.05em; }
+.sign .seal { display: inline-block; position: relative; margin-left: 8px; font-size: 14px; font-weight: 400; color: #444; vertical-align: middle; }
+.sign img { position: absolute; left: -10px; top: 50%; transform: translateY(-50%); width: 64px; height: 64px; object-fit: contain; opacity: 0.92; }
+.foot { font-size: 12.5px; margin-top: 60px; }
+.foot th { width: 17%; background: #f5f6f6; font-weight: 600; text-align: center; }
+.foot th, .foot td { border: 1px solid #999; padding: 8px 12px; }
+</style></head><body>
+<div class="no">발급번호: ${esc(cert.no)}</div>
+<div class="org">${esc(school.name)}</div>
+<h1>${spaced(cert.kind)}</h1>
+<table class="main">${b.rows.map(row).join('')}</table>
+${b.table ? `<table class="grades"><tr>${b.table.head.map(h => `<th>${h}</th>`).join('')}</tr>${b.table.body.map(r => `<tr>${r.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>` : ''}
+<p class="body">${b.sentence}</p>
+<p class="date">${koDate(cert.issuedAt.slice(0, 10))}</p>
+<div class="sign">${esc(school.name)}<span class="seal">직인${sealDataUrl ? `<img src="${sealDataUrl}" alt="">` : ''}</span></div>
+<table class="foot">
+<tr><th>기관명</th><td>${esc(school.name)}${school.registration ? ` (등록번호 ${esc(school.registration)})` : ''}</td></tr>
+<tr><th>주소</th><td>${esc(school.address)}</td></tr>
+${school.history ? `<tr><th>연혁</th><td>${esc(school.history)}</td></tr>` : ''}
+</table>
+<script>window.onload = () => setTimeout(() => window.print(), 200);</script>
+</body></html>`);
+  w.document.close();
+}

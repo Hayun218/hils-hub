@@ -1,0 +1,73 @@
+'use client';
+// 증명서 발급 창 (관리자): 대상(교직원·학생) · 종류 · 용도 · (성적증명서 학년도) → 미리보기 → 발급(번호 매기고 인쇄 창).
+// 신청에서 열면 신청 내용이 채워져 있고, 발급하면 그 신청이 '발급'으로 바뀐다.
+import { useEffect, useMemo, useState } from 'react';
+import { useHub } from '@/lib/store';
+import { useAuth } from '@/lib/auth';
+import { getFile } from '@/lib/fileStore';
+import { certBody, isStaffKind, kindsFor, printCert } from '@/lib/certificates';
+import type { CertKind, CertRequest } from '@/lib/types';
+import { toast } from '@/lib/toast';
+
+const dataUrl = (b: Blob) => new Promise<string>(res => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsDataURL(b); });
+
+export default function CertIssue({ init, onClose }: { init?: Partial<CertRequest>; onClose: () => void }) {
+  const hub = useHub();
+  const auth = useAuth();
+  const [target, setTarget] = useState<'교직원' | '학생'>(init?.studentId ? '학생' : '교직원');
+  const [teacherId, setTeacherId] = useState(init?.teacherId || hub.teachers[0]?.id || '');
+  const [studentId, setStudentId] = useState(init?.studentId || '');
+  const who = target === '교직원' ? { teacherId } : { studentId };
+  const kinds = kindsFor(hub, who);
+  const [kind, setKind] = useState<CertKind>(init?.kind || kinds[0] || '재직증명서');
+  const [purpose, setPurpose] = useState(init?.purpose || '');
+  const [year, setYear] = useState(init?.year || new Date().getFullYear());
+  const [seal, setSeal] = useState('');
+  useEffect(() => { const id = hub.schoolInfo?.sealFileId; if (id) getFile(id).then(b => b && dataUrl(b).then(setSeal)).catch(() => {}); }, [hub.schoolInfo?.sealFileId]);
+  useEffect(() => { if (!kinds.includes(kind) && kinds[0]) setKind(kinds[0]); }, [kinds, kind]);
+  const ready = target === '교직원' ? !!teacherId : !!studentId;
+  const body = useMemo(() => (ready && kinds.includes(kind) ? certBody(hub, { kind, ...who, purpose, year }) : null), [hub, kind, ready, purpose, year, teacherId, studentId, target]);
+  const students = hub.students.filter(s => s.status !== '문의').sort((a, b) => a.name.localeCompare(b.name));
+
+  const issue = () => {
+    if (!purpose.trim()) { toast('용도를 적어 주세요 (예: 대학원 입학 전형 제출용)', 'error'); return; }
+    const c = hub.addCertificate({ kind, ...who, purpose: purpose.trim(), submitTo: init?.submitTo, year: kind === '성적증명서' ? year : undefined, issuedBy: auth.me?.name, requestId: init?.id });
+    printCert({ ...hub, certificates: [...(hub.certificates || []), c] }, c, seal);
+    onClose();
+  };
+
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className="modal wide" onClick={e => e.stopPropagation()}>
+        <h2>증명서 발급{init?.id && <span className="small muted"> · {init.requestedBy} 신청</span>}</h2>
+        <div className="grid g2" style={{ marginTop: 12 }}>
+          <label className="field">대상
+            <select value={target} onChange={e => setTarget(e.target.value as '교직원' | '학생')} disabled={!!init?.id}><option>교직원</option><option>학생</option></select>
+          </label>
+          {target === '교직원'
+            ? <label className="field">교직원<select value={teacherId} onChange={e => setTeacherId(e.target.value)} disabled={!!init?.id}>{hub.teachers.map(t => <option key={t.id} value={t.id}>{t.name}{t.employStatus === '퇴직' ? ' (퇴직)' : ''}</option>)}</select></label>
+            : <label className="field">학생<select value={studentId} onChange={e => setStudentId(e.target.value)} disabled={!!init?.id}><option value="">선택</option>{students.map(s => <option key={s.id} value={s.id}>{s.name} · {s.status}</option>)}</select></label>}
+          <label className="field">종류<select value={kind} onChange={e => setKind(e.target.value as CertKind)}>{kinds.map(k => <option key={k}>{k}</option>)}</select></label>
+          {kind === '성적증명서'
+            ? <label className="field">학년도<select value={year} onChange={e => setYear(Number(e.target.value))}>{[0, 1, 2, 3].map(d => new Date().getFullYear() - d).map(y => <option key={y} value={y}>{y}학년도</option>)}</select></label>
+            : <label className="field">용도<input value={purpose} onChange={e => setPurpose(e.target.value)} placeholder="예: 대학원 입학 전형 제출용" /></label>}
+          {kind === '성적증명서' && <label className="field" style={{ gridColumn: '1 / -1' }}>용도<input value={purpose} onChange={e => setPurpose(e.target.value)} placeholder="예: 편입학 서류 제출용" /></label>}
+        </div>
+        {body && <>
+          {body.missing.length > 0 && <div className="callout gold small" style={{ marginTop: 12 }}>비어 있는 칸: {body.missing.join(', ')}. {isStaffKind(kind) ? '교직원 > 인사 · 증명서' : '학생 상세'}와 학교 정보에서 채우면 증명서에 들어갑니다.</div>}
+          <table className="t small" style={{ marginTop: 12 }}>
+            <tbody>{body.rows.map(r => r.length === 4
+              ? <tr key={r[0]}><th style={{ width: 110 }}>{r[0]}</th><td>{r[1] || '–'}</td><th style={{ width: 90 }}>{r[2]}</th><td>{r[3] || '–'}</td></tr>
+              : <tr key={r[0]}><th style={{ width: 110 }}>{r[0]}</th><td colSpan={3}>{r[1] || '–'}</td></tr>)}</tbody>
+          </table>
+          {body.table && <p className="small muted">성적 {body.table.body.length}건이 표로 들어갑니다.</p>}
+          <p className="tiny muted">{body.sentence} · 발급하면 번호가 매겨지고 새 창에서 인쇄 화면이 열립니다 (PDF로 저장 가능).{!hub.schoolInfo?.sealFileId && ' 직인 이미지는 학교 정보에서 올립니다.'}</p>
+        </>}
+        <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
+          <button className="btn" onClick={onClose}>취소</button>
+          <button className="btn primary" onClick={issue} disabled={!body}>발급</button>
+        </div>
+      </div>
+    </div>
+  );
+}

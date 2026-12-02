@@ -2,9 +2,10 @@
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import { assignHomerooms, homeroomWarnings, MAX_PER_HOMEROOM } from '@/lib/homeroom';
-import { DOMAINS, DOMAIN_CLS, ROLE_HINTS, domainOf } from '@/lib/strengths';
+import { ROLE_HINTS } from '@/lib/strengths';
 import type { StaffRole, Teacher } from '@/lib/types';
-import { PageHead, ArtLink, Badge } from '@/components/ui';
+import { PageHead, ArtLink, Badge, ListTabs } from '@/components/ui';
+import { StaffHR } from '@/components/StaffHR';
 import CellInput from '@/components/CellInput';
 
 const ROLES: StaffRole[] = ['교사', '학교장', '목사', '행정'];
@@ -14,59 +15,49 @@ const list = (s: string) => s.split(/[,/]/).map(x => x.trim()).filter(Boolean);
 export default function StaffPage() {
   const hub = useHub();
   const [preview, setPreview] = useState<{ map: Record<string, string>; warnings: string[] } | null>(null);
+  const [tab, setTab] = useState<'역할 · 담임' | '인사 · 증명서'>('역할 · 담임');
+  const [detail, setDetail] = useState<string | null>(null);
   const count = (id: string) => hub.students.filter(s => s.status === '재학' && s.homeroom === id).length;
   const warnings = homeroomWarnings(hub.students, hub.teachers);
   const areaOwner = (a: string) => hub.teachers.filter(t => !t.leaving && t.areas.includes(a)).map(t => t.name);
 
   return (
-    <div className="page wide">
+    <div className="page wide flat">
       <PageHead
         title="교직원"
-        desc={<>역할, 담임 여부, 과목, 운영 영역(정·부)을 정합니다. 강점(Gallup TOP 5)은 역할 배치 참고용입니다 <ArtLink no={35} /></>}
+        desc={<>역할·담임·과목·운영 영역(정·부)과 인사(재직 상태·입사일), 재직·경력증명서 발급을 관리합니다 <ArtLink no={35} /></>}
         right={<>
           <button className="btn" onClick={() => hub.addTeacher({ name: '새 교직원', subjects: [], areas: [], role: '교사' })}>+ 교직원 추가</button>
           <button className="btn primary" onClick={() => setPreview(assignHomerooms(hub.students, hub.teachers))}>담임 다시 배정 (제35조)</button>
         </>}
       />
 
+      <ListTabs items={[{ key: '역할 · 담임' as const }, { key: '인사 · 증명서' as const }]} value={tab} onChange={setTab} />
+      {tab === '인사 · 증명서' && <StaffHR />}
+      {tab === '역할 · 담임' && <>
       {warnings.map(w => <div key={w} className="callout gold small" style={{ marginBottom: 6 }}>{w}</div>)}
 
-      <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
+      {/* 표에는 주요 역할만, 강점 · 이직 · 비고 · 편집은 이름을 눌러 상세에서 (사용자 결정 2026-12-02) */}
+      <div className="card table-wrap">
         <table className="t staff">
-          <thead><tr><th>이름</th><th>역할</th><th>담임</th><th className="num">담임 학생</th><th>과목</th><th>운영 영역</th><th>강점 TOP 5</th><th>이직</th><th>비고</th><th /></tr></thead>
+          <thead><tr><th>이름</th><th>역할</th><th>담임</th><th className="num">담임 학생</th><th>과목</th><th>운영 영역</th><th /></tr></thead>
           <tbody>
             {hub.teachers.map(t => {
-              const up = (p: Partial<Teacher>) => hub.updateTeacher(t.id, p);
               const n = count(t.id);
               return (
                 <tr key={t.id} className={t.leaving ? 'leaving' : undefined}>
-                  <td><CellInput className="input compact" style={{ width: 90, fontWeight: 600 }} value={t.name} onChange={e => up({ name: e.target.value })} aria-label="이름" /></td>
-                  <td><select className="input compact" value={t.role || '교사'} onChange={e => up({ role: e.target.value as StaffRole })} aria-label="역할">{ROLES.map(r => <option key={r}>{r}</option>)}</select></td>
-                  <td><select className="input compact" value={t.homeroomFor || ''} onChange={e => up({ homeroomFor: (e.target.value || undefined) as Teacher['homeroomFor'] })} aria-label="담임"><option value="">안 함</option><option>초등</option><option>중고등</option></select></td>
+                  <td><button type="button" className="linklike" style={{ fontWeight: 600 }} onClick={() => setDetail(t.id)}>{t.name}</button>{t.leaving && <span className="tiny muted"> · 이직 예정</span>}</td>
+                  <td>{t.role || '교사'}</td>
+                  <td>{t.homeroomFor ? `${t.homeroomFor} 담임` : <span className="muted">-</span>}</td>
                   <td className="num">{n ? <Badge tone={n > MAX_PER_HOMEROOM ? 'red' : 'line'}>{n}명</Badge> : ''}</td>
-                  <td><CellInput className="input compact" style={{ width: 110 }} defaultValue={t.subjects.join(', ')} onBlur={e => up({ subjects: list(e.target.value) })} placeholder="영어, 수학" aria-label="과목" /></td>
-                  <td>
-                    <select className="input compact" value="" onChange={e => e.target.value && up({ areas: t.areas.includes(e.target.value) ? t.areas : [...t.areas, e.target.value] })} aria-label="운영 영역 추가">
-                      <option value="">+ 영역</option>{AREAS.map(a => <option key={a}>{a}</option>)}
-                    </select>
-                    <div className="chips-edit" style={{ marginTop: 4 }}>{t.areas.map(a => <span key={a} className="chip-x">{a}<button onClick={() => up({ areas: t.areas.filter(x => x !== a) })} aria-label={`${a} 빼기`}>×</button></span>)}</div>
-                  </td>
-                  <td>
-                    <div className="strengths">{(t.strengths || []).map(x => <span key={x} className={`st ${domainOf(x) ? DOMAIN_CLS[domainOf(x)!] : ''}`}>{x}</span>)}</div>
-                    <CellInput className="input compact" style={{ width: 200, marginTop: 4 }} defaultValue={(t.strengths || []).join(', ')} onBlur={e => up({ strengths: list(e.target.value) })} placeholder="신념, 지휘, …" aria-label="강점" />
-                  </td>
-                  <td><label className="check small"><input type="checkbox" checked={!!t.leaving} onChange={e => up({ leaving: e.target.checked || undefined })} /> 예정</label></td>
-                  <td><CellInput className="input compact" style={{ width: 150 }} defaultValue={t.note || ''} onBlur={e => up({ note: e.target.value || undefined })} aria-label="비고" /></td>
-                  <td><button className="btn sm warn" onClick={() => { if (confirm(`${t.name}을(를) 명단에서 뺄까요? 담임 학생은 미지정이 됩니다.`)) hub.removeTeacher(t.id); }}>삭제</button></td>
+                  <td>{t.subjects.join(', ') || <span className="muted">-</span>}</td>
+                  <td>{t.areas.join(', ') || <span className="muted">-</span>}</td>
+                  <td style={{ textAlign: 'right' }}><button className="btn sm" onClick={() => setDetail(t.id)}>상세</button></td>
                 </tr>
               );
             })}
           </tbody>
         </table>
-        <div className="row" style={{ padding: '8px 14px' }}>
-          {DOMAINS.map(d => <span key={d} className={`st ${DOMAIN_CLS[d]}`}>{d}</span>)}
-          <span className="tiny muted">강점 색은 Gallup 4개 영역</span>
-        </div>
       </div>
 
       <div className="grid g2" style={{ marginTop: 16 }}>
@@ -93,6 +84,42 @@ export default function StaffPage() {
         </div>
       </div>
 
+      </>}
+      {detail && (() => {
+        const t = hub.teachers.find(x => x.id === detail);
+        if (!t) return null;
+        const up = (p: Partial<Teacher>) => hub.updateTeacher(t.id, p);
+        return (
+          <div className="modal-bg" onClick={() => setDetail(null)}>
+            <div className="modal" onClick={e => e.stopPropagation()}>
+              <h2>{t.name}</h2>
+              <div className="stack">
+                <label className="field">이름<CellInput className="input" value={t.name} onChange={e => up({ name: e.target.value })} /></label>
+                <div className="grid g2">
+                  <label className="field">역할<select className="input" value={t.role || '교사'} onChange={e => up({ role: e.target.value as StaffRole })}>{ROLES.map(r => <option key={r}>{r}</option>)}</select></label>
+                  <label className="field">담임<select className="input" value={t.homeroomFor || ''} onChange={e => up({ homeroomFor: (e.target.value || undefined) as Teacher['homeroomFor'] })}><option value="">안 함</option><option>초등</option><option>중고등</option></select></label>
+                </div>
+                <label className="field">과목<CellInput className="input" defaultValue={t.subjects.join(', ')} onBlur={e => up({ subjects: list(e.target.value) })} placeholder="영어, 수학" /></label>
+                <div className="field">운영 영역
+                  <select className="input" value="" onChange={e => e.target.value && up({ areas: t.areas.includes(e.target.value) ? t.areas : [...t.areas, e.target.value] })}>
+                    <option value="">+ 영역 추가</option>{AREAS.map(a => <option key={a}>{a}</option>)}
+                  </select>
+                  {t.areas.length > 0 && <div className="chips-edit">{t.areas.map(a => <span key={a} className="chip-x">{a}<button onClick={() => up({ areas: t.areas.filter(x => x !== a) })} aria-label={`${a} 빼기`}>×</button></span>)}</div>}
+                </div>
+                <label className="field">강점 TOP 5 <span className="tiny muted">Gallup, 역할 배치 참고용</span>
+                  <CellInput className="input" defaultValue={(t.strengths || []).join(', ')} onBlur={e => up({ strengths: list(e.target.value) })} placeholder="신념, 지휘, …" />
+                </label>
+                <label className="field">비고<CellInput className="input" defaultValue={t.note || ''} onBlur={e => up({ note: e.target.value || undefined })} /></label>
+                <label className="check small"><input type="checkbox" checked={!!t.leaving} onChange={e => up({ leaving: e.target.checked || undefined })} /> 이직 예정 (담임 배정에서 뺌)</label>
+              </div>
+              <div className="spread" style={{ marginTop: 24 }}>
+                <button className="btn sm warn" onClick={() => { if (confirm(`${t.name}을(를) 명단에서 뺄까요? 담임 학생은 미지정이 됩니다.`)) { hub.removeTeacher(t.id); setDetail(null); } }}>명단에서 빼기</button>
+                <button className="btn primary" onClick={() => setDetail(null)}>닫기</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
       {preview && (
         <div className="modal-bg" onClick={() => setPreview(null)}>
           <div className="modal wide" onClick={e => e.stopPropagation()}>
