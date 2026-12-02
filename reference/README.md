@@ -6,7 +6,7 @@
 
 | 폴더 | 내용 | git |
 | --- | --- | --- |
-| `brand/` | 학교 로고 (`public/hils-logo.png`로도 복사해 사이드바에 사용) | 올림 |
+| `brand/` | 학교 엠블럼: 원본 .ai에서 옮긴 벡터 4종(컬러 · 흰색 · 회색 · 회색 반전 SVG)(앱은 컬러를 `public/hils-emblem.svg`로 씀, 예전 PNG `public/hils-logo.png`는 파비콘 대신용). 쓰는 규칙 · 로고 속 색 · 뜻은 `brand/README.md` | 올림 |
 | `admission/` | 기존 입학 서류 3종 원본 (hwp, hwpx): 입학원서·학부모 질문지, 자기소개서, 학부모 동의서 및 서약서. 빈 양식 | 올림 |
 | `calendar/` | 학사일정: 2027 2종(글로벌 캠퍼스 행 포함판, 포스터판), 2021 PDF. 지난해 원본은 `public/calendar/연도.png`로도 두어 학사일정 화면에서 연도별로 보여 준다 (2021 PDF·PNG, 2022·2024 JPG) | 올림 |
 | `private/` | 실제 학생·교직원 이름이 들어간 자료 | **올리지 않음** (`.gitignore`) |
