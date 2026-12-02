@@ -8,7 +8,7 @@ import { SCHOOL_YEAR, gradeLabel } from '@/lib/rules';
 import { downloadBlob } from '@/lib/formDocx';
 import { EXAMPLE, EXAMPLE_STUDENT, GUIDE, LIMITS, SUBJECT_KINDS, attendanceOf, blankRecord, blankSubject, type Attendance } from '@/lib/schoolRecordModel';
 import type { HubState, SchoolRecordDoc, SchoolRecordSubject, SrActivity, SrSubjectKind, Student } from '@/lib/types';
-import { PageHead, Badge } from '@/components/ui';
+import { PageHead, Badge, ClassFilter, YearSelect } from '@/components/ui';
 import CellInput from '@/components/CellInput';
 
 const TONE = { 작성중: 'gold', 검토: 'orange', 확정: 'green' } as const;
@@ -35,11 +35,11 @@ export default function SchoolRecordPage() {
     + d.subjects.filter(x => x.detail.trim()).length + (d.reading.length ? 1 : 0) + (d.volunteer.length ? 1 : 0);
 
   return (
-    <div className="page">
+    <div className="page flat">
       <PageHead title="학교생활기록부" desc="학년도마다 학생별로 한 부. 학교가 쓰던 학교생활세부사항기록부(학교생활기록부 Ⅱ)의 8개 항목을 그대로 따르고, 항목마다 작성 요령과 예시를 함께 봅니다." />
       <div className="row" style={{ marginBottom: 12 }}>
-        <div className="seg">{[SCHOOL_YEAR + 1, SCHOOL_YEAR, SCHOOL_YEAR - 1].map(y => <button key={y} className={year === y ? 'on' : ''} onClick={() => setYear(y)}>{y}학년도</button>)}</div>
-        <div className="seg">{['전체', '어니스트반', '드림반', '콜링반'].map(c => <button key={c} className={cls === c ? 'on' : ''} onClick={() => setCls(c)}>{c}</button>)}</div>
+        <YearSelect value={year} onChange={setYear} years={[SCHOOL_YEAR + 1, SCHOOL_YEAR, SCHOOL_YEAR - 1]} />
+        <ClassFilter value={cls} onChange={setCls} />
         <span style={{ flex: 1 }} />
         <button className="btn" onClick={() => setExample(true)}>작성 예시 보기 (가상 학생)</button>
       </div>
@@ -151,7 +151,7 @@ function RecordSheet({ doc: d, onBack }: { doc: SchoolRecordDoc; onBack: () => v
   };
 
   return (
-    <div className="page">
+    <div className="page flat">
       <div className="paper-wrap">
         <div className="paper-top no-print">
           <button className="btn sm" onClick={onBack}>← 목록</button>
@@ -179,7 +179,7 @@ function ExampleSheet({ onBack }: { onBack: () => void }) {
   const zero = { 질병: 0, 미인정: 0, 기타: 0 };
   const att: Attendance = { days: 190, perfect: true, grid: { 결석: zero, 지각: zero, 조퇴: zero, 결과: zero } };
   return (
-    <div className="page">
+    <div className="page flat">
       <div className="paper-wrap">
         <div className="paper-top no-print">
           <button className="btn sm" onClick={onBack}>← 목록</button>
@@ -223,7 +223,7 @@ function Sheet({ d, head, att, up, ro, busy, draft, tools = {}, example = false 
         {hint('special')}
       </Sec>
 
-      <Sec n={2} title="출결상황" note="출석 현황에서 자동">
+      <Sec n={2} title="출결상황" note="출석 화면에서 자동">
         <table className="paper-table center sr-att">
           <thead>
             <tr><th rowSpan={2}>수업일수</th><th colSpan={3}>결석일수</th><th colSpan={3}>지각</th><th colSpan={3}>조퇴</th><th colSpan={3}>결과</th><th rowSpan={2}>특기사항</th></tr>

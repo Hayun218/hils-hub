@@ -28,7 +28,7 @@ export default function StudentPage() {
 
   const openReport = useOpenReport(periodOf(DEMO_TODAY));
   const records = useMemo(() => hub.records.filter(r => r.studentId === id).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)), [hub.records, id]);
-  if (!s) return <div className="page"><p>학생을 찾을 수 없습니다. <Link href="/students">명단으로</Link></p></div>;
+  if (!s) return <div className="page flat"><p>학생을 찾을 수 없습니다. <Link href="/students">명단으로</Link></p></div>;
 
   const q = quarterOf(DEMO_TODAY);
   const merits = meritsInQuarter(hub.records, s.id, q);
@@ -40,7 +40,7 @@ export default function StudentPage() {
 
 
   return (
-    <div className="page">
+    <div className="page flat">
       <PageHead
         title={s.name}
         desc={<>{gradeLabel(s.birthYear)}{gradeLabel(s.birthYear).startsWith('만') ? '' : ` · ${age(s.birthYear)}세`} · {s.schoolLevel} · {s.boarding ? '기숙' : '통학'} · 담임 {hub.teacherName(s.homeroom)}</>}

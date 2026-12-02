@@ -7,9 +7,9 @@ import { READING_FIELDS, readingLogDocx } from '@/lib/readingLog';
 import { downloadBlob } from '@/lib/formDocx';
 import type { Submission } from '@/lib/types';
 
-export default function ReadingLogPaper({ initial, onDone }: { initial?: Submission; onDone: (msg: string) => void }) {
+export default function ReadingLogPaper({ initial, studentId, onDone }: { initial?: Submission; studentId?: string; onDone: (msg: string) => void }) {
   const hub = useHub();
-  const [sid, setSid] = useState(initial?.studentId || '');
+  const [sid, setSid] = useState(initial?.studentId || studentId || '');
   const [v, setV] = useState<Record<string, string>>(initial?.content || {});
   const students = hub.students.filter(s => s.status === '재학').sort((a, b) => a.name.localeCompare(b.name));
   const name = students.find(s => s.id === sid)?.name || '';

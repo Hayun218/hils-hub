@@ -6,11 +6,12 @@ import { useHub } from '@/lib/store';
 import type { SchoolLevel, Student, StudentStatus } from '@/lib/types';
 import { useAuth } from '@/lib/auth';
 import StudentEdit from '@/components/StudentEdit';
+import RosterExport from '@/components/RosterExport';
 import { homeroomCandidates } from '@/lib/homeroom';
 import { SCHOOL_YEAR, age, gradeLabel } from '@/lib/rules';
-import { PageHead, Badge, StatusBadge, ArtLink } from '@/components/ui';
+import { PageHead, Badge, StatusBadge, ArtLink, ListTabs, FilterBar, ClassFilter } from '@/components/ui';
 
-const STATUSES: (StudentStatus | '전체')[] = ['전체', '재학', '체험입학', '문의', '졸업', '퇴교'];
+const STATUSES: (StudentStatus | '전체')[] = ['재학', '체험입학', '문의', '졸업', '퇴교', '전체'];
 
 export default function StudentsPage() {
   const hub = useHub();
@@ -22,6 +23,7 @@ export default function StudentsPage() {
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Student | null>(null);
+  const [exporting, setExporting] = useState(false); // 명단 내보내기 (엑셀·이미지·인쇄)
 
   const list = useMemo(() => hub.students
     .filter(s => status === '전체' || s.status === status)
@@ -36,30 +38,29 @@ export default function StudentsPage() {
   const noHomeroom = hub.students.filter(s => s.status === '재학' && !s.homeroom).length;
 
   return (
-    <div className="page">
+    <div className="page flat">
       <PageHead
         title="학생 명단"
         desc={<>{SCHOOL_YEAR}학년도 · 학년은 출생 연도 기준 참고 표기 (제20조 제5항). 이름을 누르면 학생 상세, 편집을 누르면 성별·담임·학적·비고를 고칩니다.</>}
-        right={<button className="btn primary" onClick={() => setAdding(true)}>+ 학생 추가</button>}
+        right={<><button className="btn" onClick={() => setExporting(true)}>명단 내보내기</button><button className="btn primary" onClick={() => setAdding(true)}>+ 학생 추가</button></>}
       />
 
-      <div className="card" style={{ marginBottom: 12 }}>
-        <div className="spread">
-          <div className="row">
-            <div className="seg">{STATUSES.map(s => <button key={s} className={status === s ? 'on' : ''} onClick={() => setStatus(s)}>{s} {s !== '전체' && <span className="tiny">{hub.students.filter(x => x.status === s).length}</span>}</button>)}</div>
-            <div className="seg">{['전체', '어니스트반', '드림반', '콜링반'].map(c => <button key={c} className={cls === c ? 'on' : ''} onClick={() => setCls(c)}>{c}</button>)}</div>
-            {mine && <label className="check small"><input type="checkbox" checked={onlyMine} onChange={e => setOnlyMine(e.target.checked)} /> 내 담임 학생만</label>}
-          </div>
-          <input className="input" placeholder="이름 검색" value={search} onChange={e => setSearch(e.target.value)} aria-label="이름 검색" />
-        </div>
-        <div className="row" style={{ marginTop: 10 }}>
-          <span className="tiny muted">담임별 재학생 (1인 5명 이내, <Link href="/hakchik#art35">제35조</Link>)</span>
-          {homerooms.map(t => <Badge key={t.id} tone={activeCount(t.id) > 5 ? 'red' : 'line'}>{t.name} {activeCount(t.id)}</Badge>)}
-          {noHomeroom > 0 && <Badge tone="gold">담임 미지정 {noHomeroom}</Badge>}
-        </div>
-      </div>
+      <ListTabs items={STATUSES.map(s => ({ key: s, count: s === '전체' ? hub.students.length : hub.students.filter(x => x.status === s).length }))} value={status} onChange={setStatus} />
 
-      <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
+      <FilterBar right={<input className="input" placeholder="이름 검색" value={search} onChange={e => setSearch(e.target.value)} aria-label="이름 검색" />}>
+        <ClassFilter value={cls} onChange={setCls} />
+        {mine && <label className="check small"><input type="checkbox" checked={onlyMine} onChange={e => setOnlyMine(e.target.checked)} /> 내 담임 학생만</label>}
+      </FilterBar>
+
+      {status === '재학' && (
+        <div className="summary-line">
+          <span className="summary-label">담임별 재학생 <Link href="/hakchik#art35">제35조</Link> 1인 5명 이내</span>
+          {homerooms.map(t => <span key={t.id} className={activeCount(t.id) > 5 ? 'over' : ''}>{t.name} {activeCount(t.id)}{activeCount(t.id) > 5 ? ' (초과)' : ''}</span>)}
+          {noHomeroom > 0 && <span className="warn">담임 미지정 {noHomeroom}</span>}
+        </div>
+      )}
+
+      <div className="card no-line" style={{ padding: 0, overflowX: 'auto' }}>
         <table className="t">
           <thead>
             <tr><th>이름</th><th>반</th><th>학년</th><th>성별</th><th>담임</th><th>상태</th><th>비고</th><th /></tr>
@@ -96,6 +97,7 @@ export default function StudentsPage() {
 
       {adding && <AddStudent onClose={() => setAdding(false)} />}
       {editing && <StudentEdit s={editing} onClose={() => setEditing(null)} />}
+      {exporting && <RosterExport students={list} onClose={() => setExporting(false)} />}
     </div>
   );
 }

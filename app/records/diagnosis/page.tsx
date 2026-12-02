@@ -9,7 +9,7 @@ import { DEMO_TODAY, gradeLabel } from '@/lib/rules';
 import { DIAG_GUIDE, DIAG_ROUNDS, DIAG_SUBJECTS, ROUND_LABEL, currentOf, extraThisSemester, lastResult, newExam, semesterLabel } from '@/lib/diagnosis';
 import { deleteFile, openFile, putFile } from '@/lib/fileStore';
 import type { DiagRound, DiagSubject, DiagnosticExam, Student } from '@/lib/types';
-import { ArtLink, Badge, PageHead } from '@/components/ui';
+import { ArtLink, Badge, PageHead, YearSelect } from '@/components/ui';
 import CellInput from '@/components/CellInput';
 
 type Tab = '진단평가 기록' | '학생별 이력' | '운영 기준';
@@ -22,10 +22,10 @@ export default function DiagnosisPage() {
   const exam = hub.diagnostics.find(d => d.id === openId);
   if (exam) return <ExamSheet exam={exam} onBack={() => setOpenId(null)} />;
   return (
-    <div className="page wide">
+    <div className="page wide flat">
       <PageHead
         title="진단평가"
-        desc={<>문해력·영어·수학. 입학 첫 주와 매년 1쿼터 첫 주에 봅니다. 레벨을 다시 편성받고 싶은 학생은 쿼터별 담임 면담에서 신청하고, 담임이 시행을 정하면 학기마다 한 번까지 추가로 봅니다. 배운 범위를 보는 단원평가(성적 입력)와 달리 학년 범위 전체에서 출발선과 빈 곳을 찾고, 결과로 레벨을 정합니다 <ArtLink no={20} /> <Link className="ref" href="/hakchik#bp7">별표 7</Link></>}
+        desc={<>문해력·영어·수학. 입학 첫 주와 매년 1쿼터 첫 주에 봅니다. 레벨을 다시 편성받고 싶은 학생은 쿼터별 담임 면담에서 신청하고, 담임이 시행을 정하면 학기마다 한 번까지 추가로 봅니다. 배운 범위를 보는 단원평가(성적 화면)와 달리 학년 범위 전체에서 출발선과 빈 곳을 찾고, 결과로 레벨을 정합니다 <ArtLink no={20} /> <Link className="ref" href="/hakchik#bp7">별표 7</Link></>}
       />
       <div className="tabs">{(['진단평가 기록', '학생별 이력', '운영 기준'] as Tab[]).map(t => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t}</button>)}</div>
       {tab === '진단평가 기록' && <Archive onOpen={setOpenId} />}
@@ -62,7 +62,7 @@ function Archive({ onOpen }: { onOpen: (id: string) => void }) {
         <span className="tiny muted">정기는 재학생 전체가 들어가고, 추가·입학은 응시 학생을 골라 넣습니다.</span>
       </div>
       <div className="row">
-        <div className="seg">{(years.length ? years : [year]).map(y => <button key={y} className={year === y ? 'on' : ''} onClick={() => setYear(y)}>{y}학년도</button>)}</div>
+        <YearSelect value={Number(year)} onChange={y => setYear(String(y))} years={(years.length ? years : [year]).map(Number)} />
       </div>
       {list.length === 0 ? <div className="card muted">이 학년도의 진단평가가 없습니다.</div> : (
         <div className="card" style={{ padding: 0 }}>
@@ -131,7 +131,7 @@ function ExamSheet({ exam: d, onBack }: { exam: DiagnosticExam; onBack: () => vo
   };
 
   return (
-    <div className="page wide">
+    <div className="page wide flat">
       <div className="row" style={{ marginBottom: 10 }}>
         <button className="btn sm" onClick={onBack}>← 목록</button>
         <span style={{ flex: 1 }} />
@@ -161,7 +161,7 @@ function ExamSheet({ exam: d, onBack }: { exam: DiagnosticExam; onBack: () => vo
       </div>
 
       <div className="card" style={{ padding: 0, marginTop: 12, overflowX: 'auto' }}>
-        <div className="spread" style={{ padding: '12px 16px' }}>
+        <div className="spread toolbar">
           <h3 style={{ margin: 0 }}>결과 {students.filter(s => d.results[s.id]?.level).length}/{students.length}명</h3>
           <div className="row">
             {others.length > 0 && (
@@ -268,7 +268,7 @@ function Guide() {
         <li>입학 첫 주(체험 입학 1주차)에 보고, 재학생은 원칙적으로 매년 1쿼터 첫 주에 모두 봅니다. 오전 블록에서 치르고 코어 수업을 하루 넘게 쓰지 않습니다.</li>
         <li>레벨을 다시 편성받고 싶은 학생은 쿼터마다 하는 담임 정기 면담에서 신청하고, 시행 여부는 담임이 정합니다. 학생 1인당 학기(6개월)마다 1회까지이며, 레벨 이동은 다음 쿼터 첫 주에 합니다 (제20조 제3항).</li>
         <li>정기와 추가 진단평가는 가형·나형을 나눠 쓰고, 문항지와 결과는 이 화면에 학년도별로 보관합니다.</li>
-        <li>단원평가(배운 범위의 성취)는 성적 입력에, 진단평가(학년 범위 전체의 출발선)는 여기에 남깁니다.</li>
+        <li>단원평가(배운 범위의 성취)는 성적 화면에, 진단평가(학년 범위 전체의 출발선)는 여기에 남깁니다.</li>
       </ul>
     </div>
   );

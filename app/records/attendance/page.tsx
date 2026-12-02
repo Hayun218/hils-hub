@@ -4,11 +4,10 @@ import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { DEMO_TODAY, gradeLabel } from '@/lib/rules';
 import type { AttendanceStatus, Student } from '@/lib/types';
-import { PageHead, ArtLink, Badge } from '@/components/ui';
+import { PageHead, ArtLink, Badge, ClassFilter, CountStrip, type Tone } from '@/components/ui';
 
 const STATUSES: AttendanceStatus[] = ['출석', '지각', '결석', '조퇴', '외출'];
 const MARK: Record<AttendanceStatus, string> = { 출석: '○', 지각: '지', 결석: '결', 조퇴: '조', 외출: '외' };
-const CLASSES = ['전체', '어니스트반', '드림반', '콜링반'];
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 
 const shift = (d: string, n: number) => {
@@ -29,9 +28,9 @@ export default function AttendancePage() {
   const dow = new Date(`${date}T00:00:00`).getDay();
 
   return (
-    <div className="page">
+    <div className="page flat">
       <PageHead
-        title="출석 현황"
+        title="출석"
         desc={<>등교 시간 이후 도착은 지각, 결석·조퇴는 보호자가 담임에게 미리 알립니다 <ArtLink no={31} label="제31조 제7항·제8항" /></>}
       />
       <div className="tabs">
@@ -46,15 +45,17 @@ export default function AttendancePage() {
           <button className="btn sm" onClick={() => setDate(shift(date, 1))} aria-label="다음날">→</button>
           <span className="small muted">{DOW[dow]}요일{date === DEMO_TODAY ? ' · 오늘' : ''}</span>
         </div>
-        <div className="seg">{CLASSES.map(c => <button key={c} className={cls === c ? 'on' : ''} onClick={() => setCls(c)}>{c}</button>)}</div>
+        <ClassFilter value={cls} onChange={setCls} />
       </div>
 
       {tab === '일별' ? (
         <>
-          <div className="row" style={{ marginBottom: 10 }}>
-            {STATUSES.map(st => <Badge key={st} tone={st === '출석' ? 'green' : st === '결석' ? 'red' : 'gold'}>{st} {count(st)}</Badge>)}
-            <Badge tone="line">미기록 {students.filter(s => !day[s.id]).length}</Badge>
-            <button className="btn sm primary" style={{ marginLeft: 'auto' }} onClick={() => students.forEach(s => { if (!day[s.id]) hub.setAttendance(date, s.id, { status: '출석' }); })}>미기록 모두 출석</button>
+          <div className="row" style={{ marginBottom: 16 }}>
+            <CountStrip items={[
+              ...STATUSES.map(st => ({ label: st, n: count(st), tone: (st === '출석' ? 'ok' : st === '결석' ? 'danger' : 'caution') as Tone })),
+              { label: '미기록', n: students.filter(s => !day[s.id]).length, tone: 'neutral' as Tone },
+            ]} />
+            <button className="btn primary" style={{ marginLeft: 'auto' }} onClick={() => students.forEach(s => { if (!day[s.id]) hub.setAttendance(date, s.id, { status: '출석' }); })}>미기록 모두 출석</button>
           </div>
           <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
             <table className="t">

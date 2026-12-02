@@ -20,9 +20,9 @@ export default function GradesPage() {
   const cur = hub.grades.find(g => g.id === sel);
 
   return (
-    <div className="page">
+    <div className="page flat">
       <PageHead
-        title="성적 입력"
+        title="성적"
         desc="단원평가, 영단어, 검정고시 진단평가 점수를 넣으면 그 쿼터 학습 진도 보고서에 자동으로 들어갑니다."
         right={<button className="btn primary" onClick={() => setAdding(true)}>+ 새 평가</button>}
       />
@@ -66,7 +66,7 @@ function ScoreSheet({ g, onDelete }: { g: GradeSheet; onDelete: () => void }) {
   };
   return (
     <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
-      <div className="spread" style={{ padding: '14px 16px' }}>
+      <div className="spread toolbar">
         <div>
           <div className="row"><b style={{ fontSize: 16, color: 'var(--deep)' }}>{g.title}</b><Badge tone="line">{g.kind}</Badge></div>
           <div className="tiny muted">{g.subject} · {g.date}{g.max ? ` · 만점 ${g.max}` : ''}</div>
@@ -128,7 +128,7 @@ function NewSheet({ onClose }: { onClose: (id?: string) => void }) {
       <div className="modal" onClick={e => e.stopPropagation()}>
         <h2>새 평가</h2>
         <div className="stack" style={{ marginTop: 12 }}>
-          <div className="seg">{KINDS.map(k => <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{k}</button>)}</div>
+          <label className="field">평가 종류<select value={kind} onChange={e => setKind(e.target.value as GradeKind)}>{KINDS.map(k => <option key={k}>{k}</option>)}</select></label>
           <div className="grid g2">
             {kind !== '검정고시 진단평가' && <label className="field">과목<select value={subject} onChange={e => setSubject(e.target.value)}>{SUBJECTS.map(x => <option key={x}>{x}</option>)}</select></label>}
             <label className="field">{kind === '검정고시 진단평가' ? '회차' : '평가 이름'}

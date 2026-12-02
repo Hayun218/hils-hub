@@ -36,7 +36,7 @@ function Life() {
   const name = (id: string) => hub.students.find(x => x.id === id)?.name;
 
   return (
-    <div className="page wide">
+    <div className="page wide flat">
       <PageHead
         title="생활 기록"
         desc={<>상점·벌점(별표 8)과 생활·훈육 기록지(별지 4). 벌점이 한 쿼터 5점마다, 또는 제32조 행동이면 지도 사유와 면담 단계가 자동으로 생깁니다 <ArtLink no={31} /> <ArtLink no={33} /></>}
@@ -44,19 +44,19 @@ function Life() {
       />
 
       <div className="grid g3" style={{ marginBottom: 16 }}>
-        <div className="card">
-          <div className="tiny muted">오늘 저녁 설거지 (지각 즉시 조치)</div>
-          <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--deep)' }}>{dishes.length}명</div>
+        <div className="card stat">
+          <div className="k">오늘 저녁 설거지 (지각 즉시 조치)</div>
+          <div className="v">{dishes.length}명</div>
           <div className="tiny muted" style={{ marginTop: 4 }}>{dishes.map(name).join(', ') || '없음'}</div>
         </div>
-        <div className="card">
-          <div className="tiny muted">{QUARTER_LABEL[q]} 지도 사유 대상</div>
-          <div style={{ fontSize: 22, fontWeight: 700, color: summary.some(x => x.g) ? 'var(--red)' : 'var(--deep)' }}>{summary.filter(x => x.g).length}명</div>
+        <div className="card stat">
+          <div className="k">{QUARTER_LABEL[q]} 지도 사유 대상</div>
+          <div className="v" style={{ color: summary.some(x => x.g) ? 'var(--red)' : 'var(--fg-primary)' }}>{summary.filter(x => x.g).length}명</div>
           <div className="tiny muted" style={{ marginTop: 4 }}>벌점 5점마다 1건 · <Link href="/records/interviews">면담 일지</Link></div>
         </div>
-        <div className="card">
-          <div className="tiny muted">{q}쿼터 상점 합계</div>
-          <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--deep)' }}>{summary.reduce((a, x) => a + x.m, 0)}점</div>
+        <div className="card stat">
+          <div className="k">{q}쿼터 상점 합계</div>
+          <div className="v">{summary.reduce((a, x) => a + x.m, 0)}점</div>
           <div className="tiny muted" style={{ marginTop: 4 }}>메릿마켓에서 사용</div>
         </div>
       </div>
@@ -75,8 +75,8 @@ function Life() {
       ) : (
         <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)', alignItems: 'start' }}>
           <div className="card" style={{ padding: 0 }}>
-            <div className="spread" style={{ padding: '12px 16px' }}>
-              <div className="seg">{(['상점·벌점', '생활·훈육 기록지'] as Sheet[]).map(x => <button key={x} className={sheet === x ? 'on' : ''} onClick={() => setSheet(x)}>{x === '생활·훈육 기록지' ? '지도 사유 (별지 4)' : x}</button>)}</div>
+            <div className="spread toolbar">
+              <div className="tabs sm" style={{ marginBottom: 0, borderBottom: 0 }}>{(['상점·벌점', '생활·훈육 기록지'] as Sheet[]).map(x => <button key={x} className={sheet === x ? 'on' : ''} onClick={() => setSheet(x)}>{x === '생활·훈육 기록지' ? '지도 사유 (별지 4)' : x}</button>)}</div>
               {sheet !== '상점·벌점' && <button className="btn primary" onClick={() => { setFlash(''); setWriting(true); }}>+ 생활·훈육 기록지</button>}
             </div>
             {sheet === '상점·벌점' && <div style={{ padding: '0 16px 12px' }}><QuickMerit onSaved={setFlash} />{flash && <div className="callout gold small" style={{ marginTop: 8 }}>{flash}</div>}</div>}

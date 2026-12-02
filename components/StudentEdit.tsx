@@ -91,9 +91,9 @@ export default function StudentEdit({ s, onClose }: { s: Student; onClose: () =>
         </div>
 
         <h4 className="modal-sec">학적 상태 <ArtLink no={34} /></h4>
-        <div className="seg" style={{ marginBottom: 10 }}>
-          {STATUSES.map(st => <button key={st} className={v.status === st ? 'on' : ''} onClick={() => set({ status: st, statusDate: st === s.status ? s.statusDate : DEMO_TODAY })}>{st}</button>)}
-        </div>
+        <label className="field" style={{ marginBottom: 10, maxWidth: 240 }}>상태
+          <select value={v.status} onChange={e => { const st = e.target.value as StudentStatus; set({ status: st, statusDate: st === s.status ? s.statusDate : DEMO_TODAY }); }}>{STATUSES.map(st => <option key={st}>{st}</option>)}</select>
+        </label>
         {v.status === '퇴교' && (
           <div className="row" style={{ marginBottom: 10 }}>
             {LEAVE.map(l => (
