@@ -1084,3 +1084,21 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .tabs.sm button { height: 32px; padding: 0 12px; font: 600 var(--t-label2); }
 .list-tabs button .n, .tabs button .n { margin-left: 4px; }
 .list-tabs button.empty { color: var(--fg-quaternary); }
+
+/* ── 4차 검수 반영 (2026-12-03) ──
+   위쪽 막대 높이는 토큰 하나(--topbar-h 64, 로고를 키우면서 56 → 64). 로고는 메뉴 글자와 같은 x=24.
+   왼쪽 메뉴 제목은 위쪽 탭과 같은 말이라 묶음 화면에서는 뺀다(홈의 "즐겨찾기"만 남김). */
+:root { --topbar-h: 64px; }
+@media screen and (min-width: 1001px) {
+  .app > .topnav .topnav-brand { padding: 0; }
+  .app > .side { padding-top: 16px; }
+}
+/* 교과 로드맵 과목 목록: 한쪽 세로 막대 대신 왼쪽 메뉴와 같은 선택 표시(옅은 deep 바탕 + 굵게) */
+.subj-item { border-radius: 8px; padding: 0 12px; min-height: 40px; display: flex; align-items: center; }
+.subj-item.on { background: var(--brand-weak-nav, rgba(18,64,70,.12)); color: var(--brand); }
+.subj-item.on::before { display: none; }
+.subj-item:hover:not(.on) { background: var(--surface-tertiary); }
+/* 휴대폰 · 태블릿 시안 안내: 두세 줄 띠 대신 한 줄(넘치면 말줄임) */
+@media screen and (max-width: 1000px) {
+  .demo-banner.demo-only { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 8px 16px; font: 400 var(--t-caption1); }
+}

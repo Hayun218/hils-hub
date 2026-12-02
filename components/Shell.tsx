@@ -266,7 +266,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         <Link href="/" className="brand" aria-label="HILS Hub 홈" title="홈으로"><img className="brand-logo" src="/hils-emblem.svg" alt="" /><div><b>HILS Hub</b><span>학교 운영 시스템</span></div></Link>
         <nav className={`nav nav-full${current ? ' has-sub' : ''}`}>{render(menu, 0)}</nav>
         <nav className="nav nav-sub" aria-label={current ? `${current.label} 메뉴` : '즐겨찾기'}>
-          <div className="nav-sub-head"><span>{current ? current.label : '즐겨찾기'}</span></div>
+          {!current && <div className="nav-sub-head"><span>즐겨찾기</span></div>}
           {current ? flat(current) : favEdit ? <>
             {/* 즐겨찾기 고르기: 모든 메뉴를 묶음별로, ☆로 넣고 뺀다 */}
             {allowed(menu).filter(isGroup).map(g => <div key={g.id} className="nav-sub-group"><div className="nav-sub-title">{g.label}</div>
