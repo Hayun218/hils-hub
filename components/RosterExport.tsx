@@ -2,6 +2,7 @@
 // 학생 명단 내보내기: 지금 보는 목록(상태·반·검색 거르기 그대로)을 엑셀(.xlsx) · 이미지(.png) · 인쇄(PDF)로.
 // 열은 골라서 넣는다. 보호자·연락처는 개인정보라 기본으로 빼 둔다.
 import { useMemo, useState } from 'react';
+import { backdropClose } from './ui';
 import { useHub } from '@/lib/store';
 import { DEMO_TODAY, SCHOOL_YEAR, age, gradeLabel } from '@/lib/rules';
 import { downloadBlob } from '@/lib/formDocx';
@@ -81,7 +82,7 @@ tr { break-inside: avoid; }
   };
 
   return (
-    <div className="modal-bg" onClick={onClose}>
+    <div className="modal-bg" onClick={backdropClose(onClose)}>
       <div className="modal wide" onClick={e => e.stopPropagation()}>
         <h2>명단 내보내기</h2>
         <p className="small muted" style={{ marginTop: 0 }}>지금 보는 목록 {list.length}명 (상태·반·검색 거르기 그대로) · 반 → 학년 → 이름 순</p>

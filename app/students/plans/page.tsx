@@ -54,14 +54,14 @@ export default function PlansPage() {
       <ListTabs value={state} onChange={setState} items={STATES.map(x => ({ key: x, label: x, count: x === '전체' ? rows.length : count(x) }))} />
 
       <div className={open ? 'plans-split' : ''}>
-        <table className="t">
+        <div className="table-wrap"><table className="t">
           <thead><tr><th>이름</th><th>할 일</th><th>진도</th><th>돌아보기</th><th>상태</th><th /></tr></thead>
           <tbody>
             {shown.map(({ s, p, st }) => {
               const pr = planProgress(p);
               return (
-                <tr key={s.id} className={`row-link${openId === s.id ? ' on' : ''}`} onClick={() => setOpenId(openId === s.id ? null : s.id)}>
-                  <td><b>{s.name}</b> <span className="tiny muted">{gradeLabel(s.birthYear)} · {s.classGroup}</span></td>
+                <tr key={s.id} className={`row-link${openId === s.id ? ' on' : ''}`} onClick={() => { const next = openId === s.id ? null : s.id; setOpenId(next); if (next && window.innerWidth <= 1100) setTimeout(() => document.querySelector('.plan-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }}>
+                  <td><b>{s.name}</b> <span className="tiny muted">{[gradeLabel(s.birthYear), s.classGroup].filter(Boolean).join(' · ')}</span></td>
                   <td className="small">{p ? ((p.items || []).map(i => i.subject).filter(Boolean).join(' · ') || (p.goals.split('\n')[0] || '-')) : <span className="muted">-</span>}</td>
                   <td className="num">{pr.total ? `${pr.done}/${pr.total}` : '-'}</td>
                   <td className="small">{p?.reflection ? '씀' : <span className="muted">-</span>}</td>
@@ -72,7 +72,7 @@ export default function PlansPage() {
             })}
             {shown.length === 0 && <tr><td colSpan={6} className="empty-cell">{rows.length ? '이 상태의 학생이 없습니다.' : '조건에 맞는 학생이 없습니다. 반을 바꿔 보세요.'}</td></tr>}
           </tbody>
-        </table>
+        </table></div>
 
         {open && <PlanPanel key={`${open.s.id}-${week}`} sid={open.s.id} week={week} onClose={() => setOpenId(null)} />}
       </div>
@@ -112,11 +112,11 @@ function PlanPanel({ sid, week, onClose }: { sid: string; week: string; onClose:
             <textarea className="input" rows={3} value={fb} onChange={e => setFb(e.target.value)} placeholder="잘한 것 한 가지, 다음 주에 바꿀 것 한 가지" />
           </label>
           <div className="row">
+            <Link className="btn" href={`/students/${sid}`}>학생 상세</Link>
             <button className="btn primary" disabled={!fb.trim() || fb === (p.feedback || '')} onClick={() => {
               hub.saveStudyPlan({ ...p, feedback: fb.trim(), feedbackBy: auth.me?.teacherId || auth.me?.name });
               toast('피드백을 남겼습니다', 'ok');
             }}>피드백 저장</button>
-            <Link className="btn" href={`/students/${sid}`}>학생 상세</Link>
           </div>
         </>
       )}

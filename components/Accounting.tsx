@@ -1,7 +1,7 @@
 'use client';
 import { toast } from '@/lib/toast';
 // 회계 화면 조각: 구입 신청(모두), 결재·구입 처리, 회계 장부(회계 관리자)
-// 회계: 비품 구입 신청 → 확인(OK) → 구입 완료(✅) → 전표. Slack #비품구입 절차를 옮겼다.
+// 회계: 비품 구입 신청 → 승인(결재) → 구입 완료 → 전표. Slack #비품구입 절차를 옮겼다.
 // 일반 교직원은 신청만, 회계 관리자(권한: 회계 승인)는 결재·구입 처리·전체 장부까지.
 import { useMemo, useState } from 'react';
 import { useHub } from '@/lib/store';
@@ -10,12 +10,12 @@ import { can } from '@/lib/permissions';
 import { DEMO_TODAY, won } from '@/lib/rules';
 import type { PurchaseRequest, PurchaseStatus } from '@/lib/types';
 import { downloadBlob } from '@/lib/formDocx';
-import { Badge, StatusBadge } from '@/components/ui';
+import { backdropClose, Badge, StatusBadge } from '@/components/ui';
 import CellInput from './CellInput';
 
 const CATEGORIES = ['학습 소모품', '교재비', '청소·생활용품', '시설·비품', '행사비', '급식·기숙', '차량·교통', '기타'];
 type Tab = '구입 신청' | '결재' | '구입 처리' | '전체 장부';
-const LABEL: Record<PurchaseStatus, string> = { 신청: '신청', 승인: '확인 OK', 반려: '반려', 구매완료: '구입 완료 ✅', 전표등록: '전표 등록' };
+const LABEL: Record<PurchaseStatus, string> = { 신청: '신청', 승인: '승인', 반려: '반려', 구매완료: '구입 완료', 전표등록: '전표 등록' };
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 /** "5,500원"처럼 쉼표 · 글자가 섞여도 숫자만 읽는다 (빈 값은 0) */
 const money = (v: string | number | undefined) => Number(String(v ?? '').replace(/[^\d]/g, '')) || 0;
@@ -119,7 +119,7 @@ export function ApproveTab() {
               <td className="small">{p.vendor || '-'}</td>
               <td className="small">{p.reason}</td>
               <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
-                <button className="btn sm primary" onClick={() => decide(p, true)}>확인 OK</button>{' '}
+                <button className="btn sm" onClick={() => decide(p, true)}>승인</button>{' '}
                 <button className="btn sm warn" onClick={() => decide(p, false)}>반려</button>
               </td>
             </tr>
@@ -254,7 +254,7 @@ function VoucherModal({ p, onClose }: { p: PurchaseRequest; onClose: () => void 
   const hub = useHub();
   const [v, setV] = useState({ no: '', date: p.purchasedAt || DEMO_TODAY, method: '법인카드' as '법인카드' | '계좌이체' | '현금', vendor: p.vendor || '', amount: String(p.actualAmount ?? p.amount) });
   return (
-    <div className="modal-bg" onClick={onClose}>
+    <div className="modal-bg" onClick={backdropClose(onClose)}>
       <div className="modal" onClick={e => e.stopPropagation()}>
         <h2>전표 등록 · {p.item}</h2>
         <div className="grid g2" style={{ marginTop: 10 }}>

@@ -128,3 +128,14 @@ export function YearSelect({ value, onChange, years, suffix }: { value: number; 
   const list = [...new Set([...years, value])].sort((a, b) => b - a);
   return <Select value={value} onChange={onChange} title="학년도" options={list.map(y => ({ value: y, label: `${y}학년도${suffix ? suffix(y) : ''}` }))} />;
 }
+
+/** 창 바깥(어두운 배경)을 눌렀을 때: 창 안에 적어 둔 글이 있으면 한 번 묻고 닫는다 (실수로 눌러 입력이 사라지지 않게, 기능 점검 2026-12-03) */
+export function backdropClose(onClose: () => void) {
+  return (e: React.MouseEvent<HTMLElement>) => {
+    if (e.target !== e.currentTarget) return;
+    const typed = [...e.currentTarget.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('textarea, input:not([type]), input[type=text], input[type=number], input[type=email]')]
+      .some(i => i.value.trim() && i.value !== i.defaultValue);
+    if (typed && !confirm('적어 둔 내용이 사라집니다. 닫을까요?')) return;
+    onClose();
+  };
+}

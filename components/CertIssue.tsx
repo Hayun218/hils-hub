@@ -2,6 +2,7 @@
 // 증명서 발급 창 (관리자): 대상(교직원·학생) · 종류 · 용도 · (성적증명서 학년도) → 미리보기 → 발급(번호 매기고 인쇄 창).
 // 신청에서 열면 신청 내용이 채워져 있고, 발급하면 그 신청이 '발급'으로 바뀐다.
 import { useEffect, useMemo, useState } from 'react';
+import { backdropClose } from './ui';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { getFile } from '@/lib/fileStore';
@@ -37,7 +38,7 @@ export default function CertIssue({ init, onClose }: { init?: Partial<CertReques
   };
 
   return (
-    <div className="modal-bg" onClick={onClose}>
+    <div className="modal-bg" onClick={backdropClose(onClose)}>
       <div className="modal wide" onClick={e => e.stopPropagation()}>
         <h2>증명서 발급{init?.id && <span className="small muted"> · {init.requestedBy} 신청</span>}</h2>
         <div className="grid g2" style={{ marginTop: 12 }}>

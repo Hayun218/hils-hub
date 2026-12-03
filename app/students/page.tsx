@@ -9,7 +9,7 @@ import StudentEdit from '@/components/StudentEdit';
 import RosterExport from '@/components/RosterExport';
 import { homeroomCandidates } from '@/lib/homeroom';
 import { SCHOOL_YEAR, age, gradeLabel } from '@/lib/rules';
-import { PageHead, Badge, StatusBadge, ArtLink, ListTabs, FilterBar, ClassFilter } from '@/components/ui';
+import { backdropClose, PageHead, Badge, StatusBadge, ArtLink, ListTabs, FilterBar, ClassFilter } from '@/components/ui';
 
 const STATUSES: (StudentStatus | '전체')[] = ['재학', '체험입학', '문의', '졸업', '퇴교', '전체'];
 
@@ -24,6 +24,7 @@ export default function StudentsPage() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Student | null>(null);
   const [exporting, setExporting] = useState(false); // 명단 내보내기 (엑셀·이미지·인쇄)
+  const router = useRouter();
 
   const list = useMemo(() => hub.students
     .filter(s => status === '전체' || s.status === status)
@@ -41,8 +42,8 @@ export default function StudentsPage() {
     <div className="page flat">
       <PageHead
         title="학생 명단"
-        desc={<>{SCHOOL_YEAR}학년도 · 학년은 출생 연도 기준 참고 표기 (제20조 제5항). 이름을 누르면 학생 상세, 편집을 누르면 성별·담임·학적·비고를 고칩니다.</>}
-        right={<><button className="btn" onClick={() => setExporting(true)}>명단 내보내기</button><button className="btn primary" onClick={() => setAdding(true)}>+ 학생 추가</button></>}
+        desc={<>{SCHOOL_YEAR}학년도 · 학년은 출생 연도 기준 참고 표기 (제20조 제5항). 줄을 누르면 학생 상세, 편집은 성별·담임·학적·비고를 바로 고칩니다.</>}
+        right={<><Link className="btn" href="/students/safety">안전 정보</Link><button className="btn" onClick={() => setExporting(true)}>명단 내보내기</button><button className="btn primary" onClick={() => setAdding(true)}>+ 학생 추가</button></>}
       />
 
       <ListTabs items={STATUSES.map(s => ({ key: s, count: s === '전체' ? hub.students.length : hub.students.filter(x => x.status === s).length }))} value={status} onChange={setStatus} />
@@ -67,7 +68,7 @@ export default function StudentsPage() {
           </thead>
           <tbody>
             {list.map(s => (
-              <tr key={s.id} className={mine && s.homeroom === mine ? 'mine' : undefined}>
+              <tr key={s.id} className={`row-link${mine && s.homeroom === mine ? ' mine' : ''}`} onClick={() => router.push(`/students/${s.id}`)}>
                 <td>
                   <Link href={`/students/${s.id}`} style={{ fontWeight: 600 }}>{s.name}</Link>
                   {!s.boarding && <span className="tiny muted"> · 통학</span>}
@@ -87,7 +88,7 @@ export default function StudentsPage() {
                   {s.statusReason && s.note && <span className="muted"> · </span>}
                   {s.note && <span className="muted">{s.note}</span>}
                 </td>
-                <td style={{ textAlign: 'right' }}><button className="btn sm" onClick={() => setEditing(s)}>편집</button></td>
+                <td className="chev-cell"><button className="btn sm ghost" onClick={e => { e.stopPropagation(); setEditing(s); }}>편집</button><span className="chev" aria-hidden>›</span></td>
               </tr>
             ))}
             {list.length === 0 && <tr><td colSpan={8} className="empty-cell">조건에 맞는 학생이 없습니다. 반이나 상태를 바꿔 보세요.</td></tr>}
@@ -123,7 +124,7 @@ function AddStudent({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="modal-bg" onClick={onClose}>
+    <div className="modal-bg" onClick={backdropClose(onClose)}>
       <div className="modal" onClick={e => e.stopPropagation()}>
         <h2>학생 추가</h2>
         <p className="small muted" style={{ marginTop: 0 }}>체험 입학으로 등록하면 3주 동안 별지 2 진단을 기록하고, 교사회 심사 후 재학으로 바꿉니다. <ArtLink no={28} /></p>

@@ -1,6 +1,7 @@
 'use client';
 // 계정 만들기 (운영 모드, 관리자): 아이디 + 첫 비밀번호. 만든 사람은 첫 로그인 때 비밀번호를 바꾼다 (app/api/accounts).
 import { useState } from 'react';
+import { backdropClose } from './ui';
 import { useAuth } from '@/lib/auth';
 import { useHub } from '@/lib/store';
 import { PERMISSIONS, TEACHER_PERMISSIONS } from '@/lib/permissions';
@@ -52,7 +53,7 @@ export default function AccountCreate({ role, studentId, defaultName, onClose }:
   };
 
   return (
-    <div className="modal-bg" onClick={onClose}>
+    <div className="modal-bg" onClick={backdropClose(onClose)}>
       <div className="modal" onClick={e => e.stopPropagation()}>
         <h2>{role === 'student' ? '학생' : '교직원'} 계정 만들기</h2>
         {done ? <>

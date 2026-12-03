@@ -8,7 +8,7 @@ import { CLASSES, blockOf } from '@/lib/curriculum';
 import { quarterKind, subjectKey } from '@/lib/rules';
 import { DAY_NAMES, checkRules, dur, fromGenerated, fromMin, groupPresets, layoutDay, newBlock, toMin, type Issue } from '@/lib/timetable';
 import type { TimetableBlock } from '@/lib/types';
-import { PageHead, ArtLink, Badge, Select } from '@/components/ui';
+import { backdropClose, PageHead, ArtLink, Badge, Select } from '@/components/ui';
 import PosterHeader from '@/components/PosterHeader';
 import ArchiveBar from '@/components/ArchiveBar';
 import { DEMO_TODAY, quarterOf } from '@/lib/rules';
@@ -360,7 +360,7 @@ function Generate({ onClose, hasBlocks, onApply }: { onClose: () => void; hasBlo
     onClose();
   };
   return (
-    <div className="modal-bg" onClick={onClose}>
+    <div className="modal-bg" onClick={backdropClose(onClose)}>
       <div className="modal" onClick={e => e.stopPropagation()}>
         <h2>학칙 기준으로 자동 생성</h2>
         <p className="small muted" style={{ marginTop: 0 }}>학교급·레벨(별표 7)과 교사 과목으로 75분 블록을 배치하고, 교사가 겹치지 않게 합니다.</p>

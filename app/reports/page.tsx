@@ -75,7 +75,7 @@ export default function ReportsPage() {
                     <td><b>{s.name}</b> <span className="tiny muted">{gradeLabel(s.birthYear)} · {s.classGroup || s.schoolLevel}</span></td>
                     <td className="small">{now.length ? `${now.slice(0, 2).join(', ')}${now.length > 2 ? ` 외 ${now.length - 2}` : ''}` : <span className="muted">-</span>}</td>
                     <td className="small">{r ? `${filled(r)} / ${r.comments.length}` : <span className="muted">-</span>}</td>
-                    <td>{r ? <Badge tone={TONE[r.status]}>{r.status}</Badge> : <span className="small muted">미작성</span>}</td>
+                    <td>{r ? <Badge tone={TONE[r.status]}>{r.status === '검토완료' ? '검토 완료' : r.status}</Badge> : <span className="small muted">미작성</span>}</td>
                     <td className="chev" aria-hidden="true">›</td>
                   </tr>
                 );

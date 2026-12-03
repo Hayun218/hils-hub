@@ -16,6 +16,7 @@ export default function MyPage() {
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [busy, setBusy] = useState(false);
+  const [cert, setCert] = useState<{ kind: '재직증명서' | '경력증명서'; purpose: string }>({ kind: '재직증명서', purpose: '' });
   if (!me) return null;
   const teacher = hub.teachers.find(t => t.id === me.teacherId);
   const homeroom = teacher ? hub.students.filter(s => s.status === '재학' && s.homeroom === teacher.id) : [];
@@ -63,7 +64,17 @@ export default function MyPage() {
       </section>
 
       <section className="me-sec">
-        <div className="spread"><h2>내 증명서</h2><Link className="small" href="/admin/certificates">재직 · 경력증명서 신청</Link></div>
+        <div className="spread"><h2>내 증명서</h2>{isAdmin && <Link className="small" href="/admin/certificates">발급 화면으로</Link>}</div>
+        {me.teacherId ? (
+          <div className="row me-cert">
+            <select className="input" value={cert.kind} onChange={e => setCert({ ...cert, kind: e.target.value as '재직증명서' | '경력증명서' })} aria-label="종류"><option>재직증명서</option><option>경력증명서</option></select>
+            <input className="input" value={cert.purpose} onChange={e => setCert({ ...cert, purpose: e.target.value })} placeholder="용도 (예: 은행 제출)" aria-label="용도" />
+            <button className="btn" disabled={!cert.purpose.trim()} onClick={() => {
+              hub.saveCertRequest({ id: `cr${Date.now().toString(36)}`, kind: cert.kind, teacherId: me.teacherId, purpose: cert.purpose.trim(), requestedBy: me.name, requestedAt: new Date().toISOString(), status: '신청' });
+              setCert({ ...cert, purpose: '' }); toast('증명서를 신청했습니다. 관리자가 발급합니다', 'ok');
+            }}>신청</button>
+          </div>
+        ) : <p className="small muted">교직원 명단과 연결된 계정만 증명서를 신청할 수 있습니다. 관리자에게 계정 연결을 요청하세요.</p>}
         {myReqs.length ? (
           <table className="t">
             <thead><tr><th>신청일</th><th>종류</th><th>용도</th><th>상태</th></tr></thead>

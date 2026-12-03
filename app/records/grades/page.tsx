@@ -5,7 +5,7 @@ import { useAuth } from '@/lib/auth';
 import { DEMO_TODAY, gradeLabel } from '@/lib/rules';
 import { GED_COLUMNS } from '@/lib/reports';
 import type { GradeKind, GradeSheet } from '@/lib/types';
-import { PageHead, Badge } from '@/components/ui';
+import { backdropClose, PageHead, Badge } from '@/components/ui';
 
 const KINDS: GradeKind[] = ['단원평가', '영단어', '검정고시 진단평가', '모의고사', '기타'];
 const SUBJECTS = ['국어', '영어', '수학', '통합사회 / 통합과학', '한자', '검정고시', '기타'];
@@ -27,8 +27,8 @@ export default function GradesPage() {
         right={<button className="btn primary" onClick={() => setAdding(true)}>+ 새 평가</button>}
       />
       <div className="grid" style={{ gridTemplateColumns: '320px minmax(0, 1fr)', alignItems: 'start' }}>
-        <div className="card" style={{ padding: 0 }}>
-          <div style={{ padding: 10, borderBottom: '1px solid var(--line)' }}>
+        <div className="grade-side">
+          <div className="grade-side-head">
             <select className="input" style={{ width: '100%' }} value={kind} onChange={e => setKind(e.target.value as GradeKind | '전체')} aria-label="평가 종류">
               <option value="전체">전체 평가</option>{KINDS.map(k => <option key={k}>{k}</option>)}
             </select>
@@ -127,7 +127,7 @@ function NewSheet({ onClose }: { onClose: (id?: string) => void }) {
   };
 
   return (
-    <div className="modal-bg" onClick={() => onClose()}>
+    <div className="modal-bg" onClick={backdropClose(() => onClose())}>
       <div className="modal" onClick={e => e.stopPropagation()}>
         <h2>새 평가</h2>
         <div className="stack" style={{ marginTop: 12 }}>
