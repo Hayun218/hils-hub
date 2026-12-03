@@ -1,14 +1,17 @@
 'use client';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
-import { useHub } from '@/lib/store';
+import { useEffect, useMemo, useState } from 'react';
+import { financeOf, useHub } from '@/lib/store';
+import { useAuth } from '@/lib/auth';
+import { can } from '@/lib/permissions';
+import { invoiceFor } from '@/lib/finance';
 import type { RecordType, Student } from '@/lib/types';
 import {
   DEMO_TODAY, QUARTER_LABEL, age, demeritsInQuarter, gradeLabel,
   guidanceCount, meritsInQuarter, quarterOf, stageFor,
 } from '@/lib/rules';
-import { PageHead, Badge, StatusBadge, ArtLink } from '@/components/ui';
+import { backdropClose, PageHead, Badge, StatusBadge, ArtLink } from '@/components/ui';
 import StudentEdit from '@/components/StudentEdit';
 import StudentTop, { AdmissionDocs } from '@/components/StudentFlow';
 import GedPanel from '@/components/GedPanel';
@@ -24,6 +27,8 @@ export default function StudentPage() {
   const s = hub.students.find(x => x.id === id);
   const [filter, setFilter] = useState<RecordType | '전체'>('전체');
   const [admitting, setAdmitting] = useState(false);
+  // 입학 목록의 "입학 처리"에서 오면 바로 창을 연다 (?admit=1)
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('admit') === '1') setAdmitting(true); }, []);
   const [editing, setEditing] = useState(false);
 
   const openReport = useOpenReport(periodOf(DEMO_TODAY));
@@ -93,7 +98,7 @@ export default function StudentPage() {
             <h2>바로 가기</h2>
             <nav className="sd-links">
               {links.map(([href, label]) => <Link key={label} href={href}>{label}<span aria-hidden="true">›</span></Link>)}
-              {s.status === '재학' && <button type="button" onClick={() => openReport(s)}>{q}쿼터 진도 보고서<span aria-hidden="true">›</span></button>}
+              {s.status === '재학' && <button type="button" onClick={() => openReport(s)}>{q}쿼터 학습 진도 보고서<span aria-hidden="true">›</span></button>}
             </nav>
           </section>
 
@@ -102,12 +107,15 @@ export default function StudentPage() {
             <AdmissionDocs s={s} />
             <dl className="sd-dl">
               <dt>보호자</dt><dd>{[s.guardian, s.guardianPhone].filter(Boolean).join(' · ') || <span className="muted">-</span>}</dd>
+              <dt>비상 연락</dt><dd>{s.emergencyContact || <span className="muted">-</span>}</dd>
+              {(s.allergy || s.medication) && <><dt>건강</dt><dd className="sd-health">{[s.allergy && `알레르기: ${s.allergy}`, s.medication].filter(Boolean).join(' · ')}</dd></>}
               <dt>레벨</dt><dd>영어 {s.enLevel || '-'} · 수학 {s.mathLevel || '-'}</dd>
               <dt>기록 동의</dt><dd>{s.consent ? <Badge tone="green">동의</Badge> : <Badge tone="red">미동의</Badge>} <ArtLink no={28} /></dd>
               <dt>전자기기</dt><dd>{s.devicesSubmitted ? <Badge tone="green">제출</Badge> : <Badge tone="line">미제출</Badge>} <ArtLink no={31} /></dd>
               {s.admittedAt && <><dt>입학일</dt><dd>{s.admittedAt}</dd></>}
               {s.status === '퇴교' && <><dt>퇴교</dt><dd>{s.leaveType || '-'} · {s.statusDate || ''} · {s.statusReason || ''}</dd></>}
               {s.note && <><dt>비고</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{s.note}</dd></>}
+              {(s.history || []).length > 0 && <><dt>학적 이력</dt><dd><ul className="sd-history">{[...(s.history || [])].reverse().map((h, i) => <li key={i}><span className="tiny muted">{h.date}</span> {h.status}{h.note ? ` · ${h.note}` : ''}</li>)}</ul></dd></>}
             </dl>
           </section>
 
@@ -129,14 +137,27 @@ function AdmitModal({ s, onClose }: { s: Student; onClose: () => void }) {
   const [devices, setDevices] = useState(false);
   const [en, setEn] = useState(s.schoolLevel === '초등' ? 'EN-E' : 'EN-MH');
   const [math, setMath] = useState(s.schoolLevel === '초등' ? '초등' : 'M-C');
-  const ok = consent && devices;
+  // 반 · 담임도 입학 때 정한다 (기능 점검: 입학한 학생이 "반 없음"으로 남던 문제). 담임은 맡은 학생이 적은 교사를 먼저 권한다
+  const [cls, setCls] = useState(s.classGroup || (s.schoolLevel === '초등' ? '어니스트반' : gradeLabel(s.birthYear).startsWith('중') ? '드림반' : '콜링반'));
+  const homerooms = hub.teachers.filter(t => t.homeroomFor).map(t => ({ t, n: hub.students.filter(x => x.status === '재학' && x.homeroom === t.id).length })).sort((a, b) => a.n - b.n);
+  const [hr, setHr] = useState(s.homeroom || homerooms[0]?.t.id || '');
+  const ok = consent && devices && !!hr;
+  // 입학금: 회계 권한이 있고 비용표에 "입학금"(한 번)이 있으면 이 달 청구를 같이 만든다 (기획 4-2)
+  const auth = useAuth();
+  const fin = can(auth.me, 'accounting') ? financeOf(hub) : null;
+  const entryFee = fin?.feeItems.find(f => f.active && f.cycle === '한 번' && f.name.includes('입학'));
+  const [billFee, setBillFee] = useState(true);
   const admit = () => {
-    hub.updateStudent(s.id, { status: '재학', consent, devicesSubmitted: devices, enLevel: en, mathLevel: math, admittedAt: DEMO_TODAY });
-    hub.addRecord({ studentId: s.id, type: 'level', date: DEMO_TODAY, title: `입학 레벨 확정 영어 ${en} · 수학 ${math}`, author: s.homeroom, private: false, data: { subject: '영어·수학', from: '', to: `${en} / ${math}` } });
+    if (entryFee && billFee) {
+      const inv = invoiceFor({ ...s, status: '재학' }, entryFee, DEMO_TODAY.slice(0, 7), fin!.discounts);
+      hub.updateFinance(x => ({ invoices: x.invoices.some(y => y.id === inv.id) ? x.invoices : [...x.invoices, inv] }));
+    }
+    hub.updateStudent(s.id, { status: '재학', consent, devicesSubmitted: devices, enLevel: en, mathLevel: math, admittedAt: DEMO_TODAY, classGroup: cls, homeroom: hr });
+    hub.addRecord({ studentId: s.id, type: 'level', date: DEMO_TODAY, title: `입학 레벨 확정 영어 ${en} · 수학 ${math}`, author: hr, private: false, data: { subject: '영어·수학', from: '', to: `${en} / ${math}` } });
     onClose();
   };
   return (
-    <div className="modal-bg" onClick={onClose}>
+    <div className="modal-bg" onClick={backdropClose(onClose)}>
       <div className="modal" onClick={e => e.stopPropagation()}>
         <h2>{s.name} 입학 처리</h2>
         <p className="small muted" style={{ marginTop: 0 }}>교사회 심사(별지 2)를 마친 뒤 진행합니다. <ArtLink no={28} /></p>
@@ -147,10 +168,15 @@ function AdmitModal({ s, onClose }: { s: Student; onClose: () => void }) {
             <label className="field">영어 레벨<select value={en} onChange={e => setEn(e.target.value)}>{LEVELS.영어.map(l => <option key={l}>{l}</option>)}</select></label>
             <label className="field">수학 레벨<select value={math} onChange={e => setMath(e.target.value)}>{LEVELS.수학.map(l => <option key={l}>{l}</option>)}</select></label>
           </div>
+          <div className="grid g2">
+            <label className="field">반<select value={cls} onChange={e => setCls(e.target.value)}>{['어니스트반', '드림반', '콜링반'].map(c => <option key={c}>{c}</option>)}</select></label>
+            <label className="field">담임<select value={hr} onChange={e => setHr(e.target.value)}><option value="">고르세요</option>{homerooms.map(({ t, n }) => <option key={t.id} value={t.id}>{t.name} (담임 학생 {n}명)</option>)}</select></label>
+          </div>
+          {entryFee && <label className="check"><input type="checkbox" checked={billFee} onChange={e => setBillFee(e.target.checked)} /> {entryFee.name} 청구 만들기 ({entryFee.amount.toLocaleString('ko-KR')}원, 수납에 바로 보입니다)</label>}
         </div>
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 18 }}>
           <button className="btn" onClick={onClose}>취소</button>
-          <button className="btn primary" onClick={admit} disabled={!ok}>재학으로 전환</button>
+          {!ok && <span className="tiny muted">{!hr ? "담임을 고르세요" : "동의서 · 전자기기 확인 후 전환됩니다"}</span>}<button className="btn primary" onClick={admit} disabled={!ok}>재학으로 전환</button>
         </div>
       </div>
     </div>
@@ -172,7 +198,7 @@ function QuarterSummary({ s }: { s: Student }) {
       <h2>{periodLabel(period)}</h2>
       <dl className="sd-dl">
         <dt>출결</dt><dd>{days.length ? `${days.length}일 기록 · 지각 ${cnt('지각')} · 결석 ${cnt('결석')} · 조퇴 ${cnt('조퇴')}` : <span className="muted">기록 없음</span>}</dd>
-        <dt>진도 보고서</dt><dd>{rep ? `${rep.status} · 과목 평가 ${rep.comments.filter(c => c.text.trim()).length}/${rep.comments.length}` : <span className="muted">아직 없음</span>}</dd>
+        <dt>학습 진도 보고서</dt><dd>{rep ? `${rep.status} · 과목 평가 ${rep.comments.filter(c => c.text.trim()).length}/${rep.comments.length}` : <span className="muted">아직 없음</span>}</dd>
         <dt>배우는 것</dt><dd>{now.length ? now.join(', ') : <span className="muted">교과 로드맵 진도 없음</span>}</dd>
         <dt>평가</dt><dd>{month.length ? month.map(g => `${g.subject} ${g.title} ${g.columns.map(c => g.scores[s.id]?.[c]).filter(Boolean).join('/')}`).join(' · ') : <span className="muted">이번 쿼터 성적 없음</span>}{ged.length ? ` · 검정고시 진단 ${ged.length}회` : ''}</dd>
       </dl>
