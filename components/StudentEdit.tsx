@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import { DEMO_TODAY, gradeLabel } from '@/lib/rules';
 import type { Gender, GedLevel, LeaveType, Student, StudentStatus } from '@/lib/types';
-import { ArtLink } from './ui';
+import { backdropClose, ArtLink } from './ui';
 import { homeroomCandidates } from '@/lib/homeroom';
 
 const STATUSES: StudentStatus[] = ['문의', '체험입학', '재학', '졸업', '퇴교'];
@@ -31,7 +31,7 @@ export default function StudentEdit({ s, onClose }: { s: Student; onClose: () =>
   const counts = (tid: string) => hub.students.filter(x => x.homeroom === tid && x.status === '재학' && x.id !== s.id).length;
 
   return (
-    <div className="modal-bg" onClick={onClose}>
+    <div className="modal-bg" onClick={backdropClose(onClose)}>
       <div className="modal wide" onClick={e => e.stopPropagation()}>
         <div className="spread"><h2>{s.name} 정보 수정</h2><span className="tiny muted">{gradeLabel(v.birthYear)}</span></div>
 
@@ -87,6 +87,13 @@ export default function StudentEdit({ s, onClose }: { s: Student; onClose: () =>
               <label className="check small"><input type="checkbox" checked={v.devicesSubmitted} onChange={e => set({ devicesSubmitted: e.target.checked })} /> 전자기기 제출</label>
             </div>
           </div>
+        </div>
+
+        <h4 className="modal-sec">안전 정보 <span className="tiny muted">교직원만 봅니다</span></h4>
+        <div className="grid g3">
+          <label className="field">비상 연락<input value={v.emergencyContact || ''} onChange={e => set({ emergencyContact: e.target.value })} placeholder="이름 · 관계 · 번호" /></label>
+          <label className="field">알레르기<input value={v.allergy || ''} onChange={e => set({ allergy: e.target.value })} placeholder="예: 땅콩, 페니실린" /></label>
+          <label className="field">복용 약 · 건강<input value={v.medication || ''} onChange={e => set({ medication: e.target.value })} placeholder="예: 천식 흡입기 지참" /></label>
         </div>
 
         <h4 className="modal-sec">학적 상태 <ArtLink no={34} /></h4>
