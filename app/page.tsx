@@ -9,6 +9,8 @@ import { periodLabel, periodOf } from '@/lib/reports';
 import { Badge } from '@/components/ui';
 import CadenceTodos from '@/components/CadenceTodos';
 import { unpaidInvoices } from '@/lib/finance';
+import { mondayOf, planState } from '@/lib/studyPlan';
+import { openRequests } from '@/lib/interviewRequest';
 
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -48,11 +50,17 @@ export default function Dashboard() {
     toCheck: fin.bankTx.filter(t => t.inAmount > 0 && !t.link).length,
   } : null;
 
+  // 주간 계획 피드백: 이번 주 계획을 낸 학생 중 피드백이 아직 없는 학생 (담임이면 내 담임만)
+  const wk = mondayOf(today);
+  const planStudents = active.filter(s => !auth.me?.teacherId || !active.some(x => x.homeroom === auth.me?.teacherId) || s.homeroom === auth.me?.teacherId);
+  const planFeedback = planStudents.filter(s => ['진행', '돌아보기'].includes(planState((hub.studyPlans || []).find(p => p.studentId === s.id && p.week === wk)))).length;
   const todos: { label: string; href: string; n: number; tone?: 'red' | 'gold' }[] = [
+    { label: '주간 계획 피드백', href: '/students/plans', n: planFeedback },
+    { label: '학생 자기 평가 · 면담 신청', href: '/records/interviews', n: openRequests(hub.interviewRequests).filter(r => planStudents.some(s => s.id === r.studentId)).length, tone: 'gold' },
     { label: `${periodLabel(period)} 학습 진도 보고서 작성 전`, href: '/reports', n: noReport.length + (reports.length - reportDone), tone: 'gold' },
     { label: '오늘 출석 미기록', href: '/records/attendance', n: active.length - checked, tone: 'gold' },
     { label: '지도 면담 대기 (제33조)', href: '/records/interviews', n: pendingGuidance.length, tone: 'red' },
-    { label: '구입 신청 결재 대기', href: '/admin/accounting', n: waitingPurchase.length },
+    { label: '구입 신청 결재 대기', href: '/admin/accounting/approve', n: waitingPurchase.length },
     ...(pendingAccounts ? [{ label: '가입 승인 대기', href: '/admin/users', n: pendingAccounts, tone: 'red' as const }] : []),
     ...(money ? [
       { label: '미납 학생', href: '/admin/finance', n: money.unpaid, tone: 'red' as const },
@@ -94,7 +102,7 @@ export default function Dashboard() {
       <p className="summary-line dash-summary">
         <Link href="/students">재학생 <b>{active.length}</b>명</Link>
         {checked > 0 && <Link href="/records/attendance">오늘 결석 <b>{absent}</b> · 지각 <b>{late}</b></Link>}
-        {waitingPurchase.length > 0 && <Link href="/admin/accounting">결재 대기 <b>{waitingPurchase.length}</b>건 · {won(waitingPurchase.reduce((x, p) => x + p.amount, 0))}</Link>}
+        {waitingPurchase.length > 0 && <Link href="/admin/accounting/approve">결재 대기 <b>{waitingPurchase.length}</b>건 · {won(waitingPurchase.reduce((x, p) => x + p.amount, 0))}</Link>}
       </p>
 
       <div className="dash-grid">

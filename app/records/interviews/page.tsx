@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { DEMO_TODAY, guidanceCount, quarterOf, stageFor } from '@/lib/rules';
 import InterviewPaper from '@/components/InterviewPaper';
+import { openRequests } from '@/lib/interviewRequest';
 import { useSearchParams } from 'next/navigation';
 import { PageHead, ArtLink, Badge, FormLink, FilterChips } from '@/components/ui';
 
@@ -21,7 +22,9 @@ function Interviews() {
   const [kind, setKind] = useState<Kind>('전체');
   const params = useSearchParams();
   const [sid, setSid] = useState(params.get('student') || '');
+  const [newKind, setNewKind] = useState<'지도' | undefined>(params.get('kind') === '지도' ? '지도' : undefined);
   const [flash, setFlash] = useState('');
+  const [fromReq, setFromReq] = useState<string | null>(null); // 학생 자기 평가 · 면담 신청에서 시작한 면담
   const [openId, setOpenId] = useState<string | null>(null);
   const [writing, setWriting] = useState(params.get('new') === '1' || !!params.get('student'));
   const active = hub.students.filter(s => s.status === '재학' || s.status === '체험입학').sort((a, b) => a.name.localeCompare(b.name));
@@ -45,6 +48,12 @@ function Interviews() {
     return done ? [] : [{ s, st }];
   });
 
+  // 학생이 보낸 자기 평가 · 면담 신청 (아직 면담 전). 담임이면 내 담임 학생 것만
+  const myStudents = mine && hub.students.some(s => s.homeroom === mine) ? new Set(hub.students.filter(s => s.homeroom === mine).map(s => s.id)) : null;
+  const requests = openRequests(hub.interviewRequests).filter(r => !myStudents || myStudents.has(r.studentId));
+  const req = fromReq ? (hub.interviewRequests || []).find(r => r.id === fromReq) : undefined;
+  const nameOf = (id: string) => hub.students.find(s => s.id === id)?.name || '';
+
   return (
     <div className="page flat">
       <PageHead
@@ -59,17 +68,39 @@ function Interviews() {
         <span className={pendingGuidance.length ? 'over' : ''}>지도 면담 대기 <b>{pendingGuidance.length}</b>명</span>
         <span>기록 <b>{hub.records.filter(r => r.type === 'interview').length}</b>건{hiddenCount > 0 ? ` (비공개 ${hiddenCount}건은 권한자만)` : ''}</span>
       </p>
+      {requests.length > 0 && !writing && (
+        <section className="iv-requests">
+          <h2>학생이 보낸 자기 평가 · 면담 신청 <span className="sd-count">{requests.length}</span></h2>
+          <ul>{requests.map(r => (
+            <li key={r.id}>
+              <div><b>{nameOf(r.studentId)}</b> <span className="tiny muted">{r.kind} · {r.createdAt.slice(5, 10).replace('-', '/')}{r.wantDiagnosis ? ` · 추가 진단평가(${r.wantDiagnosis}) 신청` : ''}</span>
+                <p className="small">{r.kind === '면담 신청' ? r.ask : [r.good && `잘한 것: ${r.good}`, r.hard && `어려운 것: ${r.hard}`].filter(Boolean).join(' / ')}</p></div>
+              <button className="btn sm" onClick={() => { setOpenId(null); setSid(r.studentId); setNewKind(undefined); setFromReq(r.id); setWriting(true); }}>면담 쓰기</button>
+            </li>
+          ))}</ul>
+        </section>
+      )}
       {pendingGuidance.length > 0 && (
-        <div className="row iv-guidance">{pendingGuidance.map(({ s, st }) => <button key={s.id} className="chip" onClick={() => { setOpenId(null); setSid(s.id); setWriting(true); }}>{s.name} · 지도 면담 {st.step}단계 쓰기</button>)}</div>
+        <div className="row iv-guidance">{pendingGuidance.map(({ s, st }) => <button key={s.id} className="chip" onClick={() => { setOpenId(null); setSid(s.id); setNewKind('지도'); setWriting(true); }}>{s.name} · 지도 면담 {st.step}단계 쓰기</button>)}</div>
       )}
 
       {writing ? (
         <div className="paper-wrap">
           <div className="paper-top no-print">
-            <button className="btn sm" onClick={() => { setWriting(false); setOpenId(null); }}>← 목록</button>
+            <button className="btn sm" onClick={() => { setWriting(false); setOpenId(null); setFromReq(null); }}>← 목록</button>
             {flash && <span className="callout gold small">{flash}</span>}
           </div>
-          <InterviewPaper record={openRec} studentId={sid || undefined} initialKind={params.get('kind') === '지도' ? '지도' : undefined} onSaved={(m, id) => { setFlash(m); setOpenId(id); }} />
+          {req && !openRec && <div className="callout small iv-from-req">
+            <b>{nameOf(req.studentId)}의 {req.kind}</b>{req.wantDiagnosis ? ` · 추가 진단평가(${req.wantDiagnosis}) 신청` : ''}
+            {req.good && <p>잘한 것 · 지킨 것: {req.good}</p>}
+            {req.hard && <p>어려운 것 · 못 지킨 것: {req.hard}</p>}
+            {req.ask && <p>{req.kind === '면담 신청' ? '이야기하고 싶은 것' : '묻고 싶은 것'}: {req.ask}</p>}
+          </div>}
+          <InterviewPaper record={openRec} studentId={sid || undefined} key={`${sid}-${newKind || ''}-${fromReq || ''}`} initialKind={newKind} onSaved={(m, id) => {
+            setFlash(m); setOpenId(id);
+            // 자기 평가 · 면담 신청에서 시작했으면 그 신청을 "면담 완료"로 (학생 화면에 보인다)
+            if (req && req.status === '신청') hub.saveInterviewRequest({ ...req, status: '면담 완료', interviewId: id });
+          }} />
         </div>
       ) : (
         <div className="card" style={{ padding: 0 }}>

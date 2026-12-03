@@ -1189,3 +1189,46 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 :where(.page.flat) :is(.badge.gold, .badge.orange):not(:is(.duty-sheet, .poster, .rs, .paper, .form-doc) .badge) { background: var(--tone-caution-bg); color: var(--tone-caution-fg); }
 :where(.page.flat) .badge.red:not(:is(.duty-sheet, .poster, .rs, .paper, .form-doc) .badge) { background: var(--tone-danger-bg); color: var(--tone-danger-fg); }
 :where(.page.flat) :is(.badge.deep, .badge.line):not(:is(.duty-sheet, .poster, .rs, .paper, .form-doc) .badge) { background: rgba(112, 115, 124, 0.10); color: var(--fg-secondary); }
+.btn.ghost-danger { background: none; color: var(--fg-tertiary); }
+.btn.ghost-danger:hover { background: var(--danger-weak, #FEECEC); color: var(--danger); }
+/* 점수 칸 검사: 숫자가 아니거나 만점 초과 */
+.input.score.invalid { border-color: var(--danger, #E5484D) !important; background: var(--danger-weak, #FEECEC); }
+
+/* ── 학생 주간 계획: 할 일 줄 + 진도 체크 (2026-12-03) ── */
+.stu-bar { height: 6px; border-radius: 3px; background: var(--surface-secondary); overflow: hidden; }
+.stu-bar > span { display: block; height: 100%; background: var(--brand); border-radius: 3px; transition: width .2s; }
+.plan-items { list-style: none; margin: 0; padding: 0; }
+.plan-items li { display: grid; grid-template-columns: 24px 1fr 32px; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line-secondary); }
+.plan-items li:first-child { border-top: 0; }
+.plan-items input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--brand); }
+.plan-fields { display: grid; grid-template-columns: 96px minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; }
+.plan-fields input { height: 40px; padding: 0 12px; border: 1px solid var(--line-primary); border-radius: 8px; font: 400 var(--t-body2); background: #fff; min-width: 0; }
+.plan-items li.done .plan-fields input { color: var(--fg-tertiary); text-decoration: line-through; }
+.plan-x { width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: var(--fg-tertiary); font-size: 18px; cursor: pointer; }
+.plan-x:hover { background: var(--surface-secondary); }
+.plan-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.stu-chip { height: 32px; padding: 0 12px; border: 1px solid var(--line-primary); border-radius: 16px; background: #fff; font: 500 var(--t-body2); cursor: pointer; }
+.stu-chip:hover { border-color: var(--brand); color: var(--brand); }
+@media screen and (max-width: 760px) {
+  .plan-fields { grid-template-columns: 1fr; }
+}
+/* 주간 계획 (교사): 표 + 오른쪽 학생 패널 */
+.plans-split { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 40px; align-items: start; }
+.plan-panel { position: sticky; top: calc(var(--topbar-h, 64px) + 16px); display: flex; flex-direction: column; gap: 12px; padding-left: 40px; border-left: 1px solid var(--line-secondary); }
+.plan-panel h2 { margin: 0; font: 600 var(--t-heading3, 18px/1.4 inherit); }
+.plan-panel h3 { margin: 8px 0 0; font: 600 var(--t-body2); color: var(--fg-secondary); }
+.plan-panel .pre { margin: 0; white-space: pre-wrap; }
+.plan-view { list-style: none; margin: 0; padding: 0; }
+.plan-view li { display: grid; grid-template-columns: 16px 1fr; gap: 8px; padding: 6px 0; }
+.plan-view li.done { color: var(--fg-tertiary); }
+.plan-view li.done span { color: var(--tone-ok, #1E8D8B); }
+.t tr.row-link.on td { background: var(--brand-weak-nav, #EEF3F3); }
+@media screen and (max-width: 1100px) { .plans-split { grid-template-columns: 1fr; } .plan-panel { position: static; padding-left: 0; border-left: 0; } }
+/* 면담 일지: 학생 자기 평가 · 면담 신청 */
+.iv-requests { margin: 0 0 32px; }
+.iv-requests h2 { margin: 0 0 8px; font: 600 var(--section-title-font, 600 18px/1.4 inherit); }
+.iv-requests ul { list-style: none; margin: 0; padding: 0; }
+.iv-requests li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line-secondary); }
+.iv-requests li p { margin: 4px 0 0; color: var(--fg-secondary); }
+.iv-from-req { margin-bottom: 16px; }
+.iv-from-req p { margin: 4px 0 0; }

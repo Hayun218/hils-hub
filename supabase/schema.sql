@@ -478,10 +478,22 @@ create table if not exists study_plans (
   id uuid primary key default gen_random_uuid(),
   student_id uuid not null references students (id) on delete cascade,
   week date not null,                           -- 그 주 월요일
+  items jsonb not null default '[]',            -- [{id, subject, book, amount, done}] 이번 주 할 일 · 진도 체크
   goals text not null default '', reading text not null default '', reflection text not null default '',
   feedback text, feedback_by text,
   updated_at timestamptz not null default now(),
   unique (student_id, week)
+);
+create table if not exists interview_requests (  -- 학생 자기 평가 · 면담 신청 → 면담 일지
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references students (id) on delete cascade,
+  kind text not null check (kind in ('자기 평가', '면담 신청')),
+  period text not null,                         -- 'YYYY-Qn'
+  good text not null default '', hard text not null default '', ask text not null default '',
+  want_diagnosis text check (want_diagnosis in ('영어', '수학', '문해력')),
+  created_at timestamptz not null default now(),
+  status text not null default '신청' check (status in ('신청', '면담 완료')),
+  interview_id uuid
 );
 create table if not exists career_plans (
   student_id uuid primary key references students (id) on delete cascade,

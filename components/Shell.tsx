@@ -27,6 +27,7 @@ const MENU: Node[] = [
       { href: '/students', label: '학생 명단' },
       { href: '/records/attendance', label: '출석' },
       { href: '/records/life', label: '생활 기록' },
+      { href: '/students/plans', label: '주간 계획' },
       { href: '/records/interviews', label: '면담 일지' },
       { href: '/records/schoolrecord', label: '학교생활기록부' },
       { href: '/students/graduation', label: '졸업 요건' },

@@ -361,16 +361,34 @@ export interface Submission {
 
 // ───────── 학생 계정: 자기주도 학습 · 진로 설계 (학생이 쓰고 담임이 피드백) ─────────
 /** 한 주 자기주도 학습 계획: 월요일에 목표, 금요일에 돌아보기, 담임 피드백 */
+/** 주간 계획 한 줄: 과목 · 교재 · 분량, 학생이 끝내면 done (진도 체크) */
+export interface PlanItem { id: string; subject: string; book: string; amount: string; done: boolean }
 export interface StudyPlan {
   id: string;
   studentId: string;
   week: string; // 그 주 월요일 YYYY-MM-DD
-  goals: string; // 이번 주 목표 (과목·분량·방법)
+  items?: PlanItem[]; // 이번 주 할 일 (과목별 분량) — 진도 체크의 단위 (2026-12-03)
+  goals: string; // 메모: 이번 주 목표 · 방법 (예전 계획은 여기에만 있다)
   reading: string; // 이번 주 읽을 책·분량
   reflection: string; // 돌아보기: 지킨 것·못 지킨 것·다음 주
   feedback?: string; // 담임 피드백
   feedbackBy?: string;
   updatedAt: string;
+}
+/** 학생이 면담 전에 보내는 것 (기획 U3): 쿼터 정기 면담 전 자기 평가, 또는 따로 면담 신청.
+ *  추가 진단평가는 쿼터 정기 면담에서 신청한다 (제20조 · 별표 7) — wantDiagnosis로 함께 보낸다 */
+export interface InterviewRequest {
+  id: string;
+  studentId: string;
+  kind: '자기 평가' | '면담 신청';
+  period: string; // 쿼터 'YYYY-Qn'
+  good: string; // 잘한 것 · 지킨 것
+  hard: string; // 어려운 것 · 못 지킨 것
+  ask: string; // 선생님께 묻고 싶은 것 · 면담하고 싶은 이야기
+  wantDiagnosis?: '영어' | '수학' | '문해력'; // 추가 진단평가 신청 과목
+  createdAt: string;
+  status: '신청' | '면담 완료';
+  interviewId?: string; // 반영한 면담 일지
 }
 export type CareerTerm = '올해' | '졸업까지' | '졸업 후';
 /** 진로 설계: 학생이 직접 쓰고 고치며, 담임·교사가 피드백을 남긴다 (별표 2 비전과 진로) */
@@ -531,6 +549,7 @@ export interface HubState {
   certificates?: CertificateIssue[]; // 증명서 발급 대장
   certRequests?: CertRequest[]; // 증명서 신청
   studyPlans?: StudyPlan[]; // 학생 자기주도 학습 주간 계획
+  interviewRequests?: InterviewRequest[]; // 학생 자기 평가 · 면담 신청 (면담 일지로 이어짐)
   careerPlans?: Record<string, CareerPlan>; // studentId → 진로 설계
   feeItems?: FeeItem[]; // 재무: 비용표
   discounts?: Discount[]; // 재무: 감면

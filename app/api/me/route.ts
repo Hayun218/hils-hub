@@ -5,8 +5,12 @@ import { NextResponse } from 'next/server';
 import { admin, caller, mutateKey } from '@/lib/supabaseAdmin';
 import { FILE_BUCKET } from '@/lib/supabase';
 import { gradStatus, itemsOf, readingCount, trackOf, TRACK_LABEL } from '@/lib/graduation';
-import type { CareerPlan, CertKind, CertRequest, HubState, PresentType, StudyPlan, Submission, SubmissionKind } from '@/lib/types';
+import type { CareerPlan, CertKind, CertRequest, HubState, InterviewRequest, PresentType, StudyPlan, Submission, SubmissionKind } from '@/lib/types';
 import { kindsFor } from '@/lib/certificates';
+import { bookOptions, cleanItems } from '@/lib/studyPlan';
+import { upsertRequest } from '@/lib/interviewRequest';
+import { periodOf } from '@/lib/reports';
+import { gradeLabel, setQuarterStarts } from '@/lib/rules';
 
 const STUDENT_KINDS: SubmissionKind[] = ['독서록', '독서 보고서', '포트폴리오', '발표', '실적', '진로 탐색 보고서', '진로 계획서', '말씀·기도 노트', '프로젝트 결과물', '기타'];
 
@@ -16,6 +20,8 @@ async function readKeys(keys: string[]) {
   return Object.fromEntries((data || []).map(r => [r.key, r.value])) as Partial<HubState>;
 }
 /** 이 요청에서 거절할 때 쓰는 오류 (mutateKey 안에서 던져 저장을 멈춘다) */
+/** 한국 날짜 (서버는 UTC로 돈다) */
+const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 class Refuse extends Error { constructor(msg: string, public status = 400) { super(msg); } }
 async function student(req: Request) {
   const p = await caller(req);
@@ -28,7 +34,8 @@ export async function GET(req: Request) {
   const p = await student(req);
   if (!p) return NextResponse.json({ error: '학생 계정만 볼 수 있습니다' }, { status: 403 });
   const sid = p.student_id!;
-  const h = await readKeys(['students', 'teachers', 'grades', 'submissions', 'records', 'attendance', 'studyPlans', 'careerPlans', 'gradSettings', 'gradChecks', 'gedExams', 'schoolRecords', 'forms', 'certRequests']);
+  const h = await readKeys(['students', 'teachers', 'grades', 'submissions', 'records', 'attendance', 'studyPlans', 'careerPlans', 'gradSettings', 'gradChecks', 'gedExams', 'schoolRecords', 'forms', 'certRequests', 'roadmaps', 'interviewRequests', 'calendar']);
+  setQuarterStarts(h.calendar || []); // 쿼터는 학사일정 개학 날짜로 (교사 화면과 같게)
   const s = (h.students || []).find(x => x.id === sid);
   if (!s) return NextResponse.json({ error: '학생 정보를 찾을 수 없습니다' }, { status: 404 });
   const subs = (h.submissions || []).filter(x => x.studentId === sid);
@@ -54,6 +61,11 @@ export async function GET(req: Request) {
     grades,
     attendance: { 출석: count('출석'), 지각: count('지각'), 결석: count('결석'), 조퇴: count('조퇴'), 외출: count('외출') },
     studyPlans: (h.studyPlans || []).filter(x => x.studentId === sid).sort((a, b) => b.week.localeCompare(a.week)),
+    // 계획 줄을 고를 때 쓰는 교재: 교과 로드맵(현행)의 내 학년 열
+    books: bookOptions(h.roadmaps, gradeLabel(s.birthYear)),
+    // 내 자기 평가 · 면담 신청 (교사 메모는 없다: 면담 일지는 교사용이라 보내지 않는다)
+    interviewRequests: (h.interviewRequests || []).filter(r => r.studentId === sid).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(({ interviewId, ...r }) => r),
+    period: periodOf(kstToday()),
     careerPlan: (h.careerPlans || {})[sid] || null,
     certKinds: kindsFor({ ...mini, teachers: [] } as unknown as HubState, { studentId: sid }),
     certRequests: (h.certRequests || []).filter(r => r.studentId === sid).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)),
@@ -91,7 +103,18 @@ export async function POST(req: Request) {
       await mutateKey<Submission[]>('submissions', cur => [...(cur || []), sub]);
       return NextResponse.json({ ok: true });
     }
-    const b = await req.json() as { action: 'study'; plan: StudyPlan } | { action: 'career'; plan: CareerPlan } | { action: 'removeSubmission'; id: string } | { action: 'certRequest'; kind: CertKind; purpose: string; submitTo?: string; year?: number };
+    const b = await req.json() as { action: 'interviewRequest'; request: Partial<InterviewRequest> } | { action: 'study'; plan: StudyPlan } | { action: 'career'; plan: CareerPlan } | { action: 'removeSubmission'; id: string } | { action: 'certRequest'; kind: CertKind; purpose: string; submitTo?: string; year?: number };
+    if (b.action === 'interviewRequest') {
+      setQuarterStarts((await readKeys(['calendar'])).calendar || []);
+      const period = periodOf(kstToday());
+      const newId = `ir${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+      await mutateKey<InterviewRequest[]>('interviewRequests', cur => {
+        const out = upsertRequest(cur || [], b.request || {}, sid, period, now, newId);
+        if ('error' in out) throw new Refuse(out.error);
+        return out;
+      });
+      return NextResponse.json({ ok: true });
+    }
     if (b.action === 'certRequest') {
       if (!b.purpose?.trim()) return NextResponse.json({ error: '용도를 적어 주세요' }, { status: 400 });
       const h = await readKeys(['students']);
@@ -111,7 +134,7 @@ export async function POST(req: Request) {
         const old = list.find(x => x.studentId === sid && x.week === week);
         // 피드백은 교사만 쓴다: 학생이 보낸 값은 버리고 원래 값을 둔다
         const plan: StudyPlan = {
-          goals: String(b.plan.goals || ''), reading: String(b.plan.reading || ''), reflection: String(b.plan.reflection || ''),
+          items: cleanItems(b.plan.items), goals: String(b.plan.goals || '').slice(0, 2000), reading: String(b.plan.reading || ''), reflection: String(b.plan.reflection || ''),
           id: old?.id || newId, studentId: sid, week, feedback: old?.feedback, feedbackBy: old?.feedbackBy, updatedAt: now,
         };
         return old ? list.map(x => (x.id === old.id && x.studentId === sid ? plan : x)) : [...list, plan];

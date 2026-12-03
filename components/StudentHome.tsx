@@ -4,7 +4,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import type React from 'react';
 import { useAuth } from '@/lib/auth';
-import type { CareerPlan, CareerTerm, PresentType, StudyPlan, Submission, SubmissionKind } from '@/lib/types';
+import type { CareerPlan, CareerTerm, CertKind, CertRequest, InterviewRequest, PlanItem, PresentType, StudyPlan, Submission, SubmissionKind } from '@/lib/types';
+import { mondayOf, planProgress } from '@/lib/studyPlan';
 import { toast } from '@/lib/toast';
 
 type Me = {
@@ -17,10 +18,16 @@ type Me = {
   grades: { id: string; date: string; subject: string; kind: string; title: string; columns: string[]; score: Record<string, string> }[];
   attendance: Record<string, number>;
   studyPlans: StudyPlan[];
+  books?: { subject: string; book: string }[]; // 내 학년 교과 로드맵 교재 (계획 줄 고르기)
+  interviewRequests?: Omit<InterviewRequest, 'interviewId'>[];
+  period?: string; // 이번 쿼터 'YYYY-Qn'
+  certKinds?: CertKind[];
+  certRequests?: CertRequest[];
   careerPlan: CareerPlan | null;
 };
-type Tab = '홈' | '계획' | '기록' | '성장';
-const monday = (d = new Date()) => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
+type Tab = '홈' | '계획' | '기록' | '성장' | '신청';
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const monday = () => mondayOf(today()); // 내 컴퓨터 날짜 기준 (UTC로 바꾸면 한국 월요일 아침이 전 주가 된다)
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 export default function StudentHome() {
@@ -73,6 +80,7 @@ export default function StudentHome() {
           {tab === '계획' && <Study me={me} save={p => post({ action: 'study', plan: p })} />}
           {tab === '기록' && <Records me={me} upload={upload} remove={id => post({ action: 'removeSubmission', id })} open={openFile} />}
           {tab === '성장' && <Growth me={me} save={p => post({ action: 'career', plan: p })} />}
+          {tab === '신청' && <Requests me={me} post={post} />}
         </>}
       </main>
       <nav className="stu-nav" aria-label="학생 메뉴">
@@ -96,6 +104,7 @@ const TABS: { key: Tab; icon: string }[] = [
   { key: '계획', icon: 'M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 13h3M8 16h6' },
   { key: '기록', icon: 'M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9 13h6M9 17h6' },
   { key: '성장', icon: 'M4 20h16M7 16v-4M12 16V8M17 16V5' },
+  { key: '신청', icon: 'M4 6h16v10H8l-4 4zM8 10h8M8 13h5' },
 ];
 
 function Home({ me, go }: { me: Me; go: (t: Tab) => void }) {
@@ -105,7 +114,8 @@ function Home({ me, go }: { me: Me; go: (t: Tab) => void }) {
   const met = inds.filter(i => i.status === '충족').length;
   const next = inds.filter(i => i.status !== '충족').slice(0, 3);
   const lastFb = [...me.studyPlans].filter(p => p.feedback).sort((a, b) => b.week.localeCompare(a.week))[0];
-  const planState = !plan ? '아직 세우지 않았어요' : plan.reflection ? '돌아보기까지 마쳤어요' : '진행 중이에요';
+  const prog = planProgress(plan);
+  const planState = !plan ? '아직 세우지 않았어요' : plan.reflection ? '돌아보기까지 마쳤어요' : prog.total ? `${prog.total}개 중 ${prog.done}개 끝냈어요` : '진행 중이에요';
   const att = me.attendance;
   return (
     <>
@@ -114,7 +124,8 @@ function Home({ me, go }: { me: Me; go: (t: Tab) => void }) {
       <section className="stu-block">
         <div className="stu-row-head"><h2>이번 주 계획</h2><span className="stu-meta">{week.slice(5).replace('-', '/')} 주</span></div>
         <p className="stu-lead">{planState}</p>
-        {plan?.goals && <p className="stu-quote">{plan.goals.split('\n')[0]}</p>}
+        {prog.total > 0 && <div className="stu-bar" role="img" aria-label={`할 일 ${prog.total}개 중 ${prog.done}개 끝냄`}><span style={{ width: `${(prog.done / prog.total) * 100}%` }} /></div>}
+        {!prog.total && plan?.goals && <p className="stu-quote">{plan.goals.split('\n')[0]}</p>}
         <button className="stu-cta" onClick={() => go('계획')}>{!plan ? '계획 세우기' : plan.reflection ? '계획 보기' : '돌아보기 쓰기'}</button>
       </section>
 
@@ -128,6 +139,12 @@ function Home({ me, go }: { me: Me; go: (t: Tab) => void }) {
         ))}</ul>}
         <button className="stu-link" onClick={() => go('성장')}>지표 모두 보기</button>
       </section>
+
+      {!(me.interviewRequests || []).some(r => r.kind === '자기 평가' && r.period === me.period) && <section className="stu-block">
+        <div className="stu-row-head"><h2>{qLabel(me.period)} 자기 평가</h2></div>
+        <p className="stu-lead">정기 면담 전에 잘한 것과 어려운 것을 먼저 보내요</p>
+        <button className="stu-ghost" onClick={() => go('신청')}>자기 평가 쓰기</button>
+      </section>}
 
       {lastFb && <section className="stu-block">
         <div className="stu-row-head"><h2>담임 선생님 피드백</h2><span className="stu-meta">{lastFb.week.slice(5).replace('-', '/')} 주</span></div>
@@ -144,25 +161,59 @@ function Home({ me, go }: { me: Me; go: (t: Tab) => void }) {
   );
 }
 
-/** 자기주도 학습 주간 계획: 월요일에 목표 · 읽을 책 → 금요일에 돌아보기. 담임 피드백은 읽기만 */
+/** 자기주도 학습 주간 계획: 월요일에 과목별 할 일(교재 · 분량)을 적고, 끝낼 때마다 체크(진도 체크) → 금요일에 돌아보기.
+ *  담임 피드백은 읽기만. 교재 목록은 교과 로드맵의 내 학년 열에서 온다 */
 function Study({ me, save }: { me: Me; save: (p: StudyPlan) => Promise<boolean> }) {
   const week = monday();
   const cur = me.studyPlans.find(p => p.week === week);
-  const [p, setP] = useState<StudyPlan>(cur || { id: uid(), studentId: me.student.id, week, goals: '', reading: '', reflection: '', updatedAt: '' });
-  const [saved, setSaved] = useState('');
+  const blank: StudyPlan = { id: uid(), studentId: me.student.id, week, items: [], goals: '', reading: '', reflection: '', updatedAt: '' };
+  const [p, setP] = useState<StudyPlan>(cur ? { ...cur, items: cur.items || [] } : blank);
+  const [dirty, setDirty] = useState(false);
   const past = me.studyPlans.filter(x => x.week !== week).sort((a, b) => b.week.localeCompare(a.week));
-  const set = (k: 'goals' | 'reading' | 'reflection') => (e: React.ChangeEvent<HTMLTextAreaElement>) => { setSaved(''); setP({ ...p, [k]: e.target.value }); };
+  const books = me.books || [];
+  const items = p.items || [];
+  const edit = (next: StudyPlan) => { setP(next); setDirty(true); };
+  const setItem = (id: string, patch: Partial<PlanItem>) => edit({ ...p, items: items.map(i => (i.id === id ? { ...i, ...patch } : i)) });
+  const addItem = (subject = '', book = '') => edit({ ...p, items: [...items, { id: uid(), subject, book, amount: '', done: false }] });
+  // 진도 체크는 누르는 즉시 저장한다 (계획을 다 고치지 않아도)
+  const check = async (id: string, done: boolean) => {
+    const next = { ...p, items: items.map(i => (i.id === id ? { ...i, done } : i)) };
+    setP(next);
+    if (cur && !dirty) await save(next);
+  };
+  const prog = planProgress(p);
+  const unused = books.filter(b => !items.some(i => i.subject === b.subject));
   return (
     <>
       <h1 className="stu-title">이번 주 계획</h1>
       <section className="stu-block">
-        <Field label="이번 주 목표" help="과목마다 분량과 방법을 적어요. 예: 수학 4단원 개념 → 오답 정리">
-          <textarea rows={4} value={p.goals} onChange={set('goals')} placeholder={'수학 4단원 개념 정리\n영어 리딩 Unit 3'} /></Field>
+        <div className="stu-row-head"><h2>할 일</h2><span className="stu-meta">{week.slice(5).replace('-', '/')} 주{prog.total ? ` · ${prog.done}/${prog.total}` : ''}</span></div>
+        <p className="stu-sub">과목마다 이번 주에 할 분량을 적고, 끝내면 체크해요. 담임 선생님이 금요일에 함께 봐요.</p>
+        {items.length > 0 && <ul className="plan-items">{items.map(i => (
+          <li key={i.id} className={i.done ? 'done' : ''}>
+            <input type="checkbox" checked={i.done} onChange={e => check(i.id, e.target.checked)} aria-label={`${i.subject || '할 일'} 끝냄`} />
+            <div className="plan-fields">
+              <input value={i.subject} onChange={e => setItem(i.id, { subject: e.target.value })} placeholder="과목" aria-label="과목" className="pf-subject" />
+              <input value={i.book} onChange={e => setItem(i.id, { book: e.target.value })} placeholder="교재" aria-label="교재" className="pf-book" />
+              <input value={i.amount} onChange={e => setItem(i.id, { amount: e.target.value })} placeholder="분량 (예: 4단원 개념, Unit 3)" aria-label="분량" className="pf-amount" />
+            </div>
+            <button type="button" className="plan-x" onClick={() => edit({ ...p, items: items.filter(x => x.id !== i.id) })} aria-label="이 줄 지우기">×</button>
+          </li>
+        ))}</ul>}
+        {unused.length > 0 && <div className="plan-add">
+          <span className="stu-sub">내 교재에서 넣기</span>
+          {unused.map(b => <button key={b.subject} type="button" className="stu-chip" onClick={() => addItem(b.subject, b.book.replace(/ \(키출판사\)$/, ''))}>{b.subject}</button>)}
+        </div>}
+        <button type="button" className="stu-link" onClick={() => addItem()}>+ 직접 한 줄 넣기</button>
+      </section>
+      <section className="stu-block">
         <Field label="읽을 책" help="책 제목과 분량">
-          <textarea rows={2} value={p.reading} onChange={set('reading')} placeholder="어린 왕자 1–5장" /></Field>
+          <textarea rows={2} value={p.reading} onChange={e => edit({ ...p, reading: e.target.value })} placeholder="어린 왕자 1–5장" /></Field>
+        <Field label="메모" help="이번 주 목표나 방법 (선택)">
+          <textarea rows={2} value={p.goals} onChange={e => edit({ ...p, goals: e.target.value })} /></Field>
         <Field label="돌아보기" help="금요일에: 지킨 것, 못 지킨 것과 이유, 다음 주에 바꿀 것">
-          <textarea rows={3} value={p.reflection} onChange={set('reflection')} /></Field>
-        <button className="stu-cta" onClick={async () => { if (await save(p)) setSaved('저장했어요'); }} disabled={!p.goals.trim()}>{saved || '저장하기'}</button>
+          <textarea rows={3} value={p.reflection} onChange={e => edit({ ...p, reflection: e.target.value })} /></Field>
+        <button className="stu-cta" onClick={async () => { if (await save(p)) { setDirty(false); toast('계획을 저장했어요', 'ok'); } }} disabled={!items.some(i => i.subject || i.amount) && !p.goals.trim()}>{cur ? '저장하기' : '계획 내기'}</button>
       </section>
       {cur?.feedback && <section className="stu-block">
         <div className="stu-row-head"><h2>담임 선생님 피드백</h2></div>
@@ -170,12 +221,66 @@ function Study({ me, save }: { me: Me; save: (p: StudyPlan) => Promise<boolean> 
       </section>}
       {past.length > 0 && <section className="stu-block">
         <div className="stu-row-head"><h2>지난 계획</h2><span className="stu-meta">{past.length}주</span></div>
-        <ul className="stu-rows">{past.map(x => (
-          <li key={x.id} className="stack"><b>{x.week.slice(5).replace('-', '/')} 주</b>
-            <p className="stu-body">{x.goals}</p>
+        <ul className="stu-rows">{past.map(x => { const pr = planProgress(x); return (
+          <li key={x.id} className="stack"><b>{x.week.slice(5).replace('-', '/')} 주{pr.total ? ` · ${pr.done}/${pr.total} 끝냄` : ''}</b>
+            {(x.items || []).length > 0
+              ? <p className="stu-body">{(x.items || []).map(i => `${i.done ? '✓' : '·'} ${i.subject} ${i.amount}`).join('\n')}</p>
+              : <p className="stu-body">{x.goals}</p>}
             {x.reflection && <p className="stu-sub">돌아보기 · {x.reflection}</p>}
             {x.feedback && <p className="stu-fb">{x.feedback}</p>}</li>
-        ))}</ul>
+        ); })}</ul>
+      </section>}
+    </>
+  );
+}
+
+const qLabel = (p?: string) => (p ? `${p.slice(6)}쿼터` : '이번 쿼터');
+
+/** 신청: 쿼터 정기 면담 전 자기 평가(추가 진단평가 신청 포함) · 따로 면담 신청 · 증명서 신청.
+ *  면담 일지는 교사용이라 학생에게는 "면담 완료"만 보인다 (제38조 비공개 기록은 아예 없다) */
+function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean> }) {
+  const reqs = me.interviewRequests || [];
+  const mine = reqs.find(r => r.kind === '자기 평가' && r.period === me.period);
+  const [ev, setEv] = useState({ good: mine?.good || '', hard: mine?.hard || '', ask: mine?.ask || '', wantDiagnosis: mine?.wantDiagnosis || '' });
+  const [talk, setTalk] = useState('');
+  const kinds = me.certKinds || [];
+  const [cert, setCert] = useState<{ kind: CertKind | ''; purpose: string }>({ kind: kinds[0] || '', purpose: '' });
+  const locked = mine?.status === '면담 완료';
+  const talks = reqs.filter(r => r.kind === '면담 신청');
+  return (
+    <>
+      <h1 className="stu-title">신청</h1>
+      <section className="stu-block">
+        <div className="stu-row-head"><h2>{qLabel(me.period)} 자기 평가</h2><span className="stu-meta">{mine ? (locked ? '면담 완료' : '보냈어요 · 면담 전까지 고칠 수 있어요') : '정기 면담 전에 써요'}</span></div>
+        <Field label="잘한 것 · 지킨 것"><textarea rows={3} value={ev.good} disabled={locked} onChange={e => setEv({ ...ev, good: e.target.value })} /></Field>
+        <Field label="어려운 것 · 못 지킨 것"><textarea rows={3} value={ev.hard} disabled={locked} onChange={e => setEv({ ...ev, hard: e.target.value })} /></Field>
+        <Field label="선생님께 묻고 싶은 것" help="선택"><textarea rows={2} value={ev.ask} disabled={locked} onChange={e => setEv({ ...ev, ask: e.target.value })} /></Field>
+        <Field label="추가 진단평가 신청" help="레벨을 다시 보고 싶으면 (학기마다 한 번, 담임이 정해요)">
+          <select value={ev.wantDiagnosis} disabled={locked} onChange={e => setEv({ ...ev, wantDiagnosis: e.target.value })}>
+            <option value="">신청 안 함</option><option>영어</option><option>수학</option><option>문해력</option>
+          </select></Field>
+        {!locked && <button className="stu-cta" disabled={!ev.good.trim() && !ev.hard.trim()} onClick={async () => {
+          if (await post({ action: 'interviewRequest', request: { kind: '자기 평가', ...ev, wantDiagnosis: ev.wantDiagnosis || undefined } })) toast(mine ? '자기 평가를 고쳤어요' : '자기 평가를 보냈어요', 'ok');
+        }}>{mine ? '고쳐서 보내기' : '보내기'}</button>}
+      </section>
+
+      <section className="stu-block">
+        <div className="stu-row-head"><h2>면담 신청</h2><span className="stu-meta">정기 면담 말고 따로 이야기하고 싶을 때</span></div>
+        <Field label="이야기하고 싶은 것"><textarea rows={2} value={talk} onChange={e => setTalk(e.target.value)} placeholder="예: 영어 레벨이 너무 어려워요" /></Field>
+        <button className="stu-ghost" disabled={!talk.trim()} onClick={async () => { if (await post({ action: 'interviewRequest', request: { kind: '면담 신청', ask: talk } })) { setTalk(''); toast('면담을 신청했어요', 'ok'); } }}>신청하기</button>
+        {talks.length > 0 && <ul className="stu-rows">{talks.map(r => (
+          <li key={r.id}><div><b>{r.ask}</b><small>{r.createdAt.slice(5, 10).replace('-', '/')}</small></div><em className={r.status === '면담 완료' ? 's-충족' : 's-진행'}>{r.status}</em></li>
+        ))}</ul>}
+      </section>
+
+      {kinds.length > 0 && <section className="stu-block">
+        <div className="stu-row-head"><h2>증명서 신청</h2><span className="stu-meta">관리자가 발급하면 학교에서 받아요</span></div>
+        <Field label="종류"><select value={cert.kind} onChange={e => setCert({ ...cert, kind: e.target.value as CertKind })}>{kinds.map(k => <option key={k}>{k}</option>)}</select></Field>
+        <Field label="용도" help="예: 학원 제출, 장학금 신청"><input value={cert.purpose} onChange={e => setCert({ ...cert, purpose: e.target.value })} /></Field>
+        <button className="stu-ghost" disabled={!cert.kind || !cert.purpose.trim()} onClick={async () => { if (await post({ action: 'certRequest', kind: cert.kind, purpose: cert.purpose })) { setCert({ ...cert, purpose: '' }); toast('증명서를 신청했어요', 'ok'); } }}>신청하기</button>
+        {(me.certRequests || []).length > 0 && <ul className="stu-rows">{(me.certRequests || []).map(r => (
+          <li key={r.id}><div><b>{r.kind}</b><small>{r.purpose}</small></div><em className={r.status === '발급' ? 's-충족' : r.status === '반려' ? 's-미충족' : 's-진행'}>{r.status}</em></li>
+        ))}</ul>}
       </section>}
     </>
   );

@@ -8,7 +8,7 @@ import { loadCloud, pushChanged, snapshot, subscribe, uploadLocal } from './clou
 import { applyRemote, fromStored, json, toStored } from './kv';
 import { listFiles } from './fileStore';
 import { useAuth } from './auth';
-import type {
+import type { InterviewRequest,
   HubState, Student, StudentRecord, PurchaseRequest, Teacher, RoadmapCell, ProgressReport, TimetableBlock,
   AttendanceEntry, GradeSheet, SchoolInfo, CertificateIssue, CertRequest, StudyPlan, CareerPlan, FormRecord, RoadmapDef, ReportTemplate, GedExam, SyllabusPlan, ArchiveEntry, Submission, GradCheck, GradSettings, SchoolRecordDoc, DiagnosticExam, Textbook,
 } from './types';
@@ -16,7 +16,7 @@ import { normalizeRecord } from './schoolRecordModel';
 import { normalizeRound } from './diagnosis';
 import { withCurrentStages } from './curriculum';
 import { seed } from './seed';
-import { demeritsInQuarter, guidanceCount, quarterOf, stageFor } from './rules';
+import { demeritsInQuarter, guidanceCount, quarterOf, setQuarterStarts, stageFor } from './rules';
 import { assignHomerooms } from './homeroom';
 import { toast } from '@/lib/toast';
 
@@ -85,6 +85,8 @@ interface Hub extends HubState {
   updateStudent: (id: string, patch: Partial<Student>) => void;
   addRecord: (r: Omit<StudentRecord, 'id'>) => StudentRecord[];
   updateRecord: (id: string, patch: Partial<StudentRecord>) => void;
+  /** 기록 지우기. 이 벌점 때문에 자동으로 생긴 지도 사유(data.fromRecord)도 같이 지운다 */
+  removeRecord: (id: string) => void;
   addPurchase: (p: Omit<PurchaseRequest, 'id' | 'status'>) => void;
   updatePurchase: (id: string, patch: Partial<PurchaseRequest>) => void;
   teacherName: (id: string) => string;
@@ -124,6 +126,7 @@ interface Hub extends HubState {
   removeGed: (id: string) => void;
   setSchoolInfo: (i: SchoolInfo) => void;
   saveStudyPlan: (p: StudyPlan) => void;
+  saveInterviewRequest: (r: InterviewRequest) => void;
   saveCareerPlan: (p: CareerPlan) => void;
   addCertificate: (c: Omit<CertificateIssue, 'id' | 'no' | 'issuedAt'>) => CertificateIssue;
   saveCertRequest: (r: CertRequest) => void;
@@ -255,6 +258,8 @@ export function HubProvider({ children }: { children: ReactNode }) {
     try { localStorage.setItem(KEY, JSON.stringify({ ...state, source })); } catch {}
   }, [state, loaded, source]);
 
+  // 쿼터 경계는 학사일정의 개학 날짜로 (quarterOf가 화면마다 같은 쿼터를 쓰게, 자식이 그리기 전에 넣는다)
+  useMemo(() => setQuarterStarts(state.calendar || []), [state.calendar]);
   const hub = useMemo<Hub>(() => ({
     ...state,
     source,
@@ -273,7 +278,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
         const count = guidanceCount(state.records, r.studentId) + 1;
         created.push({
           id: uid('r'), studentId: r.studentId, type: 'incident', date: r.date, author: r.author, private: true,
-          title: String(r.title), data: { reason: String(r.data.triggers), fact: String(r.data.note || r.title), step: stageFor(count)?.step || 1 },
+          title: String(r.title), data: { reason: String(r.data.triggers), fact: String(r.data.note || r.title), step: stageFor(count)?.step || 1, fromRecord: created[0].id },
         });
       } else if (r.type === 'demerit') {
         const q = quarterOf(r.date);
@@ -286,7 +291,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
           created.push({
             id: uid('r'), studentId: r.studentId, type: 'incident', date: r.date, author: r.author, private: true,
             title: `벌점 ${Math.floor(after / 5) * 5}점 도달`,
-            data: { reason: '벌점 누적', fact: `${q}쿼터 벌점 누적 ${after}점`, step: stageFor(count)?.step || 1 },
+            data: { reason: '벌점 누적', fact: `${q}쿼터 벌점 누적 ${after}점`, step: stageFor(count)?.step || 1, fromRecord: created[0].id },
           });
         }
       }
@@ -294,6 +299,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
       return created;
     },
     updateRecord: (id, patch) => setState(x => ({ ...x, records: x.records.map(r => (r.id === id ? { ...r, ...patch, data: { ...r.data, ...(patch.data || {}) } } : r)) })),
+    removeRecord: (id) => setState(x => ({ ...x, records: x.records.filter(r => r.id !== id && r.data?.fromRecord !== id) })),
     addPurchase: (p) => setState(x => ({ ...x, purchases: [{ ...p, id: uid('p'), status: '신청' }, ...x.purchases] })),
     updatePurchase: (id, patch) => setState(x => ({ ...x, purchases: x.purchases.map(p => (p.id === id ? { ...p, ...patch } : p)) })),
     teacherName: (id) => (id ? state.teachers.find(t => t.id === id)?.name || id : '미지정'),
@@ -346,6 +352,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
     saveGed: (g) => setState(x => ({ ...x, gedExams: upsert(x.gedExams, g) })),
     removeGed: (id) => setState(x => ({ ...x, gedExams: x.gedExams.filter(g => g.id !== id) })),
     setSchoolInfo: (schoolInfo) => setState(x => ({ ...x, schoolInfo })),
+    saveInterviewRequest: (r) => setState(x => ({ ...x, interviewRequests: upsert(x.interviewRequests || [], r) })),
     saveStudyPlan: (p) => setState(x => ({ ...x, studyPlans: upsert(x.studyPlans || [], { ...p, updatedAt: new Date().toISOString() }) })),
     saveCareerPlan: (p) => setState(x => ({ ...x, careerPlans: { ...(x.careerPlans || {}), [p.studentId]: { ...p, updatedAt: new Date().toISOString() } } })),
     addCertificate: (c) => {
