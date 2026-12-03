@@ -53,23 +53,15 @@ function Interviews() {
         right={<FormLink no={8} label="별지 8 양식 · Word" />}
       />
 
-      <div className="grid g3" style={{ marginBottom: 16 }}>
-        <div className="card stat">
-          <div className="k">이번 쿼터 정기 면담 남은 학생 (제35조 제3항)</div>
-          <div className="v">{noRegular.length}명</div>
-          <div className="tiny muted" style={{ marginTop: 4 }}>{noRegular.slice(0, 8).map(s => s.name).join(', ')}{noRegular.length > 8 ? ' …' : ''}</div>
-        </div>
-        <div className="card stat">
-          <div className="k">지도 면담 대기 (제33조)</div>
-          <div className="v" style={{ color: pendingGuidance.length ? 'var(--red)' : 'var(--fg-primary)' }}>{pendingGuidance.length}명</div>
-          <div className="row" style={{ marginTop: 4 }}>{pendingGuidance.map(({ s, st }) => <button key={s.id} className="chip" onClick={() => { setOpenId(null); setSid(s.id); setWriting(true); }}>{s.name} · {st.step}단계</button>)}</div>
-        </div>
-        <div className="card stat">
-          <div className="k">기록된 면담</div>
-          <div className="v">{hub.records.filter(r => r.type === 'interview').length}건</div>
-          {hiddenCount > 0 && <div className="tiny muted" style={{ marginTop: 4 }}>비공개 {hiddenCount}건은 권한이 있는 교직원만 봅니다</div>}
-        </div>
-      </div>
+      {/* 4차 검수: 큰 숫자 칸 3개 → 요약 한 줄 (목록이 첫 화면 안에 보이게) */}
+      <p className="summary-line iv-summary">
+        <span title={noRegular.map(s => s.name).join(', ')}>이번 쿼터 정기 면담 남음 <b>{noRegular.length}</b>명</span>
+        <span className={pendingGuidance.length ? 'over' : ''}>지도 면담 대기 <b>{pendingGuidance.length}</b>명</span>
+        <span>기록 <b>{hub.records.filter(r => r.type === 'interview').length}</b>건{hiddenCount > 0 ? ` (비공개 ${hiddenCount}건은 권한자만)` : ''}</span>
+      </p>
+      {pendingGuidance.length > 0 && (
+        <div className="row iv-guidance">{pendingGuidance.map(({ s, st }) => <button key={s.id} className="chip" onClick={() => { setOpenId(null); setSid(s.id); setWriting(true); }}>{s.name} · 지도 면담 {st.step}단계 쓰기</button>)}</div>
+      )}
 
       {writing ? (
         <div className="paper-wrap">
@@ -98,7 +90,7 @@ function Interviews() {
                   <td style={{ textAlign: 'right' }}><span className="small muted">열기 →</span></td>
                 </tr>
               ))}
-              {all.length === 0 && <tr><td colSpan={6} className="muted" style={{ textAlign: 'center', padding: 32 }}>기록이 없습니다. "새 면담 일지"로 시작하세요.</td></tr>}
+              {all.length === 0 && <tr><td colSpan={6} className="empty-cell">아직 면담 일지가 없습니다. 오른쪽 위 “새 면담 일지”로 첫 기록을 남기세요.</td></tr>}
             </tbody>
           </table>
         </div>

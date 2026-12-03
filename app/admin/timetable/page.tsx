@@ -185,7 +185,7 @@ export default function TimetablePage() {
               <Badge tone={locked ? 'deep' : 'gold'}>개인 시간표 · {locked ? '고정' : '편집 중'}</Badge>
               <button className="btn sm" onClick={() => hub.updateStudent(student.id, { personalTimetable: locked ? '편집 중' : '고정' })}>{locked ? '수정' : '고정'}</button>
               <button className="btn sm warn" onClick={dropPersonal}>삭제</button>
-            </> : <button className="btn sm primary" onClick={makePersonal}>개인 시간표 만들기</button>}
+            </> : <button className="btn sm" onClick={makePersonal}>개인 시간표 만들기</button>}
           </div>
         )}
         <div className="seg">{[5, 6, 7].map(n => <button key={n} className={days === n ? 'on' : ''} onClick={() => setDays(n)}>월–{DAY_NAMES[n - 1]}</button>)}</div>

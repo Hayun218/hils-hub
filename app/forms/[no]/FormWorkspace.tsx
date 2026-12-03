@@ -124,7 +124,7 @@ export default function FormWorkspace({ no, md }: { no: number; md: string }) {
                 );
               })}
               {list.length === 0 && (
-                <tr><td colSpan={7} className="muted" style={{ textAlign: 'center', padding: 32 }}>
+                <tr><td colSpan={7} className="empty-cell">
                   아직 기록이 없습니다. <button className="linklike" onClick={() => start()}>새로 작성</button>하거나 {f.original ? '원본 양식을' : '빈 양식을 Word로'} 내려받으세요.
                 </td></tr>
               )}

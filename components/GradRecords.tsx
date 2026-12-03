@@ -179,7 +179,7 @@ function AddRow({ studentId, kinds, present, titleHolder }: { studentId: string;
         <input key={fileKey} type="file" hidden accept={kind === '포트폴리오' ? 'application/pdf,.pdf' : undefined} onChange={e => setFile(e.target.files?.[0] || null)} />
       </label>
       <input className="input compact rec-add-url" value={url} onChange={e => setUrl(e.target.value)} placeholder="또는 링크" aria-label="링크" />
-      <button className="btn sm primary" onClick={add} disabled={busy || !name || bad}>{busy ? '저장 중' : '추가'}</button>
+      <button className="btn sm" onClick={add} disabled={busy || !name || bad}>{busy ? '저장 중' : '추가'}</button>
       {bad && <span className="tiny" style={{ color: 'var(--danger)' }}>포트폴리오는 PDF만</span>}
     </div>
   );

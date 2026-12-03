@@ -38,7 +38,8 @@ export default function Dashboard() {
     const done = hub.records.some(r => r.studentId === s.id && r.type === 'interview' && r.data.kind === '지도' && Number(r.data.step) === st.step);
     return done ? [] : [{ s, st }];
   });
-  const waitingPurchase = hub.purchases.filter(p => p.status === '신청');
+  // 결재 대기는 회계 권한자에게만 (담임 홈에는 학생 일만)
+  const waitingPurchase = can(auth.me, 'accounting') ? hub.purchases.filter(p => p.status === '신청') : [];
   const pendingAccounts = can(auth.me, 'admin') ? auth.accounts.filter(a => a.status === '대기').length : 0;
   // 재무 (회계 권한): 미납 학생 · 확인할 입금
   const fin = financeOf(hub);
@@ -77,7 +78,8 @@ export default function Dashboard() {
   }).sort((a, b) => b.items.length - a.items.length);
 
   // 주기별 할 일(출석 · 진도 보고서 등)과 겹치지 않는, 지금 처리할 일만 (0건은 숨김)
-  const now = todos.filter(t => t.n > 0 && t.href !== '/reports' && t.href !== '/records/attendance');
+  // 지금 처리할 일 = 오늘 할 것과 기다리는 것 (진도 보고서처럼 쿼터 단위 일은 아래 주기별 할 일에만)
+  const now = todos.filter(t => t.n > 0 && t.href !== '/reports');
   const dishes = lateDishes(hub.records, today);
 
   return (
@@ -91,8 +93,7 @@ export default function Dashboard() {
 
       <p className="summary-line dash-summary">
         <Link href="/students">재학생 <b>{active.length}</b>명</Link>
-        <Link href="/records/attendance">오늘 출석 <b>{checked}</b>/{active.length}{checked > 0 && (absent || late) ? ` (결석 ${absent} · 지각 ${late})` : ''}</Link>
-        <Link href="/reports">{quarterOf(today)}쿼터 진도 보고서 <b>{reportDone}</b>/{active.length}</Link>
+        {checked > 0 && <Link href="/records/attendance">오늘 결석 <b>{absent}</b> · 지각 <b>{late}</b></Link>}
         {waitingPurchase.length > 0 && <Link href="/admin/accounting">결재 대기 <b>{waitingPurchase.length}</b>건 · {won(waitingPurchase.reduce((x, p) => x + p.amount, 0))}</Link>}
       </p>
 

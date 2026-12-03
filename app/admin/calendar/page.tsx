@@ -5,7 +5,7 @@ import { LandscapePage, usePrintFit } from '@/components/usePrintFit';
 import { useHub } from '@/lib/store';
 import { fmtRange, type EventKind } from '@/lib/calendar';
 import type { CalendarEvent } from '@/lib/types';
-import { ArtLink, YearSelect } from '@/components/ui';
+import { ArtLink, PageHead, YearSelect } from '@/components/ui';
 
 const KINDS: EventKind[] = ['학사', '방학', '휴일', '행사', '검정고시', '상담'];
 const THEMES = [
@@ -96,17 +96,19 @@ export default function CalendarPage() {
   return (
     <div className="page wide print-solo flat">
       <LandscapePage />
-      <div className="spread no-print" style={{ marginBottom: 12 }}>
-        <div className="row">
-          <YearSelect value={year} onChange={y => { setYear(y); setEditId(null); }} years={years} suffix={y => (!dataYears.includes(y) ? ' · 지난 원본' : '')} />
-          <button className="btn sm" onClick={startNext} title="작년 일정을 복사해 새 학년도 시작">+ {nextYear}학년도</button>
-          <span className="small muted">{img ? '지난 학년도 원본 (보기만)' : '줄을 누르면 고칩니다 · 빨간 글씨는 휴일·방학'} <ArtLink no={24} /> <ArtLink no={27} /></span>
-        </div>
-        <div className="row">
+      <div className="no-print">
+        <PageHead title="학사일정"
+          desc={<>{img ? '지난 학년도 원본입니다 (보기만).' : '줄을 누르면 고칩니다. 빨간 글씨는 휴일·방학입니다.'} <ArtLink no={24} /> <ArtLink no={27} /></>}
+          right={<>
+            {!img && <button className="btn" onClick={() => setPicking(true)}>디자인 변경</button>}
+            <button className="btn primary" onClick={() => window.print()}>인쇄</button>
+          </>} />
+        <div className="spread" style={{ marginBottom: 16 }}>
+          <div className="row">
+            <YearSelect value={year} onChange={y => { setYear(y); setEditId(null); }} years={years} suffix={y => (!dataYears.includes(y) ? ' · 지난 원본' : '')} />
+            <button className="btn sm" onClick={startNext} title="작년 일정을 복사해 새 학년도 시작">+ {nextYear}학년도</button>
+          </div>
           <span className="xl-tools"><button onClick={undo} disabled={!past.length} title="되돌리기 (⌘Z)">↶</button><button onClick={redo} disabled={!future.length} title="다시 실행 (⌘⇧Z)">↷</button></span>
-          <button className="btn" disabled title="나중에 공공데이터포털 특일 정보(한국천문연구원) API로 공휴일·대체공휴일을 불러옵니다">공휴일 불러오기 (준비 중)</button>
-          {!img && <button className="btn" onClick={() => setPicking(true)}>디자인 변경</button>}
-          <button className="btn" onClick={() => window.print()}>인쇄</button>
         </div>
       </div>
 

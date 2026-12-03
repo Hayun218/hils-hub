@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-export function PageHead({ title, desc, right }: { title: string; desc?: ReactNode; right?: ReactNode }) {
+export function PageHead({ title, desc, right, back }: { title: string; desc?: ReactNode; right?: ReactNode; back?: { href: string; label: string } }) {
   return (
     <div className="page-head">
       <div>
+        {back && <Link className="page-back" href={back.href}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 7l-5 5 5 5" /></svg>{back.label}</Link>}
         <h1>{title}</h1>
         {desc && <p>{desc}</p>}
       </div>
@@ -36,11 +37,11 @@ export function SubjectKindBadge({ kind }: { kind: '코어' | '기초교과' | '
 
 /** 조문 링크 칩: 제33조 → /hakchik#art33 */
 export function ArtLink({ no, label }: { no: number; label?: string }) {
-  return <Link className="chip" href={`/hakchik#art${no}`}>{label || `제${no}조`}</Link>;
+  return <Link className="chip art-ref" href={`/hakchik#art${no}`}>{label || `제${no}조`}</Link>;
 }
 
 export function FormLink({ no, label }: { no: number; label?: string }) {
-  return <Link className="chip sys" href={`/forms/${no}`}>{label || `별지 ${no}`}</Link>;
+  return <Link className="chip sys form-ref" href={`/forms/${no}`}>{label || `별지 ${no}`}</Link>;
 }
 
 const STATUS_TONE: Record<string, 'green' | 'gold' | 'orange' | 'red' | 'deep' | 'line'> = {

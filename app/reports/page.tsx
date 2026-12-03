@@ -7,7 +7,7 @@ import { currentItems } from '@/lib/roadmaps';
 import { filled, newReport, periodLabel, periodOf, quarterPeriods } from '@/lib/reports';
 import { useOpenReport } from '@/components/useOpenReport';
 import type { ProgressReport, Student } from '@/lib/types';
-import { PageHead, Badge, ClassFilter } from '@/components/ui';
+import { PageHead, Badge, ClassFilter, ArtLink } from '@/components/ui';
 import ReportSettings from '@/components/ReportSettings';
 
 const TONE = { 작성중: 'gold', 검토완료: 'green', 발송: 'deep' } as const;
@@ -33,28 +33,25 @@ export default function ReportsPage() {
     <div className="page flat">
       <PageHead
         title="학습 진도 보고서"
-        desc={<>학부모에게 쿼터마다 보내는 보고서 (제29조, 별지 3). 로드맵·평가 결과·상점·벌점은 학생 기록에서 이어지고, 교사는 과목 평가만 씁니다.</>}
+        desc={<>쿼터마다 학부모에게 보내는 보고서입니다. 교사는 과목 평가만 쓰고, 진도 · 평가 · 상점 · 벌점은 기록에서 이어집니다. <ArtLink no={29} /></>}
         right={<>
-          <select className="input" value={period} onChange={e => setPeriod(e.target.value)} aria-label="보고 쿼터">
-            {months.map(m => <option key={m} value={m}>{periodLabel(m)}</option>)}
-          </select>
           <Link className="btn" href={`/reports/print?period=${period}`}>검토 완료분 인쇄</Link>
-          <button className="btn primary" onClick={createAll}>이번 쿼터 보고서 모두 만들기</button>
+          <button className="btn primary" onClick={createAll}>이번 쿼터 모두 만들기</button>
         </>}
       />
-      <ReportSettings />
 
-      <div className="card spread" style={{ marginBottom: 14 }}>
-        <div>
-          <div className="tiny muted">{periodLabel(period)} 진행</div>
-          <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--deep)' }}>{done} / {active.length}명 검토 완료</div>
-        </div>
-        <div className="bar" style={{ flex: 1, maxWidth: 420 }}><span style={{ width: `${active.length ? (done / active.length) * 100 : 0}%` }} /></div>
-        <div className="row">
-          {(['작성중', '검토완료', '발송'] as const).map(st => <Badge key={st} tone={TONE[st]}>{st} {hub.reports.filter(r => r.period === period && r.status === st).length}</Badge>)}
-          <Badge tone="line">미작성 {active.filter(s => !reportOf(s)).length}</Badge>
-        </div>
+      {/* 4차 검수: 머리 아래 층을 줄임 (쿼터 고르기 + 진행 한 줄 → 보고서 설정 → 탭) */}
+      <div className="report-bar">
+        <select className="input" value={period} onChange={e => setPeriod(e.target.value)} aria-label="보고 쿼터">
+          {months.map(m => <option key={m} value={m}>{periodLabel(m)}</option>)}
+        </select>
+        <p className="summary-line" style={{ margin: 0 }}>
+          <span>검토 완료 <b>{done}</b>/{active.length}</span>
+          {(['작성중', '발송'] as const).map(st => <span key={st}>{st} <b>{hub.reports.filter(r => r.period === period && r.status === st).length}</b></span>)}
+          <span>미작성 <b>{active.filter(s => !reportOf(s)).length}</b></span>
+        </p>
       </div>
+      <ReportSettings />
 
       <div className="tabs">
         {(['학생별', '과목별', '기도제목'] as Tab[]).map(t => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t === '과목별' ? '과목별 일괄 작성' : t}</button>)}
@@ -67,21 +64,19 @@ export default function ReportsPage() {
       {tab === '학생별' && (
         <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
           <table className="t">
-            <thead><tr><th>이름</th><th>반</th><th>학년</th><th>지금 배우는 것</th><th>과목 평가</th><th>상태</th><th /></tr></thead>
+            <thead><tr><th>이름</th><th>지금 배우는 것</th><th>과목 평가</th><th>상태</th><th /></tr></thead>
             <tbody>
               {shown.map(s => {
                 const r = reportOf(s);
                 const p = hub.progress[s.id];
                 const now = hub.roadmaps.flatMap(rm => currentItems(rm, p));
                 return (
-                  <tr key={s.id}>
-                    <td><button className="linklike" onClick={() => open(s)}>{s.name}</button></td>
-                    <td className="small">{s.classGroup || s.schoolLevel}</td>
-                    <td className="small">{gradeLabel(s.birthYear)}</td>
-                    <td className="small">{now.length ? `${now.slice(0, 2).join(', ')}${now.length > 2 ? ` 외 ${now.length - 2}` : ''}` : <span className="muted">로드맵 미입력</span>}</td>
-                    <td className="small">{r ? `${filled(r)} / ${r.comments.length}` : '-'}</td>
-                    <td>{r ? <Badge tone={TONE[r.status]}>{r.status}</Badge> : <Badge tone="line">미작성</Badge>}</td>
-                    <td style={{ textAlign: 'right' }}><button className="btn sm" onClick={() => open(s)}>{r ? '열기' : '작성'}</button></td>
+                  <tr key={s.id} className="row-link" onClick={() => open(s)}>
+                    <td><b>{s.name}</b> <span className="tiny muted">{gradeLabel(s.birthYear)} · {s.classGroup || s.schoolLevel}</span></td>
+                    <td className="small">{now.length ? `${now.slice(0, 2).join(', ')}${now.length > 2 ? ` 외 ${now.length - 2}` : ''}` : <span className="muted">-</span>}</td>
+                    <td className="small">{r ? `${filled(r)} / ${r.comments.length}` : <span className="muted">-</span>}</td>
+                    <td>{r ? <Badge tone={TONE[r.status]}>{r.status}</Badge> : <span className="small muted">미작성</span>}</td>
+                    <td className="chev" aria-hidden="true">›</td>
                   </tr>
                 );
               })}

@@ -95,7 +95,7 @@ export default function PlansPage() {
                 <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}><button className="btn sm" onClick={e => { e.stopPropagation(); copyNext(p); }} title="목표·교재·평가는 그대로, 주차는 새 학사일정으로">{p.year + 1}학년도로 복사</button></td>
               </tr>
             ))}
-            {hub.syllabi.filter(p => p.year === yf).length === 0 && <tr><td colSpan={7} className="muted" style={{ textAlign: 'center', padding: 32 }}>아직 운영안이 없습니다. "새 과목 운영안"으로 시작하세요.</td></tr>}
+            {hub.syllabi.filter(p => p.year === yf).length === 0 && <tr><td colSpan={7} className="empty-cell">아직 이 학년도 운영안이 없습니다. 오른쪽 위 “새 과목 운영안”으로 시작하세요.</td></tr>}
           </tbody>
         </table>
       </div>

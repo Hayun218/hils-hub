@@ -25,7 +25,7 @@ export default function DiagnosisPage() {
     <div className="page wide flat">
       <PageHead
         title="진단평가"
-        desc={<>문해력·영어·수학. 입학 첫 주와 매년 1쿼터 첫 주에 봅니다. 레벨을 다시 편성받고 싶은 학생은 쿼터별 담임 면담에서 신청하고, 담임이 시행을 정하면 학기마다 한 번까지 추가로 봅니다. 배운 범위를 보는 단원평가(성적 화면)와 달리 학년 범위 전체에서 출발선과 빈 곳을 찾고, 결과로 레벨을 정합니다 <ArtLink no={20} /> <Link className="ref" href="/hakchik#bp7">별표 7</Link></>}
+        desc={<>문해력 · 영어 · 수학의 출발선을 보고 레벨을 정합니다. 입학 첫 주와 매년 1쿼터 첫 주, 담임이 정하면 학기마다 한 번 더. <ArtLink no={20} /> <Link className="ref" href="/hakchik#bp7">별표 7</Link></>}
       />
       <div className="tabs">{(['진단평가 기록', '학생별 이력', '운영 기준'] as Tab[]).map(t => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t}</button>)}</div>
       {tab === '진단평가 기록' && <Archive onOpen={setOpenId} />}
@@ -169,7 +169,7 @@ function ExamSheet({ exam: d, onBack }: { exam: DiagnosticExam; onBack: () => vo
                 <option value="">+ 응시 학생</option>{others.map(s => <option key={s.id} value={s.id}>{s.name} ({s.classGroup})</option>)}
               </select>
             )}
-            {pending.length > 0 && <button className="btn sm primary" onClick={() => apply(pending)}>판정 레벨 모두 반영 ({pending.length})</button>}
+            {pending.length > 0 && <button className="btn sm" onClick={() => apply(pending)}>판정 레벨 모두 반영 ({pending.length})</button>}
           </div>
         </div>
         <table className="t diag-table">
@@ -206,10 +206,10 @@ function ExamSheet({ exam: d, onBack }: { exam: DiagnosticExam; onBack: () => vo
                 </tr>
               );
             })}
-            {students.length === 0 && <tr><td colSpan={d.sections.length + 6} className="muted" style={{ textAlign: 'center', padding: 20 }}>응시 학생을 넣으세요{d.round === '추가' ? ' (정기 면담에서 신청하고 담임이 시행을 정한 학생, 제20조 제3항)' : ''}</td></tr>}
+            {students.length === 0 && <tr><td colSpan={d.sections.length + 6} className="empty-cell">응시 학생을 넣으세요{d.round === '추가' ? ' (정기 면담에서 신청하고 담임이 시행을 정한 학생, 제20조 제3항)' : ''}</td></tr>}
           </tbody>
         </table>
-        <p className="tiny muted" style={{ padding: '8px 14px', margin: 0 }}>
+        <p className="tiny muted" style={{ padding: '8px 0', margin: 0 }}>
           {levelField ? '판정 레벨을 반영하면 학생 레벨이 바뀌고 생활 기록에 레벨 이동이 남습니다. ' : '문해력은 4단계 판정을 남기고 레벨은 바꾸지 않습니다. '}
           진단평가 결과는 학습 진도 보고서의 평가 결과에 넣지 않습니다 (제20조 제4항). 쿼터 목표와 함께 그 주 안에 학생·학부모와 공유합니다.
         </p>
@@ -244,7 +244,7 @@ function History() {
               </tr>
             );
           })}
-          {rows.length === 0 && <tr><td colSpan={7} className="muted" style={{ textAlign: 'center', padding: 20 }}>진단평가 기록이 없습니다</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={7} className="empty-cell">아직 진단평가 기록이 없습니다. 회차를 만들면 학생별 결과가 여기에 쌓입니다.</td></tr>}
         </tbody>
       </table>
     </div>

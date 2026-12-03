@@ -30,7 +30,7 @@ export default function GraduationPage() {
     <div className="page wide flat">
       <PageHead
         title="졸업 요건"
-        desc={<>어니스트반은 초등 수료, 드림반은 중등 수료, 콜링반은 고등 졸업 목표(별표 2)로 봅니다. 담임은 학기 말(6월·12월)마다 점검합니다. 수량 지표는 학교장이 정해 별표 2에 적고, 바꿀 때는 학칙 개정을 거쳐 다음 입학생부터 적용합니다. &ldquo;(안)&rdquo;은 학교장 확정 전 초안입니다 <ArtLink no={16} /> <ArtLink no={30} /> <Link className="ref" href="/hakchik#bp2">별표 2</Link></>}
+        desc={<>반마다 수료 · 졸업 지표를 기록에서 자동으로 채우고, 담임이 학기 말(6월 · 12월)에 점검합니다. &ldquo;(안)&rdquo;은 확정 전 초안입니다. <ArtLink no={16} /> <ArtLink no={30} /> <Link className="ref" href="/hakchik#bp2">별표 2</Link></>}
       />
       <div className="tabs">{(['학생 기록', '졸업 요건 현황', '기준 설정'] as Tab[]).map(t => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t}</button>)}</div>
       {tab !== '기준 설정' && <FilterBar right={tab === '학생 기록' && <button className="btn sm" onClick={() => setBulk(!bulk)}>{bulk ? '닫기' : '여러 파일 한 번에 올리기'}</button>}><ClassFilter value={cls} onChange={setCls} /></FilterBar>}
@@ -87,13 +87,13 @@ function TrackTable({ track, students }: { track: GradTrack; students: Student[]
                 <td><Badge tone={sum.ready ? 'green' : 'gold'}>{sum.met}/{sum.total}</Badge></td>
                 <td>{reviewedThisSemester(hub, s.id, DEMO_TODAY)
                   ? <button className="btn sm" onClick={() => review(s.id)} title="눌러서 취소">✓ {hub.gradChecks[s.id]?._review?.date}</button>
-                  : <button className="btn sm primary" onClick={() => review(s.id)}>점검 완료</button>}</td>
+                  : <button className="btn sm" onClick={() => review(s.id)}>점검 완료</button>}</td>
               </tr>
             );
           })}
         </tbody>
       </table>
-      <p className="tiny muted" style={{ padding: '8px 14px', margin: 0 }}>● 충족 · ◐ 진행(증빙은 있고 확인 전) · ○ 미충족 · – 해당 없음. 독서·발표·과제는 &ldquo;학생 기록&rdquo; 탭에 쌓인 기록에서, 영어·수학·봉사·검정고시·졸업 심사는 각 화면의 기록에서 자동으로 봅니다. 성경·암송·공동체처럼 기록이 따로 없는 지표는 칸을 눌러 담임이 확인합니다. 검정고시 칸은 입학 전 학력이 있으면 눌러서 제외합니다. 3P 바인더 같은 매일의 일과는 지표가 아니라 상시 기준입니다(제16조 제6항).</p>
+      <p className="tiny muted" style={{ padding: '8px 0', margin: 0 }}>● 충족 · ◐ 진행(증빙은 있고 확인 전) · ○ 미충족 · – 해당 없음. 독서·발표·과제는 &ldquo;학생 기록&rdquo; 탭에 쌓인 기록에서, 영어·수학·봉사·검정고시·졸업 심사는 각 화면의 기록에서 자동으로 봅니다. 성경·암송·공동체처럼 기록이 따로 없는 지표는 칸을 눌러 담임이 확인합니다. 검정고시 칸은 입학 전 학력이 있으면 눌러서 제외합니다. 3P 바인더 같은 매일의 일과는 지표가 아니라 상시 기준입니다(제16조 제6항).</p>
     </div>
   );
 }
@@ -137,7 +137,7 @@ function BulkUpload() {
     <div className="card bulk-card">
       <div className="row">
         <select className="input" value={kind} onChange={e => setKind(e.target.value as SubmissionKind)} aria-label="종류">{KINDS.map(k => <option key={k}>{k}</option>)}</select>
-        <label className="btn primary" style={{ cursor: 'pointer' }}>파일 고르기 (여러 개)<input type="file" multiple hidden onChange={e => { onFiles(e.target.files); e.target.value = ''; }} /></label>
+        <label className="btn" style={{ cursor: 'pointer' }}>파일 고르기 (여러 개)<input type="file" multiple hidden onChange={e => { onFiles(e.target.files); e.target.value = ''; }} /></label>
         <button className="btn" onClick={async () => downloadBlob(await readingLogDocx(), 'HILS_독서록_양식.docx')}>빈 독서록 양식 Word</button>
         <span className="tiny muted">파일 이름에 학생 이름을 넣으면 자동으로 맞춥니다 (예: 홍길동_어린왕자.pdf → 홍길동, 「어린왕자」)</span>
       </div>

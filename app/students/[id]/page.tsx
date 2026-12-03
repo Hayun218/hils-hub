@@ -8,9 +8,9 @@ import {
   DEMO_TODAY, QUARTER_LABEL, age, demeritsInQuarter, gradeLabel,
   guidanceCount, meritsInQuarter, quarterOf, stageFor,
 } from '@/lib/rules';
-import { PageHead, Stat, Badge, StatusBadge, ArtLink } from '@/components/ui';
+import { PageHead, Badge, StatusBadge, ArtLink } from '@/components/ui';
 import StudentEdit from '@/components/StudentEdit';
-import StudentTop from '@/components/StudentFlow';
+import StudentTop, { AdmissionDocs } from '@/components/StudentFlow';
 import GedPanel from '@/components/GedPanel';
 import { TYPE_LABEL, RecordItem } from '@/components/RecordForms';
 import { useOpenReport } from '@/components/useOpenReport';
@@ -28,7 +28,7 @@ export default function StudentPage() {
 
   const openReport = useOpenReport(periodOf(DEMO_TODAY));
   const records = useMemo(() => hub.records.filter(r => r.studentId === id).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)), [hub.records, id]);
-  if (!s) return <div className="page flat"><p>학생을 찾을 수 없습니다. <Link href="/students">명단으로</Link></p></div>;
+  if (!s) return <div className="page flat"><PageHead back={{ href: '/students', label: '학생 명단' }} title="학생을 찾을 수 없습니다" desc="명단에서 빠졌거나 주소가 바뀌었습니다. 학생 명단에서 다시 찾아 주세요." /></div>;
 
   const q = quarterOf(DEMO_TODAY);
   const merits = meritsInQuarter(hub.records, s.id, q);
@@ -39,9 +39,16 @@ export default function StudentPage() {
   const shown = filter === '전체' ? records : records.filter(r => r.type === filter);
 
 
+  // 학생 상세 (4차 검수 2026-12-03): 머리 → 여정 → 요약 한 줄 → [왼쪽 학생 기록 | 오른쪽 이번 쿼터 · 바로 가기 · 학적 · 검정고시].
+  // 기록이 먼저 보이게 왼쪽 넓은 칸에 두고, 입학 서류는 학적 안의 줄로 옮겼다. 주요(deep) 버튼은 입학 처리 하나뿐.
+  const links: [string, string][] = s.status === '체험입학'
+    ? [[`/forms/2?new=1&student=${s.id}`, '체험 입학 진단 (별지 2)']]
+    : [[`/records/interviews?new=1&student=${s.id}`, '면담 일지 쓰기'], [`/records/life?student=${s.id}`, '상점 · 벌점'],
+       [`/records/life?sheet=incident&student=${s.id}`, '생활 · 훈육 기록지'], ['/records/grades', '성적'], ['/records/attendance', '출석']];
   return (
     <div className="page flat">
       <PageHead
+        back={{ href: '/students', label: '학생 명단' }}
         title={s.name}
         desc={<>{gradeLabel(s.birthYear)}{gradeLabel(s.birthYear).startsWith('만') ? '' : ` · ${age(s.birthYear)}세`} · {s.schoolLevel} · {s.boarding ? '기숙' : '통학'} · 담임 {hub.teacherName(s.homeroom)}</>}
         right={<>
@@ -49,61 +56,25 @@ export default function StudentPage() {
           {s.status === '문의' && <button className="btn" onClick={() => hub.updateStudent(s.id, { status: '체험입학' })}>체험 입학 시작</button>}
           {s.status === '체험입학' && <button className="btn primary" onClick={() => setAdmitting(true)}>입학 처리</button>}
           <button className="btn" onClick={() => setEditing(true)}>정보 수정</button>
-          <Link className="btn" href="/students">명단</Link>
         </>}
       />
 
       <StudentTop s={s} />
 
       {s.status === '재학' && (
-        <div className="grid g4" style={{ marginBottom: 16 }}>
-          <Stat k={`${QUARTER_LABEL[q]} 상점`} v={merits} s="벌점과 상쇄하지 않음" />
-          <Stat k={`${q}쿼터 벌점`} v={<span style={{ color: demerits >= 5 ? 'var(--red)' : undefined }}>{demerits}</span>} s={`다음 지도 사유까지 ${5 - (demerits % 5)}점`} />
-          <Stat k="지도 사유 (학년도 누적)" v={gCount} s={stage ? stage.label : '없음'} />
-          <Stat k="독서" v={`${readings}권`} s="졸업 기준은 별표 2" />
-        </div>
+        <p className="summary-line sd-summary">
+          <span><span className="summary-label">{QUARTER_LABEL[q]}</span></span>
+          <span>상점 <b>{merits}</b></span>
+          <span className={demerits >= 5 ? 'over' : ''}>벌점 <b>{demerits}</b> <span className="muted">(다음 지도 사유까지 {5 - (demerits % 5)}점)</span></span>
+          <span>지도 사유 <b>{gCount}</b>{stage ? ` · ${stage.label}` : ''}</span>
+          <span>독서 <b>{readings}</b>권</span>
+        </p>
       )}
 
-
-      <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1.1fr) minmax(0, 1fr)' }}>
-        <div className="stack">
-          <div className="card">
-            <h3>바로가기 <span className="tiny muted">기록은 각 화면에서 씁니다</span></h3>
-            <div className="quick-links">
-              {s.status === '체험입학'
-                ? <Link className="btn" href={`/forms/2?new=1&student=${s.id}`}>체험 입학 진단 (별지 2)</Link>
-                : <>
-                  <Link className="btn" href={`/records/interviews?new=1&student=${s.id}`}>면담 일지 쓰기</Link>
-                  <Link className="btn" href="/records/life">상점·벌점</Link>
-                  <Link className="btn" href={`/records/life?sheet=incident&student=${s.id}`}>생활·훈육 기록지</Link>
-                  <Link className="btn" href="/records/grades">성적 입력</Link>
-                  <Link className="btn" href="/records/attendance">출석</Link>
-                  <button className="btn" onClick={() => openReport(s)}>{q}쿼터 진도 보고서</button>
-                </>}
-            </div>
-          </div>
-
-          <QuarterSummary s={s} />
-
-          <GedPanel s={s} />
-
-          <div className="card">
-            <h3>학생 정보</h3>
-            <table className="t"><tbody>
-              <tr><td className="muted">보호자</td><td>{s.guardian} · {s.guardianPhone}</td></tr>
-              <tr><td className="muted">레벨</td><td>영어 {s.enLevel || '-'} · 수학 {s.mathLevel || '-'}</td></tr>
-              <tr><td className="muted">기록 동의</td><td>{s.consent ? <Badge tone="green">동의</Badge> : <Badge tone="red">미동의</Badge>} <ArtLink no={28} /></td></tr>
-              <tr><td className="muted">전자기기 제출</td><td>{s.devicesSubmitted ? <Badge tone="green">제출</Badge> : <Badge tone="line">미제출</Badge>} <ArtLink no={31} /></td></tr>
-              {s.admittedAt && <tr><td className="muted">입학일</td><td>{s.admittedAt}</td></tr>}
-              {s.status === '퇴교' && <tr><td className="muted">퇴교</td><td>{s.leaveType || '-'} · {s.statusDate || ''} · {s.statusReason || ''}</td></tr>}
-              {s.note && <tr><td className="muted">비고</td><td style={{ whiteSpace: 'pre-wrap' }}>{s.note}</td></tr>}
-            </tbody></table>
-          </div>
-        </div>
-
-        <div className="card">
-          <div className="spread" style={{ marginBottom: 8 }}>
-            <h3 style={{ margin: 0 }}>학생 기록 <span className="tiny muted">{records.length}건</span></h3>
+      <div className="sd-grid">
+        <section className="sd-main">
+          <div className="sd-head">
+            <h2>학생 기록 <span className="sd-count">{records.length}건</span></h2>
             <select className="input" value={filter} onChange={e => setFilter(e.target.value as RecordType | '전체')} aria-label="기록 종류">
               <option value="전체">전체</option>
               {(Object.keys(TYPE_LABEL) as RecordType[]).map(t => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
@@ -111,9 +82,37 @@ export default function StudentPage() {
           </div>
           <ul className="timeline">
             {shown.map(r => <RecordItem key={r.id} r={r} />)}
-            {shown.length === 0 && <li><span /><span className="muted small">기록이 없습니다</span></li>}
           </ul>
-        </div>
+          {shown.length === 0 && <p className="sd-empty">아직 기록이 없습니다. 면담 · 상점 · 벌점 · 독서 기록이 여기에 날짜순으로 모입니다.</p>}
+        </section>
+
+        <aside className="sd-side">
+          {s.status !== '문의' && <QuarterSummary s={s} />}
+
+          <section>
+            <h2>바로 가기</h2>
+            <nav className="sd-links">
+              {links.map(([href, label]) => <Link key={label} href={href}>{label}<span aria-hidden="true">›</span></Link>)}
+              {s.status === '재학' && <button type="button" onClick={() => openReport(s)}>{q}쿼터 진도 보고서<span aria-hidden="true">›</span></button>}
+            </nav>
+          </section>
+
+          <section>
+            <h2>학적</h2>
+            <AdmissionDocs s={s} />
+            <dl className="sd-dl">
+              <dt>보호자</dt><dd>{[s.guardian, s.guardianPhone].filter(Boolean).join(' · ') || <span className="muted">-</span>}</dd>
+              <dt>레벨</dt><dd>영어 {s.enLevel || '-'} · 수학 {s.mathLevel || '-'}</dd>
+              <dt>기록 동의</dt><dd>{s.consent ? <Badge tone="green">동의</Badge> : <Badge tone="red">미동의</Badge>} <ArtLink no={28} /></dd>
+              <dt>전자기기</dt><dd>{s.devicesSubmitted ? <Badge tone="green">제출</Badge> : <Badge tone="line">미제출</Badge>} <ArtLink no={31} /></dd>
+              {s.admittedAt && <><dt>입학일</dt><dd>{s.admittedAt}</dd></>}
+              {s.status === '퇴교' && <><dt>퇴교</dt><dd>{s.leaveType || '-'} · {s.statusDate || ''} · {s.statusReason || ''}</dd></>}
+              {s.note && <><dt>비고</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{s.note}</dd></>}
+            </dl>
+          </section>
+
+          <GedPanel s={s} />
+        </aside>
       </div>
 
       {admitting && <AdmitModal s={s} onClose={() => setAdmitting(false)} />}
@@ -169,14 +168,14 @@ function QuarterSummary({ s }: { s: Student }) {
   const now = hub.roadmaps.flatMap(rm => currentItems(rm, hub.progress[s.id]).map(x => `${rm.subject} · ${x}`));
   const { ged, month } = gradesFor(s.id, period, hub.grades);
   return (
-    <div className="card">
-      <h3>{periodLabel(period)} 요약</h3>
-      <table className="t small"><tbody>
-        <tr><td className="muted" style={{ width: 110 }}>출결</td><td>{days.length ? `기록 ${days.length}일 · 지각 ${cnt('지각')} · 결석 ${cnt('결석')} · 조퇴 ${cnt('조퇴')}` : '기록 없음'}</td></tr>
-        <tr><td className="muted">진도 보고서</td><td>{rep ? `${rep.status} · 과목 평가 ${rep.comments.filter(c => c.text.trim()).length}/${rep.comments.length}` : '아직 없음'}</td></tr>
-        <tr><td className="muted">지금 배우는 것</td><td>{now.length ? now.join(', ') : <span className="muted">로드맵 미입력</span>}</td></tr>
-        <tr><td className="muted">평가</td><td>{month.length ? month.map(g => `${g.subject} ${g.title} ${g.columns.map(c => g.scores[s.id]?.[c]).filter(Boolean).join('/')}`).join(' · ') : '이번 쿼터 성적 없음'}{ged.length ? ` · 검정고시 진단 ${ged.length}회` : ''}</td></tr>
-      </tbody></table>
-    </div>
+    <section>
+      <h2>{periodLabel(period)}</h2>
+      <dl className="sd-dl">
+        <dt>출결</dt><dd>{days.length ? `${days.length}일 기록 · 지각 ${cnt('지각')} · 결석 ${cnt('결석')} · 조퇴 ${cnt('조퇴')}` : <span className="muted">기록 없음</span>}</dd>
+        <dt>진도 보고서</dt><dd>{rep ? `${rep.status} · 과목 평가 ${rep.comments.filter(c => c.text.trim()).length}/${rep.comments.length}` : <span className="muted">아직 없음</span>}</dd>
+        <dt>배우는 것</dt><dd>{now.length ? now.join(', ') : <span className="muted">교과 로드맵 진도 없음</span>}</dd>
+        <dt>평가</dt><dd>{month.length ? month.map(g => `${g.subject} ${g.title} ${g.columns.map(c => g.scores[s.id]?.[c]).filter(Boolean).join('/')}`).join(' · ') : <span className="muted">이번 쿼터 성적 없음</span>}{ged.length ? ` · 검정고시 진단 ${ged.length}회` : ''}</dd>
+      </dl>
+    </section>
   );
 }

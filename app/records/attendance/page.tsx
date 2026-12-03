@@ -58,8 +58,8 @@ export default function AttendancePage() {
             <button className="btn primary" style={{ marginLeft: 'auto' }} onClick={() => students.forEach(s => { if (!day[s.id]) hub.setAttendance(date, s.id, { status: '출석' }); })}>미기록 모두 출석</button>
           </div>
           <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
-            <table className="t">
-              <thead><tr><th>이름</th><th>반</th><th>출결</th><th>사유 · 메모</th></tr></thead>
+            <table className="t att-table">
+              <thead><tr><th>이름</th><th>출결</th><th>사유 · 메모</th></tr></thead>
               <tbody>{students.map(s => <AttRow key={s.id} s={s} date={date} />)}</tbody>
             </table>
           </div>
@@ -76,23 +76,23 @@ function AttRow({ s, date }: { s: Student; date: string }) {
   const demerit = hub.records.some(r => r.studentId === s.id && r.type === 'demerit' && r.date === date && r.title === '지각');
   return (
     <tr>
-      <td><b>{s.name}</b> <span className="tiny muted">{gradeLabel(s.birthYear)}</span></td>
-      <td className="small">{s.classGroup || s.schoolLevel}</td>
-      <td>
+      <td className="att-name"><b>{s.name}</b> <span className="tiny muted">{gradeLabel(s.birthYear)} · {s.classGroup || s.schoolLevel}</span></td>
+      <td className="att-status">
         <div className="seg att">
           {STATUSES.map(st => (
             <button key={st} className={e?.status === st ? `on s-${st}` : ''} onClick={() => hub.setAttendance(date, s.id, e?.status === st ? null : { status: st, note: e?.note })}>{st}</button>
           ))}
         </div>
       </td>
-      <td>
-        <div className="row" style={{ flexWrap: 'nowrap' }}>
-          <input className="input" style={{ flex: 1, minWidth: 140 }} value={e?.note || ''} placeholder={e && e.status !== '출석' ? '사유 (보호자 연락 여부 등)' : ''} disabled={!e}
+      <td className={`att-note${e && e.status !== '출석' ? '' : ' empty'}`}>
+        {/* 사유 칸은 출석이 아닌 줄에만 (4차 검수: 메모 칸 20개가 화면을 무겁게 함) */}
+        {e && e.status !== '출석' && <div className="row" style={{ flexWrap: 'nowrap' }}>
+          <input className="input" style={{ flex: 1, minWidth: 140 }} value={e?.note || ''} placeholder="사유 (보호자 연락 여부 등)"
             onChange={ev => hub.setAttendance(date, s.id, { status: e!.status, note: ev.target.value })} aria-label={`${s.name} 사유`} />
           {e?.status === '지각' && (demerit
             ? <Badge tone="orange">벌점 1 · 저녁 설거지</Badge>
             : <button className="btn sm" title="별표 8: 지각 벌점 1점, 즉시 조치 당일 저녁 설거지" onClick={() => hub.addRecord({ studentId: s.id, type: 'demerit', date, title: '지각', author: auth.me?.teacherId || s.homeroom, private: false, data: { points: 1, area: '생활', action: '당일 저녁 설거지' } })}>벌점 1 + 저녁 설거지</button>)}
-        </div>
+        </div>}
       </td>
     </tr>
   );
@@ -123,7 +123,7 @@ function Monthly({ month, students }: { month: string; students: Student[] }) {
           })}
         </tbody>
       </table>
-      <p className="tiny muted" style={{ padding: '8px 14px', margin: 0 }}>○ 출석 · 지 지각 · 결 결석 · 조 조퇴 · 외 외출 (주말 제외)</p>
+      <p className="tiny muted" style={{ padding: '8px 0', margin: 0 }}>○ 출석 · 지 지각 · 결 결석 · 조 조퇴 · 외 외출 (주말 제외)</p>
     </div>
   );
 }

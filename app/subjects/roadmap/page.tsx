@@ -91,7 +91,7 @@ export default function TemplatePage() {
 
   return (
     <div className="page wide cur-page flat">
-      <header className="cur-head">
+      <header className="page-head cur-head">
         <div>
           <h1>교과 로드맵</h1>
           <p>과목마다 단계별로 무엇을, 어떤 교재와 방법으로 가르치는지 정합니다.</p>

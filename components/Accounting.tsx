@@ -71,7 +71,7 @@ export function RequestTab({ me }: { me: string }) {
         </details>
       </div>
       <div className="card" style={{ padding: 0 }}>
-        <div style={{ padding: '14px 16px 6px' }}><h3 style={{ margin: 0 }}>{me ? '내 신청' : '신청 목록'}</h3></div>
+        <div style={{ padding: '0 0 6px' }}><h3 style={{ margin: 0 }}>{me ? '내 신청' : '신청 목록'}</h3></div>
         <table className="t small">
           <thead><tr><th>신청일</th><th>물품</th><th>예상</th><th>상태</th></tr></thead>
           <tbody>
@@ -83,7 +83,7 @@ export function RequestTab({ me }: { me: string }) {
                 <td><StatusBadge s={p.status} /></td>
               </tr>
             ))}
-            {mine.length === 0 && <tr><td colSpan={4} className="muted" style={{ textAlign: 'center', padding: 20 }}>신청한 내용이 없습니다</td></tr>}
+            {mine.length === 0 && <tr><td colSpan={4} className="empty-cell">아직 신청한 비품이 없습니다. 왼쪽 신청서로 시작하세요.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -119,7 +119,7 @@ export function ApproveTab() {
               </td>
             </tr>
           ))}
-          {list.length === 0 && <tr><td colSpan={7} className="muted" style={{ textAlign: 'center', padding: 28 }}>확인할 신청이 없습니다</td></tr>}
+          {list.length === 0 && <tr><td colSpan={7} className="empty-cell">결재를 기다리는 신청이 없습니다.</td></tr>}
         </tbody>
       </table>
     </div>
@@ -163,7 +163,7 @@ export function BuyTab({ me }: { me: string }) {
                 <td><CellInput className="input" style={{ width: '100%' }} value={note[p.id] || ''} onChange={e => setNote({ ...note, [p.id]: e.target.value })} aria-label="메모" /></td>
               </tr>
             ))}
-            {list.length === 0 && <tr><td colSpan={6} className="muted" style={{ textAlign: 'center', padding: 28 }}>구입할 항목이 없습니다</td></tr>}
+            {list.length === 0 && <tr><td colSpan={6} className="empty-cell">구입할 항목이 없습니다. 결재가 끝난 신청이 여기에 모입니다.</td></tr>}
           </tbody>
         </table>
         <div className="row" style={{ justifyContent: 'flex-end', padding: 12 }}>
@@ -225,7 +225,7 @@ export function LedgerTab() {
                   <td>{p.status === '구매완료' && <button className="btn sm" onClick={() => setVoucher(p)}>전표</button>}{p.voucher && <span className="tiny muted">{p.voucher.no}</span>}</td>
                 </tr>
               ))}
-              {list.length === 0 && <tr><td colSpan={8} className="muted" style={{ textAlign: 'center', padding: 24 }}>기록이 없습니다</td></tr>}
+              {list.length === 0 && <tr><td colSpan={8} className="empty-cell">아직 장부에 남은 구입이 없습니다.</td></tr>}
             </tbody>
           </table>
         </div>

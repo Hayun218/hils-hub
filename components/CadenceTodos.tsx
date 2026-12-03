@@ -66,7 +66,7 @@ function Col({ title, due, items }: { title: string; due: string; items: Item[] 
       {items.map(i => (
         <Link key={i.label} href={i.href} className="cadence-item" title={i.note}>
           <span>{i.label}</span>
-          {i.left ? <span className="chip todo-chip gold">{i.left}명 남음</span> : <span className="tiny" style={{ color: 'var(--green)' }}>✓ 완료</span>}
+          {i.left ? <span className="cadence-left">{i.left}명 남음</span> : <span className="cadence-done">완료</span>}
           <span className="cadence-bar"><span style={{ width: `${i.total ? Math.round(((i.total - i.left) / i.total) * 100) : 0}%` }} /></span>
         </Link>
       ))}

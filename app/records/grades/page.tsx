@@ -45,7 +45,7 @@ export default function GradesPage() {
                 </li>
               );
             })}
-            {list.length === 0 && <li className="muted small" style={{ padding: 16 }}>평가가 없습니다. 오른쪽 위 "새 평가"로 만드세요.</li>}
+            {list.length === 0 && <li className="muted small" style={{ padding: '16px 0' }}>평가가 없습니다. 오른쪽 위 "새 평가"로 만드세요.</li>}
           </ul>
         </div>
         {cur ? <ScoreSheet g={cur} onDelete={() => { hub.removeGrade(cur.id); setSel(null); }} /> : <div className="card muted small">왼쪽에서 평가를 고르거나 새 평가를 만드세요.</div>}

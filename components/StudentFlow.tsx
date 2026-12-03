@@ -12,23 +12,26 @@ import { Badge, ArtLink } from './ui';
 
 const latest = (fs: FormRecord[]) => [...fs].sort((a, b) => (a.status === '완료' ? -1 : 1) - (b.status === '완료' ? -1 : 1) || b.date.localeCompare(a.date))[0];
 
-function DocCard({ s, no, title, desc }: { s: Student; no: number; title: string; desc: string }) {
+/** 입학 서류 한 줄: 별지 번호 · 이름 · 상태 · 열기/작성 (학생 상세 "학적"에 둔다) */
+function DocRow({ s, no, title, desc }: { s: Student; no: number; title: string; desc: string }) {
   const hub = useHub();
   const f = latest(hub.forms.filter(x => x.studentId === s.id && x.formNo === no));
   return (
-    <div className={`card doc-card${f?.status === '완료' ? ' done' : ''}`}>
-      <div className="spread">
-        <div>
-          <div className="tiny muted">별지 {no}</div>
-          <b style={{ fontSize: 15, color: 'var(--deep)' }}>{title}</b>
-        </div>
-        {f ? <Badge tone={f.status === '완료' ? 'green' : 'gold'}>{f.status === '완료' ? '제출 완료' : '작성 중'}</Badge> : <Badge tone="line">미제출</Badge>}
-      </div>
-      <p className="tiny muted" style={{ margin: '4px 0 8px' }}>{f ? `${f.date} · ${f.author}` : desc}</p>
-      <div className="row">
-        {f ? <Link className="btn sm" href={`/forms/${no}?open=${f.id}`}>열기</Link> : <Link className="btn sm primary" href={`/forms/${no}?new=1&student=${s.id}`}>작성</Link>}
-      </div>
-    </div>
+    <tr>
+      <td className="muted">별지 {no}</td>
+      <td><b className="doc-title">{title}</b><div className="tiny muted">{f ? `${f.date} · ${f.author}` : desc}</div></td>
+      <td>{f ? <Badge tone={f.status === '완료' ? 'green' : 'gold'}>{f.status === '완료' ? '제출 완료' : '작성 중'}</Badge> : <Badge tone="line">미제출</Badge>}</td>
+      <td className="num">{f ? <Link className="btn sm" href={`/forms/${no}?open=${f.id}`}>열기</Link> : <Link className="btn sm" href={`/forms/${no}?new=1&student=${s.id}`}>작성</Link>}</td>
+    </tr>
+  );
+}
+
+export function AdmissionDocs({ s }: { s: Student }) {
+  return (
+    <table className="t sd-docs"><tbody>
+      <DocRow s={s} no={9} title="입학원서 · 학부모 질문지" desc="입학 원서 낼 때" />
+      <DocRow s={s} no={11} title="학부모 서약서 및 동의서" desc="정식 입학 전" />
+    </tbody></table>
   );
 }
 
@@ -91,11 +94,6 @@ export default function StudentTop({ s }: { s: Student }) {
 
   return (
     <div className="stack" style={{ marginBottom: 16 }}>
-      <div className="grid g2">
-        <DocCard s={s} no={9} title="입학원서 · 학부모 질문지" desc="입학 원서 제출 시 (제28조 제1항 제3호)" />
-        <DocCard s={s} no={11} title="학부모 서약서 및 동의서" desc="정식 입학 전 (제28조 제4항·제6항)" />
-      </div>
-
       <div className="card">
         <button className="journey-btn" onClick={() => setOpen(!open)} aria-expanded={open} title="눌러서 전체 흐름 보기">
           <div className="journey">

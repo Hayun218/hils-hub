@@ -39,27 +39,15 @@ function Life() {
     <div className="page wide flat">
       <PageHead
         title="생활 기록"
-        desc={<>상점·벌점(별표 8)과 생활·훈육 기록지(별지 4). 벌점이 한 쿼터 5점마다, 또는 제32조 행동이면 지도 사유와 면담 단계가 자동으로 생깁니다 <ArtLink no={31} /> <ArtLink no={33} /></>}
+        desc={<>벌점이 쿼터에 5점 쌓이거나 제32조 행동이면 지도 사유가 자동으로 생깁니다. <ArtLink no={31} /> <ArtLink no={33} /></>}
         right={<FormLink no={4} label="별지 4 양식" />}
       />
 
-      <div className="grid g3" style={{ marginBottom: 16 }}>
-        <div className="card stat">
-          <div className="k">오늘 저녁 설거지 (지각 즉시 조치)</div>
-          <div className="v">{dishes.length}명</div>
-          <div className="tiny muted" style={{ marginTop: 4 }}>{dishes.map(name).join(', ') || '없음'}</div>
-        </div>
-        <div className="card stat">
-          <div className="k">{QUARTER_LABEL[q]} 지도 사유 대상</div>
-          <div className="v" style={{ color: summary.some(x => x.g) ? 'var(--red)' : 'var(--fg-primary)' }}>{summary.filter(x => x.g).length}명</div>
-          <div className="tiny muted" style={{ marginTop: 4 }}>벌점 5점마다 1건 · <Link href="/records/interviews">면담 일지</Link></div>
-        </div>
-        <div className="card stat">
-          <div className="k">{q}쿼터 상점 합계</div>
-          <div className="v">{summary.reduce((a, x) => a + x.m, 0)}점</div>
-          <div className="tiny muted" style={{ marginTop: 4 }}>메릿마켓에서 사용</div>
-        </div>
-      </div>
+      <p className="summary-line">
+        <span>오늘 저녁 설거지 <b>{dishes.length}</b>명{dishes.length ? ` (${dishes.map(name).join(', ')})` : ''}</span>
+        <span className={summary.some(x => x.g) ? 'over' : ''}>{QUARTER_LABEL[q]} 지도 사유 대상 <b>{summary.filter(x => x.g).length}</b>명</span>
+        <span>{q}쿼터 상점 합계 <b>{summary.reduce((a, x) => a + x.m, 0)}</b>점</span>
+      </p>
 
       {writing ? (
         <div className="paper-wrap">
@@ -79,7 +67,7 @@ function Life() {
               <div className="tabs sm" style={{ marginBottom: 0, borderBottom: 0 }}>{(['상점·벌점', '생활·훈육 기록지'] as Sheet[]).map(x => <button key={x} className={sheet === x ? 'on' : ''} onClick={() => setSheet(x)}>{x === '생활·훈육 기록지' ? '지도 사유 (별지 4)' : x}</button>)}</div>
               {sheet !== '상점·벌점' && <button className="btn primary" onClick={() => { setFlash(''); setWriting(true); }}>+ 생활·훈육 기록지</button>}
             </div>
-            {sheet === '상점·벌점' && <div style={{ padding: '0 16px 12px' }}><QuickMerit onSaved={setFlash} />{flash && <div className="callout gold small" style={{ marginTop: 8 }}>{flash}</div>}</div>}
+            {sheet === '상점·벌점' && <div style={{ padding: '0 0 12px' }}><QuickMerit onSaved={setFlash} />{flash && <div className="callout gold small" style={{ marginTop: 8 }}>{flash}</div>}</div>}
             <table className="t">
               <thead><tr><th>날짜</th><th>학생</th><th>구분</th><th>내용</th><th>교사</th></tr></thead>
               <tbody>
@@ -92,13 +80,13 @@ function Life() {
                     <td className="small">{hub.teacherName(r.author)}</td>
                   </tr>
                 ))}
-                {recent.length === 0 && <tr><td colSpan={5} className="muted" style={{ textAlign: 'center', padding: 32 }}>기록이 없습니다</td></tr>}
+                {recent.length === 0 && <tr><td colSpan={5} className="empty-cell">아직 상점 · 벌점 기록이 없습니다. 위에서 학생과 항목을 골라 남기세요.</td></tr>}
               </tbody>
             </table>
           </div>
 
           <div className="card" style={{ padding: 0 }}>
-            <div style={{ padding: '14px 16px 4px' }}><h3 style={{ margin: 0 }}>{q}쿼터 누적과 결과 <span className="tiny muted">별표 8 제4호</span></h3></div>
+            <div style={{ padding: '0 0 4px' }}><h3 style={{ margin: 0 }}>{q}쿼터 누적과 결과 <span className="tiny muted">별표 8 제4호</span></h3></div>
             <table className="t small">
               <thead><tr><th>이름</th><th className="num">상점</th><th className="num">벌점</th><th>결과</th></tr></thead>
               <tbody>
@@ -113,7 +101,7 @@ function Life() {
                     </tr>
                   );
                 })}
-                {summary.length === 0 && <tr><td colSpan={4} className="muted small" style={{ textAlign: 'center', padding: 20 }}>이번 쿼터 기록이 없습니다</td></tr>}
+                {summary.length === 0 && <tr><td colSpan={4} className="empty-cell">이번 쿼터 상점 · 벌점이 쌓이면 학생별 합계가 여기에 나옵니다.</td></tr>}
               </tbody>
             </table>
           </div>

@@ -36,11 +36,8 @@ export default function DutyPage() {
       <LandscapePage />
       <PageHead
         title="당번표 생성"
-        desc="명단의 나이·성별로 섞어 설거지·청소 당번표를 만듭니다. 순번표는 쿼터 첫 주에 정하고 쿼터 동안 유지합니다."
-        right={<>
-          <ArtLink no={31} label="제31조 제10항" />
-          <button className="btn" onClick={() => window.print()}>인쇄</button>
-        </>}
+        desc={<>나이 · 성별로 섞어 설거지 · 청소 당번표를 만듭니다. 쿼터 첫 주에 정하고 쿼터 동안 유지합니다. <ArtLink no={31} label="제31조 제10항" /></>}
+        right={<button className="btn primary" onClick={() => window.print()}>인쇄</button>}
       />
 
       <div className="grid duty-layout print-target">
@@ -79,7 +76,7 @@ export default function DutyPage() {
           {kind === '청소' && <p className="tiny muted" style={{ margin: 0 }}>학교 건물: 2층 러닝센터·강의실·초등부 교실, 3층 예배실, 4층 식당·발코니 (학교 리플렛)</p>}
 
           <div className="row">
-            <button className="btn primary" onClick={() => setO({ ...o, seed: o.seed + 1 })}>다시 섞기</button>
+            <button className="btn" onClick={() => setO({ ...o, seed: o.seed + 1 })}>다시 섞기</button>
             <label className="check"><input type="checkbox" checked={detail} onChange={e => setDetail(e.target.checked)} /> 학년·성별 표시</label>
           </div>
 

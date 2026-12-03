@@ -81,10 +81,10 @@ export default function GedPanel({ s }: { s: Student }) {
   };
 
   return (
-    <div className="card">
+    <section className="ged-panel">
       <div className="spread">
-        <h3 style={{ margin: 0 }}>검정고시</h3>
-        <label className="btn sm primary" style={{ cursor: 'pointer' }}>{busy ? '읽는 중…' : '성적표 올리기 (자동 읽기)'}
+        <h2 style={{ margin: 0 }}>검정고시</h2>
+        <label className="btn sm" style={{ cursor: 'pointer' }}>{busy ? '읽는 중…' : '성적표 올리기 (자동 읽기)'}
           <input type="file" accept="image/*,application/pdf" hidden disabled={busy} onChange={e => { upload(e.target.files?.[0]); e.target.value = ''; }} />
         </label>
       </div>
@@ -111,7 +111,7 @@ export default function GedPanel({ s }: { s: Student }) {
           </div>
         );
       })}
-    </div>
+    </section>
   );
 }
 

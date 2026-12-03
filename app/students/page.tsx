@@ -90,7 +90,7 @@ export default function StudentsPage() {
                 <td style={{ textAlign: 'right' }}><button className="btn sm" onClick={() => setEditing(s)}>편집</button></td>
               </tr>
             ))}
-            {list.length === 0 && <tr><td colSpan={8} className="muted" style={{ textAlign: 'center', padding: 28 }}>조건에 맞는 학생이 없습니다</td></tr>}
+            {list.length === 0 && <tr><td colSpan={8} className="empty-cell">조건에 맞는 학생이 없습니다. 반이나 상태를 바꿔 보세요.</td></tr>}
           </tbody>
         </table>
       </div>
