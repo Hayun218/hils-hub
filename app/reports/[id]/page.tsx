@@ -26,6 +26,9 @@ export default function ReportEditor() {
   const reportOf = (sid: string) => hub.reports.find(x => x.studentId === sid && x.period === r.period);
   const save = (next: ProgressReport) => hub.saveReport(next);
   const setStatus = (status: ReportStatus) => {
+    // 검토완료 · 발송 전에 빈 과목 평가가 있으면 한 번 묻는다
+    const empty = (r.comments || []).filter(c => !c.text.trim()).length;
+    if ((status === '검토완료' || status === '발송') && r.status !== status && empty > 0 && !confirm(`과목 평가 ${empty}칸이 비어 있습니다. 그래도 ${status}(으)로 바꿀까요?`)) return;
     // 발송할 때 그때의 로드맵을 보관한다 (지난 보고서가 바뀌지 않게)
     save({ ...r, status, snapshot: status === '발송' ? { ...(hub.progress[s.id] || {}) } : undefined });
   };

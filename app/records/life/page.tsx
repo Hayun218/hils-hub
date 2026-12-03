@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { toast } from '@/lib/toast';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
@@ -67,9 +68,9 @@ function Life() {
               <div className="tabs sm" style={{ marginBottom: 0, borderBottom: 0 }}>{(['상점·벌점', '생활·훈육 기록지'] as Sheet[]).map(x => <button key={x} className={sheet === x ? 'on' : ''} onClick={() => setSheet(x)}>{x === '생활·훈육 기록지' ? '지도 사유 (별지 4)' : x}</button>)}</div>
               {sheet !== '상점·벌점' && <button className="btn primary" onClick={() => { setFlash(''); setWriting(true); }}>+ 생활·훈육 기록지</button>}
             </div>
-            {sheet === '상점·벌점' && <div style={{ padding: '0 0 12px' }}><QuickMerit onSaved={setFlash} />{flash && <div className="callout gold small" style={{ marginTop: 8 }}>{flash}</div>}</div>}
+            {sheet === '상점·벌점' && <div style={{ padding: '0 0 12px' }}><QuickMerit onSaved={setFlash} studentId={params.get('student') || undefined} />{flash && <div className="callout gold small" style={{ marginTop: 8 }}>{flash}{/지도 사유 \d+건이 생겼습니다/.test(flash) && (() => { const sid = hub.records.filter(r => r.type === 'incident').slice(-1)[0]?.studentId; return sid ? <> <Link href={`/records/interviews?student=${sid}&kind=지도`}>지도 면담 쓰기 ›</Link></> : null; })()}</div>}</div>}
             <table className="t">
-              <thead><tr><th>날짜</th><th>학생</th><th>구분</th><th>내용</th><th>교사</th></tr></thead>
+              <thead><tr><th>날짜</th><th>학생</th><th>구분</th><th>내용</th><th>교사</th><th /></tr></thead>
               <tbody>
                 {recent.map(r => (
                   <tr key={r.id}>
@@ -78,9 +79,14 @@ function Life() {
                     <td><Badge tone={r.type === 'merit' ? 'green' : r.type === 'demerit' ? 'orange' : 'red'}>{r.type === 'merit' ? `상점 +${r.data.points}` : r.type === 'demerit' ? `벌점 ${r.data.points}` : '지도 사유'}</Badge>{r.private && <> <Badge tone="line">비공개</Badge></>}</td>
                     <td className="small">{r.title}{r.data.action ? ` · ${r.data.action}` : ''}</td>
                     <td className="small">{hub.teacherName(r.author)}</td>
+                    <td className="num"><button className="btn sm ghost-danger" onClick={() => {
+                      const linked = hub.records.filter(x => x.data?.fromRecord === r.id).length;
+                      if (!confirm(`${name(r.studentId)} · ${r.title} 기록을 지울까요?${linked ? `\n이 벌점으로 생긴 지도 사유 ${linked}건도 같이 지웁니다.` : ''}`)) return;
+                      hub.removeRecord(r.id); toast('기록을 지웠습니다', 'ok');
+                    }}>지우기</button></td>
                   </tr>
                 ))}
-                {recent.length === 0 && <tr><td colSpan={5} className="empty-cell">아직 상점 · 벌점 기록이 없습니다. 위에서 학생과 항목을 골라 남기세요.</td></tr>}
+                {recent.length === 0 && <tr><td colSpan={6} className="empty-cell">아직 상점 · 벌점 기록이 없습니다. 위에서 학생과 항목을 골라 남기세요.</td></tr>}
               </tbody>
             </table>
           </div>

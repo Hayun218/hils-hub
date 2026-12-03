@@ -1,10 +1,10 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { DEMO_TODAY, gradeLabel } from '@/lib/rules';
 import type { AttendanceStatus, Student } from '@/lib/types';
-import { PageHead, ArtLink, Badge, ClassFilter, CountStrip, type Tone } from '@/components/ui';
+import { PageHead, ArtLink, Badge, CLASS_OPTIONS, FilterChips, CountStrip, type Tone } from '@/components/ui';
 
 const STATUSES: AttendanceStatus[] = ['출석', '지각', '결석', '조퇴', '외출'];
 const MARK: Record<AttendanceStatus, string> = { 출석: '○', 지각: '지', 결석: '결', 조퇴: '조', 외출: '외' };
@@ -20,8 +20,14 @@ export default function AttendancePage() {
   const hub = useHub();
   const [date, setDate] = useState(DEMO_TODAY);
   const [tab, setTab] = useState<'일별' | '월별'>('일별');
+  const auth = useAuth();
+  // 담임 계정이면 "내 담임"을 먼저 보여 준다 (담임은 자기 학생만 체크하고 예외만 고친다)
+  const myId = auth.me?.teacherId;
+  const hasMine = !!myId && hub.students.some(s => s.status === '재학' && s.homeroom === myId);
   const [cls, setCls] = useState('전체');
-  const students = hub.students.filter(s => s.status === '재학' && (cls === '전체' || s.classGroup === cls))
+  const [picked, setPicked] = useState(false);
+  useEffect(() => { if (hasMine && !picked) setCls('내 담임'); }, [hasMine, picked]);
+  const students = hub.students.filter(s => (s.status === '재학' || s.status === '체험입학') && (cls === '전체' || (cls === '내 담임' ? s.homeroom === myId : s.classGroup === cls)))
     .sort((a, b) => b.birthYear - a.birthYear || a.name.localeCompare(b.name));
   const day = hub.attendance[date] || {};
   const count = (st: AttendanceStatus) => students.filter(s => day[s.id]?.status === st).length;
@@ -45,7 +51,7 @@ export default function AttendancePage() {
           <button className="btn sm" onClick={() => setDate(shift(date, 1))} aria-label="다음날">→</button>
           <span className="small muted">{DOW[dow]}요일{date === DEMO_TODAY ? ' · 오늘' : ''}</span>
         </div>
-        <ClassFilter value={cls} onChange={setCls} />
+        <FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={v => { setPicked(true); setCls(v); }} />
       </div>
 
       {tab === '일별' ? (
@@ -80,7 +86,15 @@ function AttRow({ s, date }: { s: Student; date: string }) {
       <td className="att-status">
         <div className="seg att">
           {STATUSES.map(st => (
-            <button key={st} className={e?.status === st ? `on s-${st}` : ''} onClick={() => hub.setAttendance(date, s.id, e?.status === st ? null : { status: st, note: e?.note })}>{st}</button>
+            <button key={st} className={e?.status === st ? `on s-${st}` : ''} onClick={() => {
+              // 지각을 다른 것으로 바꾸면 그날 지각 벌점(설거지)도 지울지 묻는다
+              if (e?.status === '지각' && st !== '지각') {
+                const late = hub.records.find(r => r.studentId === s.id && r.type === 'demerit' && r.date === date && r.title === '지각');
+                if (late && confirm(`${s.name}의 오늘 지각 벌점 1점과 저녁 설거지도 지울까요?`)) hub.removeRecord(late.id);
+              }
+              if (e?.status === st) return; // 같은 칸을 다시 눌러도 지우지 않는다 (휴대폰에서 두 번 눌러 사라지는 일 방지)
+              hub.setAttendance(date, s.id, { status: st, note: e?.note });
+            }}>{st}</button>
           ))}
         </div>
       </td>

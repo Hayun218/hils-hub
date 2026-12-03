@@ -60,8 +60,11 @@ function ScoreSheet({ g, onDelete }: { g: GradeSheet; onDelete: () => void }) {
   const name = (id: string) => hub.students.find(s => s.id === id);
   const setScore = (sid: string, col: string, v: string) =>
     hub.saveGrade({ ...g, scores: { ...g.scores, [sid]: { ...(g.scores[sid] || {}), [col]: v } } });
+  // 점수 검사: 숫자가 아니거나 만점을 넘으면 칸을 빨갛게 표시하고 평균에서 뺀다 (등급 · P/F 같은 글자는 비숫자 칸에만)
+  const max = g.max || 100;
+  const bad = (v: string | undefined) => !!v && v.trim() !== '' && (Number.isNaN(Number(v)) || Number(v) < 0 || Number(v) > max);
   const avg = (col: string) => {
-    const xs = g.students.map(id => Number(g.scores[id]?.[col])).filter(x => !Number.isNaN(x) && x > 0);
+    const xs = g.students.map(id => g.scores[id]?.[col]).filter(v => v && !bad(v)).map(Number).filter(x => x > 0);
     return xs.length ? (xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(1) : '-';
   };
   return (
@@ -84,7 +87,7 @@ function ScoreSheet({ g, onDelete }: { g: GradeSheet; onDelete: () => void }) {
                 <td><b>{s.name}</b> <span className="tiny muted">{gradeLabel(s.birthYear)}</span></td>
                 {g.columns.map(c => (
                   <td key={c} className="num">
-                    <input className="input score" inputMode="numeric" value={g.scores[id]?.[c] || ''} onChange={e => setScore(id, c, e.target.value)} aria-label={`${s.name} ${c}`} />
+                    <input className={`input score${bad(g.scores[id]?.[c]) ? ' invalid' : ''}`} title={bad(g.scores[id]?.[c]) ? `0~${max} 사이 숫자를 넣어 주세요` : undefined} inputMode="numeric" value={g.scores[id]?.[c] || ''} onChange={e => setScore(id, c, e.target.value)} aria-label={`${s.name} ${c}`} />
                   </td>
                 ))}
               </tr>

@@ -21,7 +21,7 @@ export default function MyPage() {
   const homeroom = teacher ? hub.students.filter(s => s.status === '재학' && s.homeroom === teacher.id) : [];
   const isAdmin = can(me, 'admin');
   const perms = isAdmin ? ['관리자 (모든 권한)'] : PERMISSIONS.filter(p => p.key !== 'admin' && me.permissions.includes(p.key)).map(p => p.label);
-  const myReqs = (hub.certRequests || []).filter(r => r.requestedBy === me.name).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
+  const myReqs = (hub.certRequests || []).filter(r => (me.teacherId ? r.teacherId === me.teacherId : r.requestedBy === me.name)).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
 
   const change = async (e: React.FormEvent) => {
     e.preventDefault();

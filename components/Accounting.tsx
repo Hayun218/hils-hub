@@ -1,4 +1,5 @@
 'use client';
+import { toast } from '@/lib/toast';
 // 회계 화면 조각: 구입 신청(모두), 결재·구입 처리, 회계 장부(회계 관리자)
 // 회계: 비품 구입 신청 → 확인(OK) → 구입 완료(✅) → 전표. Slack #비품구입 절차를 옮겼다.
 // 일반 교직원은 신청만, 회계 관리자(권한: 회계 승인)는 결재·구입 처리·전체 장부까지.
@@ -16,6 +17,8 @@ const CATEGORIES = ['학습 소모품', '교재비', '청소·생활용품', '�
 type Tab = '구입 신청' | '결재' | '구입 처리' | '전체 장부';
 const LABEL: Record<PurchaseStatus, string> = { 신청: '신청', 승인: '확인 OK', 반려: '반려', 구매완료: '구입 완료 ✅', 전표등록: '전표 등록' };
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+/** "5,500원"처럼 쉼표 · 글자가 섞여도 숫자만 읽는다 (빈 값은 0) */
+const money = (v: string | number | undefined) => Number(String(v ?? '').replace(/[^\d]/g, '')) || 0;
 const dayLabel = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))} (${DOW[new Date(`${d}T00:00:00`).getDay()]})`;
 const priceText = (p: PurchaseRequest) => (p.amountMin && p.amountMin !== p.amount ? `${p.amountMin.toLocaleString()}–${p.amount.toLocaleString()}원` : won(p.amount));
 
@@ -36,8 +39,10 @@ export function RequestTab({ me }: { me: string }) {
   const set = (p: Partial<typeof f>) => setF(x => ({ ...x, ...p }));
   const mine = hub.purchases.filter(p => !me || p.requester === me).sort((a, b) => b.date.localeCompare(a.date));
   const submit = () => {
-    const max = Number(f.max || f.min), min = Number(f.min || f.max);
-    if (!f.item.trim() || !max) return;
+    const max = money(f.max || f.min), min = money(f.min || f.max);
+    if (!f.item.trim()) { toast('신청 물품을 적어 주세요', 'error'); return; }
+    if (!max) { toast('예상 금액을 숫자로 적어 주세요', 'error'); return; }
+    if (!f.requester) { toast('신청자를 골라 주세요', 'error'); return; }
     hub.addPurchase({ date: DEMO_TODAY, item: f.item.trim(), quantity: f.quantity || undefined, amount: max, amountMin: min !== max ? min : undefined, vendor: f.vendor || undefined, category: f.category, reason: f.reason, requester: f.requester });
     setMsg(`신청했습니다: ${f.item}`); setF(blank);
   };
@@ -139,7 +144,7 @@ export function BuyTab({ me }: { me: string }) {
     const lines: string[] = [];
     ids.forEach(id => {
       const p = list.find(x => x.id === id)!;
-      hub.updatePurchase(id, { status: '구매완료', purchasedBy: me || undefined, purchasedAt: DEMO_TODAY, actualAmount: Number(actual[id]) || p.amount, purchaseNote: note[id] || undefined });
+      hub.updatePurchase(id, { status: '구매완료', purchasedBy: me || undefined, purchasedAt: DEMO_TODAY, actualAmount: money(actual[id]) || p.amount, purchaseNote: note[id] || undefined });
       lines.push(`• ${p.item}${p.quantity ? ` ${p.quantity}` : ''}${note[id] ? ` (${note[id]})` : ''}`);
     });
     const d = new Date(`${DEMO_TODAY}T00:00:00`);
@@ -262,7 +267,7 @@ function VoucherModal({ p, onClose }: { p: PurchaseRequest; onClose: () => void 
         <p className="tiny muted">영수증·카드 전표 사진 업로드는 Supabase Storage 연결 때 붙입니다.</p>
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 14 }}>
           <button className="btn" onClick={onClose}>취소</button>
-          <button className="btn primary" disabled={!v.no} onClick={() => { hub.updatePurchase(p.id, { status: '전표등록', voucher: { ...v, amount: Number(v.amount) } }); onClose(); }}>등록</button>
+          <button className="btn primary" disabled={!v.no} onClick={() => { hub.updatePurchase(p.id, { status: '전표등록', voucher: { ...v, amount: money(v.amount) } }); onClose(); }}>등록</button>
         </div>
       </div>
     </div>

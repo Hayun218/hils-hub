@@ -1,4 +1,5 @@
 'use client';
+import { toast } from '@/lib/toast';
 // 상점·벌점 빠른 입력 (별표 8). 일지가 아니라 한 줄로 기록한다.
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
@@ -7,10 +8,10 @@ import { DEMO_TODAY, DEMERIT_ITEMS, MERIT_ITEMS } from '@/lib/rules';
 
 type Item = { area: string; label: string; points: number; action?: string };
 
-export default function QuickMerit({ onSaved }: { onSaved: (m: string) => void }) {
+export default function QuickMerit({ onSaved, studentId }: { onSaved: (m: string) => void; studentId?: string }) {
   const hub = useHub();
   const auth = useAuth();
-  const [sid, setSid] = useState('');
+  const [sid, setSid] = useState(studentId || ''); // 학생 상세 "상점 · 벌점"에서 오면 그 학생이 골라져 있다
   const [kind, setKind] = useState<'merit' | 'demerit'>('merit');
   const items: Item[] = (kind === 'merit' ? MERIT_ITEMS : DEMERIT_ITEMS);
   const [idx, setIdx] = useState(0);
@@ -30,7 +31,9 @@ export default function QuickMerit({ onSaved }: { onSaved: (m: string) => void }
       data: { points, area: item.area, ...(triggers ? { triggers } : {}), ...(item.action ? { action: item.action } : {}) },
     });
     const inc = created.filter(r => r.type === 'incident').length;
-    onSaved(`${s.name} ${kind === 'merit' ? '상점' : '벌점'} ${points}점${item.action ? ` · 즉시 조치: ${item.action}` : ''}${inc ? ` · 지도 사유 ${inc}건 생김 → 생활·훈육 기록지와 면담 일지` : ''}. 학생에게 그 자리에서 이유를 말해 주세요.`);
+    onSaved(`${s.name} ${kind === 'merit' ? '상점' : '벌점'} ${points}점${item.action ? ` · 즉시 조치: ${item.action}` : ''}${inc ? ` · 지도 사유 ${inc}건이 생겼습니다` : ''}. 학생에게 그 자리에서 이유를 말해 주세요.`);
+    // 지도 사유가 생기면 지도 면담 쓰기로 바로 갈 수 있게 (토스트 대신 화면 안 안내 + 링크)
+    if (inc) toast(`${s.name} 지도 사유가 생겼습니다 · 면담 일지에서 지도 면담을 쓰세요`, 'ok');
     setPts(null);
   };
 

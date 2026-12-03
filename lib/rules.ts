@@ -25,10 +25,39 @@ export function age(birthYear: number, year = SCHOOL_YEAR): number {
   return year - birthYear; // 연 나이 기준
 }
 
-/** 쿼터 (제24조): 1~3월 1쿼터, 4~6월 2쿼터, 7~9월 3쿼터, 10~12월 4쿼터 */
+/** 학사일정의 "N쿼터 개학" 날짜 (해마다). 쿼터는 개학부터 다음 쿼터 개학 전날까지 — 쿼터 방학도 그 쿼터에 든다 (제25조).
+ *  HubProvider가 학사일정이 바뀔 때마다 setQuarterStarts로 넣어 준다. 일정이 없으면 월 기준(1~3월 1쿼터 …)으로 센다 */
+const QUARTER_STARTS: Record<string, string[]> = {};
+export function setQuarterStarts(cal: { start: string; title: string }[]) {
+  for (const k of Object.keys(QUARTER_STARTS)) delete QUARTER_STARTS[k];
+  for (const e of cal) {
+    const m = e.title.match(/([1-4])쿼터 개학/);
+    if (!m) continue;
+    const y = e.start.slice(0, 4);
+    (QUARTER_STARTS[y] ||= [])[Number(m[1]) - 1] = e.start;
+  }
+}
+
+/** 쿼터의 마지막 날: 다음 쿼터 개학 전날 (일정이 없으면 그 쿼터 마지막 달 말일) */
+export function quarterEnd(year: number, q: number): string {
+  const next = q < 4 ? QUARTER_STARTS[String(year)]?.[q] : undefined;
+  if (next) {
+    const d = new Date(`${next}T00:00:00`); d.setDate(d.getDate() - 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  const m = q * 3;
+  return `${year}-${String(m).padStart(2, '0')}-${String(new Date(year, m, 0).getDate()).padStart(2, '0')}`;
+}
+
+/** 쿼터 (제24조 · 제25조): 학사일정의 쿼터 개학 날짜로 나눈다. 일정이 없으면 1~3월 1쿼터, 4~6월 2쿼터 … */
 export function quarterOf(date: string): number {
-  const m = Number(date.slice(5, 7));
-  return Math.ceil(m / 3);
+  const st = QUARTER_STARTS[date.slice(0, 4)];
+  if (st) {
+    let q = 0;
+    for (let i = 0; i < 4; i++) if (st[i] && st[i] <= date) q = i + 1;
+    if (q) return q;
+  }
+  return Math.ceil(Number(date.slice(5, 7)) / 3);
 }
 
 export const QUARTER_LABEL: Record<number, string> = {
