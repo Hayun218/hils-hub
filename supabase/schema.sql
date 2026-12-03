@@ -38,6 +38,8 @@ create table if not exists students (
   school_level text not null check (school_level in ('초등', '중고등')),
   boarding boolean not null default true,
   status text not null default '문의' check (status in ('문의', '체험입학', '재학', '졸업', '퇴교')),
+  admission jsonb,                              -- 입학 진행 {stage 문의·상담·체험·합격·보류, inquiredAt, consultAt, trialFrom, decidedAt, source, note}
+  history jsonb not null default '[]',          -- 학적 이력 [{date, status, note}]
   homeroom uuid references staff (id),
   en_level text,
   math_level text,
@@ -45,6 +47,7 @@ create table if not exists students (
   guardian text,
   guardian_phone text,
   guardian_email text,
+  emergency_contact text, allergy text, medication text, -- 안전 정보 (교직원만)
   consent boolean not null default false,       -- 제28조 제4항
   devices_submitted boolean not null default false, -- 제31조 제2항
   ged_this_quarter boolean not null default false,  -- 제24조 제3항
@@ -484,6 +487,41 @@ create table if not exists study_plans (
   updated_at timestamptz not null default now(),
   unique (student_id, week)
 );
+create table if not exists recurring_tasks (     -- 정기 업무
+  id text primary key,
+  title text not null,
+  cadence text not null check (cadence in ('매주', '매월', '쿼터', '학기', '매년')),
+  due_day int, due_month_day text,              -- 요일(매주) · 날짜(매월 · 쿼터 · 학기) · MM-DD(매년)
+  owner uuid references staff (id) on delete set null,
+  last_done date, href text, note text
+);
+create table if not exists school_documents (    -- 문서 · 계약 만료
+  id text primary key,
+  title text not null,
+  kind text not null default '기타' check (kind in ('보험', '계약', '점검', '인허가', '기타')),
+  expires_at date not null,
+  remind_days int not null default 30,
+  owner uuid references staff (id) on delete set null,
+  url text, note text
+);
+create table if not exists budget_lines (        -- 재무: 학년도 예산 (회계 권한만)
+  id text primary key,
+  year int not null,                            -- 학년도 (3월 시작)
+  category text not null,
+  kind text not null default '변동' check (kind in ('고정', '변동', '특별')),
+  amount bigint not null default 0,
+  note text,
+  unique (year, category)
+);
+create table if not exists monthly_logs (        -- 학부모 월간 일지 (숫자는 기록에서 다시 계산, 보낸 글은 sent_text)
+  id text primary key,                          -- ml-학생-YYYY-MM
+  student_id uuid not null references students (id) on delete cascade,
+  month text not null,                          -- YYYY-MM
+  note text not null default '',
+  status text not null default '작성중' check (status in ('작성중', '확인', '발송')),
+  sent_at timestamptz, sent_text text,
+  unique (student_id, month)
+);
 create table if not exists interview_requests (  -- 학생 자기 평가 · 면담 신청 → 면담 일지
   id uuid primary key default gen_random_uuid(),
   student_id uuid not null references students (id) on delete cascade,
@@ -548,6 +586,7 @@ create table if not exists bank_tx (            -- 은행 거래 (거래내역 �
   balance bigint,
   category text,
   link jsonb,                                   -- {kind: invoice|purchase|other, ids: []}
+  project text,                                 -- 지원사업 이름
   confirmed_by text,
   uploaded_at timestamptz not null default now()
 );

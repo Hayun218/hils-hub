@@ -3,6 +3,12 @@
 export type SchoolLevel = '초등' | '중고등';
 export type StudentStatus = '문의' | '체험입학' | '재학' | '졸업' | '퇴교';
 
+/** 입학 진행 (기획 2장 입학 파이프라인): 문의 → 상담 → 체험 → 합격 → (입학 처리 = 재학). 보류는 연락이 끊기거나 다음으로 미룬 문의 */
+export type AdmissionStage = '문의' | '상담' | '체험' | '합격' | '보류';
+export interface Admission { stage: AdmissionStage; inquiredAt: string; consultAt?: string; trialFrom?: string; decidedAt?: string; source?: string; note?: string }
+/** 학적 이력 한 줄: 상태가 바뀔 때마다 자동으로 남는다 (입학 · 졸업 · 퇴교 …) */
+export interface StatusEvent { date: string; status: StudentStatus; note?: string }
+
 export interface Student {
   id: string;
   name: string;
@@ -16,6 +22,10 @@ export interface Student {
   admittedAt?: string; // 정식 입학일
   guardian: string;
   guardianPhone: string;
+  // 안전 정보 (기획 2장 · 7번): 교직원만 본다. 학부모 일지 · 학생 화면에는 보내지 않는다
+  emergencyContact?: string; // 비상 연락 (보호자 말고 한 명 더: 이름 · 관계 · 번호)
+  allergy?: string; // 알레르기 (음식 · 약)
+  medication?: string; // 복용 약 · 건강 메모
   consent: boolean; // 학생 기록 수집·이용 동의 (제28조 제4항)
   devicesSubmitted: boolean; // 전자기기 제출 (제31조 제2항)
   gedThisQuarter?: boolean; // 이번 쿼터 검정고시 응시 (제24조 제3항: 개별 시간표)
@@ -29,6 +39,8 @@ export interface Student {
   gedLevels?: GedLevel[]; // 검정고시 응시 대상 (초졸·중졸·고졸)
   archiveUrl?: string; // 재학이 아닐 때 기록 묶음(ZIP)을 올린 드라이브 링크
   archivedAt?: string;
+  admission?: Admission; // 입학 진행 (재학 전)
+  history?: StatusEvent[]; // 학적 이력
   personalTimetable?: '편집 중' | '고정'; // 개인 시간표 상태 (제24조 제3항 개별 시간표 등)
 }
 
@@ -237,9 +249,17 @@ export interface BankTx {
   balance?: number;
   category?: string; // 예산 항목 (출금)
   link?: { kind: 'invoice' | 'purchase' | 'other'; ids: string[] };
+  project?: string; // 지원사업 이름 (지원사업별로 모아 정산)
   confirmedBy?: string; // 'auto' 또는 교직원 이름
   uploadedAt: string;
 }
+/** 예산 한 줄 (학년도 × 항목). 값은 지난 내역을 분석해 채운다 (재무 2단계 틀) */
+/** 정기 업무 (기획 7장 7번): 주기마다 돌아오는 일. dueDay = 매주면 요일(1 월 … 7 일), 매월 · 쿼터 · 학기면 그 달의 날짜, 매년은 dueMonthDay(MM-DD) */
+export type Cadence = '매주' | '매월' | '쿼터' | '학기' | '매년';
+export interface RecurringTask { id: string; title: string; cadence: Cadence; dueDay?: number; dueMonthDay?: string; owner?: string; lastDone?: string; href?: string; note?: string }
+/** 문서 · 계약 만료 알림: 만료일 remindDays일 전부터 홈에 뜬다 (기본 30일) */
+export interface SchoolDocument { id: string; title: string; kind: '보험' | '계약' | '점검' | '인허가' | '기타'; expiresAt: string; remindDays?: number; owner?: string; url?: string; note?: string }
+export interface BudgetLine { id: string; year: number; category: string; kind: '고정' | '변동' | '특별'; amount: number; note?: string }
 /** 매칭 규칙: memo에 pattern이 들어 있으면 그 학생(입금) 또는 항목(출금). 손으로 한 번 고르면 생긴다 */
 export interface MatchRule { id: string; pattern: string; studentId?: string; category?: string }
 
@@ -389,6 +409,17 @@ export interface InterviewRequest {
   createdAt: string;
   status: '신청' | '면담 완료';
   interviewId?: string; // 반영한 면담 일지
+}
+/** 학부모 월간 일지 (기획 7장 4번): 숫자 · 목록은 기록에서 매번 다시 계산하고, 담임이 쓴 한마디와 상태만 저장한다.
+ *  보낼 때(발송) 그때의 글 전체를 sentText로 남긴다 (나중에 기록이 바뀌어도 보낸 것은 그대로). 비공개 기록(제38조)은 절대 들어가지 않는다 */
+export interface MonthlyLog {
+  id: string; // ml-학생-YYYY-MM
+  studentId: string;
+  month: string; // YYYY-MM
+  note: string; // 담임 한마디
+  status: '작성중' | '확인' | '발송';
+  sentAt?: string;
+  sentText?: string;
 }
 export type CareerTerm = '올해' | '졸업까지' | '졸업 후';
 /** 진로 설계: 학생이 직접 쓰고 고치며, 담임·교사가 피드백을 남긴다 (별표 2 비전과 진로) */
@@ -550,6 +581,10 @@ export interface HubState {
   certRequests?: CertRequest[]; // 증명서 신청
   studyPlans?: StudyPlan[]; // 학생 자기주도 학습 주간 계획
   interviewRequests?: InterviewRequest[]; // 학생 자기 평가 · 면담 신청 (면담 일지로 이어짐)
+  monthlyLogs?: MonthlyLog[]; // 학부모 월간 일지 (담임 한마디 · 상태 · 보낸 글)
+  budgetLines?: BudgetLine[]; // 재무: 학년도 예산 (회계 권한만)
+  duties?: RecurringTask[]; // 정기 업무 (매주 · 매월 · 쿼터 · 학기 · 매년)
+  documents?: SchoolDocument[]; // 문서 · 계약 만료 (보험 · 임대차 · 점검)
   careerPlans?: Record<string, CareerPlan>; // studentId → 진로 설계
   feeItems?: FeeItem[]; // 재무: 비용표
   discounts?: Discount[]; // 재무: 감면

@@ -1232,3 +1232,62 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .iv-requests li p { margin: 4px 0 0; color: var(--fg-secondary); }
 .iv-from-req { margin-bottom: 16px; }
 .iv-from-req p { margin: 4px 0 0; }
+/* 월간 일지 미리보기: 학부모에게 가는 글 그대로 */
+.monthly-preview { margin: 0; padding: 20px; border-radius: 12px; background: var(--surface-secondary, #F7F7F8); font: 400 var(--t-body2); line-height: 1.7; white-space: pre-wrap; word-break: keep-all; max-height: 520px; overflow: auto; }
+.me-cert { margin: 8px 0 16px; flex-wrap: nowrap; } .me-cert select { width: 140px; } .me-cert input { flex: 1; min-width: 0; }
+/* 안전 정보: 알레르기는 눈에 띄게 (글자색은 danger 톤) */
+.safety-sheet td.warn-text { color: var(--danger, #E5484D); font-weight: 600; }
+.sd-health { color: var(--danger, #E5484D); }
+@media print { .safety-sheet { font-size: 11px; } .safety-sheet th, .safety-sheet td { padding: 6px 8px !important; height: auto !important; } }
+.filter-chips + .summary-line, .no-print + .summary-line { margin-top: 12px; }
+
+/* ── 5차 검수 (2026-12-03) ── */
+/* 오른쪽 창(주간 계획 · 월간 일지): 화면 높이를 넘지 않고 안에서 스크롤 → 처리 버튼이 늘 보인다 */
+@media screen and (min-width: 1101px) {
+  .plan-panel { max-height: calc(100vh - var(--topbar-h, 64px) - 32px); overflow-y: auto; }
+}
+/* 기간 고르기 + 요약 한 줄: 세로 가운데 */
+.report-bar { align-items: center; }
+.report-bar .summary-line { margin: 0; }
+/* 꽉 찬 deep 배지는 "고른 것"처럼 보여 쓰지 않는다 → 옅은 회색(neutral) */
+.flat .events .k-검정고시, .events .k-검정고시 { background: var(--surface-tertiary, #F4F4F5); color: var(--fg-secondary); }
+.badge.kind-core { background: var(--surface-tertiary, #F4F4F5); color: var(--fg-primary, #171719); border-color: transparent; }
+.badge.kind-core:hover { background: var(--line-secondary, #E1E2E4); }
+/* 면담 쓰기 화면: 서식 밖(목록 버튼 · 학생 글)은 본문 시작선에 맞춘다 */
+.page.flat .paper-wrap > .paper-top, .page.flat .paper-wrap > .iv-from-req { align-self: flex-start; max-width: 820px; }
+@media screen and (max-width: 760px) {
+  /* 면담 일지 표: 날짜 · 제목이 한 글자씩 꺾이지 않게 */
+  .page.flat table.t td.small { white-space: normal; word-break: keep-all; }
+  .page.flat .table-wrap table.t { min-width: 560px; }
+}
+/* 재무 2단계: 출금 분류 · 예산 · 결산 */
+.page.flat select.input.sm.need { color: var(--tone-danger, #E5484D); }
+.budget-t input.input.sm { width: 100%; max-width: 160px; }
+.budget-t td.num input { text-align: right; }
+.budget-t td.over, .close-sheet .over { color: var(--tone-danger, #E5484D); }
+.close-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+.close-grid h2 { margin: 0 0 8px; font: 600 var(--t-heading3, 18px/1.4 inherit); }
+@media screen and (max-width: 760px) { .close-grid { grid-template-columns: 1fr; gap: 32px; } }
+.close-sheet > .spread { align-items: center; }
+.sd-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; } .sd-history .tiny { margin-right: 6px; }
+/* 입학: 단계별 할 일 한 줄 · 줄 끝 버튼 */
+.adm-next { margin: 12px 0 8px; }
+.adm-act { text-align: right; white-space: nowrap; }
+.adm-act .btn + .btn { margin-left: 8px; }
+/* 5차 검수 남은 것: 학생 명단 줄 전체 클릭 + 편집은 옅게(마우스 올릴 때) · 성적 왼쪽 목록 시작선 */
+.chev-cell { text-align: right; white-space: nowrap; }
+.chev-cell .chev { margin-left: 8px; color: var(--fg-tertiary); }
+@media (hover: hover) { tr.row-link .chev-cell .btn.ghost { opacity: 0; } tr.row-link:hover .chev-cell .btn.ghost, .chev-cell .btn.ghost:focus-visible { opacity: 1; } }
+.grade-side-head { padding: 0 0 12px; border-bottom: 1px solid var(--line-secondary); }
+.grade-side .sheet-list { padding-left: 0; }
+.grade-side .sheet-list button { padding-left: 0; }
+/* 정기 업무 · 문서 만료 */
+.page.flat .danger-text { color: var(--tone-danger-fg, #E5484D); font-weight: 600; }
+.page.flat .caution-text { color: var(--tone-caution-fg, #8a4b00); font-weight: 600; }
+.routine-samples { margin-top: 24px; }
+.routine-samples .row { flex-wrap: wrap; gap: 8px; }
+.modal-actions { margin-top: 18px; align-items: center; }
+.modal-actions .grow { flex: 1; }
+@media screen and (max-width: 760px) { .routine-t .hide-m { display: none; } .page.flat .table-wrap table.routine-t { min-width: 0; } }
+.tuition-cert { margin-top: var(--section-gap, 48px); } .tuition-cert h2 { margin: 0 0 4px; } .tuition-cert .row { margin-top: 12px; align-items: center; flex-wrap: wrap; } .tuition-cert select.input { width: auto; min-width: 140px; }
+.tx-project { width: 140px; } .fin-projects { margin-top: var(--section-gap, 48px); } .fin-projects h2 { margin: 0 0 8px; }

@@ -25,10 +25,12 @@ const MENU: Node[] = [
     id: 'students', label: '학생', items: [
       // 매일 쓰는 것부터 (명단 → 출석 → 생활 기록 → 면담 → 학기 단위)
       { href: '/students', label: '학생 명단' },
+      { href: '/students/admission', label: '입학' },
       { href: '/records/attendance', label: '출석' },
       { href: '/records/life', label: '생활 기록' },
       { href: '/students/plans', label: '주간 계획' },
       { href: '/records/interviews', label: '면담 일지' },
+      { href: '/students/monthly', label: '월간 일지' },
       { href: '/records/schoolrecord', label: '학교생활기록부' },
       { href: '/students/graduation', label: '졸업 요건' },
     ],
@@ -48,6 +50,7 @@ const MENU: Node[] = [
       { href: '/admin/calendar', label: '학사일정' },
       { href: '/admin/duty', label: '당번표' },
       { href: '/admin/certificates', label: '증명서' },
+      { href: '/admin/routine', label: '정기 업무' },
     ],
   },
   {

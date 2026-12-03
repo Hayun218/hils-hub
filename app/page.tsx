@@ -11,6 +11,10 @@ import CadenceTodos from '@/components/CadenceTodos';
 import { unpaidInvoices } from '@/lib/finance';
 import { mondayOf, planState } from '@/lib/studyPlan';
 import { openRequests } from '@/lib/interviewRequest';
+import { stageOf } from '@/lib/admission';
+import { dueSoon, expiring } from '@/lib/recurring';
+
+const prevMonth = (d: string) => { const x = new Date(`${d.slice(0, 7)}-01T00:00:00`); x.setMonth(x.getMonth() - 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
 
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -55,7 +59,14 @@ export default function Dashboard() {
   const planStudents = active.filter(s => !auth.me?.teacherId || !active.some(x => x.homeroom === auth.me?.teacherId) || s.homeroom === auth.me?.teacherId);
   const planFeedback = planStudents.filter(s => ['진행', '돌아보기'].includes(planState((hub.studyPlans || []).find(p => p.studentId === s.id && p.week === wk)))).length;
   const todos: { label: string; href: string; n: number; tone?: 'red' | 'gold' }[] = [
+    // 월간 일지: 매달 1~10일에 지난달 일지를 아직 보내지 않은 학생 (담임이면 내 담임만)
+    ...(Number(today.slice(8, 10)) <= 10 ? [{ label: '지난달 월간 일지 보내기', href: '/students/monthly', n: planStudents.filter(s => (hub.monthlyLogs || []).find(l => l.studentId === s.id && l.month === prevMonth(today))?.status !== '발송').length }] : []),
     { label: '주간 계획 피드백', href: '/students/plans', n: planFeedback },
+    // 입학: 상담 잡을 문의 · 입학 처리할 합격 (체험 중인 학생은 기다리는 중이라 세지 않는다)
+    // 정기 업무 · 문서 만료 (지난 것 + 곧 다가오는 것)
+    { label: '정기 업무', href: '/admin/routine', n: dueSoon(hub.duties || [], today).length },
+    { label: '만료 다가오는 문서', href: '/admin/routine', n: expiring(hub.documents || [], today).length },
+    { label: '입학 문의 · 합격 처리', href: '/students/admission', n: hub.students.filter(x => { const st = stageOf(x); return st === '문의' || st === '합격'; }).length },
     { label: '학생 자기 평가 · 면담 신청', href: '/records/interviews', n: openRequests(hub.interviewRequests).filter(r => planStudents.some(s => s.id === r.studentId)).length, tone: 'gold' },
     { label: `${periodLabel(period)} 학습 진도 보고서 작성 전`, href: '/reports', n: noReport.length + (reports.length - reportDone), tone: 'gold' },
     { label: '오늘 출석 미기록', href: '/records/attendance', n: active.length - checked, tone: 'gold' },

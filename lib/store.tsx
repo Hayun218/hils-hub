@@ -2,13 +2,14 @@
 // 저장소. 시안 모드: 브라우저 localStorage. 운영 모드(CLOUD, lib/supabase.ts): Supabase hub_kv에 모음별로 저장하고
 // 다른 교사가 바꾼 모음을 Realtime으로 받는다 (lib/cloudSync.ts). 함수 이름은 그대로라 화면 코드는 바꾸지 않는다.
 // 운영 모드에서 Supabase가 비어 있으면 이 브라우저의 기록을 보여 주고 "Supabase로 올리기"를 기다린다 (그 전에는 아무 데도 저장하지 않는다).
+import { withHistory } from './admission';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CLOUD } from './supabase';
 import { loadCloud, pushChanged, snapshot, subscribe, uploadLocal } from './cloudSync';
 import { applyRemote, fromStored, json, toStored } from './kv';
 import { listFiles } from './fileStore';
 import { useAuth } from './auth';
-import type { InterviewRequest,
+import type { RecurringTask, SchoolDocument, MonthlyLog, InterviewRequest,
   HubState, Student, StudentRecord, PurchaseRequest, Teacher, RoadmapCell, ProgressReport, TimetableBlock,
   AttendanceEntry, GradeSheet, SchoolInfo, CertificateIssue, CertRequest, StudyPlan, CareerPlan, FormRecord, RoadmapDef, ReportTemplate, GedExam, SyllabusPlan, ArchiveEntry, Submission, GradCheck, GradSettings, SchoolRecordDoc, DiagnosticExam, Textbook,
 } from './types';
@@ -16,7 +17,7 @@ import { normalizeRecord } from './schoolRecordModel';
 import { normalizeRound } from './diagnosis';
 import { withCurrentStages } from './curriculum';
 import { seed } from './seed';
-import { demeritsInQuarter, guidanceCount, quarterOf, setQuarterStarts, stageFor } from './rules';
+import { DEMO_TODAY, demeritsInQuarter, guidanceCount, quarterOf, setQuarterStarts, stageFor } from './rules';
 import { assignHomerooms } from './homeroom';
 import { toast } from '@/lib/toast';
 
@@ -127,6 +128,11 @@ interface Hub extends HubState {
   setSchoolInfo: (i: SchoolInfo) => void;
   saveStudyPlan: (p: StudyPlan) => void;
   saveInterviewRequest: (r: InterviewRequest) => void;
+  saveMonthlyLog: (l: MonthlyLog) => void;
+  saveDuty: (t: RecurringTask) => void;
+  removeDuty: (id: string) => void;
+  saveDocument: (d: SchoolDocument) => void;
+  removeDocument: (id: string) => void;
   saveCareerPlan: (p: CareerPlan) => void;
   addCertificate: (c: Omit<CertificateIssue, 'id' | 'no' | 'issuedAt'>) => CertificateIssue;
   saveCertRequest: (r: CertRequest) => void;
@@ -142,10 +148,10 @@ const upsert = <T extends { id: string }>(list: T[], item: T) =>
   list.some(x => x.id === item.id) ? list.map(x => (x.id === item.id ? item : x)) : [...list, item];
 
 /** 예전 버전에서 저장한 데이터에 없는 칸을 채운다 */
-export type FinanceState = Required<Pick<HubState, 'feeItems' | 'discounts' | 'invoices' | 'bankTx' | 'matchRules'>>;
+export type FinanceState = Required<Pick<HubState, 'feeItems' | 'discounts' | 'invoices' | 'bankTx' | 'matchRules' | 'budgetLines'>>;
 /** 재무 모음 (없으면 빈 목록). 기본값을 state에 넣지 않는 것은, 권한 없는 교직원이 빈 모음을 올리지 않게 하려고 (RLS) */
 export const financeOf = (x: HubState): FinanceState => ({
-  feeItems: x.feeItems || [], discounts: x.discounts || [], invoices: x.invoices || [], bankTx: x.bankTx || [], matchRules: x.matchRules || [],
+  feeItems: x.feeItems || [], discounts: x.discounts || [], invoices: x.invoices || [], bankTx: x.bankTx || [], matchRules: x.matchRules || [], budgetLines: x.budgetLines || [],
 });
 
 const withDefaults = (s: Partial<HubState>): HubState => {
@@ -265,11 +271,11 @@ export function HubProvider({ children }: { children: ReactNode }) {
     source,
     loaded,
     addStudent: (s) => {
-      const st = { ...s, id: uid('s') };
+      const st = { ...s, id: uid('s'), history: s.history || [{ date: DEMO_TODAY, status: s.status }] };
       setState(x => ({ ...x, students: [...x.students, st] }));
       return st;
     },
-    updateStudent: (id, patch) => setState(x => ({ ...x, students: x.students.map(s => (s.id === id ? { ...s, ...patch } : s)) })),
+    updateStudent: (id, patch) => setState(x => ({ ...x, students: x.students.map(s => (s.id === id ? { ...s, ...withHistory(s, patch, DEMO_TODAY) } : s)) })),
     addRecord: (r) => {
       // 벌점이 쿼터 안에서 5점 단위를 넘으면 지도 사유를 자동 생성한다 (제33조 제1항 제3호)
       const created: StudentRecord[] = [{ ...r, id: uid('r') }];
@@ -352,6 +358,11 @@ export function HubProvider({ children }: { children: ReactNode }) {
     saveGed: (g) => setState(x => ({ ...x, gedExams: upsert(x.gedExams, g) })),
     removeGed: (id) => setState(x => ({ ...x, gedExams: x.gedExams.filter(g => g.id !== id) })),
     setSchoolInfo: (schoolInfo) => setState(x => ({ ...x, schoolInfo })),
+    saveDuty: (t) => setState(x => ({ ...x, duties: upsert(x.duties || [], t) })),
+    removeDuty: (id) => setState(x => ({ ...x, duties: (x.duties || []).filter(t => t.id !== id) })),
+    saveDocument: (d) => setState(x => ({ ...x, documents: upsert(x.documents || [], d) })),
+    removeDocument: (id) => setState(x => ({ ...x, documents: (x.documents || []).filter(d => d.id !== id) })),
+    saveMonthlyLog: (l) => setState(x => ({ ...x, monthlyLogs: upsert(x.monthlyLogs || [], l) })),
     saveInterviewRequest: (r) => setState(x => ({ ...x, interviewRequests: upsert(x.interviewRequests || [], r) })),
     saveStudyPlan: (p) => setState(x => ({ ...x, studyPlans: upsert(x.studyPlans || [], { ...p, updatedAt: new Date().toISOString() }) })),
     saveCareerPlan: (p) => setState(x => ({ ...x, careerPlans: { ...(x.careerPlans || {}), [p.studentId]: { ...p, updatedAt: new Date().toISOString() } } })),
