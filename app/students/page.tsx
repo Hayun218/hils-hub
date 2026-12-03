@@ -54,8 +54,8 @@ export default function StudentsPage() {
 
       {status === '재학' && (
         <div className="summary-line">
-          <span className="summary-label">담임별 재학생 <Link href="/hakchik#art35">제35조</Link> 1인 5명 이내</span>
-          {homerooms.map(t => <span key={t.id} className={activeCount(t.id) > 5 ? 'over' : ''}>{t.name} {activeCount(t.id)}{activeCount(t.id) > 5 ? ' (초과)' : ''}</span>)}
+          <span className="summary-label">담임별 재학생 <Link href="/hakchik#art35">제35조</Link></span>
+          {homerooms.map(t => <span key={t.id}>{t.name} <b>{activeCount(t.id)}</b></span>)}
           {noHomeroom > 0 && <span className="warn">담임 미지정 {noHomeroom}</span>}
         </div>
       )}

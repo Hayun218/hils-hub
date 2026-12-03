@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
-import { assignHomerooms, homeroomWarnings, MAX_PER_HOMEROOM } from '@/lib/homeroom';
+import { assignHomerooms, homeroomWarnings } from '@/lib/homeroom';
 import { ROLE_HINTS } from '@/lib/strengths';
 import type { StaffRole, Teacher } from '@/lib/types';
 import { PageHead, ArtLink, Badge, ListTabs } from '@/components/ui';
@@ -49,7 +49,7 @@ export default function StaffPage() {
                   <td><button type="button" className="linklike" style={{ fontWeight: 600 }} onClick={() => setDetail(t.id)}>{t.name}</button>{t.leaving && <span className="tiny muted"> · 이직 예정</span>}</td>
                   <td>{t.role || '교사'}</td>
                   <td>{t.homeroomFor ? `${t.homeroomFor} 담임` : <span className="muted">-</span>}</td>
-                  <td className="num">{n ? <Badge tone={n > MAX_PER_HOMEROOM ? 'red' : 'line'}>{n}명</Badge> : ''}</td>
+                  <td className="num">{n ? <Badge tone="line">{n}명</Badge> : ''}</td>
                   <td>{t.subjects.join(', ') || <span className="muted">-</span>}</td>
                   <td>{t.areas.join(', ') || <span className="muted">-</span>}</td>
                   <td style={{ textAlign: 'right' }}><button className="btn sm" onClick={() => setDetail(t.id)}>상세</button></td>
@@ -131,7 +131,7 @@ export default function StaffPage() {
                 const ss = hub.students.filter(s => preview.map[s.id] === t.id).sort((a, b) => a.birthYear - b.birthYear);
                 return (
                   <div key={t.id} className="card" style={{ padding: 12 }}>
-                    <div className="spread"><b>{t.name}</b><Badge tone={ss.length > MAX_PER_HOMEROOM ? 'red' : 'line'}>{ss.length}명</Badge></div>
+                    <div className="spread"><b>{t.name}</b><Badge tone="line">{ss.length}명</Badge></div>
                     <div className="small" style={{ marginTop: 6 }}>{ss.map(s => `${s.name}(${s.classGroup?.replace('반', '') || ''}${s.gender ? '·' + s.gender : ''})`).join(', ')}</div>
                   </div>
                 );

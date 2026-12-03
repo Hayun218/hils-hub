@@ -56,7 +56,6 @@ export default function StudentEdit({ s, onClose }: { s: Student; onClose: () =>
               <option value="">미지정</option>
               {homeroomCandidates(hub.teachers, s.homeroom).map(t => <option key={t.id} value={t.id}>{t.name} (현재 {counts(t.id)}명)</option>)}
             </select>
-            <span className="tiny muted">1인 5명 이내 (제35조)</span>
           </label>
           <div className="field">생활
             <div className="row" style={{ paddingTop: 6 }}>

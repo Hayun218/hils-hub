@@ -1,12 +1,10 @@
 // 담임 배정 (제35조 제3항)
 // 1. 초등은 별도 담임 (Teacher.homeroomFor = '초등')
 // 2. 중고등은 혼합 연령 소그룹: 나이 많은 순으로 인원이 적은 담임에게, 같으면 성별·반이 덜 겹치는 담임에게
-// 3. 교사 1인당 담당 학생 5명 이내 — 넘으면 막지 않고 경고
+// 3. 인원 제한은 두지 않는다 (교사 2~3명 운영, 2026-12-03 학칙에서 뺐다). 담임끼리 고르게 나누기만 한다
 // 4. 이직 예정 교사(leaving)는 다음 학년도 배정에서 뺀다
 // 5. 같은 교사가 같은 학생을 2년 연속 맡지 않는다 — 담임 이력이 쌓이면 검사 (supabase homeroom_assignments)
 import type { Student, Teacher } from './types';
-
-export const MAX_PER_HOMEROOM = 5;
 
 export function assignHomerooms(students: Student[], teachers: Teacher[]) {
   const map: Record<string, string> = {};
@@ -31,11 +29,6 @@ export function assignHomerooms(students: Student[], teachers: Teacher[]) {
       groups.get(best.id)!.push(s);
       map[s.id] = best.id;
     }
-    const over = [...groups.values()].some(g => g.length > MAX_PER_HOMEROOM);
-    if (over) {
-      const need = Math.ceil(list.length / MAX_PER_HOMEROOM);
-      warnings.push(`${level} ${list.length}명을 담임 ${ts.length}명이 나눠 1인 ${Math.ceil(list.length / ts.length)}명까지 맡습니다. 제35조 제3항(1인 5명 이내)을 지키려면 ${level} 담임이 ${need}명 필요합니다.`);
-    }
   }
   return { map, warnings };
 }
@@ -44,7 +37,6 @@ export function homeroomWarnings(students: Student[], teachers: Teacher[]) {
   const w: string[] = [];
   for (const t of teachers) {
     const n = students.filter(s => s.status === '재학' && s.homeroom === t.id).length;
-    if (n > MAX_PER_HOMEROOM) w.push(`${t.name} 담임 ${n}명 (1인 5명 이내, 제35조 제3항)`);
     if (n && t.leaving) w.push(`${t.name} 선생님은 이직 예정인데 담임 학생이 ${n}명 있습니다`);
     if (n && !t.homeroomFor) w.push(`${t.name} 선생님은 담임을 맡지 않는 교직원인데 담임 학생이 ${n}명 있습니다`);
   }
