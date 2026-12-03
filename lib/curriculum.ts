@@ -1,7 +1,7 @@
 // 커리큘럼(교과 로드맵) 공통: 단계별 정보·주당 블록·미정 개수·검사·현행 채우기 (학칙 제17조, 제21조, 별표 3·4·5)
 import type { ClassGroupName, RoadmapDef, StageInfo } from './types';
-import { CORE_MIN, CORE_SUBJECTS, coreOf, quarterKind, subjectKey, subjectKind, weeklyBlocks } from './rules';
-import { bandOf, type Band } from './roadmaps';
+import { CORE_MIN, CORE_SUBJECTS, coreOf, quarterKind, subjectKey, subjectKind, weeklyBlocks } from './rules.ts';
+import { bandOf, type Band } from './roadmaps.ts';
 
 export const CLASSES: ClassGroupName[] = ['어니스트반', '드림반', '콜링반'];
 export const CLASS_BAND: Record<ClassGroupName, Band> = { 어니스트반: '초등', 드림반: '중등', 콜링반: '고등' };

@@ -14,7 +14,7 @@ import { SCHOOL_YEAR } from '@/lib/rules';
 import type { RoadmapDef as RD } from '@/lib/types';
 import { SubjectKindBadge, ListTabs } from '@/components/ui';
 import RoadmapCompare from '@/components/RoadmapCompare';
-import { applyElemProposal } from '@/lib/curriculumPresets';
+import { applyKeyProposal } from '@/lib/curriculumPresets';
 import { BAND_CLASS, STANDARD_SUBJECTS, newSubjectRoadmap, sortSubjects, stageOf, withCurrentStages } from '@/lib/curriculum';
 import { subjectKey, subjectKind } from '@/lib/rules';
 
@@ -108,9 +108,9 @@ export default function TemplatePage() {
               <div className="more-menu" onMouseLeave={() => setMore(false)}>
                 {editable && ver === '제안' && hasProp && <>
                   <button onClick={() => {
-                    if (!confirm('제안에 초등 교재안을 넣을까요? 각 과목의 초등 단계·과정 안내를 이 안으로 덮어씁니다 (중등·고등은 그대로).')) return;
-                    hub.setRoadmapProposal(applyElemProposal(hub.roadmapProposal!, () => hub.newId('rm'))); setMore(false);
-                  }}>초등 교재안 넣기</button>
+                    if (!confirm('제안에 키출판사 자기주도 교재안(초 · 중 · 고)을 넣을까요? 각 과목의 단계 칸과 학교급 과정 안내를 이 안으로 덮어씁니다. 주당 블록은 그대로입니다.')) return;
+                    hub.setRoadmapProposal(applyKeyProposal(hub.roadmapProposal!, () => hub.newId('rm'))); setMore(false);
+                  }}>키출판사 자기주도 교재안 넣기</button>
                   <button onClick={() => {
                     if (!confirm('제안을 현행으로 채택할까요? 지금 현행은 보관함에 남기고, 학습 진도 보고서는 새 현행을 씁니다.')) return;
                     hub.saveArchive({ kind: 'roadmaps', year: SCHOOL_YEAR, label: `${SCHOOL_YEAR}학년도 교과 로드맵 (채택 전 현행)`, data: hub.roadmaps });
@@ -140,7 +140,7 @@ export default function TemplatePage() {
           <p>현행을 복사해 시작하고, 바꿀 칸만 고친 뒤 비교로 확인합니다.</p>
           {editable ? <div className="row" style={{ justifyContent: 'center' }}>
             <button className="btn primary" onClick={() => hub.setRoadmapProposal(JSON.parse(JSON.stringify(hub.roadmaps)))}>현행 복사해서 시작</button>
-            <button className="btn" onClick={() => hub.setRoadmapProposal(applyElemProposal(JSON.parse(JSON.stringify(hub.roadmaps)), () => hub.newId('rm')))}>초등 교재안으로 시작</button>
+            <button className="btn" onClick={() => hub.setRoadmapProposal(applyKeyProposal(JSON.parse(JSON.stringify(hub.roadmaps)), () => hub.newId('rm')))}>키출판사 자기주도 교재안으로 시작</button>
           </div> : <span className="small muted">관리자가 만듭니다.</span>}
         </div>
       ) : ver === '비교' ? <RoadmapCompare cur={hub.roadmaps} prop={hub.roadmapProposal || []} /> : (<>
