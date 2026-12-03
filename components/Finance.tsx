@@ -1,5 +1,5 @@
 'use client';
-// 재무 화면 (회계 권한): 이번 달(청구 · 미납 · 확인할 거래) · 거래 내역(은행 파일 올리기) · 청구 · 설정(비용표 · 감면 · 규칙).
+// 재무 화면 (회계 권한): 이번 달(청구 · 미납 · 확인할 거래) · 거래 내역(은행 파일 올리기 · 출금 분류) · 청구 · 예산 · 결산 · 설정(비용표 · 감면 · 규칙).
 // 계산은 lib/finance.ts, 파일 읽기는 lib/bankFile.ts. 설계: docs/plan/system-spec.md 4장
 import { useMemo, useState } from 'react';
 import { financeOf, useHub } from '@/lib/store';
@@ -7,10 +7,13 @@ import { useAuth } from '@/lib/auth';
 import { DEMO_TODAY, won } from '@/lib/rules';
 import { applyPayment, autoMatch, generateInvoices, invoiceFor, isOpen, learnRule, remaining, suggestMatch, unpaidInvoices } from '@/lib/finance';
 import { mergeTx, readBankFile, rowsToTx } from '@/lib/bankFile';
-import type { BankTx, Discount, FeeCycle, FeeItem, Invoice } from '@/lib/types';
+import { EXPENSE_CATEGORIES, FIXED_CATEGORIES, autoCategorize, budgetReport, monthClose, projectSummary, schoolYearOf } from '@/lib/budget';
+import { toast } from '@/lib/toast';
+import TuitionCert from '@/components/TuitionCert';
+import type { BankTx, BudgetLine, Discount, FeeCycle, FeeItem, Invoice } from '@/lib/types';
 import { Badge, CountStrip, FilterChips, ListTabs, Select } from '@/components/ui';
 
-type Tab = '이번 달' | '거래 내역' | '청구' | '설정';
+type Tab = '이번 달' | '거래 내역' | '청구' | '예산' | '결산' | '설정';
 const CYCLES: FeeCycle[] = ['매월', '쿼터', '학기', '한 번'];
 const INCOME_KINDS = ['후원금', '지원사업', '이자', '환불', '기타 수입'];
 
@@ -51,19 +54,23 @@ export default function Finance() {
       <div className="page-head">
         <div>
           <h1>수납</h1>
-          <p>비용표대로 청구를 만들고, 은행 거래내역 파일을 올리면 입금이 청구에 자동으로 맞춰집니다. 못 맞춘 것만 확인하세요.</p>
+          <p>비용표대로 청구를 만들고, 은행 거래내역 파일을 올리면 입금은 청구에, 출금은 항목에 자동으로 맞춰집니다. 못 맞춘 것만 확인하고, 예산 · 월 결산은 그 결과로 계산됩니다.</p>
         </div>
-        <div className="row"><Select label="달" value={month} onChange={setMonth} options={months.map(m => ({ value: m, label: monthLabel(m) }))} /></div>
+        {tab !== '예산' && tab !== '설정' && <div className="row"><Select label="달" value={month} onChange={setMonth} options={months.map(m => ({ value: m, label: monthLabel(m) }))} /></div>}
       </div>
       <ListTabs<Tab> value={tab} onChange={setTab} items={[
-        { key: '이번 달', label: monthLabel(month) },
+        { key: '이번 달' },
         { key: '거래 내역', count: monthTx.length },
         { key: '청구', count: monthInv.length },
+        { key: '예산' },
+        { key: '결산' },
         { key: '설정' },
       ]} />
       {tab === '이번 달' && <MonthTab month={month} today={today} toCheck={toCheck} unpaid={unpaid} name={name} me={auth.me?.name || ''} />}
       {tab === '거래 내역' && <TxTab month={month} name={name} />}
       {tab === '청구' && <InvoiceTab month={month} today={today} name={name} />}
+      {tab === '예산' && <BudgetTab today={today} />}
+      {tab === '결산' && <CloseTab month={month} today={today} />}
       {tab === '설정' && <SettingsTab />}
     </>
   );
@@ -171,12 +178,18 @@ function CheckRow({ t, me }: { t: BankTx; me: string }) {
 
 function TxTab({ month, name }: { month: string; name: (id?: string) => string }) {
   const hub = useHub();
+  const auth = useAuth();
   const f = financeOf(hub);
   const [account, setAccount] = useState('운영 계좌');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const [show, setShow] = useState<'전체' | '입금' | '출금' | '확인 필요'>('전체');
+  const [show, setShow] = useState<'전체' | '입금' | '출금' | '확인 필요' | '분류 필요'>('전체');
+  // 출금 항목 고르기: 고르면 받는 분을 규칙으로 기억해 다음 달부터 자동 (입금자명 규칙과 같은 방식)
+  const setCategory = (t: BankTx, category: string) => hub.updateFinance(x => ({
+    bankTx: x.bankTx.map(y => (y.id === t.id ? { ...y, category: category || undefined, confirmedBy: category ? (auth.me?.name || '교직원') : undefined } : y)),
+    matchRules: category ? learnRule(x.matchRules, t.memo, { category }) : x.matchRules,
+  }));
 
   const upload = async (file: File) => {
     setBusy(true); setErr(''); setMsg('');
@@ -185,21 +198,24 @@ function TxTab({ month, name }: { month: string; name: (id?: string) => string }
       const incoming = rowsToTx(rows, account.trim() || '운영 계좌', new Date().toISOString());
       let added = 0;
       let matched = 0;
+      let sorted = 0;
       hub.updateFinance(x => {
         const m = mergeTx(x.bankTx, incoming);
         added = m.added;
         const r = autoMatch({ students: hub.students, invoices: x.invoices, matchRules: x.matchRules }, m.all);
         matched = r.matched;
-        return { bankTx: r.bankTx, invoices: r.invoices };
+        const c = autoCategorize(r.bankTx, x.matchRules, hub.purchases || []);
+        sorted = c.done;
+        return { bankTx: c.bankTx, invoices: r.invoices };
       });
-      setMsg(`${file.name}: 거래 ${incoming.length}줄 중 새 거래 ${added}건 (겹침 ${incoming.length - added}건), 입금 자동 매칭 ${matched}건`);
+      setMsg(`${file.name}: 거래 ${incoming.length}줄 중 새 거래 ${added}건 (겹침 ${incoming.length - added}건), 입금 자동 매칭 ${matched}건, 출금 자동 분류 ${sorted}건`);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     } finally { setBusy(false); }
   };
 
   const list = useMemo(() => f.bankTx.filter(t => t.date.startsWith(month)).filter(t =>
-    show === '입금' ? t.inAmount > 0 : show === '출금' ? t.outAmount > 0 : show === '확인 필요' ? t.inAmount > 0 && !t.link : true,
+    show === '입금' ? t.inAmount > 0 : show === '출금' ? t.outAmount > 0 : show === '확인 필요' ? t.inAmount > 0 && !t.link : show === '분류 필요' ? t.outAmount > 0 && !t.category : true,
   ).sort((a, b) => a.date.localeCompare(b.date)), [f.bankTx, month, show]);
   const linkText = (t: BankTx) => {
     if (t.link?.kind === 'invoice') {
@@ -209,6 +225,7 @@ function TxTab({ month, name }: { month: string; name: (id?: string) => string }
     if (t.category) return t.category;
     return t.inAmount > 0 ? '확인 필요' : '–';
   };
+  const projects = [...new Set(f.bankTx.map(t => t.project).filter((p): p is string => !!p))].sort();
   const sumIn = list.reduce((a, t) => a + t.inAmount, 0);
   const sumOut = list.reduce((a, t) => a + t.outAmount, 0);
 
@@ -229,15 +246,21 @@ function TxTab({ month, name }: { month: string; name: (id?: string) => string }
       </section>
       <section>
         <div className="spread">
-          <FilterChips options={['전체', '입금', '출금', '확인 필요'] as const} value={show} onChange={setShow} />
+          <FilterChips options={['전체', '입금', '출금', '확인 필요', '분류 필요'] as const} value={show} onChange={setShow} />
           <span className="summary-line">입금 {won(sumIn)} · 출금 {won(sumOut)}</span>
+          <datalist id="fin-projects">{projects.map(p => <option key={p} value={p} />)}</datalist>
         </div>
         {list.length === 0 ? <p className="small muted">{monthLabel(month)} 거래가 없습니다.</p> : (
-          <div className="table-wrap"><table className="t"><thead><tr><th>날짜</th><th>내용</th><th className="num">입금</th><th className="num">출금</th><th className="num">잔액</th><th>연결</th></tr></thead>
+          <div className="table-wrap"><table className="t"><thead><tr><th>날짜</th><th>내용</th><th className="num">입금</th><th className="num">출금</th><th className="num">잔액</th><th>연결</th><th>지원사업</th></tr></thead>
             <tbody>{list.map(t => (
               <tr key={t.id}><td>{t.date.slice(5)}</td><td>{t.memo || '–'}<div className="tiny muted">{t.account}</div></td>
                 <td className="num">{t.inAmount ? won(t.inAmount) : ''}</td><td className="num">{t.outAmount ? won(t.outAmount) : ''}</td>
-                <td className="num">{t.balance !== undefined ? won(t.balance) : '–'}</td><td>{linkText(t)}</td></tr>
+                <td className="num">{t.balance !== undefined ? won(t.balance) : '–'}</td><td>{t.outAmount > 0 && t.link?.kind !== 'purchase' ? (
+                  <select className={`input sm${t.category ? '' : ' need'}`} value={t.category || ''} onChange={e => setCategory(t, e.target.value)} aria-label="지출 항목">
+                    <option value="">분류 필요</option>{EXPENSE_CATEGORIES.map(c => <option key={c}>{c}</option>)}
+                  </select>) : <>{linkText(t)}{t.link?.kind === 'purchase' && <div className="tiny muted">구입 신청 연결</div>}</>}</td>
+                <td><input className="input sm tx-project" list="fin-projects" defaultValue={t.project || ''} placeholder="-" aria-label="지원사업"
+                  onBlur={e => { const v = e.target.value.trim(); if (v !== (t.project || '')) hub.updateFinance(x => ({ bankTx: x.bankTx.map(y => (y.id === t.id ? { ...y, project: v || undefined } : y)) })); }} /></td></tr>
             ))}</tbody></table></div>
         )}
       </section>
@@ -279,6 +302,7 @@ function InvoiceTab({ month, today, name }: { month: string; today: string; name
           )))}</tbody></table></div>
       )}
       <p className="tiny muted">청구는 비용표 · 감면으로 계산합니다. 금액을 바꾸려면 설정에서 고친 뒤 새 달부터 적용됩니다 (이미 만든 청구는 그대로).</p>
+      <TuitionCert />
     </div>
   );
 }
@@ -346,6 +370,106 @@ function SettingsTab() {
           ))}</tbody></table></div>
         )}
       </section>
+    </div>
+  );
+}
+
+/** 예산 (틀): 학년도 × 항목 예산과 실제 쓴 돈. 값은 지난 내역을 올려 분석한 뒤 채운다 (사용자 2026-12-03). */
+function BudgetTab({ today }: { today: string }) {
+  const hub = useHub();
+  const f = financeOf(hub);
+  const thisYear = schoolYearOf(today);
+  const [year, setYear] = useState(thisYear);
+  const r = budgetReport(f.budgetLines, f.bankTx, year);
+  const projects = projectSummary(f.bankTx, year);
+  const lineOf = (c: string) => f.budgetLines.find(l => l.year === year && l.category === c);
+  const save = (c: string, patch: Partial<BudgetLine>) => hub.updateFinance(x => {
+    const cur = x.budgetLines.find(l => l.year === year && l.category === c);
+    const next: BudgetLine = { id: cur?.id || `bud-${year}-${c}`, year, category: c, kind: cur?.kind || (FIXED_CATEGORIES.has(c) ? '고정' : '변동'), amount: cur?.amount || 0, ...cur, ...patch };
+    return { budgetLines: cur ? x.budgetLines.map(l => (l.id === cur.id ? next : l)) : [...x.budgetLines, next] };
+  });
+  const rowOf = (c: string) => r.rows.find(x => x.category === c);
+  const cats = [...new Set([...EXPENSE_CATEGORIES, ...r.rows.map(x => x.category)])];
+  return (
+    <div className="stack">
+      <div className="report-bar">
+        <Select label="학년도" value={String(year)} onChange={v => setYear(Number(v))} options={[thisYear + 1, thisYear, thisYear - 1, thisYear - 2].map(y => ({ value: String(y), label: `${y}학년도` }))} />
+        <p className="summary-line">
+          <span>예산 <b>{won(r.totalBudget)}</b></span>
+          <span>쓴 돈 <b>{won(r.totalActual)}</b>{r.totalBudget ? ` (${Math.round((r.totalActual / r.totalBudget) * 100)}%)` : ''}</span>
+          {r.uncategorized > 0 && <span className="over">분류 필요 <b>{won(r.uncategorized)}</b></span>}
+        </p>
+      </div>
+      <p className="small muted">예산은 지금 틀만 있습니다. 지난 해 거래내역 · 결산 자료를 올리면 항목별로 분석해 금액을 채웁니다. 쓴 돈은 거래 내역의 출금 분류에서 자동으로 더해집니다.</p>
+      <div className="table-wrap"><table className="t budget-t">
+        <thead><tr><th>항목</th><th>구분</th><th className="num">예산</th><th className="num">쓴 돈</th><th className="num">집행률</th><th>메모</th></tr></thead>
+        <tbody>{cats.map(c => {
+          const l = lineOf(c), x = rowOf(c);
+          return (
+            <tr key={c}>
+              <td><b>{c}</b></td>
+              <td><select className="input sm" value={l?.kind || (FIXED_CATEGORIES.has(c) ? '고정' : '변동')} onChange={e => save(c, { kind: e.target.value as BudgetLine['kind'] })} aria-label={`${c} 구분`}>{['고정', '변동', '특별'].map(k => <option key={k}>{k}</option>)}</select></td>
+              <td className="num"><input className="input sm num" inputMode="numeric" defaultValue={l?.amount ? l.amount.toLocaleString('ko-KR') : ''} placeholder="–" aria-label={`${c} 예산`}
+                onBlur={e => { const v = Number(e.target.value.replace(/[^\d]/g, '')) || 0; if (v !== (l?.amount || 0)) save(c, { amount: v }); }} /></td>
+              <td className="num">{x?.actual ? won(x.actual) : '–'}</td>
+              <td className={`num${x?.rate !== null && x?.rate !== undefined && x.rate > 100 ? ' over' : ''}`}>{x?.rate !== null && x?.rate !== undefined ? `${x.rate}%` : '–'}</td>
+              <td><input className="input sm" defaultValue={l?.note || ''} placeholder="" aria-label={`${c} 메모`} onBlur={e => { if (e.target.value !== (l?.note || '')) save(c, { note: e.target.value }); }} /></td>
+            </tr>
+          );
+        })}</tbody>
+      </table></div>
+      <section className="fin-projects">
+        <h2>지원사업별</h2>
+        {projects.length === 0 ? <p className="small muted">아직 지원사업이 붙은 거래가 없습니다. 거래 내역의 "지원사업" 칸에 사업 이름을 적으면 여기서 사업별로 모입니다.</p> : (
+          <div className="table-wrap"><table className="t">
+            <thead><tr><th>사업</th><th className="num">들어온 돈</th><th className="num">쓴 돈</th><th className="num">남은 돈</th><th className="num">거래</th></tr></thead>
+            <tbody>{projects.map(p => <tr key={p.project}><td><b>{p.project}</b></td><td className="num">{p.inAmount ? won(p.inAmount) : '–'}</td><td className="num">{p.outAmount ? won(p.outAmount) : '–'}</td><td className="num">{won(p.inAmount - p.outAmount)}</td><td className="num">{p.count}건</td></tr>)}</tbody>
+          </table></div>
+        )}
+        <p className="tiny muted">정산 서류(신청서 · 보고서)는 사람이 AI로 쓰고, 여기서는 사업별 거래 목록만 모읍니다 (기획 4장).</p>
+      </section>
+    </div>
+  );
+}
+
+/** 월 결산 한 장: 들어온 돈 · 나간 돈 · 남은 돈 + 아직 확인할 것. 인쇄해 교사회 · 이사회에 낸다 */
+function CloseTab({ month, today }: { month: string; today: string }) {
+  const hub = useHub();
+  const f = financeOf(hub);
+  const c = monthClose(month, f.bankTx, f.invoices, today);
+  const left = c.toCheck.unlinkedIn + c.toCheck.uncategorizedOut + c.toCheck.unpaidInvoices;
+  return (
+    <div className="stack close-sheet">
+      <div className="spread">
+        <p className="summary-line">
+          <span>들어온 돈 <b>{won(c.totalIn)}</b></span>
+          <span>나간 돈 <b>{won(c.totalOut)}</b></span>
+          <span className={c.net < 0 ? 'over' : ''}>차액 <b>{won(c.net)}</b></span>
+          {c.closingBalance !== undefined && <span>월말 잔액 <b>{won(c.closingBalance)}</b></span>}
+        </p>
+        <button className="btn" onClick={() => window.print()}>인쇄</button>
+      </div>
+      {left > 0 ? (
+        <div className="callout caution small no-print">결산 전에 확인할 것: {[
+          c.toCheck.unlinkedIn && `연결 안 된 입금 ${c.toCheck.unlinkedIn}건`,
+          c.toCheck.uncategorizedOut && `분류 안 된 출금 ${c.toCheck.uncategorizedOut}건`,
+          c.toCheck.unpaidInvoices && `미납 청구 ${c.toCheck.unpaidInvoices}건`,
+        ].filter(Boolean).join(' · ')}. 거래 내역 · 이번 달 탭에서 정리하세요.</div>
+      ) : c.totalIn + c.totalOut > 0 ? <p className="small muted no-print">확인할 것이 없습니다. 인쇄해 보관하세요.</p> : null}
+      {c.totalIn + c.totalOut === 0 ? <p className="small muted">{monthLabel(month)} 거래가 없습니다. 거래 내역 탭에서 은행 파일을 올리세요.</p> : (
+        <div className="close-grid">
+          <section>
+            <h2>들어온 돈</h2>
+            <table className="t"><tbody>{c.income.map(x => <tr key={x.label}><td>{x.label}</td><td className="num">{won(x.amount)}</td></tr>)}</tbody>
+              <tfoot><tr><td><b>합계</b></td><td className="num"><b>{won(c.totalIn)}</b></td></tr></tfoot></table>
+          </section>
+          <section>
+            <h2>나간 돈</h2>
+            <table className="t"><tbody>{c.expense.map(x => <tr key={x.label}><td>{x.label}</td><td className="num">{won(x.amount)}</td></tr>)}</tbody>
+              <tfoot><tr><td><b>합계</b></td><td className="num"><b>{won(c.totalOut)}</b></td></tr></tfoot></table>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
