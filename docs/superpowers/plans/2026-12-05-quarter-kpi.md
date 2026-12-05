@@ -48,13 +48,16 @@
 - `export function currentOf(item: KpiItem): number | null` — 가장 늦은 주 키의 값.
 - `export function achievement(item: KpiItem): number | null` — 1 = 100%, 위쪽 안 자름, 아래 0에서 자름, log 없으면 null, target = start면 1 또는 0.
 - `export function quarterRate(s: QuarterKpi): number | null` — 항목별 `Math.min(1, achievement)` 평균(null 항목 제외, 모두 null이면 null).
-- `export function validateItems(items: KpiItem[], calling: boolean): string | null` — 오류 문구 또는 null.
+- `export function validateItems(items: KpiItem[], calling: boolean): string | null` — 오류 문구 또는 null. 이름이 "예시 · "로 시작하면 "예시를 내 목표로 고쳐 주세요".
+- `export function sameStartTarget(items: KpiItem[]): string[]` — target === start인 항목 이름들. 학생 보내기에서는 오류("출발과 목표가 같아요"), 담임 승인에서는 화면 경고만(유지형 KPI 허용).
 - `export function kpiWindow(cal: CalendarEvent[], period: string, today: string): { start: string; end: string; firstWeek: boolean; lastWeek: boolean; finalOpen: boolean; ended: boolean }` — 범위는 `quarterRange`, 없으면 `quarterEnd`/월 기준. firstWeek = 시작부터 수업일 5일(`isNoClassDay`), lastWeek = 끝에서 수업일 5일, finalOpen = today ≥ end − 14일, ended = today > end.
 - `export function shownStatus(s: QuarterKpi | undefined, ended: boolean): ShownStatus` — 저장하지 않는 계산 값.
 - `export type StudentKpiOp = { op: 'save'; items: KpiItem[] } | { op: 'send'; items?: KpiItem[] } | { op: 'recall' } | { op: 'log'; itemId: string; week: string; value: number } | { op: 'close' }`
-- `export function studentKpi(list: QuarterKpi[], req: StudentKpiOp, ctx: { sid: string; period: string; calling: boolean; now: string; week: string; finalOpen: boolean }): QuarterKpi[] | { error: string }` — 학생 것 한 장만 바꾼 전체 목록. 학생이 보낸 status · approvedBy · presentation · history · period · id · draftedBy · returnNote는 쓰지 않는다(요청 타입에 없음 + 런타임에도 items만 정리: `cleanItems` 내부 함수가 id · kind · name · measure · unit · start · target만 남기고 log는 기존 값 유지).
-- `export type StaffKpiOp = { op: 'draft'; items: KpiItem[] } | { op: 'approve'; items?: KpiItem[] } | { op: 'return'; note: string } | { op: 'editTarget'; itemId: string; target: number; reason: string } | { op: 'closeFor' } | { op: 'evaluate'; grade: typeof PRESENT_GRADES[number]; note?: string }`
+- `export function studentKpi(list: QuarterKpi[], req: StudentKpiOp, ctx: { sid: string; period: string; calling: boolean; now: string; week: string; finalOpen: boolean; range: { start: string; end: string } }): QuarterKpi[] | { error: string }` — 학생 것 한 장만 바꾼 전체 목록. 학생이 보낸 status · approvedBy · presentation · history · period · id · draftedBy · returnNote는 쓰지 않는다(요청 타입에 없음 + 런타임에도 items만 정리: `cleanItems` 내부 함수가 id · kind · name · measure · unit · start · target만 남기고 log는 기존 값 유지).
+- `export type StaffKpiOp = { op: 'draft'; items: KpiItem[] } | { op: 'approve'; items?: KpiItem[] } | { op: 'return'; note: string } | { op: 'editTarget'; itemId: string; target: number; reason: string } | { op: 'closeFor' } | { op: 'evaluate'; grade: typeof PRESENT_GRADES[number]; note?: string } | { op: 'reopen'; reason: string }` — reopen: 확정 → 마감 제출, presentation 지움, 이력 "확정 풀기: (사유)", 사유 필수("확정을 풀 때는 사유를 적어 주세요").
 - `export function staffKpi(s: QuarterKpi | undefined, op: StaffKpiOp, ctx: { sid: string; period: string; by: string; byName: string; now: string; calling: boolean }): QuarterKpi | { error: string }`
+- 주 경계: `log`의 주(월요일 키)는 **그 주(월~일)가 쿼터 기간과 하루라도 겹치면 허용**, 그리고 ctx.week(이번 주) 이하. `export function weekInQuarter(week: string, range: { start: string; end: string }): boolean`.
+- `QuarterKpi.draftedBy` + 항목 숫자가 0이 아니면(담임이 숫자까지 넣은 개별 초안) 학생 화면에 "이대로 할게요"를 보인다: `export const canAcceptDraft = (s: QuarterKpi) => !!s.draftedBy && s.status === '작성 중' && validateItems(s.items, false) === null && sameStartTarget(s.items).length === 0`.
 - `export const KPI_EXAMPLES: Record<GradTrack, Omit<KpiItem, 'id' | 'log' | 'start' | 'target'>[]>` — 이름 앞에 "예시 · "(초등: 독서 권수 · 수학 단원 · 영어 낭독 / 중등 · 고등: 수학 단원 · 영단어 정답률 · 진로 독서). start · target은 0으로 넣고 학생이 정한다.
 
 - [ ] **Step 1: 실패하는 테스트 쓰기** (`lib/quarterKpi.test.ts`, 값은 그대로)
@@ -72,6 +75,20 @@ test('달성률: 출발점부터', () => {
   assert.equal(currentOf(it({ log: { '2027-01-18': 5, '2027-01-11': 3 } })), 5);            // 가장 늦은 주
 });
 test('쿼터 달성률은 항목마다 100%에서 자른 평균', () => { /* 1.3 · 0.5 → 0.75 */ });
+test('예시 틀 그대로는 못 보낸다 · 출발 = 목표면 학생 보내기는 막고 담임 승인은 통과', () => {
+  assert.equal(validateItems([it({ name: '예시 · 독서 권수' })], false), '예시를 내 목표로 고쳐 주세요');
+  assert.deepEqual(sameStartTarget([it({ start: 0, target: 0 })]), ['수학 단원']);
+  // studentKpi send → { error: '출발과 목표가 같아요' }, staffKpi approve 같은 장 → 승인됨
+});
+test('canAcceptDraft: 담임이 숫자까지 넣은 개별 초안만', () => {});
+test('확정 풀기: 사유 필수, 확정 → 마감 제출, 발표 평가 지움, 이력 한 줄', () => {});
+test('주 경계: 개학 주 월요일(1/4)은 허용, 12/28 거절, 방학 주 거절, 미래 주 거절', () => {
+  const range = { start: '2027-01-07', end: '2027-04-14' };
+  assert.equal(weekInQuarter('2027-01-04', range), true);
+  assert.equal(weekInQuarter('2026-12-28', range), false);
+  assert.equal(weekInQuarter('2027-04-12', range), true);  // 4/12~4/18 주는 4/14와 겹침
+  assert.equal(weekInQuarter('2027-04-19', range), false); // 방학 주
+});
 test('검사: 1~3개 · 종류 중복 · 필수 칸 · 콜링 ③', () => {
   assert.match(validateItems([], false)!, /하나 이상/);
   assert.match(validateItems([it({}), it({ id: 'b' })], false)!, /종류/);
@@ -81,12 +98,12 @@ test('검사: 1~3개 · 종류 중복 · 필수 칸 · 콜링 ③', () => {
 });
 test('학생 전이: 보내기 → 회수 → 다시 보내기, 승인 뒤엔 log만', () => { /* save → send(status 검토 대기) → recall(작성 중) → send; staff approve 후 save는 { error }, log는 그 주 값만 바뀌고 target 그대로 */ });
 test('학생이 보낸 status · presentation · history · period는 버린다', () => { /* items에 섞어 보내도 결과 장에 없음, period는 ctx 값 */ });
-test('log: 미래 주 · 같은 주 덮어씀 · 지난 쿼터 장 불가', () => { /* week > ctx.week → error, 같은 주 두 번 → 마지막 값 */ });
+test('log: 미래 주 · 같은 주 덮어씀 · 지난 쿼터 장 불가', () => { /* week > ctx.week → error, 같은 주 두 번 → 마지막 값, ctx에 range를 넘겨 weekInQuarter 검사 */ });
 test('마감 제출은 finalOpen일 때만, 그 뒤엔 아무것도 못 고침', () => {});
 test('담임: 고쳐서 승인은 이력 한 줄(toStudent), 돌려보내기는 한마디 필수, 콜링 ③ 없으면 승인 불가', () => {
   // approve with items target 8→6: history 마지막 = { text: '담임이 수학 단원 목표 8 → 6 단원으로 고쳐 승인', toStudent: true }
 });
-test('담임: 대신 마감 · 발표 평가 → 확정, 확정 뒤 모든 op 거절', () => {});
+test('담임: 대신 마감 · 발표 평가 → 확정, 확정 뒤 reopen 외 모든 op 거절', () => {});
 test('담임 초안: 없음 · 작성 중 · 돌려받음에만, draftedBy', () => {});
 test('shownStatus: 장 없음 → 미작성, 쿼터 끝난 뒤 작성 중 · 돌려받음 · 검토 대기 · 없음 → 작성 안 함, 승인 · 마감 제출 · 확정은 그대로', () => {});
 test('kpiWindow: 2027 1쿼터 첫 주는 1/7~1/13, 마감 창은 3/31부터 (개학 1/7, 방학 4/15 일정 → 끝 4/14)', () => {
@@ -108,7 +125,8 @@ test('kpiWindow: 2027 1쿼터 첫 주는 1/7~1/13, 마감 창은 3/31부터 (개
 ### Task 2: 저장 경로 — 학생 `/api/me` · `studentView` · 동시 쓰기
 
 **Files:**
-- Modify: `app/api/me/route.ts` (POST `action: 'kpi'`), `lib/studentView.ts` (`kpi` 필드), `lib/store.tsx` (`saveQuarterKpi(s: QuarterKpi)`), `lib/seed.ts`의 HubState 기본값(`quarterKpis: []`가 필요한 곳만)
+- Modify: `app/api/me/route.ts` (POST `action: 'kpi'`), `lib/studentView.ts` (`kpi` 필드), `lib/store.tsx` (`saveQuarterKpi(s: QuarterKpi)` + 명단에서 지운 학생 정리 `gone` 블록에 `quarterKpis`도 `keep`)
+- 등록이 필요 없는 곳(확인함): 저장 · 받기는 `lib/kv.ts` `toStored`가 HubState 항목을 모두 돈다(SKIP 목록에 없으면 자동), 데이터 내보내기 `lib/exportData.ts`는 `hils-hub-demo-v2` 전체, 가져오기 `app/api/dev-import`는 `toStored` 사용. `quarterKpis?`는 선택 항목이라 seed 기본값 없이 읽는 곳마다 `|| []`.
 - Test: `lib/quarterKpi.test.ts`(merge3 3경우), `lib/kv.ts`는 바꾸지 않음
 
 **Interfaces:**
@@ -119,7 +137,7 @@ test('kpiWindow: 2027 1쿼터 첫 주는 1/7~1/13, 마감 창은 3/31부터 (개
 - [ ] **Step 1: 실패하는 테스트** — `merge3`(lib/kv.ts)로: (base 승인 전 장) 학생 log 추가 ‖ 담임 status 승인 → 둘 다 남음; 학생 log '2027-01-11' ‖ 담임 target 8→6 → 둘 다; 같은 주 log 둘 다 → local 값.
 - [ ] **Step 2: 실패 확인** — `node --test lib/quarterKpi.test.ts` (테스트가 merge3를 부르면 바로 통과할 수 있다 — 통과하면 저장 모양(log 객체 · id 고정)이 맞다는 확인으로 남긴다).
 - [ ] **Step 3: route · studentView · store 구현**.
-- [ ] **Step 4:** `npm test`, `npm run typecheck` → 0. 로컬 모드에서는 `/api/me`가 없으므로(운영 전용) 화면 확인은 Task 4 미리보기로.
+- [ ] **Step 4:** `npm test`, `npm run typecheck` → 0. 로컬 모드에서 장 하나를 store로 넣고 "데이터 내보내기" JSON의 `hub.quarterKpis`에 그 장이 있는지 확인(그리고 지움). `/api/me`는 운영 전용이라 화면 확인은 Task 4 미리보기로.
 - [ ] **Step 5: 커밋** "K2 학생 KPI 저장 경로(/api/me kpi) · studentView · 동시 쓰기 테스트"
 
 ### Task 3: 담임 화면 `/students/kpi`
@@ -130,14 +148,15 @@ test('kpiWindow: 2027 1쿼터 첫 주는 1/7~1/13, 마감 창은 3/31부터 (개
 
 **Interfaces:** Consumes Task 1 전부 + store `saveQuarterKpi`, `hub.calendar`, `KPI_EXAMPLES`, `trackOf`(lib/graduation.ts).
 
-화면(spec 5절 담임 + 결정 ④):
+화면(spec 5절 담임 + 결정 ④; 검토 창의 동작은 늘 그 순간 store의 장을 다시 읽어 `staffKpi`에 넘긴다):
 - 머리 아래 `.period-bar`에 쿼터 `Select`(이번 쿼터 기본, 장이 있는 지난 쿼터들). `CountStrip`(검토 대기 · 돌려보냄 · 진행 중 · 발표 평가 대기 · 확정 · 미작성 · 작성 안 함 — `shownStatus` 기준). `ListTabs`(검토 대기 기본 | 미작성 | 진행 중 | 발표 평가 대기 | 전체) + 반 `ClassFilter`. 담임 계정이면 내 담임 학생 기본(홈 할 일과 같은 규칙).
 - "반 전체에 기본 틀 넣기": 고른 반의 미작성 학생에게 `staffKpi(undefined, { op: 'draft', items: 예시 })`, 결과 토스트 "N명 넣음 · M명 건너뜀". 버튼 옆 작은 글 "예시 틀이에요. 학생이 고쳐서 보냅니다".
 - 표: 학생 · 상태 · KPI 이름들 · 쿼터 달성률(`quarterRate`, 소수 없이 %) · 열기.
 - `KpiReview`(공통 `.modal`): 칸 편집 가능(검토 대기일 때), 버튼 승인(고친 곳 있으면 "고쳐서 승인") · 돌려보내기(한마디 칸 열림, 필수) · 닫기. 승인 옆 한 줄 "셀 수 있나 · 내 힘으로 · 출발점 · 주 단위". 승인 · 돌려보내기 · 확인 후 같은 탭의 다음 학생으로, 머리에 "3 / 7". 진행 중이면 목표 고치기(사유) · 대신 마감. 마감 제출이면 KPI 최종 값 · 달성률 · 그 쿼터 자기 평가(읽기) + 발표 평가 `.seg`(우수 · 충족 · 보완, 3값이라 세그먼트) + 한마디 + 확인(잠금). 미작성 · 작성 중이면 "초안 넣기"(예시로 채운 편집 칸).
 
 - [ ] **Step 1:** 화면 구현(규칙은 전부 Task 1 함수 호출, 화면에서 상태를 직접 바꾸지 않는다).
-- [ ] **Step 2: 확인** — 3100(로컬 모드, 시연 날짜)에서 시드 학생으로: 기본 틀 넣기 → 학생 대신 보내기는 화면에 없으므로 store로 검토 대기 장 2개를 임시로 넣고(백업 · 복원) 승인 → "2 / 2" 넘어감, 돌려보내기 한마디 없으면 막힘, 콜링 ③ 없는 장 승인 막힘. 1210 · 1024 · 768 · 390 넘침 0 · 주요 버튼 하나.
+- 누가 승인하나: 학생 권한(`students`)이 있는 교직원 모두(교사 2~3명이라 담임만으로 막지 않는다). 담임 계정은 기본 목록이 내 담임 학생일 뿐.
+- [ ] **Step 2: 확인** — 동시에 고친 경우: 검토 창을 연 채 다른 탭(학생 미리보기 대신 store로)에서 그 장을 "작성 중"(회수)으로 바꾼 뒤 승인 → `staffKpi`가 지금 저장 값 기준으로 다시 검사해 "지금은 고칠 수 없어요"를 띄우는지(담임이 옛 화면으로 덮지 않음). 그다음 3100(로컬 모드, 시연 날짜)에서 시드 학생으로: 기본 틀 넣기 → 학생 대신 보내기는 화면에 없으므로 store로 검토 대기 장 2개를 임시로 넣고(백업 · 복원) 승인 → "2 / 2" 넘어감, 돌려보내기 한마디 없으면 막힘, 콜링 ③ 없는 장 승인 막힘. 1210 · 1024 · 768 · 390 넘침 0 · 주요 버튼 하나.
 - [ ] **Step 3:** `npm test` · typecheck, 커밋 "K3 담임 쿼터 KPI 화면(검토 · 고쳐서 승인 · 다음 학생 · 기본 틀 · 발표 평가)" + README 화면 목록 한 줄.
 
 ### Task 4: 학생 KPI 띠 (시안 → check → 구현)
@@ -147,7 +166,7 @@ test('kpiWindow: 2027 1쿼터 첫 주는 1/7~1/13, 마감 창은 3/31부터 (개
 
 **Interfaces:** Consumes Task 2 `me.kpi`, POST `{ action: 'kpi', req }`(미리보기에서는 기존처럼 저장 안 함 토스트).
 
-- [ ] **Step 1: 시안** — frontend-design 스킬로 띠의 접힘 · 펼침 · 빈 상태 · 돌려받음 · 발표 준비 · 끝 다섯 상태 시안(정적 HTML, 스크래치 폴더) → check에 먼저 보내고 승인 뒤 Step 2.
+- [ ] **Step 1: 시안** — frontend-design 스킬로 띠의 접힘 · 펼침 · 빈 상태 · 돌려받음 · 발표 준비 · 끝 다섯 상태 + "KPI 1개만 쓴 학생" + "이름 40자 KPI"를 1240 · 390으로 보인 시안(정적 HTML, 스크래치 폴더) → check에 먼저 보내고 승인 뒤 Step 2.
 - [ ] **Step 2: 구현** — spec 5절 학생: 접힌 띠(KPI당 한 줄 "지금 4 / 목표 6 단원"), 펼친 채 나오는 때(미작성 · 쓰는 중 · 다시 고쳐 주세요 · `finalOpen`), 학생 문구 표(spec 4절), 종류별 안내 한 줄, 담임 초안이면 "예시" 표시 + "이대로 할게요", 초1 · 2(`gradeLabel` '초1' · '초2')는 실적 "+1", "이번 주 계획으로 가기" 링크(계획 탭 주간 계획으로 스크롤), history `toStudent` 줄, 마감 제출 화면에 그 쿼터 자기 평가(면담 완료면 읽기만), 지난 쿼터 `Select`. 막대 없음.
 - [ ] **Step 3: 확인** — `/preview/student` 1240 · 1024 · 768 · 390: 주간 계획 제목이 첫 화면(820px) 안, 넘침 0, 다섯 상태 학생 전환.
 - [ ] **Step 4:** 커밋 "K4 학생 KPI 띠(계획 탭) · 홈 요약 · 미리보기 가상 KPI".
