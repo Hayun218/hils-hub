@@ -1,14 +1,18 @@
 // 증명서: 교직원(재직·경력)과 학생(재학·졸업·수료·성적). 모두 학교 원본 양식(HILS 경력증명서, 2026-12)의 모양을 따른다:
 // 발급번호 · 기관명 · 제목 · 항목 표 · 증명 문장 · 날짜 · 기관명 직인 · 아래 기관 정보(기관명·주소·연혁).
-import type { CertKind, CertificateIssue, HubState, SchoolInfo } from './types';
-import { gradeLabel, today as kstToday } from './rules.ts';
+import type { CalendarEvent, CertKind, CertificateIssue, HubState, SchoolInfo } from './types';
+import { gradeLabel, quarterDeadline, today as kstToday } from './rules.ts';
 import { trackOf } from './graduation.ts';
 import { toast } from './toast.ts';
 
 export const STAFF_KINDS: CertKind[] = ['재직증명서', '경력증명서'];
 export const STUDENT_KINDS: CertKind[] = ['재학증명서', '졸업예정증명서', '졸업증명서', '수료증명서', '성적증명서'];
-/** 졸업 예정일 기본값: 그 학년도(달력 해) 말 */
-export const defaultExpectedGrad = (today = kstToday()) => `${today.slice(0, 4)}-12-31`;
+/** 졸업 예정일 기본값: 학사일정의 그해 4쿼터 끝(없으면 12월 말). 그날이 이미 지났으면(12월 말 발급) 다음 해 */
+export function defaultExpectedGrad(today = kstToday(), cal: CalendarEvent[] = []): string {
+  const y = Number(today.slice(0, 4));
+  const d = quarterDeadline(y, 4, cal);
+  return d >= today ? d : quarterDeadline(y + 1, 4, cal);
+}
 export const isStaffKind = (k: CertKind) => STAFF_KINDS.includes(k);
 
 export const koDate = (d?: string) => (d ? `${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일` : '');
@@ -31,8 +35,9 @@ export function kindsFor(hub: HubState, who: { teacherId?: string; studentId?: s
   const s = hub.students.find(x => x.id === who.studentId);
   if (!s) return [];
   if (s.status === '졸업') return ['졸업증명서', '성적증명서'];
-  // 졸업예정증명서: 재학생만 (대상 반 제한 — 콜링반만인지 — 은 결정 대기, 지금은 재학생 전체)
-  if (s.status === '재학') return ['재학증명서', '졸업예정증명서', '수료증명서', '성적증명서'];
+  // 졸업예정증명서: 재학 중인 고등 과정(콜링반)만. 문장이 "전 과정 졸업예정자"라 초등 · 중등(수료 과정, 별표 2)에는 틀린 증명서가 된다.
+  // 다른 반에 열지는 결정 대기 — 정해지기 전까지 틀린 공문서가 나갈 수 없는 쪽으로 둔다
+  if (s.status === '재학') return trackOf(s) === '고등' ? ['재학증명서', '졸업예정증명서', '수료증명서', '성적증명서'] : ['재학증명서', '수료증명서', '성적증명서'];
   return ['성적증명서'];
 }
 
@@ -80,12 +85,15 @@ export function certBody(hub: HubState, c: { kind: CertKind; teacherId?: string;
   }
   if (c.kind === '졸업예정증명서') {
     if (s.status !== '재학') missing.push(`재학생만 발급 (지금 ${s.status})`);
+    if (track !== '고등') missing.push(`고등 과정(콜링반)만 발급 (지금 ${course})`);
     if (!c.expectedGradDate) missing.push('졸업 예정일');
+    else if (c.expectedGradDate < today) missing.push('졸업 예정일이 지난 날짜');
     return {
       title: c.kind, missing,
       rows: [...base, ['재학기간', period], ['졸업예정일', koDate(c.expectedGradDate)], ['용도', c.purpose]],
-      // 문장(안): 원본 졸업예정증명서(2021 · 2024)의 "본교 전 과정 졸업예정자"를 이 기관 이름 · 다른 증명서 문장 틀에 맞춘 것 — manager 확인 대기
-      sentence: '위 학생은 본 기관 전 과정의 졸업예정자임을 증명합니다.',
+      // 원본 졸업예정증명서(양식 docx · 2021 · 2022 발급본) 문장 틀 그대로: "위 사람은 (졸업 예정일) 본교 전 과정 졸업예정자임을 증명합니다."
+      // "본교"만 이 시스템의 다른 학생 증명서(재학 · 졸업)와 같은 "본 기관"으로 (manager 판단 2026-12-05)
+      sentence: `위 사람은 ${koDate(c.expectedGradDate) || '(졸업 예정일)'} 본 기관 전 과정 졸업예정자임을 증명합니다.`,
     };
   }
   if (c.kind === '졸업증명서' && !end) missing.push('졸업일 (학생 상태를 졸업으로)');

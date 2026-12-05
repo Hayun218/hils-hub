@@ -6,11 +6,15 @@ import { STUDENT_KINDS, certBody, defaultExpectedGrad, kindsFor } from './certif
 const stu = (id: string, status: string, extra: object = {}) => ({ id, name: `가상${id}`, birthYear: 2009, classGroup: '콜링반', schoolLevel: '고등', status, admittedAt: '2024-03-04', ...extra });
 const hub = (students: object[]) => ({ students, teachers: [], grades: [], schoolInfo: { name: '대안교육기관 HILS', address: '주소', phone: '', principal: '' } }) as any;
 
-test('졸업예정증명서: 학생 종류에 있고 재학생에게만 낼 수 있다', () => {
+test('졸업예정증명서: 학생 종류에 있고 재학 중인 콜링반(고등)에게만 낼 수 있다', () => {
   assert.ok(STUDENT_KINDS.includes('졸업예정증명서'));
-  const h = hub([stu('a', '재학'), stu('b', '졸업', { statusDate: '2026-12-20' }), stu('c', '퇴교'), stu('d', '체험입학')]);
+  const h = hub([stu('a', '재학'), stu('b', '졸업', { statusDate: '2026-12-20' }), stu('c', '퇴교'), stu('d', '체험입학'),
+    stu('e', '재학', { classGroup: '어니스트반', schoolLevel: '초등', birthYear: 2019 }), stu('f', '재학', { classGroup: '드림반', schoolLevel: '중등', birthYear: 2013 })]);
   assert.ok(kindsFor(h, { studentId: 'a' }).includes('졸업예정증명서'));
-  for (const id of ['b', 'c', 'd']) assert.ok(!kindsFor(h, { studentId: id }).includes('졸업예정증명서'), id);
+  for (const id of ['b', 'c', 'd', 'e', 'f']) assert.ok(!kindsFor(h, { studentId: id }).includes('졸업예정증명서'), id);
+  // 신청 · 발급 화면이 다른 반 학생에게 억지로 만들어도 막힘 알림
+  const b = certBody(h, { kind: '졸업예정증명서', studentId: 'e', purpose: 'x', expectedGradDate: '2027-12-31' }, '2027-03-16');
+  assert.ok(b.missing.some(m => m.startsWith('고등 과정(콜링반)만')));
 });
 
 test('졸업예정증명서 내용: 졸업 예정일 칸 · 증명 문장 · 빈 칸 알림', () => {
@@ -19,7 +23,7 @@ test('졸업예정증명서 내용: 졸업 예정일 칸 · 증명 문장 · 빈
   assert.equal(b.title, '졸업예정증명서');
   assert.deepEqual(b.rows.find(r => r[0] === '졸업예정일'), ['졸업예정일', '2027년 12월 31일']);
   assert.ok(b.rows.some(r => r[0] === '재학기간'));
-  assert.equal(b.sentence, '위 학생은 본 기관 전 과정의 졸업예정자임을 증명합니다.');
+  assert.equal(b.sentence, '위 사람은 2027년 12월 31일 본 기관 전 과정 졸업예정자임을 증명합니다.');
   assert.deepEqual(b.missing, []);
   const noDate = certBody(h, { kind: '졸업예정증명서', studentId: 'a', purpose: 'x' }, '2027-03-16');
   assert.ok(noDate.missing.includes('졸업 예정일'));
@@ -31,8 +35,17 @@ test('졸업예정증명서: 졸업 · 퇴교한 학생이면 빈 칸 알림으�
   assert.ok(b.missing.some(m => m.startsWith('재학생만 발급')));
 });
 
-test('졸업 예정일 기본값은 그 학년도(달력 해) 말', () => {
+test('졸업 예정일: 지난 날짜면 막힘 알림', () => {
+  const h = hub([stu('a', '재학')]);
+  const b = certBody(h, { kind: '졸업예정증명서', studentId: 'a', purpose: 'x', expectedGradDate: '2020-01-01' }, '2027-03-16');
+  assert.ok(b.missing.includes('졸업 예정일이 지난 날짜'));
+});
+
+test('졸업 예정일 기본값: 학사일정 4쿼터 끝, 일정이 없으면 12월 말, 이미 지났으면 다음 해', () => {
   assert.equal(defaultExpectedGrad('2027-03-16'), '2027-12-31');
+  const cal = [{ id: '1', start: '2027-09-13', title: '4쿼터 개학', kind: '학사' }, { id: '2', start: '2027-12-17', end: '2028-01-05', title: '4쿼터 방학', kind: '방학' }] as any;
+  assert.equal(defaultExpectedGrad('2027-03-16', cal), '2027-12-16');
+  assert.equal(defaultExpectedGrad('2027-12-20', cal), '2028-12-31');
 });
 
 test('다른 증명서 문장은 그대로', () => {
