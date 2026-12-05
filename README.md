@@ -131,6 +131,8 @@ reference/            실제 자료 (private/은 git 제외)
 supabase/             hub_phase1*.sql (운영 1단계), schema.sql (정규화 2단계)
 scripts/              create-admin.mjs
 docs/plan/            기획서
+docs/superpowers/plans/  작업 계획 (묶음별)
+docs/log/             세션 로그 (날짜별, 오더 · 검수 · 판정 한 줄씩)
 ```
 
 ## 다음 단계
