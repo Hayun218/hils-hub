@@ -8,7 +8,7 @@
 
 **Tech Stack:** Next.js 15 · React 19 · TypeScript · `node --test`(lib/*.test.ts)
 
-**Spec:** manager 묶음 A 오더서(완료 기준 A–E), 위키 `wiki/hub/2026-12 hub 기능 점검표.md` 🟡 1·2번, check 계획 검수 R1, manager 하윤 결정 전달(2026-12-05 15:25), manager 안전 장치(15:40).
+**Spec:** manager 묶음 A 오더서(완료 기준 A–E), 위키 `wiki/hub/2026-12 hub 기능 점검표.md` 🟡 1·2번, check 계획 검수 R1, manager 하윤 결정 전달(2026-12-05 15:25), manager 안전 장치(15:40), check 계획 R2 승인(조건 3개 · 권장 5개).
 
 ## Global Constraints
 
@@ -77,6 +77,8 @@
 12/2 이후 운영 DB에 `DEMO_TODAY`(2027-03-16)로 저장됐을 수 있는 값: 학적 이력(`lib/store.tsx:274,278`), 입학일 · 상태 날짜, 정기 업무 `lastDone`, 졸업 점검 날짜, 구입 신청일. 실제 날짜로 바뀌면 `lastDone`이 미래라 정기 업무가 계속 "했음"으로 남는다.
 
 - [ ] 세션 임시 폴더의 읽기 전용 스크립트로 `hub_kv`를 select만 해서 모음(key)별 `"2027-03-16"` 건수와 필드 이름만 센다. 값 · 이름 · 비밀 값은 출력하지 않는다.
+- [ ] 같은 스크립트로 "2027 연도 도장"(상수 `SCHOOL_YEAR`가 찍은 값)도 센다(check R2 조건 3): 보관함 `archives`의 `year` · 이름의 "2027학년도", 과목 운영안 `syllabi.year`, 교재 `checkedYear`(`app/subjects/books/page.tsx:42,51,65,68` — 2027로 저장돼 있으면 지금은 "확인 0건", 2027년 1월엔 확인 없이 "확인됨"), 보고서 `period`. 모음별 건수만.
+- 상태(12-05 14:53): 이 세션의 권한 검사가 운영 DB 조회를 막음 → manager에 보고, 하윤이 직접 실행하거나 권한을 허락할 때까지 대기. 구현은 Task 0과 무관하게 진행.
 - [ ] 결과를 manager에 보고하고 로그에 한 줄. 수정 · 삭제하지 않는다.
 
 ### Task 1: 오늘 날짜 · 학년도 함수와 결정 대기 블록
@@ -88,7 +90,7 @@
 
 **Interfaces:**
 - Produces (`lib/rules.ts`):
-  - `isCloud(): boolean` — 두 env가 모두 비어 있지 않으면 true (`lib/supabase.ts` `CLOUD`와 같은 규칙, 그 파일은 import하지 않는다).
+  - `isCloud(): boolean` — 두 env가 모두 비어 있지 않으면 true. `lib/supabase.ts`의 `CLOUD`도 `isCloud()`를 쓰게 해서 규칙을 한 곳에(check R2 권장 5, `lib/rules.ts`는 `lib/supabase.ts`를 import하지 않는다).
   - `today(now = new Date()): string` — 운영 모드면 `now`의 KST 날짜. 시안 모드면 `NEXT_PUBLIC_DEMO_TODAY`가 있을 때 그 값, 없으면 KST 날짜.
   - `schoolYear(now?: Date): number` = `today(now)`의 해 (달력 해).
   - `nextQuarter(year: number, q: number): { year: number; q: number }`.
@@ -134,6 +136,8 @@ test('nextQuarter', () => {
 
 **Files:** `grep -rln "DEMO_TODAY\|SCHOOL_YEAR" app components lib` (38개) + 아래 UTC 날짜 자리
 
+**커밋 둘 (check R2 조건 2):** ① Step 1 · 3 상수 → 함수 + 상수 삭제 ② Step 2 UTC 날짜 자리. ②만 되돌려도 ①이 선다.
+
 - [ ] **Step 1:** `DEMO_TODAY` → `today()`, `SCHOOL_YEAR` → `schoolYear()`. 컴포넌트 밖 모듈 상수로 잡은 곳은 컴포넌트 안으로(탭을 열어 둔 채 날이 바뀌어도 새로 계산). 준비 화면의 다음 해 고르기는 Task 2b.
 - [ ] **Step 2: UTC · 자체 날짜를 같은 함수로**
   - 반드시: `lib/certificates.ts:40` `certBody` 기본 인자 `today()` (지금 `toISOString` → 오전 9시 전엔 어제), `lib/store.tsx:370` 증명서 번호 연도 `Number(today().slice(0, 4))` (번호는 달력 해마다 새로).
@@ -144,7 +148,7 @@ test('nextQuarter', () => {
   - env 없음: 출석 기본 날짜 · 홈 · 수납 · 정기 업무가 실제 오늘(12/5), 학년도 2026.
   - `NEXT_PUBLIC_DEMO_TODAY=2027-03-16`을 명령 앞에 더해 다시 실행: 같은 화면이 2027-03-16.
   - 운영 모드의 날짜 판별은 Task 1 단위 테스트로 갈음한다(운영 화면 확인이 필요하면 manager에 올림).
-- [ ] **Step 6:** README(시연 기준일) 갱신 후 커밋 `묶음 A: 오늘 날짜 상수를 today() · schoolYear()로 — 운영 모드는 실제 날짜`
+- [ ] **Step 6:** README(시연 기준일) 갱신 후 커밋 ① `묶음 A: 오늘 날짜 상수를 today() · schoolYear()로 — 운영 모드는 실제 날짜`, 커밋 ② `묶음 A: UTC로 셈하던 날짜 자리를 today()로 — 증명서 날짜 · 번호 연도 등`
 
 ### Task 2b: 준비 화면에서 다음 쿼터 · 다음 해 고르기
 
@@ -158,7 +162,7 @@ test('nextQuarter', () => {
 - Consumes: `schoolYear()`, `nextQuarter()`, `quarterOf(today())` (Task 1)
 - `PosterHeader({ name, sub, year?, quarter? })`
 
-- [ ] **Step 1:** 구현 (`Select`는 `components/ui.tsx` 부품, 새 스타일 없음)
+- [ ] **Step 1:** 구현 (`Select`는 `components/ui.tsx` 부품, 새 스타일 없음). 시간표 자동 생성 창의 쿼터 기본값(`app/admin/timetable/page.tsx:343` `useState(1)`)을 "대상 쿼터"로 맞춘다(check R2 권장 4).
 - [ ] **Step 2:** `npm run typecheck` 통과
 - [ ] **Step 3:** 로컬 모드 브라우저(오늘 12/5): 시간표에서 "2027학년도 1쿼터"를 고르면 인쇄 미리보기 머리 · 보관 이름이 2027 1쿼터, 당번표 같음, 로드맵 보관에서 2027을 고를 수 있음, 과목 운영안 학년도 목록에 2027이 있고 새로 만들면 2027. 인쇄 머리 모양(글꼴 · 크기 · 위치)은 그대로.
 - [ ] **Step 4:** README(시간표 · 로드맵 · 과목 운영안) 갱신 후 커밋 `묶음 A: 준비 화면에서 다음 쿼터 · 다음 해 고르기`
@@ -176,6 +180,7 @@ test('nextQuarter', () => {
 
 **Interfaces:**
 - `quarterRange(cal, q, year: number)`: 그해(`start`가 `year`로 시작하는) "q쿼터 개학" · "q쿼터 방학"만 본다.
+- `weeksOf(cal, q, year: number)` (`lib/weeks.ts:21-22`, check R2 조건 1): 안에서 `quarterRange(cal, q, year)`. `app/subjects/plans/page.tsx:23, 112, 113`은 오늘의 해가 아니라 **그 운영안의 학년도 `p.year`**를 넘긴다(12월에 2027 운영안을 열면 2027 주차).
 - `quarterDeadline(year: number, q: number, cal: CalendarEvent[]): string` (`lib/rules.ts`) — 그해 학사일정에 "q쿼터 방학"이 있으면 그 시작 전날(`quarterRange(cal, q, year).end`), 없으면 `quarterEnd(year, q)`(다음 개학 전날, 그해 일정이 아예 없으면 3 · 6 · 9 · 12월 말).
 - `nextDue(t, today, cal)` — **세 번째 인자 `cal` 추가**(홈 · 정기 업무 화면은 `hub.calendar`). 쿼터 주기의 기한 = `quarterDeadline`. `lastDone`이 든 쿼터는 처리된 것으로 보고 그다음 쿼터 기한을 준다. 학기 주기도 같은 원리(`lastDone`이 든 학기 다음). 매주 · 매월 · 매년은 그대로.
 - 쿼터 주기의 `dueDay`: 저장된 값은 두되 쓰지 않는다. 정기 업무 입력 창에서 쿼터를 고르면 날짜 칸 대신 "쿼터 기한(학사일정)" 한 줄 안내, 예시 "소방 시설 자체 점검"의 `dueDay: 25`를 뺀다. 21줄 설명은 "쿼터 기한(학사일정)".
@@ -197,6 +202,13 @@ test('정기 업무 쿼터: 기한 = quarterDeadline, 일찍 끝내면 다음 �
   assert.equal(nextDue({ ...t, lastDone: '2027-04-10' }, '2027-04-11', CAL_2027), '2027-08-10');
   assert.equal(nextDue(t, '2027-01-10', []), '2027-03-31');
 });
+test('weeksOf: 운영안 학년도의 주차', () => {
+  assert.ok(weeksOf(CAL_2027, 1, 2027)[0].mon.startsWith('2027-01'));
+  assert.equal(weeksOf(CAL_2027, 1, 2026).length, 0); // 다른 해 일정은 쓰지 않는다
+});
+test('정기 업무 쿼터: 개학 전(1/3)에 했음 → 지금 동작을 적어 둔다 (결정 대기)', () => {
+  // lastDone 2027-01-03 (quarterOf = 1, 월 기준) → 1쿼터는 처리된 것으로 보고 2쿼터 기한 2027-08-10
+});
 test('정기 업무 학기: 6월에 끝내면 다음 기한은 12월', () => {
   const t = { id: 'y', title: '학기 점검', cadence: '학기', dueDay: 20 } as RecurringTask;
   assert.equal(nextDue({ ...t, lastDone: '2027-06-05' }, '2027-06-06', CAL_2027), '2027-12-20');
@@ -206,7 +218,8 @@ test('정기 업무 학기: 6월에 끝내면 다음 기한은 12월', () => {
 - [ ] **Step 3:** 구현. 기존 recurring 테스트 중 3 · 6 · 9 · 12월을 가정한 쿼터 단언은 새 규칙으로.
 - [ ] **Step 4:** `npm test && npm run typecheck` 통과
 - [ ] **Step 5:** 로컬 모드 브라우저(`NEXT_PUBLIC_DEMO_TODAY=2027-03-16`): 홈 "주기별 할 일"의 1쿼터 기한과 정기 업무 화면의 쿼터 기한이 둘 다 4/13
-- [ ] **Step 6:** README(정기 업무) 갱신 후 커밋 `묶음 A: 쿼터 기한을 학사일정 쿼터 기간 함수 하나로 — 정기 업무와 홈`
+- [ ] **Step 6:** README(정기 업무) 갱신 후 커밋 둘(check R2 권장 8): ① `묶음 A: 쿼터 기한을 학사일정 쿼터 기간 함수 하나로 — 정기 업무 · 홈 · 운영안 주차` ② `묶음 A: 쿼터 · 학기 업무를 기한 전에 끝내면 다음 기한으로`
+- 범위 밖(고치지 않고 완료 보고에 적음, check R2 권장 7): 매월 주기도 기한 전에 끝내면 같은 기한이 다시 뜬다.
 
 ### Task 4: 쿼터 청구 달을 학사일정에서 (학기 청구 달은 결정 대기)
 
