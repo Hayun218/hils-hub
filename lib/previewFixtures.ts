@@ -1,6 +1,6 @@
 // 학생 화면 미리보기(/preview/student) 전용 가상 기록. 반마다 가상 학생 한 명에게 "채워진 화면"을 얹는다.
 // 교직원 시연 데이터(lib/seed.ts)는 건드리지 않는다. 이름 · 내용은 모두 가상.
-import type { AttendanceStatus, GradeSheet, HubState, InterviewRequest, StudentRecord, StudyPlan, Submission } from './types';
+import type { AttendanceStatus, CareerPlan, GradeSheet, HubState, InterviewRequest, StudentRecord, StudyPlan, Submission } from './types';
 import { mondayOf } from './studyPlan.ts';
 import { periodOf } from './reports.ts';
 
@@ -62,6 +62,20 @@ export function withPreviewRecords<T extends Pick<HubState, 'students'> & Partia
       (attendance[d] ||= {})[sid] = { status: n++ === 2 ? '지각' : '출석' };
     }
   });
+  // 진로 설계(목표 포함): 마지막 반(콜링반)의 채워진 학생 한 명 — K(쿼터 KPI) ③ 성장·진로와 진로 목표의 관계를 볼 때 씀
+  const careerPlans: Record<string, CareerPlan> = { ...(base.careerPlans || {}) };
+  const cp = ids[ids.length - 1];
+  if (cp) careerPlans[cp] = {
+    studentId: cp, vision: '사람의 몸과 마음을 함께 돌보는 사람', strengths: '끝까지 듣는 것, 생물 과목을 좋아함', interests: '간호 · 재활 치료',
+    goals: [
+      { id: `pv-${cp}-cg1`, term: '올해', text: '진로 독서 4권 읽고 정리하기', done: false },
+      { id: `pv-${cp}-cg2`, term: '올해', text: '고졸 검정고시 과학 70점 넘기', done: true },
+      { id: `pv-${cp}-cg3`, term: '졸업까지', text: '봉사 30시간 (요양 시설)', done: false },
+      { id: `pv-${cp}-cg4`, term: '졸업 후', text: '간호학과 진학', done: false },
+    ],
+    steps: '매달 진로 책 1권 · 2쿼터에 봉사처 정하기', updatedAt: `${shift(today, -6)}T17:00:00`,
+    feedback: [{ id: `pv-${cp}-cf1`, by: base.students.find(s => s.id === cp)?.homeroom || '', date: shift(today, -5), text: '올해 목표가 셀 수 있게 적혀 있어 좋아요. 봉사처는 같이 찾아봐요.' }],
+  };
   const merged = { ...(base.attendance || {}) } as Record<string, Record<string, { status: AttendanceStatus }>>;
   for (const [d, v] of Object.entries(attendance)) merged[d] = { ...(merged[d] || {}), ...v };
   return {
@@ -72,5 +86,6 @@ export function withPreviewRecords<T extends Pick<HubState, 'students'> & Partia
     grades: [...(base.grades || []), ...grades],
     interviewRequests: [...(base.interviewRequests || []), ...interviewRequests],
     attendance: merged,
+    careerPlans,
   };
 }

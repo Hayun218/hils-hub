@@ -1442,3 +1442,8 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .page.flat table.t th.perm-th { width: 72px; min-width: 64px; white-space: normal !important; word-break: keep-all; line-height: 16px; }
 .page.flat table.t th.perm-th.long { width: 88px; } /* "비공개 기록 열람"은 두 줄 */
 .page.flat select.link-select { max-width: 160px; } /* 계정 · 권한 교사 연결: 권한 칸이 본문 안에 들어오게 */
+/* 미리보기 사이드 아래: 고르기 · 나가기 한 줄, 개발 서버 배지(왼쪽 아래)에 가리지 않게 아래 여백 */
+.stu-foot:has(.stu-preview) { padding-bottom: 56px; }
+.stu-foot .stu-preview { flex-wrap: nowrap; width: 100%; }
+.stu-foot .stu-preview .tiny { display: none; }
+.stu-foot .stu-preview select { flex: 1 1 auto; min-width: 0; max-width: none; }
