@@ -1420,3 +1420,9 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .page.flat .disc-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 16px; }
 .page.flat .disc-form .field { display: flex; flex-direction: column; gap: 4px; margin: 0; }
 .page.flat .fin-period { min-height: var(--input-h); } /* 탭마다 같은 높이 (D1 재무 반드시 4) */
+/* D1 재무 · 휴대폰에서 수납 탭 6개는 한 줄 + 옆으로 밀기 (두 줄로 꺾이던 것) */
+@media screen and (max-width: 760px) {
+  .page.flat .fin-tabs .list-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .page.flat .fin-tabs .list-tabs::-webkit-scrollbar { display: none; }
+  .page.flat .fin-tabs .list-tabs > button { flex: 0 0 auto; white-space: nowrap; }
+}

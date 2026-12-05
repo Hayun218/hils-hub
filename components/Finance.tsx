@@ -58,14 +58,14 @@ export default function Finance() {
             ? <span className="small muted">설정은 모든 달에 적용됩니다</span>
             : <Select label="달" value={month} onChange={setMonth} options={months.map(m => ({ value: m, label: monthLabel(m) }))} />}
       </div>
-      <ListTabs<Tab> value={tab} onChange={setTab} items={[
+      <div className="fin-tabs"><ListTabs<Tab> value={tab} onChange={setTab} items={[
         { key: '이번 달' },
         { key: '거래 내역', count: monthTx.length },
         { key: '청구', count: monthInv.length },
         { key: '예산' },
         { key: '결산' },
         { key: '설정' },
-      ]} />
+      ]} /></div>
       {tab === '이번 달' && <MonthTab month={month} today={today} toCheck={toCheck} unpaid={unpaid} name={name} me={auth.me?.name || ''} onSetup={() => setTab('설정')} />}
       {tab === '거래 내역' && <TxTab month={month} name={name} />}
       {tab === '청구' && <InvoiceTab month={month} today={today} name={name} />}
