@@ -2,6 +2,8 @@
 
 대안교육기관 HILS(초1–고3, 학생 20명 내외, 교사 2~3명 목표)의 학교 운영 시스템. 기획 기준: `docs/plan/system-spec.md`(피그마 이어서 할 일: `docs/plan/figma-handoff.md`, 2020~2026 과거 자료 정리: `docs/plan/past-reference.md`, 로고: `reference/brand/README.md`). 학칙("HILS 교육 방향성")이 기준이고, 시스템은 학칙을 그대로 실행하는 도구다.
 
+세션 운영(manager · dev · check, 안전 장치)은 `docs/sessions.md`가 기준이다.
+
 **화면을 만들거나 고치기 전에 `DESIGN.md`를 읽고 따른다.**
 
 ## 기준 (SOT)
@@ -36,11 +38,11 @@
 - 교직원 인사(`components/StaffHR.tsx`, 교직원 > 인사 · 증명서): 재직 상태·입사일·퇴직일·직위·담당업무·생년월일·주소.
 - 디자인 규칙: `DESIGN.md` (AIR센터 "바이브 코딩을 위한 디자인 팁"의 기본 틀만 따르고 값은 HILS 토큰, 사용자 결정).
 
-## 현재 상태 (2차 시안)
+## 현재 상태 (운영 모드, 2026-12-02~)
 
-- Next.js 15 App Router + React 19, 저장소는 localStorage (`hils-hub-demo-v2`). 기획을 다듬는 동안 데이터 연동은 미루고, 나중에 Supabase로 한꺼번에 옮긴다 (`supabase/schema.sql`는 `lib/types.ts`와 맞춰 둠).
+- Next.js 15 App Router + React 19. 운영 모드 저장은 Supabase `hub_kv`(위 "운영 모드" 절), 로컬 모드(Supabase 키 없음)는 localStorage `hils-hub-demo-v2`. 정규화 표 `supabase/schema.sql`(`lib/types.ts`와 1:1)은 2단계.
 - 메뉴(`components/Shell.tsx`, 2026-12-03 정리): 위쪽 1단계 탭(마우스를 올리면 세부 메뉴 펼침) + 왼쪽 2단계 메뉴(옆 손잡이 · `[` 키로 접기, 홈은 계정별 즐겨찾기). 학생(학생 명단, 출석, 생활 기록, 면담 일지, 학교생활기록부, 졸업 요건) / 교과(교과 로드맵(+교재), 과목 운영안, 시간표, 진단평가, 성적, 학습 진도 보고서) / 행정(학사일정, 당번표, 증명서) / 재무(구입 신청, 결재, 수납, 회계 장부 — 권한 없는 메뉴는 숨김) / 학칙 · 서식 / 계정(관리자: 교직원, 계정 · 권한). 오른쪽 위 프로필 = 마이페이지(`/me`) · 로그아웃. 알림은 토스트(`lib/toast.ts`).
-- 로그인·가입 승인·권한은 목업 (`lib/auth.tsx`, `lib/permissions.ts`). 시안 단계라 개발 서버와 Vercel 배포 모두 "관리자"로 자동 진입하고 화면 위에 시안 안내 띠가 있다 (`NEXT_PUBLIC_AUTO_ADMIN=off`로 끔, Supabase Auth 때 없앤다). 초기 아이디·비밀번호는 없다. 권한은 관리자·학칙 편집만 화면에서 막고, 나머지는 Supabase RLS 때 적용.
+- 로그인 · 권한: 운영 모드는 Supabase Auth + `profiles` 권한, 데이터는 RLS(승인된 교직원, 비공개 기록은 `private` 또는 `admin`, 재무는 `accounting` 또는 `admin`, `supabase/hub_phase1*.sql`). 로컬 모드만 목업(`lib/auth.tsx`, `lib/permissions.ts`)으로 "관리자" 자동 진입하고 시안 표시가 있다 (`NEXT_PUBLIC_AUTO_ADMIN=off`로 끔).
 - 명단 내보내기 (`components/RosterExport.tsx`, 학생 명단 화면 머리 "명단 내보내기"): 지금 보는 목록(거르기 그대로)을 반→학년→이름 순으로, 열을 골라 엑셀(.xlsx, `lib/xlsx.ts` jszip로 직접 만듦) · 이미지(PNG, `lib/tableImage.ts` 캔버스) · 인쇄·PDF(새 창). 보호자·연락처 열은 기본으로 빠져 있고 고르면 개인정보 경고.
 - 실제 명단: `reference/private/roster.csv`, `staff.csv` (git 제외)를 `/api/roster`가 읽는다. 저장된 데이터가 있으면 비어 있는 칸(성별, 교직원)만 채운다. roster.csv의 `id` 열이 학생 기록과 연결되는 번호라 줄을 지워도 바뀌지 않는다. 명단에서 지운 학생(자퇴 등)은 저장된 기록과 함께 빠진다. 시연 데이터(`lib/seed.ts`)는 가상 학생 20명, 담임 4명(초등 1 · 중고등 3).
 - 학습 진도 보고서 (`/reports`, 별지 3, 쿼터마다 — 학칙 0.9.7): 로드맵 양식은 학교 공통(`hub.roadmaps`, `/subjects/roadmap` 교과 로드맵), 학생별 진도는 `hub.progress`, 성적은 `/records/grades`, 메릿·디메릿 합계는 학생 기록에서 자동. 비공개 기록(제38조)은 들어가지 않는다.
@@ -75,19 +77,17 @@
 - 학칙과 실제 운영이 다른 곳: `reference/README.md` 표. 학칙 원문은 사용자가 정한 뒤 고친다.
 - 쿼터 경계 (`lib/rules.ts` quarterOf · quarterEnd): 학사일정의 "N쿼터 개학" 날짜로 나눈다(방학까지 그 쿼터, 제25조). 일정이 없는 해만 월 기준(1~3월 1쿼터). `lib/store.tsx`가 학사일정이 바뀔 때 setQuarterStarts로 넣는다.
 - 기록 지우기 `removeRecord`: 그 벌점으로 자동 생긴 지도 사유(`data.fromRecord`)도 같이 지운다. 생활 기록 표의 "지우기", 출석에서 지각을 풀 때 묻는다.
-- 시연 기준일 `DEMO_TODAY = 2027-03-16`. 명단은 26학년도 학년이라 2027학년도 기준으로 한 학년씩 올라가 보인다.
+- 오늘 날짜는 `today()`(`lib/rules.ts`, 한국 시간): 운영 모드는 항상 실제 날짜, 로컬 모드는 `NEXT_PUBLIC_DEMO_TODAY`가 있으면 그 날짜(Vercel 시안 배포용), 없으면 실제 날짜. 학년도 = 달력 해 `schoolYear()`. 준비 화면(시간표 · 당번표 · 로드맵 보관 · 과목 운영안)만 다음 쿼터 · 다음 해를 고른다. 쿼터 기한은 학사일정의 쿼터 기간(`quarterDeadline`), 수업 없는 날(토 · 일 · 학사일정 휴일 · 방학)은 `lib/weeks.ts` `isNoClassDay`.
 - 디자인: `app/globals.css`의 "디자인 다듬기" 블록(모바일 블록 바로 앞)이 화면 공통 모양(Pretendard 글꼴, 카드 그림자·모서리 12px, 버튼·입력 높이, 흰 알약 세그먼트, 표, 사이드 메뉴)을 정한다. BI 색 값은 그대로라 고정 서식은 바뀌지 않고, 고정 서식은 Noto Sans KR 글꼴을 유지한다.
 - 디자인 시스템 (Montage 기반): `app/tokens.css`(원티드 Montage 기초값 — 글자 크기·자간, 간격, 모서리, 회색 coolNeutral, 의미 색, 그림자 — 에 브랜드만 HILS deep, MIT 고지는 `THIRD_PARTY_NOTICES.md`) → `app/globals.css` → `app/system.css`(사이드 메뉴·버튼·입력·세그먼트·탭·배지·표·창 공통 모양) 순서로 읽는다 (`app/layout.tsx`). **튜닝은 `tokens.css` 맨 아래 "컴포넌트 토큰"에서만** (메뉴 글자 `--nav-font`, 버튼 높이 `--btn-h`, 화면 제목 `--page-title-font`, 구역 제목, 표, 배지 …): `system.css`는 숫자 대신 이 변수만 쓰므로 값 하나를 바꾸면 모든 화면에 한 번에 반영된다. 모든 화면은 `.page.flat`(카드 테두리·그림자 대신 가는 선과 글자 위계, 숫자 칸만 옅은 바탕). 새 화면도 `className="page flat"`. 목록 거르기는 `components/ui.tsx` 공통 부품: 상태는 밑줄 탭 `ListTabs`(0건은 흐리게), 반 등 좁히기는 `ClassFilter`/`FilterChips`, 묶음은 `FilterBar`(오른쪽 검색), 요약 수치는 `.summary-line` 글자 한 줄(버튼처럼 보이지 않게). **고르기 규칙 (사용자 피드백으로 정함)**: ① 기간·버전·대상(학년도, 쿼터, 회차, 학생)은 가로 토글이 아니라 펼침 목록 `Select`/`YearSelect`. ② 같은 목록을 좁히기(반, 종류, 과목)는 칩 `FilterChips`/`ClassFilter`. ③ 다른 내용으로 넘어가기(상태별 목록, 학교급, 보기)는 밑줄 탭 `ListTabs`/`.tabs`(문서 안은 `.tabs.sm`), 탭은 왼쪽 위에 두고 오른쪽 끝에 두지 않는다. ④ 세그먼트 `.seg`는 2~3개 값의 설정·모드(현행/제안, 상점/벌점, 작성중/검토/확정, 행마다 출결)에만, 한 줄에 두 개를 나란히 두지 않는다. ⑤ 양식 안에서 4개 이상 값은 입력 칸 `<select>`. ⑥ 수치 요약은 `CountStrip`·`.summary-line` 글자로, 버튼처럼 보이는 알약으로 만들지 않는다. 상태 색은 `tokens.css` `--tone-*` 네 가지뿐(ok 출석·충족 / caution 지각·조퇴·외출·진행 / danger 결석·미충족 / neutral 미기록), 수 요약은 `CountStrip`(점 + 숫자, 0이면 색 없음). 고정 서식(시간표·당번표 포스터 `.poster`·`.tt-card`·`.duty-sheet`, 학습 진도 보고서 `.rs`, A4 `.paper`·`.re-paper`, 별지 `.form-doc`, 학사일정 포스터)은 `system.css`의 FIXED 목록으로 빠져 모양이 그대로다.
 - **레이아웃 통일 (2026-12-02 자동 검수 3회)**: 규칙은 `DESIGN.md` 0.5장 (한 시작선: 메뉴 24 · 본문 280/32/20, 구역은 선 없이 여백 `--section-gap` 48/40/32, 버튼 52·40·32, 칩 32, 배지 22, 표 머리 40·줄 52·첫·끝 칸 안쪽 0). 데스크톱 메뉴 = 상단 탭(묶음) + 왼쪽 메뉴(그 묶음의 세부 메뉴만, `components/Shell.tsx` topnav · nav-sub), 홈은 로고. 선택 = deep(탭 밑줄 · 칩 바탕 · 메뉴 옅은 바탕 + 굵게). 서랍(≤1000)은 전체 메뉴. 보조 버튼은 테두리 없는 회색, 주요(deep) 버튼은 화면에 하나. 숫자 요약은 상자 없이 글자. 대시보드 = 요약 한 줄 → 지금 처리할 일 + 학사일정 → 주기별 할 일. 휴대폰(≤760)은 교직원도 아래 탭(홈·학생·출석·일정·더보기). 학생 화면(`components/StudentHome.tsx`)은 교직원과 같은 웹 틀(학생은 휴대폰이 없다): 사이드 홈·계획·기록·성장, 휴대폰만 아래 탭. 휴대폰 "홈 화면에 추가"(PWA, `public/manifest.webmanifest`, `public/icons/`). 검수 스크립트는 세션 임시 폴더에만 있다.
 - 모바일·태블릿: `app/globals.css` 맨 끝 "모바일·태블릿" 블록(`@media screen`, 인쇄 모양은 그대로). ≤1000px 위쪽 막대 + 왼쪽 서랍 메뉴(`components/Shell.tsx`), ≤760px 두 칸 배치 → 한 칸·표와 로드맵·시간표는 카드 안에서 옆으로·항목-값 A4 표는 한 줄에 하나·입력 글자 16px(iOS 확대 방지), ≤480px 여백 축소. 새 화면도 이 규칙을 따르면 따로 손볼 필요가 없다.
-- **Supabase 이관 원본**: 사용자의 Chrome `localhost:3000`에 쌓인 기록(localStorage `hils-hub-demo-v2`·`hils-hub-auth-v1`, IndexedDB `hils-hub-files`)이 실제 데이터다. Vercel 주소의 저장소는 따로라 비어 있다. 사이드 메뉴 "데이터 내보내기"(`lib/exportData.ts`, 형식 `hils-hub-export` v1: 학교 데이터 전체 + 계정(비밀번호 해시 제외) + 파일 base64)를 이관 원본으로 쓰고, 저장 키를 바꾸거나 저장된 데이터를 지우는 변경은 하지 않는다. 계정은 Supabase Auth로 새로 가입한 뒤 이메일로 권한을 이어 붙인다.
+- **Supabase 이관 원본**: 사용자의 Chrome `localhost:3000`에 쌓인 기록(localStorage `hils-hub-demo-v2`·`hils-hub-auth-v1`, IndexedDB `hils-hub-files`)이 이관 원본이다(보존, 운영 데이터는 Supabase). Vercel 주소의 저장소는 따로라 비어 있다. 사이드 메뉴 "데이터 내보내기"(`lib/exportData.ts`, 형식 `hils-hub-export` v1: 학교 데이터 전체 + 계정(비밀번호 해시 제외) + 파일 base64)를 이관 원본으로 쓰고, 저장 키를 바꾸거나 저장된 데이터를 지우는 변경은 하지 않는다. 이관은 2026-12-02에 끝났다(위 "운영 모드" 절). 계정은 관리자가 아이디 + 첫 비밀번호로 만든다.
 - `npm run typecheck` 통과. 빌드 시 타입 검사는 켰고 린트는 eslint 설정 전까지 끈 상태.
 
 ## 다음 작업 후보
 
-1. 설치·빌드·타입 오류 정리, git 첫 커밋
-2. Supabase 연결 (`lib/store.tsx` 내부 교체, 함수 이름 유지), 교직원 매직링크 로그인, RLS
-3. 쿼터 성장 보고서(별지 3) 자동 생성, 졸업 심사(별지 5) 화면
-4. 학생 상세에서 검정고시 응시 여부·담임 변경 (담임 2년 연속 금지 검사, 제35조)
-5. 월간 일지 이메일 발송, 전표 사진 업로드
-6. Vercel 배포
+1. 쿼터 성장 보고서(별지 3) 자동 생성, 졸업 심사(별지 5) 화면
+2. 학생 상세에서 검정고시 응시 여부·담임 변경 (담임 2년 연속 금지 검사, 제35조)
+3. 월간 일지 이메일 발송, 전표 사진 업로드
+4. Vercel 배포
