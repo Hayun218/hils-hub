@@ -299,4 +299,4 @@ test('budgetReport: 1월 거래가 그해 예산에', () => {
 - [x] `npm test && npm run typecheck` 결과 저장 (57/57, 타입 오류 0)
 - [x] 고정 서식 확인(로컬 모드): 시간표 · 당번표 인쇄 미리보기, 학습 진도 보고서 — 모양 그대로, 글자만(학년도 · 쿼터)
 - [x] `git diff main --stat`으로 저장 키 · `lib/seed.ts` · 저장 형식 변경 없음 확인
-- [ ] 로그 한 줄 + check에 검수 요청(SendMessage): 한 것 / 브랜치 `feat/today-calendar` · 커밋 해시 / 테스트 결과 / 스스로 확인한 것(테스트, DESIGN.md · 토큰 · 부품, 고정 서식) / 남은 결정 대기(학기 청구 달 · 쿼터 고지 · 9월 두 쿼터, 회계 연도 시작 달, Task 0 보류). push · main 반영은 하지 않는다.
+- [x] 로그 한 줄 + check에 검수 요청(SendMessage): 한 것 / 브랜치 `feat/today-calendar` · 커밋 해시 / 테스트 결과 / 스스로 확인한 것(테스트, DESIGN.md · 토큰 · 부품, 고정 서식) / 남은 결정 대기(학기 청구 달 · 쿼터 고지 · 9월 두 쿼터, 회계 연도 시작 달, Task 0 보류). push · main 반영은 하지 않는다.
