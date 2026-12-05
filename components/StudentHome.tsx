@@ -30,15 +30,19 @@ type Tab = '홈' | '계획' | '기록' | '성장' | '신청';
 const monday = () => mondayOf(today()); // 내 컴퓨터 날짜 기준 (UTC로 바꾸면 한국 월요일 아침이 전 주가 된다)
 const uid = () => Math.random().toString(36).slice(2, 10);
 
-export default function StudentHome() {
+/** preview: 로컬 모드 미리보기(/preview/student)에서 가상 학생 데이터로 그린다. 저장 · 파일은 하지 않는다 */
+export default function StudentHome({ preview }: { preview?: { me: unknown; exit: React.ReactNode } } = {}) {
   const auth = useAuth();
   const [me, setMe] = useState<Me | null>(null);
   const [err, setErr] = useState('');
   const [tab, setTab] = useState<Tab>('홈');
   const call = useCallback(async (init?: RequestInit) => {
+    if (preview) return init?.method === 'POST'
+      ? new Response(JSON.stringify({ error: '미리보기에서는 저장하지 않습니다' }), { status: 400 })
+      : new Response(JSON.stringify(preview.me), { status: 200 });
     const t = await auth.token();
     return fetch('/api/me', { ...init, headers: { ...(init?.headers || {}), authorization: `Bearer ${t}` } });
-  }, [auth]);
+  }, [auth, preview]);
   const load = useCallback(async () => {
     const r = await call();
     const j = await r.json().catch(() => ({}));
@@ -58,6 +62,7 @@ export default function StudentHome() {
     await load(); return true;
   };
   const openFile = async (x: { fileId?: string; fileName?: string }) => {
+    if (preview) { toast('미리보기에서는 파일을 열지 않습니다', 'info'); return; }
     const r = await fetch(`/api/me/file?id=${encodeURIComponent(x.fileId!)}`, { headers: { authorization: `Bearer ${await auth.token()}` } });
     if (!r.ok) { toast('파일을 열 수 없습니다', 'error'); return; }
     const url = URL.createObjectURL(await r.blob());
@@ -70,7 +75,7 @@ export default function StudentHome() {
       <header className="stu-top">
         <div className="stu-brand"><img src="/hils-emblem.svg" alt="" /><b>HILS Hub</b></div>
         <span className="stu-who">{me ? `${me.student.name} · ${me.student.classGroup}` : auth.me?.name}</span>
-        <button className="stu-out" onClick={auth.logout}>로그아웃</button>
+        {preview ? preview.exit : <button className="stu-out" onClick={auth.logout}>로그아웃</button>}
       </header>
       <main className="stu-main">
         {err && <div className="stu-block stu-err">{err}</div>}
@@ -92,7 +97,7 @@ export default function StudentHome() {
         ))}
         <div className="stu-foot">
           <span>{me ? `${me.student.name} · ${me.student.classGroup}` : auth.me?.name}</span>
-          <button onClick={auth.logout}>로그아웃</button>
+          {preview ? preview.exit : <button onClick={auth.logout}>로그아웃</button>}
         </div>
       </nav>
     </div>

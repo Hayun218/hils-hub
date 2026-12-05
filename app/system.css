@@ -1297,3 +1297,8 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 @media screen and (max-width: 760px) { .routine-t .hide-m { display: none; } .page.flat .table-wrap table.routine-t { min-width: 0; } }
 .tuition-cert { margin-top: var(--section-gap, 48px); } .tuition-cert h2 { margin: 0 0 4px; } .tuition-cert .row { margin-top: 12px; align-items: center; flex-wrap: wrap; } .tuition-cert select.input { width: auto; min-width: 140px; }
 .tx-project { width: 140px; } .fin-projects { margin-top: var(--section-gap, 48px); } .fin-projects h2 { margin: 0 0 8px; }
+/* 학생 화면 미리보기(로컬 모드 전용): 로그아웃 자리에 가상 학생 고르기 · 나가기 */
+.stu-preview { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--fg-tertiary); }
+.stu-preview select { height: 32px; border: 1px solid var(--line-primary); border-radius: 8px; padding: 0 8px; font: 500 var(--t-label2); background: var(--bg-primary); color: var(--fg-primary); max-width: 180px; }
+.stu-preview a { font: 600 var(--t-label2); color: var(--brand); }
+@media screen and (max-width: 760px) { .stu-preview .tiny { display: none; } .stu-preview select { max-width: 130px; } }

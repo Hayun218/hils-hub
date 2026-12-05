@@ -4,13 +4,13 @@
 import { NextResponse } from 'next/server';
 import { admin, caller, mutateKey } from '@/lib/supabaseAdmin';
 import { FILE_BUCKET } from '@/lib/supabase';
-import { gradStatus, itemsOf, readingCount, trackOf, TRACK_LABEL } from '@/lib/graduation';
 import type { CareerPlan, CertKind, CertRequest, HubState, InterviewRequest, PresentType, StudyPlan, Submission, SubmissionKind } from '@/lib/types';
 import { kindsFor } from '@/lib/certificates';
-import { bookOptions, cleanItems } from '@/lib/studyPlan';
+import { cleanItems } from '@/lib/studyPlan';
 import { upsertRequest } from '@/lib/interviewRequest';
 import { periodOf } from '@/lib/reports';
-import { gradeLabel, schoolYear, setQuarterStarts, today } from '@/lib/rules';
+import { studentView } from '@/lib/studentView';
+import { setQuarterStarts, today } from '@/lib/rules';
 
 const STUDENT_KINDS: SubmissionKind[] = ['독서록', '독서 보고서', '포트폴리오', '발표', '실적', '진로 탐색 보고서', '진로 계획서', '말씀·기도 노트', '프로젝트 결과물', '기타'];
 
@@ -34,40 +34,9 @@ export async function GET(req: Request) {
   const sid = p.student_id!;
   const h = await readKeys(['students', 'teachers', 'grades', 'submissions', 'records', 'attendance', 'studyPlans', 'careerPlans', 'gradSettings', 'gradChecks', 'gedExams', 'schoolRecords', 'forms', 'certRequests', 'roadmaps', 'interviewRequests', 'calendar']);
   setQuarterStarts(h.calendar || []); // 쿼터는 학사일정 개학 날짜로 (교사 화면과 같게)
-  const s = (h.students || []).find(x => x.id === sid);
-  if (!s) return NextResponse.json({ error: '학생 정보를 찾을 수 없습니다' }, { status: 404 });
-  const subs = (h.submissions || []).filter(x => x.studentId === sid);
-  const recs = (h.records || []).filter(r => r.studentId === sid && !r.private && (r.type === 'merit' || r.type === 'demerit' || r.type === 'reading' || r.type === 'level'));
-  // 지표 계산에 필요한 만큼만 (본인 것)
-  const mini = {
-    students: [s], submissions: subs, records: recs, gradSettings: h.gradSettings, gradChecks: { [sid]: (h.gradChecks || {})[sid] || {} },
-    gedExams: (h.gedExams || []).filter(g => g.studentId === sid), schoolRecords: (h.schoolRecords || []).filter(d => d.studentId === sid), forms: (h.forms || []).filter(f => f.formNo === 5 && f.studentId === sid),
-  } as unknown as HubState;
-  const t = trackOf(s);
-  const st = gradStatus(mini, s);
-  const grades = (h.grades || []).filter(g => g.scores?.[sid]).map(g => ({ id: g.id, date: g.date, subject: g.subject, kind: g.kind, title: g.title, columns: g.columns, score: g.scores[sid] }));
-  const att = Object.entries(h.attendance || {}).filter(([d]) => d.startsWith(String(schoolYear()))).map(([, v]) => v[sid]?.status).filter(Boolean) as string[];
-  const count = (x: string) => att.filter(v => v === x).length;
-  return NextResponse.json({
-    student: { id: s.id, name: s.name, classGroup: s.classGroup || s.schoolLevel, birthYear: s.birthYear, enLevel: s.enLevel, mathLevel: s.mathLevel },
-    homeroom: (h.teachers || []).find(x => x.id === s.homeroom)?.name || '',
-    track: TRACK_LABEL[t],
-    indicators: itemsOf(t).map(i => ({ key: i.key, area: i.area, label: i.label, target: i.target[t], status: st[i.key].status, detail: st[i.key].detail })),
-    reading: { count: readingCount(mini, sid), target: h.gradSettings?.[t]?.readingCount ?? null },
-    submissions: subs.map(({ content, ...x }) => ({ ...x, hasContent: !!content })),
-    merits: recs.filter(r => r.type === 'merit' || r.type === 'demerit').map(r => ({ id: r.id, date: r.date, type: r.type, title: r.title, points: Number(r.data.points || 0) })),
-    grades,
-    attendance: { 출석: count('출석'), 지각: count('지각'), 결석: count('결석'), 조퇴: count('조퇴'), 외출: count('외출') },
-    studyPlans: (h.studyPlans || []).filter(x => x.studentId === sid).sort((a, b) => b.week.localeCompare(a.week)),
-    // 계획 줄을 고를 때 쓰는 교재: 교과 로드맵(현행)의 내 학년 열
-    books: bookOptions(h.roadmaps, gradeLabel(s.birthYear)),
-    // 내 자기 평가 · 면담 신청 (교사 메모는 없다: 면담 일지는 교사용이라 보내지 않는다)
-    interviewRequests: (h.interviewRequests || []).filter(r => r.studentId === sid).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(({ interviewId, ...r }) => r),
-    period: periodOf(today()),
-    careerPlan: (h.careerPlans || {})[sid] || null,
-    certKinds: kindsFor({ ...mini, teachers: [] } as unknown as HubState, { studentId: sid }),
-    certRequests: (h.certRequests || []).filter(r => r.studentId === sid).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)),
-  });
+  const v = studentView(h, sid);
+  if (!v) return NextResponse.json({ error: '학생 정보를 찾을 수 없습니다' }, { status: 404 });
+  return NextResponse.json(v);
 }
 
 export async function POST(req: Request) {

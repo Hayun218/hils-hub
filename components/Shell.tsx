@@ -10,6 +10,7 @@ import { today, QUARTER_LABEL, quarterOf } from '@/lib/rules';
 import AuthScreen, { ChangePasswordScreen } from './AuthScreen';
 import CloudBanner from './CloudBanner';
 import StudentHome from './StudentHome';
+import { PREVIEW_PREFIX, previewAllowed } from '@/lib/preview';
 import { CLOUD } from '@/lib/supabase';
 import { exportAll } from '@/lib/exportData';
 import { toast } from '@/lib/toast';
@@ -138,6 +139,8 @@ export default function Shell({ children }: { children: ReactNode }) {
   if (!auth.me) return <AuthScreen />;
   if (auth.me.mustChangePassword) return <ChangePasswordScreen />;
   if (auth.me.role === 'student') return <StudentHome />;
+  // 로컬 모드 미리보기(/preview/…)는 교직원 틀 없이 그 화면만 (운영 모드에서는 경로 자체가 404)
+  if (path.startsWith(PREVIEW_PREFIX) && previewAllowed()) return <>{children}</>;
 
   const leaves: string[] = [];
   const collect = (ns: Node[]) => ns.forEach(n => (isGroup(n) ? collect(n.items) : leaves.push(n.href)));
