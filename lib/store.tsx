@@ -9,7 +9,7 @@ import { loadCloud, pushChanged, snapshot, subscribe, uploadLocal } from './clou
 import { applyRemote, fromStored, json, toStored } from './kv';
 import { listFiles } from './fileStore';
 import { useAuth } from './auth';
-import type { RecurringTask, SchoolDocument, MonthlyLog, InterviewRequest,
+import type { QuarterKpi, RecurringTask, SchoolDocument, MonthlyLog, InterviewRequest,
   HubState, Student, StudentRecord, PurchaseRequest, Teacher, RoadmapCell, ProgressReport, TimetableBlock,
   AttendanceEntry, GradeSheet, SchoolInfo, CertificateIssue, CertRequest, StudyPlan, CareerPlan, FormRecord, RoadmapDef, ReportTemplate, GedExam, SyllabusPlan, ArchiveEntry, Submission, GradCheck, GradSettings, SchoolRecordDoc, DiagnosticExam, Textbook,
 } from './types';
@@ -17,6 +17,7 @@ import { normalizeRecord } from './schoolRecordModel';
 import { normalizeRound } from './diagnosis';
 import { withCurrentStages } from './curriculum';
 import { seed } from './seed';
+import { dropStudents } from './quarterKpi';
 import { today, demeritsInQuarter, guidanceCount, quarterOf, setQuarterStarts, stageFor } from './rules';
 import { assignHomerooms } from './homeroom';
 import { toast } from '@/lib/toast';
@@ -68,6 +69,7 @@ async function mergeRoster(saved: HubState): Promise<HubState> {
       attendance: Object.fromEntries(Object.entries(saved.attendance).map(([d, v]) => [d, Object.fromEntries(Object.entries(v).filter(([sid]) => !gone.has(sid)))])),
       progress: Object.fromEntries(Object.entries(saved.progress).filter(([sid]) => !gone.has(sid))),
       gradChecks: Object.fromEntries(Object.entries(saved.gradChecks).filter(([sid]) => !gone.has(sid))),
+      quarterKpis: dropStudents(saved.quarterKpis, gone),
     };
   }
   const ss = saved.students.map(s => {
@@ -128,6 +130,8 @@ interface Hub extends HubState {
   setSchoolInfo: (i: SchoolInfo) => void;
   saveStudyPlan: (p: StudyPlan) => void;
   saveInterviewRequest: (r: InterviewRequest) => void;
+  /** 쿼터 KPI 한 장 저장 (규칙은 lib/quarterKpi.ts staffKpi로 만든 결과만 넣는다) */
+  saveQuarterKpi: (s: QuarterKpi) => void;
   saveMonthlyLog: (l: MonthlyLog) => void;
   saveDuty: (t: RecurringTask) => void;
   removeDuty: (id: string) => void;
@@ -364,6 +368,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
     removeDocument: (id) => setState(x => ({ ...x, documents: (x.documents || []).filter(d => d.id !== id) })),
     saveMonthlyLog: (l) => setState(x => ({ ...x, monthlyLogs: upsert(x.monthlyLogs || [], l) })),
     saveInterviewRequest: (r) => setState(x => ({ ...x, interviewRequests: upsert(x.interviewRequests || [], r) })),
+    saveQuarterKpi: (s) => setState(x => ({ ...x, quarterKpis: upsert(x.quarterKpis || [], s) })),
     saveStudyPlan: (p) => setState(x => ({ ...x, studyPlans: upsert(x.studyPlans || [], { ...p, updatedAt: new Date().toISOString() }) })),
     saveCareerPlan: (p) => setState(x => ({ ...x, careerPlans: { ...(x.careerPlans || {}), [p.studentId]: { ...p, updatedAt: new Date().toISOString() } } })),
     addCertificate: (c) => {

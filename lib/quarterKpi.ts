@@ -270,3 +270,6 @@ export const KPI_EXAMPLES: Record<GradTrack, Example[]> = {
 
 /** 예시 틀 → 편집 칸에 넣을 항목 (출발 · 목표 0) */
 export const exampleItems = (t: GradTrack): KpiItem[] => KPI_EXAMPLES[t].map((x, i) => ({ ...x, id: `k${i + 1}`, start: 0, target: 0, log: {} }));
+
+/** 명단에서 지운 학생(자퇴 등)의 KPI 장은 다른 기록과 같이 뺀다 (lib/store.tsx mergeRoster) */
+export const dropStudents = (list: QuarterKpi[] | undefined, gone: Set<string>) => list?.filter(x => !gone.has(x.studentId));

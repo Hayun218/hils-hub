@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   achievement, currentOf, quarterRate, validateItems, sameStartTarget, canAcceptDraft, weekInQuarter,
-  kpiWindow, shownStatus, studentKpi, staffKpi, kpiId, KPI_EXAMPLES, PRESENT_GRADES,
+  kpiWindow, shownStatus, studentKpi, staffKpi, kpiId, KPI_EXAMPLES, PRESENT_GRADES, dropStudents,
 } from './quarterKpi.ts';
 import type { CalendarEvent, KpiItem, QuarterKpi } from './types';
 
@@ -196,4 +196,40 @@ test('kpiWindow: 2027 1쿼터 첫 주는 1/7~1/13, 마감 창은 3/31부터 (개
   const none = kpiWindow([], '2027-Q1', '2027-03-31');
   assert.equal(none.start, '2027-01-01');
   assert.equal(none.end, '2027-03-31');
+});
+
+test('동시 쓰기(merge3): 학생 log ‖ 담임 승인 · 목표 수정은 둘 다 남고, 같은 주는 내 값', async () => {
+  const { merge3 } = await import('./kv.ts');
+  const base: QuarterKpi = { id: 'kpi-s1-2027-Q1', studentId: 's1', period: '2027-Q1', status: '승인', items: [it({ target: 8 })], history: [], updatedAt: 't0' };
+  const student = { ...base, items: [{ ...base.items[0], log: { '2027-01-11': 3 } }], updatedAt: 't1' };
+  const teacher = { ...base, items: [{ ...base.items[0], target: 6 }], history: [{ at: 't2', by: '담임', text: '고침', toStudent: true }], updatedAt: 't2' };
+  const m = (merge3([base], [teacher], [student]) as QuarterKpi[])[0];
+  assert.equal(m.items[0].target, 6);
+  assert.deepEqual(m.items[0].log, { '2027-01-11': 3 });
+  assert.equal(m.history.length, 1);
+  const pending = { ...base, status: '검토 대기' as const };
+  const approved = { ...pending, status: '승인' as const, approvedBy: 't1' };
+  const logged = { ...pending, items: [{ ...pending.items[0], log: { '2027-01-04': 1 } }] };
+  const m2 = (merge3([pending], [approved], [logged]) as QuarterKpi[])[0];
+  assert.equal(m2.status, '승인');
+  assert.deepEqual(m2.items[0].log, { '2027-01-04': 1 });
+  const mine = { ...base, items: [{ ...base.items[0], log: { '2027-01-11': 5 } }] };
+  const theirs = { ...base, items: [{ ...base.items[0], log: { '2027-01-11': 4 } }] };
+  assert.equal((merge3([base], [mine], [theirs]) as QuarterKpi[])[0].items[0].log['2027-01-11'], 5);
+});
+
+test('명단에서 지운 학생의 KPI 장은 빠진다', () => {
+  const a = { id: 'kpi-r1-2027-Q1', studentId: 'r1' } as QuarterKpi;
+  const b = { id: 'kpi-r2-2027-Q1', studentId: 'r2' } as QuarterKpi;
+  assert.deepEqual(dropStudents([a, b], new Set(['r1'])), [b]);
+  assert.equal(dropStudents(undefined, new Set(['r1'])), undefined);
+});
+
+test('새지 않음: 진도 보고서 · 월간 일지 · AI 코드는 quarterKpis를 읽지 않고, 월간 일지 결과에 KPI가 없다', async () => {
+  const fs = await import('node:fs');
+  for (const f of ['components/ReportSheet.tsx', 'components/Roadmap.tsx', 'lib/reports.ts', 'lib/monthlyLog.ts', 'lib/ai.ts'])
+    assert.ok(!fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').includes('quarterKpis'), f);
+  const { buildMonthly } = await import('./monthlyLog.ts');
+  const x = { student: { id: 's1', name: '가상' }, month: '2027-03', attendance: {}, records: [], grades: [], studyPlans: [], calendar: [], quarterKpis: [{ studentId: 's1', items: [{ name: 'KPI표식XYZ' }] }] };
+  assert.ok(!JSON.stringify(buildMonthly(x as never)).includes('KPI표식XYZ'));
 });
