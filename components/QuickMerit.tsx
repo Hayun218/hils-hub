@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { today, DEMERIT_ITEMS, MERIT_ITEMS } from '@/lib/rules';
+import { defaultTeacher } from '@/lib/staff';
 
 type Item = { area: string; label: string; points: number; action?: string };
 
@@ -20,7 +21,8 @@ export default function QuickMerit({ onSaved, studentId }: { onSaved: (m: string
   const [date, setDate] = useState(today());
   const points = pts ?? item.points;
   const students = hub.students.filter(x => x.status === '재학').sort((a, b) => a.name.localeCompare(b.name));
-  const author = auth.me?.teacherId || hub.students.find(x => x.id === sid)?.homeroom || hub.teachers.find(t => t.homeroomFor)?.id || '';
+  // 기록 교사: 내 연결 교사 → 학생 담임 → 담임 교사들, 퇴직자는 건너뜀 (lib/staff.ts defaultTeacher)
+  const author = defaultTeacher(hub.teachers, today(), auth.me?.teacherId, hub.students.find(x => x.id === sid)?.homeroom, ...hub.teachers.filter(t => t.homeroomFor).map(t => t.id));
 
   const save = () => {
     const s = hub.students.find(x => x.id === sid);

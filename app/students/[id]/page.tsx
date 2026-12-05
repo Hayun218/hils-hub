@@ -16,7 +16,7 @@ import { TYPE_LABEL, RecordItem } from '@/components/RecordForms';
 import { useOpenReport } from '@/components/useOpenReport';
 import { periodOf, gradesFor, periodLabel } from '@/lib/reports';
 import { currentItems } from '@/lib/roadmaps';
-import { optionLabel } from '@/lib/staff';
+import { defaultTeacher, optionLabel } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
 import { homeroomCandidates } from '@/lib/homeroom';
 
@@ -142,7 +142,8 @@ function AdmitModal({ s, onClose }: { s: Student; onClose: () => void }) {
   const [cls, setCls] = useState(s.classGroup || (s.schoolLevel === '초등' ? '어니스트반' : gradeLabel(s.birthYear).startsWith('중') ? '드림반' : '콜링반'));
   // 퇴직자는 빼고(지금 담임이면 남김) 이직 예정은 "(이직 예정)" — 담임 목록은 homeroomCandidates 하나로 (check S R1)
   const homerooms = homeroomCandidates(hub.teachers, s.homeroom, todayKst()).map(t => ({ t, n: hub.students.filter(x => x.status === '재학' && x.homeroom === t.id).length })).sort((a, b) => a.n - b.n);
-  const [hr, setHr] = useState(s.homeroom || homerooms[0]?.t.id || '');
+  // 기본 담임: 지금 담임(퇴직이 아니면) → 맡은 학생이 적은 담임 교사. 퇴직자는 목록에 남아도 기본값이 되지 않는다
+  const [hr, setHr] = useState(() => defaultTeacher(hub.teachers, todayKst(), s.homeroom, ...homerooms.map(h => h.t.id)));
   const ok = consent && devices && !!hr;
   // 입학금: 회계 권한이 있고 비용표에 "입학금"(한 번)이 있으면 이 달 청구를 같이 만든다 (기획 4-2)
   const auth = useAuth();

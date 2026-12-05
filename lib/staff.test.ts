@@ -85,3 +85,12 @@ test('인사 표 경고 · 홈 할 일: 처음부터 퇴직으로 저장한 사�
   assert.deepEqual(leaveTodos([r], hub, '2026-12-05').map(t => t.id), ['r']);
   assert.equal(remainingWarning(T({ id: 'x' }), hub, '2026-12-05'), '');
 });
+
+test('퇴직 담임 학생의 새 기록 기본 교사는 퇴직자가 아니다 (빠른 상점 · 지각 벌점 · 면담 새 장)', async () => {
+  const { defaultTeacher } = await import('./staff.ts');
+  const ts = [T({ id: 'old', employStatus: '퇴직', homeroomFor: '중고등' }), T({ id: 'hr', homeroomFor: '중고등' })];
+  const s = { homeroom: 'old' };
+  const homerooms = ts.filter(t => t.homeroomFor).map(t => t.id);
+  assert.equal(defaultTeacher(ts, '2026-12-05', undefined, s.homeroom, ...homerooms), 'hr'); // 교사 연결 없는 관리자
+  assert.equal(defaultTeacher(ts, '2026-12-05', undefined, s.homeroom), 'hr'); // 지각 벌점(담임만 후보)
+});

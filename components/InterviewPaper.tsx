@@ -8,7 +8,7 @@ import { today, guidanceCount, interviewTitle, stageFor } from '@/lib/rules';
 import type { InterviewKind, StudentRecord } from '@/lib/types';
 import { ArtLink } from './ui';
 import CellInput from './CellInput';
-import { optionLabel, pickable } from '@/lib/staff';
+import { defaultTeacher, optionLabel, pickable } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
 
 const KINDS: InterviewKind[] = ['정기', '학습', '지도'];
@@ -24,7 +24,7 @@ const fromRecord = (r: StudentRecord): Draft => ({
 export default function InterviewPaper({ record, studentId, initialKind, onSaved }: { record?: StudentRecord; studentId?: string; initialKind?: InterviewKind; onSaved: (msg: string, id: string) => void }) {
   const hub = useHub();
   const auth = useAuth();
-  const blank = (): Draft => ({ studentId: studentId || '', kind: initialKind || '정기', subject: '영어', date: today(), author: auth.me?.teacherId || hub.students.find(x => x.id === studentId)?.homeroom || hub.teachers.find(t => t.homeroomFor)?.id || '', place: '', story: '', guidance: '', promise: '', follow: '' });
+  const blank = (): Draft => ({ studentId: studentId || '', kind: initialKind || '정기', subject: '영어', date: today(), author: defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId, hub.students.find(x => x.id === studentId)?.homeroom, ...hub.teachers.filter(t => t.homeroomFor).map(t => t.id)), place: '', story: '', guidance: '', promise: '', follow: '' });
   const [d, setD] = useState<Draft>(record ? fromRecord(record) : blank());
   useEffect(() => { setD(record ? fromRecord(record) : blank()); }, [record?.id, studentId]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (p: Partial<Draft>) => setD(x => ({ ...x, ...p }));
