@@ -1307,10 +1307,10 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 }
 
 /* D1 · 표의 날짜 칸은 한 줄 (2027-03-10이 "2027-03-" / "10"으로 쪼개지지 않게). 좁은 폭에서는 표가 .table-wrap 안에서 옆으로 밀린다 */
-.page.flat td.date { white-space: nowrap; }
-/* D1 · 생활 기록: 기록 표 + 쿼터 누적 두 칸, 1000px 이하는 한 칸 */
+.page.flat table.t td.date, .page.flat table.t td.small.date { white-space: nowrap; } /* 휴대폰 td.small 줄바꿈 규칙보다 앞서게 */
+/* D1 · 생활 기록: 기록 표 + 쿼터 누적 두 칸, 1280px 이하는 한 칸 */
 .life-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; }
-@media screen and (max-width: 1000px) { .life-grid { grid-template-columns: 1fr; } }
+@media screen and (max-width: 1280px) { .life-grid { grid-template-columns: 1fr; } } /* 두 칸은 넓은 화면에서만: 1210에서 내용 칸이 3~4줄로 눌렸음 */
 /* D1 · 휴대폰(≤760) 표 공통: 어떤 상자에 들어 있든 표 칸이 눌려 쪼개지지 않고 표가 옆으로 밀린다 (학생 명단 · 교직원과 같은 모양).
    고정 서식 안의 표는 해당 없음. 표의 바로 위 상자가 옆으로 밀리는 틀이 된다. */
 @media screen and (max-width: 760px) {
