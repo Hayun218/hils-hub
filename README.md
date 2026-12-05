@@ -134,6 +134,7 @@ scripts/              create-admin.mjs
 docs/plan/            기획서
 docs/superpowers/plans/  작업 계획 (묶음별)
 docs/log/             세션 로그 (날짜별, 오더 · 검수 · 판정 한 줄씩)
+docs/sessions.md      세션 운영 규칙 (manager · dev · check, 안전 장치) — 기준 문서
 ```
 
 ## 다음 단계
