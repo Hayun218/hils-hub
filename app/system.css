@@ -58,6 +58,9 @@
 .field input:focus, .field select:focus, .field textarea:focus, .input:focus { outline: none; border-color: var(--brand); box-shadow: var(--focus-ring); }
 .field input::placeholder, .field textarea::placeholder, .input::placeholder { color: var(--fg-quaternary); }
 .field input:disabled, .field select:disabled, .field textarea:disabled, .input:disabled { background: var(--surface-tertiary); color: var(--fg-tertiary); }
+/* 고칠 수 없는 칸(값을 보여 주기만): 막힌 칸과 같은 바탕 · 흐린 글자, 글자 커서 없음 (고정 서식은 .field를 쓰지 않아 해당 없음) */
+.field input[readonly], .field input[readonly]:hover, .field input[readonly]:focus { background: var(--surface-tertiary); color: var(--fg-tertiary); cursor: default; border-color: var(--line-primary); box-shadow: none; }
+.field input[readonly]:focus-visible { box-shadow: var(--focus-ring); }
 .check { color: var(--fg-primary); font: 400 var(--input-font); }
 
 /* ── 세그먼트 (보기 전환) ── */
