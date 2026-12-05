@@ -37,6 +37,7 @@ npm test           # 규칙 검사 (node --test, lib/*.test.ts)
 2. 첫 관리자: `node scripts/create-admin.mjs` (첫 로그인 때 비밀번호 바꿈)
 3. 관리자가 상단 **계정 관리**에서 교직원·학생 계정을 아이디 + 첫 비밀번호로 만든다 (아이디는 `아이디@hils-hub.local`로 저장)
 4. 정규화 표 `supabase/schema.sql`(`lib/types.ts`와 1:1)은 2단계
+5. **운영 DB 변경 절차** (하윤 승인 2026-12-05): 바꾸는 SQL은 변경마다 `supabase/changes/YYYY-MM-DD-이름.sql`(무엇 · 왜 · 오더 번호, 적용 SQL, 되돌리는 SQL) → 데이터를 고치면 먼저 백업(DB 안 `backup_YYYYMMDD_이름` 또는 `reference/private/backups/`) → check 검수 → 실행 → `docs/log`에 한 줄. DROP · TRUNCATE · 조건 없는 DELETE/UPDATE는 금지. 기존 `hub_phase1*.sql`은 고치지 않는다.
 
 **사용자**: 관리자(교직원 + `admin` 권한) · 교사(교직원 + 고른 권한) · 학생(본인 화면만). 로그인 첫 화면에서 학생/교직원을 고른다.
 
