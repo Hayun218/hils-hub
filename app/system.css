@@ -1514,3 +1514,4 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .kpi-modal .kpi-weeks { margin: 2px 0 0; }
 .stu-kpi-lab { font: 500 var(--t-caption1); color: var(--fg-tertiary); margin-top: 4px; } /* 학생 고치기 칸 위 작은 이름표 (값이 차 있어도 무슨 칸인지) */
 .kpi-past { margin: 8px 0 0; } /* 지난 쿼터 발표 평가 대기 한 줄 (K5 R1) */
+.kpi-modal .kpi-nofinal { color: var(--tone-caution-fg); white-space: nowrap; font: 500 var(--t-caption1); } /* 발표 평가 화면: 최종 값 없음 = 0%로 계산 */

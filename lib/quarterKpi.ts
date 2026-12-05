@@ -38,9 +38,17 @@ export function achievement(item: KpiItem): number | null {
 }
 
 /** 쿼터 달성률: 항목마다 100%에서 자른 평균 (기록 없는 항목은 빼고, 모두 없으면 null) */
+/** 쿼터 달성률 = 모든 KPI의 평균(항목마다 100%에서 자름). 기록 없는 KPI는 0%로 센다(빼면 오히려 올라간다, manager 결정).
+ *  모든 KPI가 기록 없음이면 null */
 export function quarterRate(s: Pick<QuarterKpi, 'items'>): number | null {
-  const rs = s.items.map(achievement).filter((r): r is number => r !== null).map(r => Math.min(1, r));
-  return rs.length ? rs.reduce((a, b) => a + b, 0) / rs.length : null;
+  const rs = s.items.map(achievement);
+  if (!rs.length || rs.every(r => r === null)) return null;
+  return rs.reduce<number>((a, r) => a + Math.min(1, r ?? 0), 0) / rs.length;
+}
+
+/** 최종 값(마지막으로 적은 값)이 없는 KPI: 마감 때 0%로 계산된다고 알린다 */
+export function missingFinal(s: Pick<QuarterKpi, 'items'>): KpiItem[] {
+  return s.items.filter(x => currentOf(x) === null);
 }
 
 export function validateItems(items: KpiItem[], calling: boolean): string | null {

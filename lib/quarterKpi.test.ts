@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   achievement, currentOf, quarterRate, validateItems, sameStartTarget, canAcceptDraft, weekInQuarter,
-  kpiWindow, shownStatus, studentKpi, staffKpi, kpiId, KPI_EXAMPLES, PRESENT_GRADES, dropStudents,
+  kpiWindow, shownStatus, studentKpi, staffKpi, kpiId, KPI_EXAMPLES, PRESENT_GRADES, dropStudents, missingFinal,
 } from './quarterKpi.ts';
 import type { CalendarEvent, KpiItem, QuarterKpi } from './types';
 
@@ -24,9 +24,17 @@ test('달성률: 출발점부터', () => {
   assert.equal(currentOf(it({ log: { '2027-01-18': 5, '2027-01-11': 3 } })), 5);
 });
 
-test('쿼터 달성률은 항목마다 100%에서 자른 평균', () => {
+test('쿼터 달성률은 모든 KPI의 평균(100%에서 자름), 기록 없는 KPI는 0%', () => {
   const s = { items: [it({ start: 0, target: 10, log: { w: 13 } }), it({ id: 'b', kind: '학업 과정', log: { w: 4 } }), it({ id: 'c', kind: '성장·진로' })] } as unknown as QuarterKpi;
-  assert.equal(quarterRate(s), 0.75);
+  assert.equal(quarterRate(s), 0.5); // (1 + 0.5 + 0) ÷ 3 — 기록 없는 c를 빼면 0.75로 올라가던 것
+  // manager가 본 경우: 50% · 80% · 기록 없음 → 평균 65%가 아니라 약 43%
+  const m = { items: [it({ start: 0, target: 10, log: { w: 5 } }), it({ id: 'b', start: 0, target: 10, log: { w: 8 } }), it({ id: 'c' })] } as unknown as QuarterKpi;
+  assert.equal(Math.round(quarterRate(m)! * 100), 43);
+  assert.deepEqual(missingFinal(m).map(x => x.id), ['c']);
+  // 모두 기록 없음 → null(—)
+  assert.equal(quarterRate({ items: [it({}), it({ id: 'b' })] } as unknown as QuarterKpi), null);
+  // 확정 장도 같은 식
+  assert.equal(quarterRate({ ...m, status: '확정' } as unknown as QuarterKpi), quarterRate(m));
   assert.equal(quarterRate({ items: [it({})] } as unknown as QuarterKpi), null);
 });
 

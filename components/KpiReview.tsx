@@ -7,7 +7,7 @@ import { useHub } from '@/lib/store';
 import { gradeLabel } from '@/lib/rules';
 import { periodLabel } from '@/lib/reports';
 import { trackOf } from '@/lib/graduation';
-import { achievement, currentOf, exampleItems, kpiId, KPI_KINDS, PRESENT_GRADES, quarterRate, sameStartTarget, staffKpi, type PresentGrade, type StaffKpiOp } from '@/lib/quarterKpi';
+import { achievement, currentOf, exampleItems, missingFinal, kpiId, KPI_KINDS, PRESENT_GRADES, quarterRate, sameStartTarget, staffKpi, type PresentGrade, type StaffKpiOp } from '@/lib/quarterKpi';
 import type { KpiItem, KpiKind } from '@/lib/types';
 import { backdropClose } from './ui';
 import { toast } from '@/lib/toast';
@@ -91,7 +91,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
                 <td><b>{x.name}</b><div className="tiny muted">{x.kind} · {x.measure}</div>
                   {/* 주마다 적은 값 (최근 4주): 코칭할 때 */}
                   {Object.keys(x.log || {}).length > 0 && <div className="tiny muted kpi-weeks">{Object.keys(x.log).sort().slice(-4).map(w => `${Number(w.slice(5, 7))}/${Number(w.slice(8, 10))} 주 ${x.log[w]}`).join(' → ')}</div>}</td>
-                <td className="num">{x.start}</td><td className="num">{currentOf(x) ?? '–'}</td><td className="num nowrap">{x.target} {x.unit}</td><td className="num">{pct(achievement(x))}</td>
+                <td className="num">{x.start}</td><td className="num">{currentOf(x) ?? ((st === '마감 제출' || st === '확정') ? <span className="kpi-nofinal">최종 값 없음</span> : '–')}</td><td className="num nowrap">{x.target} {x.unit}</td><td className="num">{(st === '마감 제출' || st === '확정') && currentOf(x) === null ? '0%' : pct(achievement(x))}</td>
                 {st === '승인' && <td className="nowrap"><button className="linklike tiny" onClick={() => setEdit({ itemId: x.id, target: String(x.target), reason: '' })}>고치기</button></td>}
               </tr>
             ))}</tbody>
@@ -137,7 +137,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
           {st === '검토 대기' && returning && <button className="btn primary" onClick={() => run({ op: 'return', note }, '돌려보냈습니다')}>돌려보내기</button>}
           {(!k || st === '작성 중' || st === '돌려받음') && <button className="btn primary" onClick={() => run({ op: 'draft', items }, '초안을 넣었습니다. 학생이 고쳐서 보냅니다', false)}>초안 넣기</button>}
           {/* 대신 마감: 쿼터 끝 14일 전부터만, 한 번 묻는다(학생은 더 적을 수 없음) */}
-          {st === '승인' && finalOpen && <button className="btn" onClick={() => { if (window.confirm(`${s.name} 학생의 ${periodLabel(period).replace(/^\d+학년도 /, '')} KPI를 대신 마감할까요? 학생은 더 적을 수 없습니다.`)) run({ op: 'closeFor' }, '대신 마감했습니다', false); }}>대신 마감</button>}
+          {st === '승인' && finalOpen && <button className="btn" onClick={() => { if (window.confirm(`${s.name} 학생의 ${periodLabel(period).replace(/^\d+학년도 /, '')} KPI를 대신 마감할까요? 학생은 더 적을 수 없습니다.${k && missingFinal(k).length ? `\n최종 값을 안 적은 KPI ${missingFinal(k).length}개는 0%로 계산됩니다.` : ''}`)) run({ op: 'closeFor' }, '대신 마감했습니다', false); }}>대신 마감</button>}
           {st === '마감 제출' && <button className="btn primary" disabled={!grade} onClick={() => grade && run({ op: 'evaluate', grade, note }, '확정했습니다')}>확인 · 확정</button>}
           {st === '확정' && !returning && <button className="btn" onClick={() => setReturning(true)}>확정 풀기</button>}
           {st === '확정' && returning && <button className="btn primary" onClick={() => run({ op: 'reopen', reason: note }, '확정을 풀었습니다', false)}>사유 적고 확정 풀기</button>}
