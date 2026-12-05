@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { financeOf, useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
-import { DEMO_TODAY, QUARTER_LABEL, guidanceCount, lateDishes, quarterOf, stageFor, won } from '@/lib/rules';
+import { today as kstToday, QUARTER_LABEL, guidanceCount, lateDishes, quarterOf, stageFor, won } from '@/lib/rules';
 import { fmtRange, upcoming } from '@/lib/calendar';
 import { periodLabel, periodOf } from '@/lib/reports';
 import { Badge } from '@/components/ui';
@@ -21,7 +21,7 @@ const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 export default function Dashboard() {
   const hub = useHub();
   const auth = useAuth();
-  const today = DEMO_TODAY;
+  const today = kstToday();
   const period = periodOf(today);
   const active = hub.students.filter(s => s.status === '재학');
 

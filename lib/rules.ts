@@ -1,10 +1,6 @@
 // 학칙(HILS 교육 방향성)의 규칙을 코드로 옮긴 곳. 조문이 바뀌면 이 파일을 함께 고친다.
 import type { StudentRecord, Student } from './types';
 
-/** 시안의 기준일. 2027학년도 1쿼터 중간으로 고정해 시연한다. 운영 시에는 new Date()로 바꾼다. */
-export const DEMO_TODAY = '2027-03-16';
-export const SCHOOL_YEAR = 2027;
-
 /** 운영 모드(Supabase): 두 값이 다 있을 때. lib/supabase.ts의 CLOUD도 이 함수를 쓴다.
  *  env는 글자 그대로 적는다 — 브라우저 번들은 process.env.NEXT_PUBLIC_X로 적힌 것만 값이 들어간다 */
 export const isCloud = () => !!(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
@@ -36,7 +32,7 @@ export const CLASS_HOURS = {
 };
 
 /** 출생 연도로 국내 학년 표기 (학부모 안내용 참고, 제20조 제5항) */
-export function gradeLabel(birthYear: number, year = SCHOOL_YEAR): string {
+export function gradeLabel(birthYear: number, year = schoolYear()): string {
   const g = year - birthYear - 6;
   if (g < 1) return '취학 전';
   if (g <= 6) return `초${g}`;
@@ -45,7 +41,7 @@ export function gradeLabel(birthYear: number, year = SCHOOL_YEAR): string {
   return `만 ${year - birthYear - 1}세`; // 고3을 지난 나이(고등 졸업 연령)는 만 나이 하나만 쓴다 (연 나이를 덧붙이지 않음)
 }
 
-export function age(birthYear: number, year = SCHOOL_YEAR): number {
+export function age(birthYear: number, year = schoolYear()): number {
   return year - birthYear; // 연 나이 기준
 }
 
@@ -128,22 +124,22 @@ export function weeklyBlocks(level: '초등' | '중고등', days = 5) {
   return perDay * days;
 }
 
-const inYear = (r: StudentRecord, year = SCHOOL_YEAR) => r.date.startsWith(String(year));
+const inYear = (r: StudentRecord, year = schoolYear()) => r.date.startsWith(String(year));
 
-export function demeritsInQuarter(records: StudentRecord[], studentId: string, q: number, year = SCHOOL_YEAR) {
+export function demeritsInQuarter(records: StudentRecord[], studentId: string, q: number, year = schoolYear()) {
   return records
     .filter(r => r.studentId === studentId && r.type === 'demerit' && inYear(r, year) && quarterOf(r.date) === q)
     .reduce((s, r) => s + Number(r.data.points || 0), 0);
 }
 
-export function meritsInQuarter(records: StudentRecord[], studentId: string, q: number, year = SCHOOL_YEAR) {
+export function meritsInQuarter(records: StudentRecord[], studentId: string, q: number, year = schoolYear()) {
   return records
     .filter(r => r.studentId === studentId && r.type === 'merit' && inYear(r, year) && quarterOf(r.date) === q)
     .reduce((s, r) => s + Number(r.data.points || 0), 0);
 }
 
 /** 제33조 제2항: 같은 학년도 안의 지도 사유 누적 건수 */
-export function guidanceCount(records: StudentRecord[], studentId: string, year = SCHOOL_YEAR) {
+export function guidanceCount(records: StudentRecord[], studentId: string, year = schoolYear()) {
   return records.filter(r => r.studentId === studentId && r.type === 'incident' && inYear(r, year)).length;
 }
 

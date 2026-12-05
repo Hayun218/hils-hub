@@ -2,7 +2,7 @@
 // 학생 한 명의 정보 수정 (학생 명단, 학생 상세에서 함께 쓴다). 권한은 나중에 정한다.
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
-import { DEMO_TODAY, gradeLabel } from '@/lib/rules';
+import { today, gradeLabel } from '@/lib/rules';
 import type { Gender, GedLevel, LeaveType, Student, StudentStatus } from '@/lib/types';
 import { backdropClose, ArtLink } from './ui';
 import { homeroomCandidates } from '@/lib/homeroom';
@@ -24,7 +24,7 @@ export default function StudentEdit({ s, onClose }: { s: Student; onClose: () =>
   const save = () => {
     const out = { ...v, name: v.name.trim() };
     if (out.status !== '퇴교') out.leaveType = undefined;
-    if (out.status !== s.status && !out.statusDate) out.statusDate = DEMO_TODAY;
+    if (out.status !== s.status && !out.statusDate) out.statusDate = today();
     hub.updateStudent(s.id, out);
     onClose();
   };
@@ -98,7 +98,7 @@ export default function StudentEdit({ s, onClose }: { s: Student; onClose: () =>
 
         <h4 className="modal-sec">학적 상태 <ArtLink no={34} /></h4>
         <label className="field" style={{ marginBottom: 10, maxWidth: 240 }}>상태
-          <select value={v.status} onChange={e => { const st = e.target.value as StudentStatus; set({ status: st, statusDate: st === s.status ? s.statusDate : DEMO_TODAY }); }}>{STATUSES.map(st => <option key={st}>{st}</option>)}</select>
+          <select value={v.status} onChange={e => { const st = e.target.value as StudentStatus; set({ status: st, statusDate: st === s.status ? s.statusDate : today() }); }}>{STATUSES.map(st => <option key={st}>{st}</option>)}</select>
         </label>
         {v.status === '퇴교' && (
           <div className="row" style={{ marginBottom: 10 }}>
@@ -120,7 +120,7 @@ export default function StudentEdit({ s, onClose }: { s: Student; onClose: () =>
         <label className="field" style={{ marginTop: 10 }}>비고<textarea value={v.note || ''} onChange={e => set({ note: e.target.value })} /></label>
         {v.status !== '재학' && (
           <label className="field" style={{ marginTop: 10 }}>기록 보관 링크 (학생 상세에서 ZIP을 내려받아 드라이브에 올린 뒤)
-            <input value={v.archiveUrl || ''} onChange={e => set({ archiveUrl: e.target.value || undefined, archivedAt: e.target.value ? (v.archivedAt || DEMO_TODAY) : undefined })} placeholder="https://drive.google.com/…" />
+            <input value={v.archiveUrl || ''} onChange={e => set({ archiveUrl: e.target.value || undefined, archivedAt: e.target.value ? (v.archivedAt || today()) : undefined })} placeholder="https://drive.google.com/…" />
           </label>
         )}
 

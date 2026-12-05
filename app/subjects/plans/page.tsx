@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
-import { SCHOOL_YEAR, QUARTER_LABEL } from '@/lib/rules';
+import { schoolYear, QUARTER_LABEL } from '@/lib/rules';
 import { md, quarterRange, weeksOf, type Week } from '@/lib/weeks';
 import type { CalendarEvent } from '@/lib/types';
 import type { RoadmapDef, SyllabusPlan } from '@/lib/types';
@@ -57,15 +57,15 @@ export default function PlansPage() {
   const auth = useAuth();
   const [openId, setOpenId] = useState<string | null>(null);
   const plan = hub.syllabi.find(p => p.id === openId);
-  const years = [...new Set([SCHOOL_YEAR, ...hub.syllabi.map(p => p.year)])].sort((a, b) => b - a);
-  const [yf, setYf] = useState(SCHOOL_YEAR);
+  const years = [...new Set([schoolYear(), ...hub.syllabi.map(p => p.year)])].sort((a, b) => b - a);
+  const [yf, setYf] = useState(schoolYear());
   const copyNext = (p: SyllabusPlan) => {
     const c: SyllabusPlan = { ...JSON.parse(JSON.stringify(p)), id: hub.newId('sy'), year: p.year + 1, status: '작성중', weekly: autoWeekly(hub.calendar, {}) };
     hub.saveSyllabus(c); setYf(c.year);
   };
   const newPlan = () => {
     const p: SyllabusPlan = {
-      id: hub.newId('sy'), subject: '영어', target: '', year: SCHOOL_YEAR, teacher: auth.me?.teacherId || '', status: '작성중',
+      id: hub.newId('sy'), subject: '영어', target: '', year: schoolYear(), teacher: auth.me?.teacherId || '', status: '작성중',
       goal: '', profile: '', levels: '', method: '', textbooks: '', readings: '', evaluation: { diagnosis: '', formative: '', final: '' },
       blocks: {}, focus: {}, weekly: autoWeekly(hub.calendar, {}), notes: '', updatedAt: new Date().toISOString(),
     };

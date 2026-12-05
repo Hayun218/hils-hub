@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
-import { DEMO_TODAY, gradeLabel } from '@/lib/rules';
+import { today, gradeLabel } from '@/lib/rules';
 import type { AttendanceStatus, Student } from '@/lib/types';
 import { PageHead, ArtLink, Badge, CLASS_OPTIONS, FilterChips, CountStrip, type Tone } from '@/components/ui';
 
@@ -18,7 +18,7 @@ const shift = (d: string, n: number) => {
 
 export default function AttendancePage() {
   const hub = useHub();
-  const [date, setDate] = useState(DEMO_TODAY);
+  const [date, setDate] = useState(today());
   const [tab, setTab] = useState<'일별' | '월별'>('일별');
   const auth = useAuth();
   // 담임 계정이면 "내 담임"을 먼저 보여 준다 (담임은 자기 학생만 체크하고 예외만 고친다)
@@ -49,7 +49,7 @@ export default function AttendancePage() {
           <button className="btn sm" onClick={() => setDate(shift(date, -1))} aria-label="전날">←</button>
           <input type="date" className="input" value={date} onChange={e => setDate(e.target.value)} aria-label="날짜" />
           <button className="btn sm" onClick={() => setDate(shift(date, 1))} aria-label="다음날">→</button>
-          <span className="small muted">{DOW[dow]}요일{date === DEMO_TODAY ? ' · 오늘' : ''}</span>
+          <span className="small muted">{DOW[dow]}요일{date === today() ? ' · 오늘' : ''}</span>
         </div>
         <FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={v => { setPicked(true); setCls(v); }} />
       </div>

@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'react';
 import { financeOf, useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
-import { DEMO_TODAY, won } from '@/lib/rules';
+import { today as kstToday, won } from '@/lib/rules';
 import { applyPayment, autoMatch, generateInvoices, invoiceFor, isOpen, learnRule, remaining, suggestMatch, unpaidInvoices } from '@/lib/finance';
 import { mergeTx, readBankFile, rowsToTx } from '@/lib/bankFile';
 import { EXPENSE_CATEGORIES, FIXED_CATEGORIES, autoCategorize, budgetReport, monthClose, projectSummary, schoolYearOf } from '@/lib/budget';
@@ -37,7 +37,7 @@ function InvoiceBadge({ i, today }: { i: Invoice; today: string }) {
 export default function Finance() {
   const hub = useHub();
   const auth = useAuth();
-  const today = DEMO_TODAY;
+  const today = kstToday();
   const months = monthsOf(today);
   const [tab, setTab] = useState<Tab>('이번 달');
   const [month, setMonth] = useState(today.slice(0, 7));

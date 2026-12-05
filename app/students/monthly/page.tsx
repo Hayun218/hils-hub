@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
-import { DEMO_TODAY, gradeLabel } from '@/lib/rules';
+import { today as kstToday, gradeLabel } from '@/lib/rules';
 import { buildMonthly, monthlyText } from '@/lib/monthlyLog';
 import { CLASS_OPTIONS, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
 import { toast } from '@/lib/toast';
@@ -22,7 +22,7 @@ const months = (today: string) => Array.from({ length: 6 }, (_, i) => {
 export default function MonthlyPage() {
   const hub = useHub();
   const auth = useAuth();
-  const list = useMemo(() => months(DEMO_TODAY), []);
+  const list = useMemo(() => months(kstToday()), []);
   const [month, setMonth] = useState(list[0]);
   const myId = auth.me?.teacherId;
   const hasMine = !!myId && hub.students.some(s => s.status === '재학' && s.homeroom === myId);

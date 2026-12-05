@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'react';
 import { backdropClose } from './ui';
 import { useHub } from '@/lib/store';
-import { DEMO_TODAY, SCHOOL_YEAR, age, gradeLabel } from '@/lib/rules';
+import { today, schoolYear, age, gradeLabel } from '@/lib/rules';
 import { downloadBlob } from '@/lib/formDocx';
 import { xlsxBlob } from '@/lib/xlsx';
 import { tablePng } from '@/lib/tableImage';
@@ -34,7 +34,7 @@ export default function RosterExport({ students, onClose }: { students: Student[
     { key: 'blank', label: '확인', width: 8, get: () => '', center: true },
   ], [hub]);
   const [on, setOn] = useState<Record<string, boolean>>(() => Object.fromEntries(COLS.map(c => [c.key, !!c.on])));
-  const [title, setTitle] = useState(`${SCHOOL_YEAR}학년도 학생 명단`);
+  const [title, setTitle] = useState(`${schoolYear()}학년도 학생 명단`);
   const [busy, setBusy] = useState('');
   const cols = COLS.filter(c => on[c.key]);
   // 반 순서 → 학년 → 이름
@@ -43,8 +43,8 @@ export default function RosterExport({ students, onClose }: { students: Student[
     return (ca < 0 ? 9 : ca) - (cb < 0 ? 9 : cb) || b.birthYear - a.birthYear || a.name.localeCompare(b.name);
   });
   const rows = list.map((s, i) => cols.map(c => c.get(s, i)));
-  const subtitle = `${DEMO_TODAY} 기준 · ${list.length}명`;
-  const file = `${title.replace(/[\\/:*?"<>|]/g, '').trim() || '학생 명단'}_${DEMO_TODAY}`;
+  const subtitle = `${today()} 기준 · ${list.length}명`;
+  const file = `${title.replace(/[\\/:*?"<>|]/g, '').trim() || '학생 명단'}_${today()}`;
   const hasPrivate = cols.some(c => c.private);
 
   const excel = async () => {

@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useHub } from '@/lib/store';
-import { DEMO_TODAY, SCHOOL_YEAR, gradeLabel } from '@/lib/rules';
+import { today, schoolYear, gradeLabel } from '@/lib/rules';
 import { currentItems } from '@/lib/roadmaps';
 import { filled, newReport, periodLabel, periodOf, quarterPeriods } from '@/lib/reports';
 import { useOpenReport } from '@/components/useOpenReport';
@@ -15,14 +15,14 @@ type Tab = '학생별' | '과목별' | '기도제목';
 
 export default function ReportsPage() {
   const hub = useHub();
-  const [period, setPeriod] = useState(periodOf(DEMO_TODAY));
+  const [period, setPeriod] = useState(periodOf(today()));
   const [tab, setTab] = useState<Tab>('학생별');
   const [cls, setCls] = useState('전체');
   const open = useOpenReport(period);
   const active = hub.students.filter(s => s.status === '재학');
   const shown = active.filter(s => cls === '전체' || s.classGroup === cls).sort((a, b) => b.birthYear - a.birthYear || a.name.localeCompare(b.name));
   const reportOf = (s: Student) => hub.reports.find(r => r.studentId === s.id && r.period === period);
-  const months = quarterPeriods(SCHOOL_YEAR);
+  const months = quarterPeriods(schoolYear());
   const done = active.filter(s => reportOf(s) && reportOf(s)!.status !== '작성중').length;
 
   const createAll = () => {

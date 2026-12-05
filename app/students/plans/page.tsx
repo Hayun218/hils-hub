@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
-import { DEMO_TODAY, gradeLabel } from '@/lib/rules';
+import { today, gradeLabel } from '@/lib/rules';
 import { mondayOf, planProgress, planState, type PlanState } from '@/lib/studyPlan';
 import { CLASS_OPTIONS, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
 import { toast } from '@/lib/toast';
@@ -19,7 +19,7 @@ const STATES: (PlanState | '전체')[] = ['전체', '미제출', '진행', '돌�
 export default function PlansPage() {
   const hub = useHub();
   const auth = useAuth();
-  const thisWeek = mondayOf(DEMO_TODAY);
+  const thisWeek = mondayOf(today());
   const weeks = useMemo(() => Array.from({ length: 8 }, (_, i) => shift(thisWeek, -7 * i)), [thisWeek]);
   const [week, setWeek] = useState(thisWeek);
   const myId = auth.me?.teacherId;

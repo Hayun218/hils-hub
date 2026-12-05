@@ -3,7 +3,7 @@
 // 계산은 lib/tuitionCert.ts. 양식은 학교 증명서(lib/certificates.ts printCert)와 같은 틀: 기관명 · 제목 · 표 · 증명 문장 · 날짜 · 직인 · 기관 정보.
 import { useEffect, useState } from 'react';
 import { financeOf, useHub } from '@/lib/store';
-import { DEMO_TODAY, won } from '@/lib/rules';
+import { today as kstToday, won } from '@/lib/rules';
 import { tuitionSummary } from '@/lib/tuitionCert';
 import { getFile } from '@/lib/fileStore';
 import { toast } from '@/lib/toast';
@@ -16,9 +16,9 @@ const dataUrl = (b: Blob) => new Promise<string>(res => { const r = new FileRead
 export default function TuitionCert() {
   const hub = useHub();
   const f = financeOf(hub);
-  const thisYear = Number(DEMO_TODAY.slice(0, 4));
+  const thisYear = Number(kstToday().slice(0, 4));
   // 연말정산은 지난해 것을 1월에 낸다 → 1–2월이면 지난해가 기본
-  const [year, setYear] = useState(Number(DEMO_TODAY.slice(5, 7)) <= 2 ? thisYear - 1 : thisYear);
+  const [year, setYear] = useState(Number(kstToday().slice(5, 7)) <= 2 ? thisYear - 1 : thisYear);
   const [sid, setSid] = useState('');
   const [seal, setSeal] = useState('');
   useEffect(() => { const id = hub.schoolInfo?.sealFileId; if (id) getFile(id).then(b => b && dataUrl(b).then(setSeal)).catch(() => {}); }, [hub.schoolInfo?.sealFileId]);
@@ -45,7 +45,7 @@ function printTuition(info: SchoolInfo | undefined, s: Student, sum: ReturnType<
   const school: SchoolInfo = info || { name: '대안교육기관 HILS', address: '', phone: '', principal: '' };
   const w = window.open('', '_blank', 'width=820,height=1100');
   if (!w) { toast('팝업이 막혀 있습니다. 이 사이트의 팝업을 허용해 주세요.', 'error'); return; }
-  const today = DEMO_TODAY;
+  const today = kstToday();
   const rows = sum.byMonth.map((v, m) => `<tr><td>${m + 1}월</td><td class="n">${v ? won(v) : '–'}</td></tr>`).join('');
   w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>교육비납입증명서_${esc(s.name)}_${sum.year}</title>
 <style>

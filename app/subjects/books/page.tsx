@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
-import { SCHOOL_YEAR } from '@/lib/rules';
+import { schoolYear } from '@/lib/rules';
 import { newerEdition, storeLinks } from '@/lib/books';
 import type { BookEdition, Textbook, TextbookUse } from '@/lib/types';
 import { Badge, PageHead, FilterChips } from '@/components/ui';
@@ -39,7 +39,7 @@ export default function BooksPage() {
   const [checking, setChecking] = useState('');
   useEffect(() => {
     if (running.current) return;
-    const todo = hub.textbooks.filter(t => (t.checkedYear || 0) < SCHOOL_YEAR);
+    const todo = hub.textbooks.filter(t => (t.checkedYear || 0) < schoolYear());
     if (!todo.length) return;
     running.current = true;
     (async () => {
@@ -48,7 +48,7 @@ export default function BooksPage() {
         try {
           const f = await lookup(t);
           if (!f.editions.length && f.errors.length) { setMsg(f.errors[f.errors.length - 1]); break; } // 키가 없으면 멈춘다
-          hub.saveTextbook({ ...t, checkedYear: SCHOOL_YEAR, checkedAt: new Date().toISOString(), newer: newerEdition(t, f.editions) });
+          hub.saveTextbook({ ...t, checkedYear: schoolYear(), checkedAt: new Date().toISOString(), newer: newerEdition(t, f.editions) });
         } catch { break; }
       }
       setChecking('');
@@ -62,10 +62,10 @@ export default function BooksPage() {
     if (!f) { setMsg('서버에 연결하지 못했습니다'); return; }
     if (!f.editions.length) { setMsg(f.errors.at(-1) || '찾은 판이 없습니다. 서점 검색 링크로 확인하세요.'); return; }
     const n = newerEdition(t, f.editions);
-    hub.saveTextbook({ ...t, checkedYear: SCHOOL_YEAR, checkedAt: new Date().toISOString(), newer: n });
+    hub.saveTextbook({ ...t, checkedYear: schoolYear(), checkedAt: new Date().toISOString(), newer: n });
     setMsg(n ? `「${t.title}」 새 판이 있습니다 (${n.date})` : `「${t.title}」 지금 쓰는 판이 최신입니다`);
   };
-  const checked = hub.textbooks.filter(t => t.checkedYear === SCHOOL_YEAR).length;
+  const checked = hub.textbooks.filter(t => t.checkedYear === schoolYear()).length;
 
   return (
     <div className="page wide flat">
@@ -76,7 +76,7 @@ export default function BooksPage() {
       />
       <div className="row" style={{ marginBottom: 12 }}>
         <FilterChips label="과목" options={['전체', ...subjects]} value={subject} onChange={setSubject} />
-        <span className="tiny muted">{SCHOOL_YEAR}학년도 최신판 확인 {checked}/{hub.textbooks.length}{checking ? ` · 「${checking}」 확인 중…` : ''}</span>
+        <span className="tiny muted">{schoolYear()}학년도 최신판 확인 {checked}/{hub.textbooks.length}{checking ? ` · 「${checking}」 확인 중…` : ''}</span>
       </div>
       {msg && <div className="callout gold small" style={{ marginBottom: 12 }}>{msg}</div>}
       {adding && <BookForm subjects={subjects} initial={{ subject: subject === '전체' ? subjects[0] || '' : subject }} onClose={() => setAdding(false)} />}

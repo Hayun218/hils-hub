@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
-import { DEMO_TODAY, gradeLabel } from '@/lib/rules';
+import { today, gradeLabel } from '@/lib/rules';
 import { GED_COLUMNS } from '@/lib/reports';
 import type { GradeKind, GradeSheet } from '@/lib/types';
 import { backdropClose, PageHead, Badge } from '@/components/ui';
@@ -106,7 +106,7 @@ function NewSheet({ onClose }: { onClose: (id?: string) => void }) {
   const [kind, setKind] = useState<GradeKind>('단원평가');
   const [subject, setSubject] = useState('수학');
   const [title, setTitle] = useState('');
-  const [date, setDate] = useState(DEMO_TODAY);
+  const [date, setDate] = useState(today());
   const [max, setMax] = useState(100);
   const [classes, setClasses] = useState<string[]>(CLASSES);
   const active = hub.students.filter(s => s.status === '재학');

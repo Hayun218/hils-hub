@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import type { RecordType, Student, StudentRecord } from '@/lib/types';
-import { DEMO_TODAY, MERIT_ITEMS, DEMERIT_ITEMS, demeritsInQuarter, guidanceCount, interviewTitle, quarterOf, stageFor } from '@/lib/rules';
+import { today, MERIT_ITEMS, DEMERIT_ITEMS, demeritsInQuarter, guidanceCount, interviewTitle, quarterOf, stageFor } from '@/lib/rules';
 import { Badge, ArtLink, FormLink } from './ui';
 
 export const TYPE_LABEL: Record<RecordType, string> = {
@@ -61,7 +61,7 @@ function useBase(s: Student) {
   const auth = useAuth();
   // 기록 교사 기본값: 로그인한 교직원과 연결된 교사 → 담임 → 첫 교사
   const [author, setAuthor] = useState(auth.me?.teacherId || s.homeroom || hub.teachers[0]?.id || '');
-  const [date, setDate] = useState(DEMO_TODAY);
+  const [date, setDate] = useState(today());
   return { author, setAuthor, date, setDate };
 }
 

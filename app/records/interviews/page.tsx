@@ -4,7 +4,7 @@ import { Suspense, useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
-import { DEMO_TODAY, guidanceCount, quarterOf, stageFor } from '@/lib/rules';
+import { today, guidanceCount, quarterOf, stageFor } from '@/lib/rules';
 import InterviewPaper from '@/components/InterviewPaper';
 import { openRequests } from '@/lib/interviewRequest';
 import { useSearchParams } from 'next/navigation';
@@ -28,7 +28,7 @@ function Interviews() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [writing, setWriting] = useState(params.get('new') === '1' || !!params.get('student'));
   const active = hub.students.filter(s => s.status === '재학' || s.status === '체험입학').sort((a, b) => a.name.localeCompare(b.name));
-  const q = quarterOf(DEMO_TODAY);
+  const q = quarterOf(today());
   const seePrivate = can(auth.me, 'private');
   const mine = auth.me?.teacherId;
 
@@ -39,7 +39,7 @@ function Interviews() {
   const openRec = openId ? hub.records.find(r => r.id === openId) : undefined;
   const hiddenCount = hub.records.filter(r => r.type === 'interview' && r.private).length - hub.records.filter(r => r.type === 'interview' && r.private && (seePrivate || (mine && r.author === mine))).length;
 
-  const noRegular = hub.students.filter(s => s.status === '재학' && !hub.records.some(r => r.studentId === s.id && r.type === 'interview' && r.data.kind === '정기' && quarterOf(r.date) === q && r.date.startsWith(DEMO_TODAY.slice(0, 4))));
+  const noRegular = hub.students.filter(s => s.status === '재학' && !hub.records.some(r => r.studentId === s.id && r.type === 'interview' && r.data.kind === '정기' && quarterOf(r.date) === q && r.date.startsWith(today().slice(0, 4))));
   const pendingGuidance = hub.students.filter(s => s.status === '재학').flatMap(s => {
     const n = guidanceCount(hub.records, s.id);
     if (!n) return [];

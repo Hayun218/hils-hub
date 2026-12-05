@@ -4,7 +4,7 @@ import { toast } from '@/lib/toast';
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
-import { DEMO_TODAY, DEMERIT_ITEMS, MERIT_ITEMS } from '@/lib/rules';
+import { today, DEMERIT_ITEMS, MERIT_ITEMS } from '@/lib/rules';
 
 type Item = { area: string; label: string; points: number; action?: string };
 
@@ -17,7 +17,7 @@ export default function QuickMerit({ onSaved, studentId }: { onSaved: (m: string
   const [idx, setIdx] = useState(0);
   const item = items[Math.min(idx, items.length - 1)];
   const [pts, setPts] = useState<number | null>(null);
-  const [date, setDate] = useState(DEMO_TODAY);
+  const [date, setDate] = useState(today());
   const points = pts ?? item.points;
   const students = hub.students.filter(x => x.status === '재학').sort((a, b) => a.name.localeCompare(b.name));
   const author = auth.me?.teacherId || hub.students.find(x => x.id === sid)?.homeroom || hub.teachers.find(t => t.homeroomFor)?.id || '';

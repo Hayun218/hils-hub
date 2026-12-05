@@ -2,7 +2,7 @@
 // 기존 HILS 게시물(2쿼터 개인 일과표, 당번표)의 머리글 모양: 큰 제목 + 표 이름 + 로고·표어 상자.
 // 표어와 말씀 구절은 화면에서 고치며 이 브라우저에 기억한다.
 import { useEffect, useState } from 'react';
-import { DEMO_TODAY, SCHOOL_YEAR, quarterOf } from '@/lib/rules';
+import { today, schoolYear, quarterOf } from '@/lib/rules';
 
 const KEY = 'hils-hub-poster-v1';
 interface Motto { motto: string; verse: string }
@@ -17,7 +17,7 @@ export default function PosterHeader({ name, sub }: { name: string; sub?: string
   return (
     <div className="poster-head">
       <div className="poster-left">
-        <div className="poster-year">HILS {SCHOOL_YEAR}학년도 {quarterOf(DEMO_TODAY)}쿼터</div>
+        <div className="poster-year">HILS {schoolYear()}학년도 {quarterOf(today())}쿼터</div>
         <div className="poster-name">{name}</div>
         {sub && <div className="poster-sub">{sub}</div>}
       </div>

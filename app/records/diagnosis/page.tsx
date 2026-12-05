@@ -5,7 +5,7 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useHub } from '@/lib/store';
-import { DEMO_TODAY, gradeLabel } from '@/lib/rules';
+import { today, gradeLabel } from '@/lib/rules';
 import { DIAG_GUIDE, DIAG_ROUNDS, DIAG_SUBJECTS, ROUND_LABEL, currentOf, extraThisSemester, lastResult, newExam, semesterLabel } from '@/lib/diagnosis';
 import { deleteFile, openFile, putFile } from '@/lib/fileStore';
 import type { DiagRound, DiagSubject, DiagnosticExam, Student } from '@/lib/types';
@@ -39,9 +39,9 @@ function Archive({ onOpen }: { onOpen: (id: string) => void }) {
   const hub = useHub();
   const [subject, setSubject] = useState<DiagSubject>('영어');
   const [round, setRound] = useState<DiagRound>('정기');
-  const [date, setDate] = useState(DEMO_TODAY);
+  const [date, setDate] = useState(today());
   const years = [...new Set(hub.diagnostics.map(d => d.date.slice(0, 4)))].sort().reverse();
-  const [year, setYear] = useState(years[0] || DEMO_TODAY.slice(0, 4));
+  const [year, setYear] = useState(years[0] || today().slice(0, 4));
   const list = hub.diagnostics.filter(d => d.date.startsWith(year)).sort((a, b) => b.date.localeCompare(a.date));
 
   const create = () => {

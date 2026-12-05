@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useHub } from '@/lib/store';
-import { DEMO_TODAY } from '@/lib/rules';
+import { today as kstToday } from '@/lib/rules';
 import { daysBetween, dueState, expiryState, nextDue } from '@/lib/recurring';
 import { ListTabs, PageHead, backdropClose } from '@/components/ui';
 import { toast } from '@/lib/toast';
@@ -31,7 +31,7 @@ const SAMPLES: Omit<RecurringTask, 'id'>[] = [
 
 export default function RoutinePage() {
   const hub = useHub();
-  const today = DEMO_TODAY;
+  const today = kstToday();
   const [view, setView] = useState<View>('정기 업무');
   const [editTask, setEditTask] = useState<RecurringTask | 'new' | null>(null);
   const [editDoc, setEditDoc] = useState<SchoolDocument | 'new' | null>(null);

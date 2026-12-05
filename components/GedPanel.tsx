@@ -4,7 +4,7 @@
 // 사진·스캔본만 AI(/api/ai/ged)로 읽는다. 파일은 IndexedDB(lib/fileStore.ts)에 둔다.
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
-import { DEMO_TODAY } from '@/lib/rules';
+import { today } from '@/lib/rules';
 import { openFile, putFile, deleteFile } from '@/lib/fileStore';
 import { pdfRead } from '@/lib/pdfText';
 import { parseGed } from '@/lib/gedParse';
@@ -40,7 +40,7 @@ export default function GedPanel({ s }: { s: Student }) {
   const levels = LEVELS.filter(l => (s.gedLevels || []).includes(l) || exams.some(e => e.level === l));
 
   const add = (level: GedLevel) => {
-    const g: GedExam = { id: hub.newId('ge'), studentId: s.id, level, round: `${DEMO_TODAY.slice(0, 4)}년 제1회`, date: DEMO_TODAY, status: '응시 예정', scores: {} };
+    const g: GedExam = { id: hub.newId('ge'), studentId: s.id, level, round: `${today().slice(0, 4)}년 제1회`, date: today(), status: '응시 예정', scores: {} };
     hub.saveGed(g); setOpen(g.id);
   };
 
@@ -49,7 +49,7 @@ export default function GedPanel({ s }: { s: Student }) {
     if (!f) return;
     setBusy(true); setMsg(null);
     const fileId = await putFile(f);
-    const base: GedExam = { id: hub.newId('ge'), studentId: s.id, level: levels[0] || '고졸', round: '', date: DEMO_TODAY, status: '응시 예정', scores: {}, reportFileId: fileId, reportFileName: f.name };
+    const base: GedExam = { id: hub.newId('ge'), studentId: s.id, level: levels[0] || '고졸', round: '', date: today(), status: '응시 예정', scores: {}, reportFileId: fileId, reportFileName: f.name };
     const keep = (level: GedLevel) => { if (!(s.gedLevels || []).includes(level)) hub.updateStudent(s.id, { gedLevels: [...(s.gedLevels || []), level] }); };
     if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
       const p = await pdfRead(f).then(r => parseGed(r.text, levels[0], r.items)).catch(() => null);

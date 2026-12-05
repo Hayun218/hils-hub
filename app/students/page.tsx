@@ -8,7 +8,7 @@ import { useAuth } from '@/lib/auth';
 import StudentEdit from '@/components/StudentEdit';
 import RosterExport from '@/components/RosterExport';
 import { homeroomCandidates } from '@/lib/homeroom';
-import { SCHOOL_YEAR, age, gradeLabel } from '@/lib/rules';
+import { schoolYear, age, gradeLabel } from '@/lib/rules';
 import { backdropClose, PageHead, Badge, StatusBadge, ArtLink, ListTabs, FilterBar, ClassFilter } from '@/components/ui';
 
 const STATUSES: (StudentStatus | '전체')[] = ['재학', '체험입학', '문의', '졸업', '퇴교', '전체'];
@@ -42,7 +42,7 @@ export default function StudentsPage() {
     <div className="page flat">
       <PageHead
         title="학생 명단"
-        desc={<>{SCHOOL_YEAR}학년도 · 학년은 출생 연도 기준 참고 표기 (제20조 제5항). 줄을 누르면 학생 상세, 편집은 성별·담임·학적·비고를 바로 고칩니다.</>}
+        desc={<>{schoolYear()}학년도 · 학년은 출생 연도 기준 참고 표기 (제20조 제5항). 줄을 누르면 학생 상세, 편집은 성별·담임·학적·비고를 바로 고칩니다.</>}
         right={<><Link className="btn" href="/students/safety">안전 정보</Link><button className="btn" onClick={() => setExporting(true)}>명단 내보내기</button><button className="btn primary" onClick={() => setAdding(true)}>+ 학생 추가</button></>}
       />
 
@@ -113,7 +113,7 @@ function AddStudent({ onClose }: { onClose: () => void }) {
   const [guardian, setGuardian] = useState('');
   const [phone, setPhone] = useState('');
   const [status, setStatus] = useState<StudentStatus>('체험입학');
-  const schoolLevel: SchoolLevel = SCHOOL_YEAR - birthYear - 6 <= 6 ? '초등' : '중고등';
+  const schoolLevel: SchoolLevel = schoolYear() - birthYear - 6 <= 6 ? '초등' : '중고등';
   const teachers = homeroomCandidates(hub.teachers);
 
   const save = () => {
