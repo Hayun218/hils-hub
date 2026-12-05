@@ -2,6 +2,7 @@
 // 증명서 발급 창 (관리자): 대상(교직원·학생) · 종류 · 용도 · (성적증명서 학년도) → 미리보기 → 발급(번호 매기고 인쇄 창).
 // 신청에서 열면 신청 내용이 채워져 있고, 발급하면 그 신청이 '발급'으로 바뀐다.
 import { useEffect, useMemo, useState } from 'react';
+import { schoolYear } from '@/lib/rules';
 import { backdropClose } from './ui';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
@@ -22,7 +23,7 @@ export default function CertIssue({ init, onClose }: { init?: Partial<CertReques
   const kinds = kindsFor(hub, who);
   const [kind, setKind] = useState<CertKind>(init?.kind || kinds[0] || '재직증명서');
   const [purpose, setPurpose] = useState(init?.purpose || '');
-  const [year, setYear] = useState(init?.year || new Date().getFullYear());
+  const [year, setYear] = useState(init?.year || schoolYear());
   const [seal, setSeal] = useState('');
   useEffect(() => { const id = hub.schoolInfo?.sealFileId; if (id) getFile(id).then(b => b && dataUrl(b).then(setSeal)).catch(() => {}); }, [hub.schoolInfo?.sealFileId]);
   useEffect(() => { if (!kinds.includes(kind) && kinds[0]) setKind(kinds[0]); }, [kinds, kind]);
@@ -50,7 +51,7 @@ export default function CertIssue({ init, onClose }: { init?: Partial<CertReques
             : <label className="field">학생<select value={studentId} onChange={e => setStudentId(e.target.value)} disabled={!!init?.id}><option value="">선택</option>{students.map(s => <option key={s.id} value={s.id}>{s.name} · {s.status}</option>)}</select></label>}
           <label className="field">종류<select value={kind} onChange={e => setKind(e.target.value as CertKind)}>{kinds.map(k => <option key={k}>{k}</option>)}</select></label>
           {kind === '성적증명서'
-            ? <label className="field">학년도<select value={year} onChange={e => setYear(Number(e.target.value))}>{[0, 1, 2, 3].map(d => new Date().getFullYear() - d).map(y => <option key={y} value={y}>{y}학년도</option>)}</select></label>
+            ? <label className="field">학년도<select value={year} onChange={e => setYear(Number(e.target.value))}>{[0, 1, 2, 3].map(d => schoolYear() - d).map(y => <option key={y} value={y}>{y}학년도</option>)}</select></label>
             : <label className="field">용도<input value={purpose} onChange={e => setPurpose(e.target.value)} placeholder="예: 대학원 입학 전형 제출용" /></label>}
           {kind === '성적증명서' && <label className="field" style={{ gridColumn: '1 / -1' }}>용도<input value={purpose} onChange={e => setPurpose(e.target.value)} placeholder="예: 편입학 서류 제출용" /></label>}
         </div>

@@ -3,19 +3,25 @@
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import type { ArchiveEntry } from '@/lib/types';
+import { YearSelect } from '@/components/ui';
 
-export default function ArchiveBar({ kind, label, year, current, onRestore, renderView }: {
-  kind: ArchiveEntry['kind']; label: string; year: number; current: unknown;
+/** years를 주면 "보관" 앞에서 학년도를 고른다 (준비 화면: 올해 · 다음 해). label은 고른 해로 만든다 */
+export default function ArchiveBar({ kind, label, year, years, current, onRestore, renderView }: {
+  kind: ArchiveEntry['kind']; label: string | ((year: number) => string); year: number; years?: number[]; current: unknown;
   onRestore: (data: unknown) => void; renderView?: (data: unknown) => React.ReactNode;
 }) {
   const hub = useHub();
   const list = hub.archives.filter(a => a.kind === kind).sort((a, b) => b.savedAt.localeCompare(a.savedAt));
   const [open, setOpen] = useState<ArchiveEntry | null>(null);
   const [show, setShow] = useState(false);
+  const [picked, setY] = useState(year);
+  const y = years ? picked : year; // years가 없으면 화면이 넘긴 해 그대로 (대상 쿼터가 바뀌면 따라감)
+  const name = typeof label === 'function' ? label(y) : label;
   return (
     <>
       <span className="archive-bar">
-        <button className="btn sm" onClick={() => { hub.saveArchive({ kind, year, label, data: JSON.parse(JSON.stringify(current)) }); setShow(true); }} title="지금 판을 보관함에 남깁니다">보관</button>
+        {years && years.length > 1 && <YearSelect value={y} onChange={setY} years={years} />}
+        <button className="btn sm" onClick={() => { hub.saveArchive({ kind, year: y, label: name, data: JSON.parse(JSON.stringify(current)) }); setShow(true); }} title="지금 판을 보관함에 남깁니다">보관</button>
         <button className="btn sm" onClick={() => setShow(true)}>보관함 {list.length || ''}</button>
       </span>
       {show && (

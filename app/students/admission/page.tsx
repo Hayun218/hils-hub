@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useHub } from '@/lib/store';
-import { DEMO_TODAY, gradeLabel } from '@/lib/rules';
+import { today, gradeLabel } from '@/lib/rules';
 import { NEXT_STEP, STAGES, advance, hold, stageOf } from '@/lib/admission';
 import { ListTabs, PageHead, backdropClose } from '@/components/ui';
 import { toast } from '@/lib/toast';
@@ -25,7 +25,7 @@ export default function AdmissionPage() {
     return st === '상담' ? a?.consultAt : st === '체험' ? a?.trialFrom : st === '합격' ? a?.decidedAt : a?.inquiredAt;
   };
   const go = (s: Student) => {
-    const p = advance(s, DEMO_TODAY);
+    const p = advance(s, today());
     if (!p) return;
     hub.updateStudent(s.id, p);
     toast(`${s.name}: ${NEXT_LABEL[stageOf(s)!]}`, 'ok');
@@ -50,7 +50,7 @@ export default function AdmissionPage() {
               <td className="small">{md(dateOf(s, st)) || <span className="muted">-</span>}</td>
               <td className="small">{s.admission?.note || s.note || <span className="muted">-</span>}</td>
               <td className="adm-act">
-                {st !== '보류' && st !== '합격' && <button className="btn sm ghost" onClick={() => { hub.updateStudent(s.id, hold(s, DEMO_TODAY)); toast(`${s.name}: 보류`, 'ok'); }}>보류</button>}
+                {st !== '보류' && st !== '합격' && <button className="btn sm ghost" onClick={() => { hub.updateStudent(s.id, hold(s, today())); toast(`${s.name}: 보류`, 'ok'); }}>보류</button>}
                 {st === '합격'
                   ? <Link className="btn sm" href={`/students/${s.id}?admit=1`}>입학 처리</Link>
                   : <button className="btn sm" onClick={() => go(s)}>{NEXT_LABEL[st]}</button>}
@@ -67,7 +67,7 @@ export default function AdmissionPage() {
 
 function InquiryModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const hub = useHub();
-  const y = Number(DEMO_TODAY.slice(0, 4));
+  const y = Number(today().slice(0, 4));
   const [f, setF] = useState({ name: '', birthYear: String(y - 10), guardian: '', guardianPhone: '', source: '', note: '' });
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p });
   const by = Number(f.birthYear);
@@ -77,7 +77,7 @@ function InquiryModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
     hub.addStudent({
       name: f.name.trim(), birthYear: by, schoolLevel: age <= 13 ? '초등' : '중고등', boarding: false, status: '문의', homeroom: '',
       guardian: f.guardian.trim(), guardianPhone: f.guardianPhone.trim(), consent: false, devicesSubmitted: false,
-      admission: { stage: '문의', inquiredAt: DEMO_TODAY, source: f.source.trim() || undefined, note: f.note.trim() || undefined },
+      admission: { stage: '문의', inquiredAt: today(), source: f.source.trim() || undefined, note: f.note.trim() || undefined },
     });
     toast(`${f.name.trim()} 문의를 남겼습니다`, 'ok');
     onSaved();

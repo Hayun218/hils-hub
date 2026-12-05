@@ -10,7 +10,7 @@ import RoadmapView from '@/components/Roadmap';
 import RoadmapEditor from '@/components/RoadmapEditor';
 import RoadmapBand from '@/components/RoadmapBand';
 import ArchiveBar from '@/components/ArchiveBar';
-import { SCHOOL_YEAR } from '@/lib/rules';
+import { schoolYear } from '@/lib/rules';
 import type { RoadmapDef as RD } from '@/lib/types';
 import { SubjectKindBadge, ListTabs } from '@/components/ui';
 import RoadmapCompare from '@/components/RoadmapCompare';
@@ -113,7 +113,7 @@ export default function TemplatePage() {
                   }}>키출판사 자기주도 교재안 넣기</button>
                   <button onClick={() => {
                     if (!confirm('제안을 현행으로 채택할까요? 지금 현행은 보관함에 남기고, 학습 진도 보고서는 새 현행을 씁니다.')) return;
-                    hub.saveArchive({ kind: 'roadmaps', year: SCHOOL_YEAR, label: `${SCHOOL_YEAR}학년도 교과 로드맵 (채택 전 현행)`, data: hub.roadmaps });
+                    hub.saveArchive({ kind: 'roadmaps', year: schoolYear(), label: `${schoolYear()}학년도 교과 로드맵 (채택 전 현행)`, data: hub.roadmaps });
                     hub.setRoadmaps(hub.roadmapProposal!); hub.setRoadmapProposal(undefined); setVer('현행'); setMore(false);
                   }}>제안을 현행으로 채택</button>
                   <button className="danger" onClick={() => { if (confirm('제안을 지울까요?')) { hub.setRoadmapProposal(undefined); setVer('현행'); setMore(false); } }}>제안 지우기</button>
@@ -123,7 +123,7 @@ export default function TemplatePage() {
                 <Link href="/subjects/books">교재</Link>
                 <hr />
                 <div className="more-archive">
-                  <ArchiveBar kind="roadmaps" year={SCHOOL_YEAR} label={`${SCHOOL_YEAR}학년도 교과 로드맵`} current={hub.roadmaps}
+                  <ArchiveBar kind="roadmaps" year={schoolYear()} years={[schoolYear() + 1, schoolYear()]} label={y => `${y}학년도 교과 로드맵`} current={hub.roadmaps}
                     onRestore={d => hub.setRoadmaps(d as RD[])}
                     renderView={d => <div className="stack">{(d as RD[]).map(r => <RoadmapView key={r.id} rm={r} />)}</div>} />
                 </div>

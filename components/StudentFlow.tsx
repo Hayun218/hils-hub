@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
-import { DEMO_TODAY, journeyIndex, JOURNEY, quarterOf } from '@/lib/rules';
+import { today, journeyIndex, JOURNEY, quarterOf } from '@/lib/rules';
 import { periodOf } from '@/lib/reports';
 import { studentArchive, type ArchiveMode } from '@/lib/archive';
 import { downloadBlob } from '@/lib/formDocx';
@@ -44,9 +44,9 @@ function useFlow(s: Student): { stage: string; art?: number; steps: Step[] }[] {
   const fhref = (no: number) => (form(no) ? `/forms/${no}?open=${form(no)!.id}` : `/forms/${no}?new=1&student=${s.id}`);
   const recs = hub.records.filter(r => r.studentId === s.id);
   const ji = journeyIndex(s);
-  const period = periodOf(DEMO_TODAY);
+  const period = periodOf(today());
   const rep = hub.reports.find(r => r.studentId === s.id && r.period === period);
-  const q = quarterOf(DEMO_TODAY);
+  const q = quarterOf(today());
   return [
     { stage: '입학 문의 · 면담', art: 28, steps: [
       { label: '입학 문의', done: true },
@@ -89,7 +89,7 @@ export default function StudentTop({ s }: { s: Student }) {
 
   const zip = async (mode: ArchiveMode) => {
     setBusy(true);
-    try { downloadBlob(await studentArchive(s, hub, mode), `${s.name}_학생기록${mode === '전달' ? '_전달용' : ''}_${DEMO_TODAY}.zip`); } finally { setBusy(false); }
+    try { downloadBlob(await studentArchive(s, hub, mode), `${s.name}_학생기록${mode === '전달' ? '_전달용' : ''}_${today()}.zip`); } finally { setBusy(false); }
   };
 
   return (
@@ -134,7 +134,7 @@ export default function StudentTop({ s }: { s: Student }) {
             </div>
           </div>
           <label className="field" style={{ marginTop: 10 }}>드라이브 링크
-            <input value={s.archiveUrl || ''} placeholder="https://drive.google.com/…" onChange={e => hub.updateStudent(s.id, { archiveUrl: e.target.value || undefined, archivedAt: e.target.value ? (s.archivedAt || DEMO_TODAY) : undefined })} />
+            <input value={s.archiveUrl || ''} placeholder="https://drive.google.com/…" onChange={e => hub.updateStudent(s.id, { archiveUrl: e.target.value || undefined, archivedAt: e.target.value ? (s.archivedAt || today()) : undefined })} />
           </label>
           {s.archiveUrl && <a className="small" href={s.archiveUrl} target="_blank" rel="noreferrer">보관한 기록 열기 ↗</a>}
         </div>

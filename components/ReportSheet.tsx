@@ -2,7 +2,7 @@
 // 학습 진도 보고서 한 장. 화면에서 바로 고치고(editable), 그대로 인쇄한다.
 import Link from 'next/link';
 import { useHub } from '@/lib/store';
-import { DEMO_TODAY } from '@/lib/rules';
+import { today } from '@/lib/rules';
 import { nextCell } from '@/lib/roadmaps';
 import { GED_COLUMNS, gradesFor, inPeriod, periodLabel, roadmapOn } from '@/lib/reports';
 import type { ProgressReport } from '@/lib/types';
@@ -17,7 +17,7 @@ export default function ReportSheet({ report: r, editable, onChange }: Props) {
   // 발송한 보고서는 그때의 로드맵으로 보여 준다
   const progress = r.snapshot || hub.progress[s.id] || {};
   const canEdit = editable && r.status !== '발송';
-  const onCell = canEdit ? (item: string) => hub.setProgress(s.id, item, nextCell(progress[item], DEMO_TODAY)) : undefined;
+  const onCell = canEdit ? (item: string) => hub.setProgress(s.id, item, nextCell(progress[item], today())) : undefined;
   const { ged, month } = gradesFor(s.id, r.period, hub.grades);
   const set = (patch: Partial<ProgressReport>) => onChange?.({ ...r, ...patch });
   const prayer = hub.prayers[r.period] || '';

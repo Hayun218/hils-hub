@@ -7,10 +7,7 @@ import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { invoiceFor } from '@/lib/finance';
 import type { RecordType, Student } from '@/lib/types';
-import {
-  DEMO_TODAY, QUARTER_LABEL, age, demeritsInQuarter, gradeLabel,
-  guidanceCount, meritsInQuarter, quarterOf, stageFor,
-} from '@/lib/rules';
+import { today, QUARTER_LABEL, age, demeritsInQuarter, gradeLabel, guidanceCount, meritsInQuarter, quarterOf, stageFor } from '@/lib/rules';
 import { backdropClose, PageHead, Badge, StatusBadge, ArtLink } from '@/components/ui';
 import StudentEdit from '@/components/StudentEdit';
 import StudentTop, { AdmissionDocs } from '@/components/StudentFlow';
@@ -31,11 +28,11 @@ export default function StudentPage() {
   useEffect(() => { if (new URLSearchParams(window.location.search).get('admit') === '1') setAdmitting(true); }, []);
   const [editing, setEditing] = useState(false);
 
-  const openReport = useOpenReport(periodOf(DEMO_TODAY));
+  const openReport = useOpenReport(periodOf(today()));
   const records = useMemo(() => hub.records.filter(r => r.studentId === id).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)), [hub.records, id]);
   if (!s) return <div className="page flat"><PageHead back={{ href: '/students', label: '학생 명단' }} title="학생을 찾을 수 없습니다" desc="명단에서 빠졌거나 주소가 바뀌었습니다. 학생 명단에서 다시 찾아 주세요." /></div>;
 
-  const q = quarterOf(DEMO_TODAY);
+  const q = quarterOf(today());
   const merits = meritsInQuarter(hub.records, s.id, q);
   const demerits = demeritsInQuarter(hub.records, s.id, q);
   const gCount = guidanceCount(hub.records, s.id);
@@ -149,11 +146,11 @@ function AdmitModal({ s, onClose }: { s: Student; onClose: () => void }) {
   const [billFee, setBillFee] = useState(true);
   const admit = () => {
     if (entryFee && billFee) {
-      const inv = invoiceFor({ ...s, status: '재학' }, entryFee, DEMO_TODAY.slice(0, 7), fin!.discounts);
+      const inv = invoiceFor({ ...s, status: '재학' }, entryFee, today().slice(0, 7), fin!.discounts);
       hub.updateFinance(x => ({ invoices: x.invoices.some(y => y.id === inv.id) ? x.invoices : [...x.invoices, inv] }));
     }
-    hub.updateStudent(s.id, { status: '재학', consent, devicesSubmitted: devices, enLevel: en, mathLevel: math, admittedAt: DEMO_TODAY, classGroup: cls, homeroom: hr });
-    hub.addRecord({ studentId: s.id, type: 'level', date: DEMO_TODAY, title: `입학 레벨 확정 영어 ${en} · 수학 ${math}`, author: hr, private: false, data: { subject: '영어·수학', from: '', to: `${en} / ${math}` } });
+    hub.updateStudent(s.id, { status: '재학', consent, devicesSubmitted: devices, enLevel: en, mathLevel: math, admittedAt: today(), classGroup: cls, homeroom: hr });
+    hub.addRecord({ studentId: s.id, type: 'level', date: today(), title: `입학 레벨 확정 영어 ${en} · 수학 ${math}`, author: hr, private: false, data: { subject: '영어·수학', from: '', to: `${en} / ${math}` } });
     onClose();
   };
   return (
@@ -186,9 +183,9 @@ function AdmitModal({ s, onClose }: { s: Student; onClose: () => void }) {
 /** 이번 쿼터 요약: 출결, 진도 보고서, 로드맵에서 지금 배우는 것, 성적 */
 function QuarterSummary({ s }: { s: Student }) {
   const hub = useHub();
-  const period = periodOf(DEMO_TODAY);
-  const q = quarterOf(DEMO_TODAY);
-  const days = Object.entries(hub.attendance).filter(([d, v]) => v[s.id] && quarterOf(d) === q && d.startsWith(DEMO_TODAY.slice(0, 4)));
+  const period = periodOf(today());
+  const q = quarterOf(today());
+  const days = Object.entries(hub.attendance).filter(([d, v]) => v[s.id] && quarterOf(d) === q && d.startsWith(today().slice(0, 4)));
   const cnt = (st: string) => days.filter(([, v]) => v[s.id].status === st).length;
   const rep = hub.reports.find(r => r.studentId === s.id && r.period === period);
   const now = hub.roadmaps.flatMap(rm => currentItems(rm, hub.progress[s.id]).map(x => `${rm.subject} · ${x}`));

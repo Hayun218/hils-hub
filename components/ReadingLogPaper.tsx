@@ -2,7 +2,7 @@
 // 독서록 쓰기 (A4 기록지). 저장하면 졸업 과제 제출 목록의 독서록이 된다.
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
-import { DEMO_TODAY } from '@/lib/rules';
+import { today } from '@/lib/rules';
 import { READING_FIELDS, readingLogDocx } from '@/lib/readingLog';
 import { downloadBlob } from '@/lib/formDocx';
 import type { Submission } from '@/lib/types';
@@ -15,7 +15,7 @@ export default function ReadingLogPaper({ initial, studentId, onDone }: { initia
   const name = students.find(s => s.id === sid)?.name || '';
   const save = () => {
     if (!sid || !v.title?.trim()) return;
-    hub.saveSubmission({ id: initial?.id || hub.newId('sub'), studentId: sid, kind: '독서록', title: v.title.trim(), author: v.author, date: initial?.date || DEMO_TODAY, content: v, fileId: initial?.fileId, fileName: initial?.fileName });
+    hub.saveSubmission({ id: initial?.id || hub.newId('sub'), studentId: sid, kind: '독서록', title: v.title.trim(), author: v.author, date: initial?.date || today(), content: v, fileId: initial?.fileId, fileName: initial?.fileName });
     onDone(`${name} 독서록 「${v.title}」을 저장했습니다`);
   };
   return (

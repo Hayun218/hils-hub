@@ -3,8 +3,8 @@
 // · 학기마다 6월·12월(학교생활기록부, 졸업·수료 지표 점검 제16조 제5항). 담임 계정이면 내 담임 학생만 센다. 초등 포함.
 import Link from 'next/link';
 import { useHub } from '@/lib/store';
-import { quarterOf } from '@/lib/rules';
-import { quarterRange } from '@/lib/weeks';
+import { quarterDeadline, quarterOf } from '@/lib/rules';
+import { isNoClassDay } from '@/lib/weeks';
 import { periodOf } from '@/lib/reports';
 import { reviewedThisSemester, semesterEnd, semesterOf } from '@/lib/graduation';
 import type { Student } from '@/lib/types';
@@ -20,8 +20,7 @@ export default function CadenceTodos({ students, today, scope }: { students: Stu
   const hub = useHub();
   const q = quarterOf(today);
   const year = today.slice(0, 4);
-  const qr = quarterRange(hub.calendar, q);
-  const qEnd = qr?.end || `${year}-${String(q * 3).padStart(2, '0')}-${q === 1 || q === 4 ? 31 : 30}`;
+  const qEnd = quarterDeadline(Number(year), q, hub.calendar); // 정기 업무와 같은 쿼터 기한 (학사일정)
   const inQ = (d: string) => d.startsWith(year) && quarterOf(d) === q;
   const sem = semesterOf(today);
   const sEnd = semesterEnd(today);
@@ -29,7 +28,8 @@ export default function CadenceTodos({ students, today, scope }: { students: Stu
   const count = (f: (s: Student) => boolean) => students.filter(f).length;
   const period = periodOf(today);
 
-  const daily: Item[] = [
+  const off = isNoClassDay(hub.calendar, today); // 주말 · 휴일 · 방학에는 출석 할 일이 없다
+  const daily: Item[] = off ? [] : [
     { label: '출석 체크', total: n, left: count(s => !hub.attendance[today]?.[s.id]), href: '/records/attendance' },
   ];
   const quarterly: Item[] = [
@@ -51,7 +51,7 @@ export default function CadenceTodos({ students, today, scope }: { students: Stu
     <div className="card dash-line cadence">
       <div className="spread"><h2 style={{ margin: 0 }}>주기별 할 일</h2><span className="tiny muted">{scope} {n}명 기준</span></div>
       <div className="cadence-grid">
-        <Col title="매일" due="오늘" items={daily} />
+        <Col title="매일" due={off ? '수업 없는 날' : '오늘'} items={daily} empty="오늘은 출석 체크가 없습니다" />
         <Col title={`${q}쿼터`} due={`${qEnd.slice(5).replace('-', '/')}까지 · ${dday(today, qEnd)}`} items={quarterly} />
         <Col title={`${sem.endsWith('1') ? '1' : '2'}학기 (${sem.endsWith('1') ? '6월' : '12월'} 말)`} due={`${sEnd.slice(5).replace('-', '/')}까지 · ${dday(today, sEnd)}`} items={semesterly} />
       </div>
@@ -59,10 +59,11 @@ export default function CadenceTodos({ students, today, scope }: { students: Stu
   );
 }
 
-function Col({ title, due, items }: { title: string; due: string; items: Item[] }) {
+function Col({ title, due, items, empty }: { title: string; due: string; items: Item[]; empty?: string }) {
   return (
     <div className="cadence-col">
       <div className="cadence-head"><b>{title}</b><span className="tiny muted">{due}</span></div>
+      {!items.length && empty && <span className="tiny muted">{empty}</span>}
       {items.map(i => (
         <Link key={i.label} href={i.href} className="cadence-item" title={i.note}>
           <span>{i.label}</span>

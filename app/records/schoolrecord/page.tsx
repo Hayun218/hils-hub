@@ -4,7 +4,7 @@
 // 서술 항목은 AI 초안(OpenAI GPT)으로 시작할 수 있다.
 import { useMemo, useState, type ReactNode } from 'react';
 import { useHub } from '@/lib/store';
-import { SCHOOL_YEAR, gradeLabel } from '@/lib/rules';
+import { schoolYear, gradeLabel } from '@/lib/rules';
 import { downloadBlob } from '@/lib/formDocx';
 import { EXAMPLE, EXAMPLE_STUDENT, GUIDE, LIMITS, SUBJECT_KINDS, attendanceOf, blankRecord, blankSubject, type Attendance } from '@/lib/schoolRecordModel';
 import type { HubState, SchoolRecordDoc, SchoolRecordSubject, SrActivity, SrSubjectKind, Student } from '@/lib/types';
@@ -15,7 +15,7 @@ const TONE = { 작성중: 'gold', 검토: 'orange', 확정: 'green' } as const;
 
 export default function SchoolRecordPage() {
   const hub = useHub();
-  const [year, setYear] = useState(SCHOOL_YEAR);
+  const [year, setYear] = useState(schoolYear());
   const [openId, setOpenId] = useState<string | null>(null);
   const [example, setExample] = useState(false);
   const [cls, setCls] = useState('전체');
@@ -38,7 +38,7 @@ export default function SchoolRecordPage() {
     <div className="page flat">
       <PageHead title="학교생활기록부" desc="학년도마다 학생별로 한 부. 학교가 쓰던 학교생활세부사항기록부(학교생활기록부 Ⅱ)의 8개 항목을 그대로 따르고, 항목마다 작성 요령과 예시를 함께 봅니다." />
       <div className="row" style={{ marginBottom: 12 }}>
-        <YearSelect value={year} onChange={setYear} years={[SCHOOL_YEAR + 1, SCHOOL_YEAR, SCHOOL_YEAR - 1]} />
+        <YearSelect value={year} onChange={setYear} years={[schoolYear() + 1, schoolYear(), schoolYear() - 1]} />
         <ClassFilter value={cls} onChange={setCls} />
         <span style={{ flex: 1 }} />
         <button className="btn" onClick={() => setExample(true)}>작성 예시 보기 (가상 학생)</button>

@@ -25,7 +25,7 @@ npm test           # 규칙 검사 (node --test, lib/*.test.ts)
 | **운영** | `.env.local`에 `NEXT_PUBLIC_SUPABASE_URL` · `NEXT_PUBLIC_SUPABASE_ANON_KEY` · `SUPABASE_SERVICE_ROLE_KEY` | Supabase (`lib/supabase.ts`, `lib/cloudSync.ts`) | Supabase Auth |
 | **시안** | 키 없음 | 이 브라우저 localStorage `hils-hub-demo-v2` | 목업, 관리자로 자동 진입 (`NEXT_PUBLIC_AUTO_ADMIN=off`로 끔) |
 
-- 시연 기준일 `2027-03-16` (2027학년도 1쿼터, `lib/rules.ts` `DEMO_TODAY`)
+- 오늘 날짜 `today()`(`lib/rules.ts`, 한국 시간): 운영 모드는 항상 실제 날짜. 시안 모드는 `NEXT_PUBLIC_DEMO_TODAY`(Vercel 시안 배포용)가 있으면 그 날짜, 없으면 실제 날짜. 학년도 = 달력 해(`schoolYear()`)
 - 선택 키: `OPENAI_API_KEY`(AI 초안, 모델 `OPENAI_MODEL` 기본 gpt-5), `ALADIN_TTB_KEY` 또는 `KAKAO_REST_API_KEY`(교재 최신판 확인)
 
 ### Supabase 설정 (운영 모드)
@@ -37,6 +37,7 @@ npm test           # 규칙 검사 (node --test, lib/*.test.ts)
 2. 첫 관리자: `node scripts/create-admin.mjs` (첫 로그인 때 비밀번호 바꿈)
 3. 관리자가 상단 **계정 관리**에서 교직원·학생 계정을 아이디 + 첫 비밀번호로 만든다 (아이디는 `아이디@hils-hub.local`로 저장)
 4. 정규화 표 `supabase/schema.sql`(`lib/types.ts`와 1:1)은 2단계
+5. **운영 DB 변경 절차** (하윤 승인 2026-12-05): 바꾸는 SQL은 변경마다 `supabase/changes/YYYY-MM-DD-이름.sql`(무엇 · 왜 · 오더 번호, 적용 SQL, 되돌리는 SQL) → 데이터를 고치면 먼저 백업(DB 안 `backup_YYYYMMDD_이름` 또는 `reference/private/backups/`) → check 검수 → 실행 → `docs/log`에 한 줄. DROP · TRUNCATE · 조건 없는 DELETE/UPDATE는 금지. 기존 `hub_phase1*.sql`은 고치지 않는다.
 
 **사용자**: 관리자(교직원 + `admin` 권한) · 교사(교직원 + 고른 권한) · 학생(본인 화면만). 로그인 첫 화면에서 학생/교직원을 고른다.
 
@@ -68,18 +69,18 @@ npm test           # 규칙 검사 (node --test, lib/*.test.ts)
 | | `/students/safety` | 안전 정보 한 장 (반별 인쇄) | |
 | **교과** | `/subjects/roadmap` | 교과 로드맵: 학교급 탭(초등·중등·고등), 과정 → 단계별 교재·방법 → 로드맵 표, 현행/제안·비교, 키출판사 교재안 | 제17조, 제21조, 별표 3 |
 | | `/subjects/books` | 교재: 교과·학년별 교재, 최신판 확인·구매 링크 (로드맵에서 들어감) | 제21조 |
-| | `/subjects/plans` | 과목 운영안: 로드맵에서 불러오기, 쿼터별 주당 블록, 주차별 계획 | 제21조, 별지 6 |
-| | `/admin/timetable` | 시간표: 학칙 기준 자동 생성 → 블록 편집, 반·개인 시간표, 학칙 검사, 인쇄 | 제24조, 제26조, 별표 5 |
+| | `/subjects/plans` | 과목 운영안: 로드맵에서 불러오기, 쿼터별 주당 블록, 주차별 계획 (다음 학년도 운영안을 미리 만듦) | 제21조, 별지 6 |
+| | `/admin/timetable` | 시간표: 학칙 기준 자동 생성 → 블록 편집, 반·개인 시간표, 학칙 검사, 인쇄. "대상 쿼터"(이번 · 다음)로 다음 쿼터 시간표를 미리 준비 | 제24조, 제26조, 별표 5 |
 | | `/records/diagnosis` | 진단평가 (문해력·영어·수학): 정기·입학·추가, 문항지·결과, 판정 레벨 반영 | 제20조, 별표 7 |
 | | `/records/grades` | 성적: 단원평가·영단어·검정고시 | 제29조 |
 | | `/reports` | 학습 진도 보고서 (쿼터마다, 원본 양식) | 제29조, 별지 3 |
 | **행정** | `/admin/calendar` | 학사일정 (연도별, 쿼터 경계 기준) | 제24조, 제25조, 제27조 |
-| | `/admin/duty` | 설거지·청소 당번표, 인쇄 | 제31조 |
+| | `/admin/duty` | 설거지·청소 당번표, 인쇄 (대상 쿼터: 이번 · 다음) | 제31조 |
 | | `/admin/certificates` | 증명서: 교직원 재직·경력, 학생 재학·졸업·수료·성적 (신청 → 발급·반려, HILS-연도-0001) | |
-| | `/admin/routine` | 정기 업무(매주 · 매월 · 쿼터 · 학기 · 매년), 문서 · 계약 만료 알림 | |
+| | `/admin/routine` | 정기 업무(매주 · 매월 · 쿼터 · 학기 · 매년), 문서 · 계약 만료 알림. 쿼터 기한 = 학사일정의 쿼터 방학 전날(홈 "주기별 할 일"과 같은 `quarterDeadline`), 쿼터 · 학기 일은 기한 전에 끝내면 다음 기간으로 | |
 | **재무** | `/admin/accounting` | 구입 신청 (모두) | |
 | | `/admin/accounting/approve` | 결재 (회계 권한) | |
-| | `/admin/finance` | 수납: 비용표 → 청구 자동 → 은행 거래내역 CSV·XLSX → 입금 매칭, 출금 분류, 예산, 월 결산, 교육비 납입 증명서, 지원사업 (회계 권한) | |
+| | `/admin/finance` | 수납: 비용표 → 청구 자동(쿼터 비용은 학사일정 쿼터 개학 달, 학기 비용 달은 결정 대기). 달 목록 · 예산은 회계 연도(`SchoolInfo.fiscalStartMonth`, 기본 1월, 화면 칸 없음) → 은행 거래내역 CSV·XLSX → 입금 매칭, 출금 분류, 예산, 월 결산, 교육비 납입 증명서, 지원사업 (회계 권한) | |
 | | `/admin/accounting/ledger` | 회계 장부 · CSV (회계 권한) | |
 | **학칙 · 서식** | `/hakchik`, `/hakchik/edit` | 학칙 전문, 편집 (개발 서버에서만, `.hakchik-history/` 백업) | 제5조 |
 | | `/forms`, `/forms/[no]` | 별지 1–11: 웹 작성·기록. 1–8은 Word, 9–11(입학 서류)은 원본 HWP | 별지 |
@@ -131,6 +132,10 @@ reference/            실제 자료 (private/은 git 제외)
 supabase/             hub_phase1*.sql (운영 1단계), schema.sql (정규화 2단계)
 scripts/              create-admin.mjs
 docs/plan/            기획서
+docs/superpowers/plans/  작업 계획 (묶음별)
+docs/log/             세션 로그 (날짜별, 오더 · 검수 · 판정 한 줄씩)
+docs/sessions.md      세션 운영 규칙 (manager · dev · check, 안전 장치) — 기준 문서
+docs/decisions/       결정 기록 (날짜별, 결정 · 영향 · 관련 오더)
 ```
 
 ## 다음 단계

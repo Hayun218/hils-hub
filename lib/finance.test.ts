@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyPayment, autoMatch, chargesInMonth, generateInvoices, learnRule, suggestMatch, unpaidInvoices } from './finance.ts';
 import type { BankTx, FeeItem, Invoice, Student } from './types.ts';
+import { quarterStartMonths, setQuarterStarts } from './rules.ts';
+import { CALENDAR_2027 } from './calendar.ts';
 
 const st = (id: string, name: string, status: Student['status'] = '재학', extra: Partial<Student> = {}) =>
   ({ id, name, status, classGroup: '드림반', boarding: false, ...extra }) as Student;
@@ -15,8 +17,30 @@ test('chargesInMonth: 주기별', () => {
   assert.equal(chargesInMonth(tuition, '2027-04'), true);
   assert.equal(chargesInMonth(semester, '2027-03'), true);
   assert.equal(chargesInMonth(semester, '2027-04'), false);
-  assert.equal(chargesInMonth({ ...tuition, cycle: '쿼터' }, '2027-06'), true);
   assert.equal(chargesInMonth({ ...tuition, cycle: '한 번' }, '2027-03'), false);
+});
+
+test('quarterStartMonths: 그해 학사일정 개학 달 (겹치면 한 번), 없으면 1 · 4 · 7 · 10', () => {
+  setQuarterStarts(CALENDAR_2027);
+  assert.deepEqual(quarterStartMonths(2027), [1, 4, 9]);
+  assert.deepEqual(quarterStartMonths(2028), [1, 4, 7, 10]);
+  setQuarterStarts([]);
+});
+
+test('chargesInMonth 쿼터: 학사일정 개학 달', () => {
+  const q = { ...tuition, cycle: '쿼터' as const };
+  setQuarterStarts(CALENDAR_2027);
+  assert.deepEqual(['2027-01', '2027-03', '2027-04', '2027-09', '2027-10'].map(m => chargesInMonth(q, m)), [true, false, true, true, false]);
+  setQuarterStarts([]);
+  assert.equal(chargesInMonth(q, '2027-04'), true);
+  assert.equal(chargesInMonth(q, '2027-06'), false);
+});
+
+test('9월에 3 · 4쿼터가 함께 시작하면 쿼터 청구는 학생당 한 건 (지금 동작, 결정 대기)', () => {
+  setQuarterStarts(CALENDAR_2027);
+  const inv = generateInvoices({ students: [st('a', '김하윤')], feeItems: [{ ...tuition, cycle: '쿼터' }], discounts: [], invoices: [] }, '2027-09');
+  assert.equal(inv.length, 1);
+  setQuarterStarts([]);
 });
 
 test('generateInvoices: 재학만, 겹치지 않게, 감면', () => {

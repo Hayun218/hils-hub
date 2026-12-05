@@ -3,7 +3,7 @@
 import { AlignmentType, BorderStyle, Document, Packer, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, WidthType } from 'docx';
 import type { DiagnosticExam, GedExam, GradeSheet, HubState, Student, StudentRecord } from './types';
 import { GRAD_ITEMS, TRACK_LABEL, gradStatus, itemsOf, trackOf } from './graduation';
-import { gradeLabel } from './rules';
+import { gradeLabel, today } from './rules';
 
 const F = 'Malgun Gothic';
 const line = { style: BorderStyle.SINGLE, size: 6, color: '333333' };
@@ -26,7 +26,7 @@ const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 
 export function studentInfoDocx(s: Student, tname: (id: string) => string) {
   return doc([
-    ...title('학 생 정 보', `HILS · ${new Date().toISOString().slice(0, 10)} 기준`),
+    ...title('학 생 정 보', `HILS · ${today()} 기준`),
     table([
       ['이름', s.name], ['출생 연도', `${s.birthYear} (${gradeLabel(s.birthYear)})`], ['반', s.classGroup || s.schoolLevel], ['성별', s.gender || ''],
       ['담임', tname(s.homeroom)], ['입학일', s.admittedAt || ''], ['상태', `${s.status}${s.leaveType ? ` · ${s.leaveType}` : ''}`],
@@ -105,7 +105,7 @@ export function gradDocx(hub: HubState, s: Student) {
   const t = trackOf(s);
   const st = gradStatus(hub, s);
   return doc([
-    ...title(`${TRACK_LABEL[t]} 지표 점검`, `${s.name} · 별표 2 · ${new Date().toISOString().slice(0, 10)} 기준`),
+    ...title(`${TRACK_LABEL[t]} 지표 점검`, `${s.name} · 별표 2 · ${today()} 기준`),
     table([['영역', '지표', '기준', '상태', '근거'], ...itemsOf(t).map(i => [i.area, i.label, i.target[t] || '', st[i.key]?.status || '', st[i.key]?.detail || ''])]),
     p(`확인 자료: ${GRAD_ITEMS.map(i => `${i.label}(${i.source})`).join(', ')}`, { size: 16, color: '555555' }),
   ]);

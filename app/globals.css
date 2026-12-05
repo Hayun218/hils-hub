@@ -1023,6 +1023,10 @@ table.t tr.clickable { cursor: pointer; }
 .more-menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; }
 .more-archive { padding: 4px 8px; }
 .more-archive .btn { box-shadow: none; }
+/* "⋯" 메뉴 안 보관 해 고르기: 한 줄을 다 쓰고 버튼은 아래 줄 (메뉴 폭 220 그대로, 390에서 화면 밖으로 나가지 않게) */
+.more-archive .archive-bar { flex-wrap: wrap; }
+.more-archive .archive-bar > .pick { flex-basis: 100%; }
+.more-archive .archive-bar > .pick select { width: 100%; }
 
 .status-line { margin-bottom: 16px; border-radius: 10px; background: #fff; border: 1px solid var(--line); }
 .status-main { width: 100%; display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 10px 14px; font: inherit; font-size: 14px; font-weight: 600; color: var(--deep); cursor: pointer; text-align: left; }

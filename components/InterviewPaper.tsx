@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
-import { DEMO_TODAY, guidanceCount, interviewTitle, stageFor } from '@/lib/rules';
+import { today, guidanceCount, interviewTitle, stageFor } from '@/lib/rules';
 import type { InterviewKind, StudentRecord } from '@/lib/types';
 import { ArtLink } from './ui';
 import CellInput from './CellInput';
@@ -22,7 +22,7 @@ const fromRecord = (r: StudentRecord): Draft => ({
 export default function InterviewPaper({ record, studentId, initialKind, onSaved }: { record?: StudentRecord; studentId?: string; initialKind?: InterviewKind; onSaved: (msg: string, id: string) => void }) {
   const hub = useHub();
   const auth = useAuth();
-  const blank = (): Draft => ({ studentId: studentId || '', kind: initialKind || '정기', subject: '영어', date: DEMO_TODAY, author: auth.me?.teacherId || hub.students.find(x => x.id === studentId)?.homeroom || hub.teachers.find(t => t.homeroomFor)?.id || '', place: '', story: '', guidance: '', promise: '', follow: '' });
+  const blank = (): Draft => ({ studentId: studentId || '', kind: initialKind || '정기', subject: '영어', date: today(), author: auth.me?.teacherId || hub.students.find(x => x.id === studentId)?.homeroom || hub.teachers.find(t => t.homeroomFor)?.id || '', place: '', story: '', guidance: '', promise: '', follow: '' });
   const [d, setD] = useState<Draft>(record ? fromRecord(record) : blank());
   useEffect(() => { setD(record ? fromRecord(record) : blank()); }, [record?.id, studentId]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (p: Partial<Draft>) => setD(x => ({ ...x, ...p }));

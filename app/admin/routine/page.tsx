@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useHub } from '@/lib/store';
-import { DEMO_TODAY } from '@/lib/rules';
+import { today as kstToday } from '@/lib/rules';
 import { daysBetween, dueState, expiryState, nextDue } from '@/lib/recurring';
 import { ListTabs, PageHead, backdropClose } from '@/components/ui';
 import { toast } from '@/lib/toast';
@@ -18,28 +18,29 @@ const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
 const when = (t: RecurringTask) =>
   t.cadence === '매주' ? `매주 ${WEEKDAYS[t.dueDay ?? 1]}요일`
   : t.cadence === '매년' ? `매년 ${t.dueMonthDay ? md(`0000-${t.dueMonthDay}`) : ''}`
-  : `${t.cadence === '쿼터' ? '쿼터 끝 달(3 · 6 · 9 · 12월)' : t.cadence === '학기' ? '학기 끝 달(6 · 12월)' : '매월'} ${t.dueDay ? `${t.dueDay}일` : '말일'}`;
+  : t.cadence === '쿼터' ? '쿼터 기한(학사일정)'
+  : `${t.cadence === '학기' ? '학기 끝 달(6 · 12월)' : '매월'} ${t.dueDay ? `${t.dueDay}일` : '말일'}`;
 
 /** 처음 쓸 때 고를 수 있는 예시 (학교가 실제로 쓰는 것만 남기면 된다) */
 const SAMPLES: Omit<RecurringTask, 'id'>[] = [
   { title: '은행 거래내역 올리기 · 월 결산', cadence: '매월', dueDay: 5, href: '/admin/finance' },
   { title: '지난달 학부모 월간 일지 보내기', cadence: '매월', dueDay: 10, href: '/students/monthly' },
-  { title: '소방 시설 자체 점검', cadence: '쿼터', dueDay: 25 },
+  { title: '소방 시설 자체 점검', cadence: '쿼터' },
   { title: '학기 말 졸업 지표 · 생기부 점검', cadence: '학기', dueDay: 20, href: '/students/graduation' },
   { title: '교육비 납입 증명서 일괄 발급 (연말정산)', cadence: '매년', dueMonthDay: '01-15', href: '/admin/finance' },
 ];
 
 export default function RoutinePage() {
   const hub = useHub();
-  const today = DEMO_TODAY;
+  const today = kstToday();
   const [view, setView] = useState<View>('정기 업무');
   const [editTask, setEditTask] = useState<RecurringTask | 'new' | null>(null);
   const [editDoc, setEditDoc] = useState<SchoolDocument | 'new' | null>(null);
-  const tasks = [...(hub.duties || [])].map(t => ({ t, due: nextDue(t, today), st: dueState(t, today) })).sort((a, b) => a.due.localeCompare(b.due));
+  const tasks = [...(hub.duties || [])].map(t => ({ t, due: nextDue(t, today, hub.calendar), st: dueState(t, today, hub.calendar) })).sort((a, b) => a.due.localeCompare(b.due));
   const docs = [...(hub.documents || [])].map(d => ({ d, st: expiryState(d, today), left: daysBetween(today, d.expiresAt) })).sort((a, b) => a.d.expiresAt.localeCompare(b.d.expiresAt));
   const late = tasks.filter(x => x.st === '지남').length, soon = tasks.filter(x => x.st === '곧').length;
   const expired = docs.filter(x => x.st === '만료').length, closing = docs.filter(x => x.st === '곧 만료').length;
-  const done = (t: RecurringTask) => { hub.saveDuty({ ...t, lastDone: today }); toast(`${t.title}: 했음 · 다음 ${md(nextDue({ ...t, lastDone: today }, today))}`, 'ok'); };
+  const done = (t: RecurringTask) => { hub.saveDuty({ ...t, lastDone: today }); toast(`${t.title}: 했음 · 다음 ${md(nextDue({ ...t, lastDone: today }, today, hub.calendar))}`, 'ok'); };
 
   return (
     <div className="page flat">
@@ -132,6 +133,9 @@ function TaskModal({ t, onClose }: { t: RecurringTask | null; onClose: () => voi
               <label className="field">요일<select value={f.dueDay ?? 1} onChange={e => set({ dueDay: Number(e.target.value) })}>{WEEKDAYS.slice(1).map((w, i) => <option key={w} value={i + 1}>{w}요일</option>)}</select></label>
             ) : f.cadence === '매년' ? (
               <label className="field">날짜<input type="date" value={`2027-${f.dueMonthDay || '03-02'}`} onChange={e => set({ dueMonthDay: e.target.value.slice(5) })} /></label>
+            ) : f.cadence === '쿼터' ? (
+              // 쿼터 기한은 학사일정에서 정해진다: 고칠 수 없는 칸에 실제 다음 기한을 보인다
+              <label className="field">기한<input readOnly value={`다음 기한 ${md(nextDue({ ...f, cadence: '쿼터', lastDone: t?.lastDone }, kstToday(), hub.calendar))}`} /><span className="tiny muted">학사일정의 쿼터 방학 전날</span></label>
             ) : (
               <label className="field">날짜 (비우면 말일)<input inputMode="numeric" value={f.dueDay ?? ''} onChange={e => { const v = Number(e.target.value.replace(/[^\d]/g, '')); set({ dueDay: v ? Math.min(31, v) : undefined }); }} placeholder="말일" /></label>
             )}

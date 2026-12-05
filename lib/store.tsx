@@ -17,7 +17,7 @@ import { normalizeRecord } from './schoolRecordModel';
 import { normalizeRound } from './diagnosis';
 import { withCurrentStages } from './curriculum';
 import { seed } from './seed';
-import { DEMO_TODAY, demeritsInQuarter, guidanceCount, quarterOf, setQuarterStarts, stageFor } from './rules';
+import { today, demeritsInQuarter, guidanceCount, quarterOf, setQuarterStarts, stageFor } from './rules';
 import { assignHomerooms } from './homeroom';
 import { toast } from '@/lib/toast';
 
@@ -271,11 +271,11 @@ export function HubProvider({ children }: { children: ReactNode }) {
     source,
     loaded,
     addStudent: (s) => {
-      const st = { ...s, id: uid('s'), history: s.history || [{ date: DEMO_TODAY, status: s.status }] };
+      const st = { ...s, id: uid('s'), history: s.history || [{ date: today(), status: s.status }] };
       setState(x => ({ ...x, students: [...x.students, st] }));
       return st;
     },
-    updateStudent: (id, patch) => setState(x => ({ ...x, students: x.students.map(s => (s.id === id ? { ...s, ...withHistory(s, patch, DEMO_TODAY) } : s)) })),
+    updateStudent: (id, patch) => setState(x => ({ ...x, students: x.students.map(s => (s.id === id ? { ...s, ...withHistory(s, patch, today()) } : s)) })),
     addRecord: (r) => {
       // 벌점이 쿼터 안에서 5점 단위를 넘으면 지도 사유를 자동 생성한다 (제33조 제1항 제3호)
       const created: StudentRecord[] = [{ ...r, id: uid('r') }];
@@ -367,7 +367,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
     saveStudyPlan: (p) => setState(x => ({ ...x, studyPlans: upsert(x.studyPlans || [], { ...p, updatedAt: new Date().toISOString() }) })),
     saveCareerPlan: (p) => setState(x => ({ ...x, careerPlans: { ...(x.careerPlans || {}), [p.studentId]: { ...p, updatedAt: new Date().toISOString() } } })),
     addCertificate: (c) => {
-      const year = new Date().getFullYear();
+      const year = Number(today().slice(0, 4)); // 번호는 달력 해마다 새로 (한국 시간)
       // 원본 양식 번호 HILS-연도-0001: 그해 마지막 번호 + 1 (해가 바뀌면 0001부터). 이 시스템 전에 그해 낸 번호(학교 정보)에 이어 붙인다
       const prefix = `HILS-${year}-`;
       const before = state.schoolInfo?.certIssuedBefore;

@@ -1,7 +1,7 @@
 // 증명서: 교직원(재직·경력)과 학생(재학·졸업·수료·성적). 모두 학교 원본 양식(HILS 경력증명서, 2026-12)의 모양을 따른다:
 // 발급번호 · 기관명 · 제목 · 항목 표 · 증명 문장 · 날짜 · 기관명 직인 · 아래 기관 정보(기관명·주소·연혁).
 import type { CertKind, CertificateIssue, HubState, SchoolInfo } from './types';
-import { gradeLabel } from './rules';
+import { gradeLabel, today as kstToday } from './rules';
 import { trackOf } from './graduation';
 import { toast } from '@/lib/toast';
 
@@ -37,7 +37,7 @@ type Row = [string, string] | [string, string, string, string];
 export interface CertBody { title: CertKind; rows: Row[]; sentence: string; table?: { head: string[]; body: string[][] }; missing: string[] }
 
 /** 증명서 내용 (미리보기와 인쇄가 같이 쓴다) */
-export function certBody(hub: HubState, c: { kind: CertKind; teacherId?: string; studentId?: string; purpose: string; year?: number }, today = new Date().toISOString().slice(0, 10)): CertBody {
+export function certBody(hub: HubState, c: { kind: CertKind; teacherId?: string; studentId?: string; purpose: string; year?: number }, today = kstToday()): CertBody {
   const school = hub.schoolInfo || { name: '대안교육기관 HILS', address: '', phone: '', principal: '' };
   const missing: string[] = [];
   if (!school.address) missing.push('학교 주소');

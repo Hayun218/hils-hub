@@ -145,6 +145,7 @@ export interface SchoolInfo {
   history?: string; // 연혁 (증명서 아래 기관 정보)
   sealFileId?: string; // 직인 이미지 (파일 저장소, 저장소에는 올리지 않는다)
   certIssuedBefore?: Record<string, number>; // 연도 → 이 시스템 전에 그해 이미 낸 마지막 번호 (예: { '2026': 3 } → 다음은 0004)
+  fiscalStartMonth?: number; // 회계 연도 시작 달 1–12 (없으면 1월 = 달력 해, 결정 대기라 화면 칸 없음)
 }
 /** 증명서 종류: 교직원(재직·경력), 학생(재학·졸업·수료·성적) */
 export type CertKind = '재직증명서' | '경력증명서' | '재학증명서' | '졸업증명서' | '수료증명서' | '성적증명서';

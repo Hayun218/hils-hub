@@ -6,7 +6,7 @@ import { toast } from '@/lib/toast';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
-import { DEMO_TODAY, QUARTER_LABEL, accumulation, demeritsInQuarter, guidanceCount, lateDishes, meritsInQuarter, quarterOf, stageFor } from '@/lib/rules';
+import { today, QUARTER_LABEL, accumulation, demeritsInQuarter, guidanceCount, lateDishes, meritsInQuarter, quarterOf, stageFor } from '@/lib/rules';
 import LifePaper, { type Sheet } from '@/components/LifePaper';
 import QuickMerit from '@/components/QuickMerit';
 import { PageHead, ArtLink, Badge, FormLink } from '@/components/ui';
@@ -22,7 +22,7 @@ function Life() {
   const [sheet, setSheet] = useState<Sheet>(params.get('sheet') === 'incident' ? '생활·훈육 기록지' : '상점·벌점');
   const [flash, setFlash] = useState('');
   const [writing, setWriting] = useState(params.get('sheet') === 'incident' && !!params.get('student'));
-  const q = quarterOf(DEMO_TODAY);
+  const q = quarterOf(today());
   const lastIncident = hub.records.filter(r => r.type === 'incident').at(-1); // 방금 쓴 지도 사유 (기록 순서상 마지막)
   const active = hub.students.filter(s => s.status === '재학');
   const seePrivate = can(auth.me, 'private');
@@ -33,7 +33,7 @@ function Life() {
     .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40);
   const summary = active.map(s => ({ s, m: meritsInQuarter(hub.records, s.id, q), d: demeritsInQuarter(hub.records, s.id, q), g: guidanceCount(hub.records, s.id) }))
     .filter(x => x.m || x.d || x.g).sort((a, b) => b.g - a.g || b.d - a.d);
-  const dishes = lateDishes(hub.records, DEMO_TODAY);
+  const dishes = lateDishes(hub.records, today());
   const name = (id: string) => hub.students.find(x => x.id === id)?.name;
 
   return (

@@ -1,9 +1,36 @@
 // 학칙(HILS 교육 방향성)의 규칙을 코드로 옮긴 곳. 조문이 바뀌면 이 파일을 함께 고친다.
-import type { StudentRecord, Student } from './types';
+import type { CalendarEvent, StudentRecord, Student } from './types';
+import { quarterRange } from './weeks.ts';
 
-/** 시안의 기준일. 2027학년도 1쿼터 중간으로 고정해 시연한다. 운영 시에는 new Date()로 바꾼다. */
-export const DEMO_TODAY = '2027-03-16';
-export const SCHOOL_YEAR = 2027;
+/** 운영 모드(Supabase): 두 값이 다 있을 때. lib/supabase.ts의 CLOUD도 이 함수를 쓴다.
+ *  env는 글자 그대로 적는다 — 브라우저 번들은 process.env.NEXT_PUBLIC_X로 적힌 것만 값이 들어간다 */
+export const isCloud = () => !!(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+
+const KST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/** 오늘 (한국 시간, YYYY-MM-DD). 운영 모드는 항상 실제 날짜.
+ *  시안 모드만 NEXT_PUBLIC_DEMO_TODAY(Vercel 시안 배포용)를 쓰고, 없으면 실제 날짜 (하윤 결정 2026-12-05) */
+export function today(now = new Date()): string {
+  const demo = process.env.NEXT_PUBLIC_DEMO_TODAY;
+  if (!isCloud() && demo && /^\d{4}-\d{2}-\d{2}$/.test(demo)) return demo;
+  return KST.format(now);
+}
+
+/** 학년도 = 달력 해 (하윤 결정 2026-12-05: 방학 · 개학일로 바꾸지 않는다) */
+export const schoolYear = (now?: Date) => Number(today(now).slice(0, 4));
+
+/** 다음 쿼터 (준비 화면에서 다음 쿼터 · 다음 해를 고를 때) */
+export const nextQuarter = (year: number, q: number) => (q < 4 ? { year, q: q + 1 } : { year: year + 1, q: 1 });
+
+/** 준비 화면의 "대상 쿼터" 고르기: 이번 쿼터 · 다음 쿼터 (학년도 = 달력 해, 하윤 결정 2026-12-05) */
+export function targetQuarters(now?: Date) {
+  const cur = { year: schoolYear(now), q: quarterOf(today(now)) };
+  return [cur, nextQuarter(cur.year, cur.q)];
+}
+
+// ── 결정 대기 (하윤 결정 전까지 기존 동작. 값이 정해지면 여기만 바꾼다, docs/decisions) ──
+/** 학기 비용을 청구하는 달 (학기 청구 달 · 쿼터 고지 주기 결정 대기) */
+export const SEMESTER_CHARGE_MONTHS = [3, 9];
 
 /** 별표 5 수업 시간. 별표 5를 개정하면 여기만 고친다 (시간표 학칙 검사가 이 값을 쓴다) */
 export const CLASS_HOURS = {
@@ -12,7 +39,7 @@ export const CLASS_HOURS = {
 };
 
 /** 출생 연도로 국내 학년 표기 (학부모 안내용 참고, 제20조 제5항) */
-export function gradeLabel(birthYear: number, year = SCHOOL_YEAR): string {
+export function gradeLabel(birthYear: number, year = schoolYear()): string {
   const g = year - birthYear - 6;
   if (g < 1) return '취학 전';
   if (g <= 6) return `초${g}`;
@@ -21,7 +48,7 @@ export function gradeLabel(birthYear: number, year = SCHOOL_YEAR): string {
   return `만 ${year - birthYear - 1}세`; // 고3을 지난 나이(고등 졸업 연령)는 만 나이 하나만 쓴다 (연 나이를 덧붙이지 않음)
 }
 
-export function age(birthYear: number, year = SCHOOL_YEAR): number {
+export function age(birthYear: number, year = schoolYear()): number {
   return year - birthYear; // 연 나이 기준
 }
 
@@ -38,6 +65,13 @@ export function setQuarterStarts(cal: { start: string; title: string }[]) {
   }
 }
 
+/** 그해 쿼터 청구 달 = 학사일정의 "N쿼터 개학" 달 (겹치면 한 번, 2027: 1 · 4 · 9월). 일정이 없는 해는 1 · 4 · 7 · 10월 */
+export function quarterStartMonths(year: number): number[] {
+  const starts = QUARTER_STARTS[String(year)]?.filter(Boolean) || [];
+  if (!starts.length) return [1, 4, 7, 10];
+  return [...new Set(starts.map(d => Number(d.slice(5, 7))))].sort((a, b) => a - b);
+}
+
 /** 쿼터의 마지막 날: 다음 쿼터 개학 전날 (일정이 없으면 그 쿼터 마지막 달 말일) */
 export function quarterEnd(year: number, q: number): string {
   const next = q < 4 ? QUARTER_STARTS[String(year)]?.[q] : undefined;
@@ -47,6 +81,30 @@ export function quarterEnd(year: number, q: number): string {
   }
   const m = q * 3;
   return `${year}-${String(m).padStart(2, '0')}-${String(new Date(year, m, 0).getDate()).padStart(2, '0')}`;
+}
+
+const prevDay = (s: string) => { const d = new Date(`${s}T00:00:00`); d.setDate(d.getDate() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const monthEnd = (year: number, m: number) => `${year}-${String(m).padStart(2, '0')}-${String(new Date(year, m, 0).getDate()).padStart(2, '0')}`;
+
+/** 쿼터 기한 (하윤 결정 2026-12-05: 학사일정의 쿼터 기간 그대로). 정기 업무와 홈 "주기별 할 일"이 같이 쓴다.
+ *  그해 학사일정에 "q쿼터 방학"이 있으면 그 시작 전날, 방학이 없으면 다음 쿼터 개학 전날, 그해 일정이 없으면 3 · 6 · 9 · 12월 말 */
+export function quarterDeadline(year: number, q: number, cal: CalendarEvent[]): string {
+  const r = quarterRange(cal, q, year);
+  if (r) return r.end;
+  const next = q < 4 ? cal.find(e => e.start.startsWith(String(year)) && new RegExp(`${q + 1}쿼터 개학`).test(e.title)) : undefined;
+  if (next) return prevDay(next.start);
+  return monthEnd(year, q * 3);
+}
+
+/** 그 날짜가 든 쿼터 (학사일정 cal 기준, quarterOf와 같은 규칙: 그해 개학 가운데 그날 이전 마지막, 없으면 월 기준) */
+export function quarterIn(cal: CalendarEvent[], date: string): { year: number; q: number } {
+  const year = Number(date.slice(0, 4));
+  let q = 0;
+  for (const e of cal) {
+    const m = e.title.match(/([1-4])쿼터 개학/);
+    if (m && e.start.startsWith(String(year)) && e.start <= date) q = Math.max(q, Number(m[1]));
+  }
+  return { year, q: q || Math.ceil(Number(date.slice(5, 7)) / 3) };
 }
 
 /** 쿼터 (제24조 · 제25조): 학사일정의 쿼터 개학 날짜로 나눈다. 일정이 없으면 1~3월 1쿼터, 4~6월 2쿼터 … */
@@ -104,22 +162,22 @@ export function weeklyBlocks(level: '초등' | '중고등', days = 5) {
   return perDay * days;
 }
 
-const inYear = (r: StudentRecord, year = SCHOOL_YEAR) => r.date.startsWith(String(year));
+const inYear = (r: StudentRecord, year = schoolYear()) => r.date.startsWith(String(year));
 
-export function demeritsInQuarter(records: StudentRecord[], studentId: string, q: number, year = SCHOOL_YEAR) {
+export function demeritsInQuarter(records: StudentRecord[], studentId: string, q: number, year = schoolYear()) {
   return records
     .filter(r => r.studentId === studentId && r.type === 'demerit' && inYear(r, year) && quarterOf(r.date) === q)
     .reduce((s, r) => s + Number(r.data.points || 0), 0);
 }
 
-export function meritsInQuarter(records: StudentRecord[], studentId: string, q: number, year = SCHOOL_YEAR) {
+export function meritsInQuarter(records: StudentRecord[], studentId: string, q: number, year = schoolYear()) {
   return records
     .filter(r => r.studentId === studentId && r.type === 'merit' && inYear(r, year) && quarterOf(r.date) === q)
     .reduce((s, r) => s + Number(r.data.points || 0), 0);
 }
 
 /** 제33조 제2항: 같은 학년도 안의 지도 사유 누적 건수 */
-export function guidanceCount(records: StudentRecord[], studentId: string, year = SCHOOL_YEAR) {
+export function guidanceCount(records: StudentRecord[], studentId: string, year = schoolYear()) {
   return records.filter(r => r.studentId === studentId && r.type === 'incident' && inYear(r, year)).length;
 }
 

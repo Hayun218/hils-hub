@@ -453,7 +453,8 @@ create table if not exists school_info (
   name text not null, address text, phone text, principal text, registration text,
   history text,                                 -- 연혁 (증명서 아래)
   seal_file text,                               -- 직인 이미지 (Storage 경로)
-  cert_issued_before jsonb not null default '{}' -- 연도 → 시스템 전에 그해 낸 마지막 번호
+  cert_issued_before jsonb not null default '{}', -- 연도 → 시스템 전에 그해 낸 마지막 번호
+  fiscal_start_month int not null default 1 check (fiscal_start_month between 1 and 12) -- 회계 연도 시작 달 (결정 대기)
 );
 create table if not exists certificates (
   id uuid primary key default gen_random_uuid(),

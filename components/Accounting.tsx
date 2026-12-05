@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
-import { DEMO_TODAY, won } from '@/lib/rules';
+import { today, won } from '@/lib/rules';
 import type { PurchaseRequest, PurchaseStatus } from '@/lib/types';
 import { downloadBlob } from '@/lib/formDocx';
 import { backdropClose, Badge, StatusBadge } from '@/components/ui';
@@ -43,7 +43,7 @@ export function RequestTab({ me }: { me: string }) {
     if (!f.item.trim()) { toast('신청 물품을 적어 주세요', 'error'); return; }
     if (!max) { toast('예상 금액을 숫자로 적어 주세요', 'error'); return; }
     if (!f.requester) { toast('신청자를 골라 주세요', 'error'); return; }
-    hub.addPurchase({ date: DEMO_TODAY, item: f.item.trim(), quantity: f.quantity || undefined, amount: max, amountMin: min !== max ? min : undefined, vendor: f.vendor || undefined, category: f.category, reason: f.reason, requester: f.requester });
+    hub.addPurchase({ date: today(), item: f.item.trim(), quantity: f.quantity || undefined, amount: max, amountMin: min !== max ? min : undefined, vendor: f.vendor || undefined, category: f.category, reason: f.reason, requester: f.requester });
     setMsg(`신청했습니다: ${f.item}`); setF(blank);
   };
   const fromSlack = () => {
@@ -55,7 +55,7 @@ export function RequestTab({ me }: { me: string }) {
     <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', alignItems: 'start' }}>
       <div className="paper" style={{ minHeight: 0 }}>
         <h1 className="paper-title" style={{ fontSize: 20 }}>비 품 구 입 신 청</h1>
-        <div className="paper-sub">신청일 {dayLabel(DEMO_TODAY)}</div>
+        <div className="paper-sub">신청일 {dayLabel(today())}</div>
         <table className="paper-table"><tbody>
           <tr><th>신청자</th><td><select value={f.requester} onChange={e => set({ requester: e.target.value })} aria-label="신청자"><option value="">선택</option>{hub.teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></td></tr>
           <tr><th>신청 물품</th><td><CellInput value={f.item} onChange={e => set({ item: e.target.value })} placeholder="예: 빨간 볼펜 1.0" aria-label="신청 물품" /></td></tr>
@@ -103,7 +103,7 @@ export function ApproveTab() {
   const decide = (p: PurchaseRequest, ok: boolean) => {
     const reason = ok ? undefined : prompt('반려 사유를 적어 주세요') || undefined;
     if (!ok && !reason) return;
-    hub.updatePurchase(p.id, { status: ok ? '승인' : '반려', decidedBy: auth.me?.teacherId || auth.me?.name, decidedAt: DEMO_TODAY, rejectReason: reason });
+    hub.updatePurchase(p.id, { status: ok ? '승인' : '반려', decidedBy: auth.me?.teacherId || auth.me?.name, decidedAt: today(), rejectReason: reason });
   };
   return (
     <div className="card" style={{ padding: 0 }}>
@@ -144,10 +144,10 @@ export function BuyTab({ me }: { me: string }) {
     const lines: string[] = [];
     ids.forEach(id => {
       const p = list.find(x => x.id === id)!;
-      hub.updatePurchase(id, { status: '구매완료', purchasedBy: me || undefined, purchasedAt: DEMO_TODAY, actualAmount: money(actual[id]) || p.amount, purchaseNote: note[id] || undefined });
+      hub.updatePurchase(id, { status: '구매완료', purchasedBy: me || undefined, purchasedAt: today(), actualAmount: money(actual[id]) || p.amount, purchaseNote: note[id] || undefined });
       lines.push(`• ${p.item}${p.quantity ? ` ${p.quantity}` : ''}${note[id] ? ` (${note[id]})` : ''}`);
     });
-    const d = new Date(`${DEMO_TODAY}T00:00:00`);
+    const d = new Date(`${today()}T00:00:00`);
     const week = Math.ceil((d.getDate() + new Date(d.getFullYear(), d.getMonth(), 1).getDay()) / 7);
     setReport(`${d.getMonth() + 1}월${week}주차 비품구입 완료 했습니다\n${lines.join('\n')}\n\n확인완료는 OK 구입완료는 ✅ 이모지로 하도록 하겠습니다`);
     setPick({});
@@ -252,7 +252,7 @@ export function LedgerTab() {
 
 function VoucherModal({ p, onClose }: { p: PurchaseRequest; onClose: () => void }) {
   const hub = useHub();
-  const [v, setV] = useState({ no: '', date: p.purchasedAt || DEMO_TODAY, method: '법인카드' as '법인카드' | '계좌이체' | '현금', vendor: p.vendor || '', amount: String(p.actualAmount ?? p.amount) });
+  const [v, setV] = useState({ no: '', date: p.purchasedAt || today(), method: '법인카드' as '법인카드' | '계좌이체' | '현금', vendor: p.vendor || '', amount: String(p.actualAmount ?? p.amount) });
   return (
     <div className="modal-bg" onClick={backdropClose(onClose)}>
       <div className="modal" onClick={e => e.stopPropagation()}>

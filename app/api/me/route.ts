@@ -10,7 +10,7 @@ import { kindsFor } from '@/lib/certificates';
 import { bookOptions, cleanItems } from '@/lib/studyPlan';
 import { upsertRequest } from '@/lib/interviewRequest';
 import { periodOf } from '@/lib/reports';
-import { gradeLabel, setQuarterStarts } from '@/lib/rules';
+import { gradeLabel, schoolYear, setQuarterStarts, today } from '@/lib/rules';
 
 const STUDENT_KINDS: SubmissionKind[] = ['독서록', '독서 보고서', '포트폴리오', '발표', '실적', '진로 탐색 보고서', '진로 계획서', '말씀·기도 노트', '프로젝트 결과물', '기타'];
 
@@ -20,8 +20,6 @@ async function readKeys(keys: string[]) {
   return Object.fromEntries((data || []).map(r => [r.key, r.value])) as Partial<HubState>;
 }
 /** 이 요청에서 거절할 때 쓰는 오류 (mutateKey 안에서 던져 저장을 멈춘다) */
-/** 한국 날짜 (서버는 UTC로 돈다) */
-const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 class Refuse extends Error { constructor(msg: string, public status = 400) { super(msg); } }
 async function student(req: Request) {
   const p = await caller(req);
@@ -48,7 +46,7 @@ export async function GET(req: Request) {
   const t = trackOf(s);
   const st = gradStatus(mini, s);
   const grades = (h.grades || []).filter(g => g.scores?.[sid]).map(g => ({ id: g.id, date: g.date, subject: g.subject, kind: g.kind, title: g.title, columns: g.columns, score: g.scores[sid] }));
-  const att = Object.entries(h.attendance || {}).filter(([d]) => d.startsWith(new Date().getFullYear().toString())).map(([, v]) => v[sid]?.status).filter(Boolean) as string[];
+  const att = Object.entries(h.attendance || {}).filter(([d]) => d.startsWith(String(schoolYear()))).map(([, v]) => v[sid]?.status).filter(Boolean) as string[];
   const count = (x: string) => att.filter(v => v === x).length;
   return NextResponse.json({
     student: { id: s.id, name: s.name, classGroup: s.classGroup || s.schoolLevel, birthYear: s.birthYear, enLevel: s.enLevel, mathLevel: s.mathLevel },
@@ -65,7 +63,7 @@ export async function GET(req: Request) {
     books: bookOptions(h.roadmaps, gradeLabel(s.birthYear)),
     // 내 자기 평가 · 면담 신청 (교사 메모는 없다: 면담 일지는 교사용이라 보내지 않는다)
     interviewRequests: (h.interviewRequests || []).filter(r => r.studentId === sid).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(({ interviewId, ...r }) => r),
-    period: periodOf(kstToday()),
+    period: periodOf(today()),
     careerPlan: (h.careerPlans || {})[sid] || null,
     certKinds: kindsFor({ ...mini, teachers: [] } as unknown as HubState, { studentId: sid }),
     certRequests: (h.certRequests || []).filter(r => r.studentId === sid).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)),
@@ -106,7 +104,7 @@ export async function POST(req: Request) {
     const b = await req.json() as { action: 'interviewRequest'; request: Partial<InterviewRequest> } | { action: 'study'; plan: StudyPlan } | { action: 'career'; plan: CareerPlan } | { action: 'removeSubmission'; id: string } | { action: 'certRequest'; kind: CertKind; purpose: string; submitTo?: string; year?: number };
     if (b.action === 'interviewRequest') {
       setQuarterStarts((await readKeys(['calendar'])).calendar || []);
-      const period = periodOf(kstToday());
+      const period = periodOf(today());
       const newId = `ir${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
       await mutateKey<InterviewRequest[]>('interviewRequests', cur => {
         const out = upsertRequest(cur || [], b.request || {}, sid, period, now, newId);

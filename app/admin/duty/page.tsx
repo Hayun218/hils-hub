@@ -6,9 +6,9 @@ import {
   CLEAN_DAYS, DEFAULT_CLEAN_ZONES, DEFAULT_DUTY_OPTIONS, DISH_DAYS, dutyPool,
   generateCleaningDuty, generateDishDuty, type CleanZone, type DutyOptions, type DutyResult,
 } from '@/lib/generators';
-import { age, gradeLabel } from '@/lib/rules';
+import { age, gradeLabel, targetQuarters } from '@/lib/rules';
 import type { Student } from '@/lib/types';
-import { PageHead, Badge, ArtLink } from '@/components/ui';
+import { PageHead, Badge, ArtLink, Select } from '@/components/ui';
 import PosterHeader from '@/components/PosterHeader';
 import CellInput from '@/components/CellInput';
 
@@ -20,6 +20,10 @@ export default function DutyPage() {
   const [o, setO] = useState<DutyOptions>(DEFAULT_DUTY_OPTIONS);
   const [zones, setZones] = useState<CleanZone[]>(DEFAULT_CLEAN_ZONES);
   const [detail, setDetail] = useState(true);
+  // 대상 쿼터: 이번 쿼터 · 다음 쿼터 (인쇄 머리 글자만, 저장하지 않는다)
+  const targets = useMemo(() => targetQuarters(), []);
+  const [ti, setTi] = useState(0);
+  const target = targets[ti];
   const sheetRef = useRef<HTMLDivElement>(null);
   usePrintFit(sheetRef);
 
@@ -37,7 +41,10 @@ export default function DutyPage() {
       <PageHead
         title="당번표 생성"
         desc={<>나이 · 성별로 섞어 설거지 · 청소 당번표를 만듭니다. 쿼터 첫 주에 정하고 쿼터 동안 유지합니다. <ArtLink no={31} label="제31조 제10항" /></>}
-        right={<button className="btn primary" onClick={() => window.print()}>인쇄</button>}
+        right={<>
+          <Select value={ti} onChange={setTi} title="대상 쿼터" options={targets.map((t, i) => ({ value: i, label: `${t.year}학년도 ${t.q}쿼터` }))} />
+          <button className="btn primary" onClick={() => window.print()}>인쇄</button>
+        </>}
       />
 
       <div className="grid duty-layout print-target">
@@ -88,7 +95,7 @@ export default function DutyPage() {
 
         <div className="stack">
           {res.warnings.map(w => <div key={w} className="callout gold small no-print">{w}</div>)}
-          <div ref={sheetRef} className="print-sheet"><DutySheet kind={kind} res={res} byId={byId} detail={detail} /></div>
+          <div ref={sheetRef} className="print-sheet"><DutySheet kind={kind} res={res} byId={byId} detail={detail} target={target} /></div>
           <TeamSummary res={res} byId={byId} />
         </div>
       </div>
@@ -107,10 +114,10 @@ function Name({ s, leader, detail }: { s: Student; leader: boolean; detail: bool
 }
 
 /** 인쇄용 표: 레퍼런스 당번표와 같은 모양 */
-function DutySheet({ kind, res, byId, detail }: { kind: Kind; res: DutyResult; byId: (id: string) => Student; detail: boolean }) {
+function DutySheet({ kind, res, byId, detail, target }: { kind: Kind; res: DutyResult; byId: (id: string) => Student; detail: boolean; target: { year: number; q: number } }) {
   return (
     <div className="card duty-sheet poster">
-      <PosterHeader name={`${kind} 당번 일정표`} sub={kind === '설거지' ? '수·금 점심 당번은 주방 바닥 쓸기·닦기까지 마무리합니다' : '수·금 점심시간 12:40–13:20 청소'} />
+      <PosterHeader year={target.year} quarter={target.q} name={`${kind} 당번 일정표`} sub={kind === '설거지' ? '수·금 점심 당번은 주방 바닥 쓸기·닦기까지 마무리합니다' : '수·금 점심시간 12:40–13:20 청소'} />
       {kind === '설거지' ? (
         <>
           <table className="duty-table">

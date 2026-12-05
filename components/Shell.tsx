@@ -6,7 +6,7 @@ import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import type { Permission } from '@/lib/types';
-import { DEMO_TODAY, QUARTER_LABEL, quarterOf } from '@/lib/rules';
+import { today, QUARTER_LABEL, quarterOf } from '@/lib/rules';
 import AuthScreen, { ChangePasswordScreen } from './AuthScreen';
 import CloudBanner from './CloudBanner';
 import StudentHome from './StudentHome';
@@ -223,7 +223,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       {profileOpen && <>
         <div className="profile-scrim" onClick={() => setProfileOpen(false)} aria-hidden />
         <div className="profile-menu" role="menu" onClick={() => setProfileOpen(false)}>
-          <div className="profile-head"><b>{auth.me!.name}</b><span>{isAdmin ? '관리자' : '교사'} · {QUARTER_LABEL[quarterOf(DEMO_TODAY)]}</span></div>
+          <div className="profile-head"><b>{auth.me!.name}</b><span>{isAdmin ? '관리자' : '교사'} · {QUARTER_LABEL[quarterOf(today())]}</span></div>
           <Link role="menuitem" href="/me">마이페이지</Link>
           {!CLOUD && <>
             <div className="profile-sep" />

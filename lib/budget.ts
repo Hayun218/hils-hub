@@ -14,8 +14,17 @@ export const FIXED_CATEGORIES = new Set(['인건비', '임대료', '공과금', 
 const norm = (x: string) => x.replace(/\s+/g, '').toLowerCase();
 const days = (a: string, b: string) => Math.abs(new Date(`${a}T00:00:00`).getTime() - new Date(`${b}T00:00:00`).getTime()) / 864e5;
 
-/** 학년도 (3월 시작): 2027-02 → 2026 */
-export const schoolYearOf = (date: string) => Number(date.slice(0, 4)) - (Number(date.slice(5, 7)) < 3 ? 1 : 0);
+/** 회계 연도: 시작 달(SchoolInfo.fiscalStartMonth, 기본 1월 = 달력 해) 전이면 지난해. 시작 달은 결정 대기라 화면 칸 없이 값만 */
+export const schoolYearOf = (date: string, startMonth = 1) => Number(date.slice(0, 4)) - (Number(date.slice(5, 7)) < startMonth ? 1 : 0);
+
+/** 그 날짜가 든 회계 연도의 열두 달 YYYY-MM (수납 화면 달 목록) */
+export function fiscalMonths(today: string, startMonth = 1): string[] {
+  const y = schoolYearOf(today, startMonth);
+  return Array.from({ length: 12 }, (_, i) => {
+    const m0 = startMonth - 1 + i;
+    return `${y + Math.floor(m0 / 12)}-${String((m0 % 12) + 1).padStart(2, '0')}`;
+  });
+}
 
 /**
  * 출금 자동 분류: 아직 항목이 없는 출금만.
@@ -44,11 +53,11 @@ export function autoCategorize(txs: BankTx[], rules: MatchRule[], purchases: Pur
 export interface BudgetRow { category: string; kind: BudgetLine['kind']; budget: number; actual: number; rate: number | null; note?: string }
 
 /** 예산 대비 집행 (학년도). 예산 줄이 없는 항목도 쓴 돈이 있으면 보여 준다 */
-export function budgetReport(lines: BudgetLine[], txs: BankTx[], year: number): { rows: BudgetRow[]; uncategorized: number; totalBudget: number; totalActual: number } {
+export function budgetReport(lines: BudgetLine[], txs: BankTx[], year: number, startMonth = 1): { rows: BudgetRow[]; uncategorized: number; totalBudget: number; totalActual: number } {
   const spent = new Map<string, number>();
   let uncategorized = 0;
   for (const t of txs) {
-    if (!(t.outAmount > 0) || schoolYearOf(t.date) !== year) continue;
+    if (!(t.outAmount > 0) || schoolYearOf(t.date, startMonth) !== year) continue;
     if (!t.category) { uncategorized += t.outAmount; continue; }
     spent.set(t.category, (spent.get(t.category) || 0) + t.outAmount);
   }
@@ -96,11 +105,11 @@ export function monthClose(month: string, txs: BankTx[], invoices: Invoice[], to
 }
 
 /** 지원사업별 모음 (학년도): 거래에 붙인 사업 이름으로 들어온 돈 · 쓴 돈. 정산 자료(거래 목록)를 사업별로 뽑는 데 쓴다 */
-export function projectSummary(txs: BankTx[], year: number): { project: string; inAmount: number; outAmount: number; count: number }[] {
+export function projectSummary(txs: BankTx[], year: number, startMonth = 1): { project: string; inAmount: number; outAmount: number; count: number }[] {
   const m = new Map<string, { project: string; inAmount: number; outAmount: number; count: number }>();
   for (const t of txs) {
     const p = t.project?.trim();
-    if (!p || schoolYearOf(t.date) !== year) continue;
+    if (!p || schoolYearOf(t.date, startMonth) !== year) continue;
     const x = m.get(p) || { project: p, inAmount: 0, outAmount: 0, count: 0 };
     x.inAmount += t.inAmount; x.outAmount += t.outAmount; x.count++;
     m.set(p, x);

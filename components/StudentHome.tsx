@@ -2,6 +2,7 @@
 // 학생 계정 화면 (운영 모드): 본인 것만 본다 (/api/me). 학교 방향 — 자기주도 학습·독서·진로 설계 — 을 학생이 직접 쓰고, 담임이 피드백한다.
 // 탭: 홈(졸업 지표·이번 주) · 학습 계획(주간 자기주도) · 독서 · 자료(포트폴리오·실적·발표) · 성적 · 진로 설계.
 import { useCallback, useEffect, useState } from 'react';
+import { today } from '@/lib/rules';
 import type React from 'react';
 import { useAuth } from '@/lib/auth';
 import type { CareerPlan, CareerTerm, CertKind, CertRequest, InterviewRequest, PlanItem, PresentType, StudyPlan, Submission, SubmissionKind } from '@/lib/types';
@@ -26,7 +27,6 @@ type Me = {
   careerPlan: CareerPlan | null;
 };
 type Tab = '홈' | '계획' | '기록' | '성장' | '신청';
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const monday = () => mondayOf(today()); // 내 컴퓨터 날짜 기준 (UTC로 바꾸면 한국 월요일 아침이 전 주가 된다)
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -321,7 +321,7 @@ function Files({ me, kinds, hint, upload, remove, open }: FileProps & { kinds: S
   const reading = kinds[0] === '독서록';
   const add = async () => {
     const fd = new FormData();
-    fd.append('kind', kind); fd.append('title', t); fd.append('url', url); fd.append('date', new Date().toISOString().slice(0, 10));
+    fd.append('kind', kind); fd.append('title', t); fd.append('url', url); fd.append('date', today());
     if (kind === '발표') fd.append('presentType', ptype);
     if (file) fd.append('file', file);
     setBusy(true);

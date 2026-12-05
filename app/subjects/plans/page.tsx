@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
-import { SCHOOL_YEAR, QUARTER_LABEL } from '@/lib/rules';
+import { schoolYear, QUARTER_LABEL } from '@/lib/rules';
 import { md, quarterRange, weeksOf, type Week } from '@/lib/weeks';
 import type { CalendarEvent } from '@/lib/types';
 import type { RoadmapDef, SyllabusPlan } from '@/lib/types';
@@ -17,10 +17,10 @@ import { SubjectKindBadge } from '@/components/ui';
 import { toast } from '@/lib/toast';
 
 /** 학사일정으로 주차별 계획 채우기: 빈 칸만 채운다 (수업 없는 주·진단·점검·수업일이 줄어든 주) */
-function autoWeekly(cal: CalendarEvent[], weekly: SyllabusPlan['weekly']) {
+function autoWeekly(cal: CalendarEvent[], weekly: SyllabusPlan['weekly'], year: number) {
   const out = { ...weekly };
   for (const q of [1, 2, 3, 4]) {
-    for (const w of weeksOf(cal, q) as Week[]) {
+    for (const w of weeksOf(cal, q, year) as Week[]) {
       const k = w.off ? `${q}-${w.mon}` : `${q}-${w.no}`;
       const cur = out[k] || { topic: '', task: '' };
       if (cur.topic.trim()) continue;
@@ -57,17 +57,18 @@ export default function PlansPage() {
   const auth = useAuth();
   const [openId, setOpenId] = useState<string | null>(null);
   const plan = hub.syllabi.find(p => p.id === openId);
-  const years = [...new Set([SCHOOL_YEAR, ...hub.syllabi.map(p => p.year)])].sort((a, b) => b - a);
-  const [yf, setYf] = useState(SCHOOL_YEAR);
+  // 다음 해 운영안을 12월에 미리 만든다
+  const years = [...new Set([schoolYear() + 1, schoolYear(), ...hub.syllabi.map(p => p.year)])].sort((a, b) => b - a);
+  const [yf, setYf] = useState(schoolYear());
   const copyNext = (p: SyllabusPlan) => {
-    const c: SyllabusPlan = { ...JSON.parse(JSON.stringify(p)), id: hub.newId('sy'), year: p.year + 1, status: '작성중', weekly: autoWeekly(hub.calendar, {}) };
+    const c: SyllabusPlan = { ...JSON.parse(JSON.stringify(p)), id: hub.newId('sy'), year: p.year + 1, status: '작성중', weekly: autoWeekly(hub.calendar, {}, p.year + 1) };
     hub.saveSyllabus(c); setYf(c.year);
   };
   const newPlan = () => {
     const p: SyllabusPlan = {
-      id: hub.newId('sy'), subject: '영어', target: '', year: SCHOOL_YEAR, teacher: auth.me?.teacherId || '', status: '작성중',
+      id: hub.newId('sy'), subject: '영어', target: '', year: yf, teacher: auth.me?.teacherId || '', status: '작성중',
       goal: '', profile: '', levels: '', method: '', textbooks: '', readings: '', evaluation: { diagnosis: '', formative: '', final: '' },
-      blocks: {}, focus: {}, weekly: autoWeekly(hub.calendar, {}), notes: '', updatedAt: new Date().toISOString(),
+      blocks: {}, focus: {}, weekly: autoWeekly(hub.calendar, {}, yf), notes: '', updatedAt: new Date().toISOString(),
     };
     hub.saveSyllabus(p); setOpenId(p.id);
   };
@@ -109,8 +110,8 @@ function PlanSheet({ plan: p, onBack }: { plan: SyllabusPlan; onBack: () => void
   const SUBJECTS = [...new Set([...BASE_SUBJECTS, ...hub.roadmaps.map(r => subjectKey(r.subject)), p.subject])];
   const [q, setQ] = useState(1);
   const up = (patch: Partial<SyllabusPlan>) => hub.saveSyllabus({ ...p, ...patch });
-  const weeks = useMemo(() => weeksOf(hub.calendar, q), [hub.calendar, q]);
-  const range = quarterRange(hub.calendar, q);
+  const weeks = useMemo(() => weeksOf(hub.calendar, q, p.year), [hub.calendar, q, p.year]); // 그 운영안의 학년도 주차
+  const range = quarterRange(hub.calendar, q, p.year);
   const onWeeks = weeks.filter(w => !w.off);
   // 주차 키: 수업 주는 '쿼터-주차', 수업 없는 주는 '쿼터-월요일날짜'
   const keyOf = (w: { no: number; mon: string; off: boolean }) => (w.off ? `${q}-${w.mon}` : `${q}-${w.no}`);
@@ -181,7 +182,7 @@ function PlanSheet({ plan: p, onBack }: { plan: SyllabusPlan; onBack: () => void
             <div className="row no-print" style={{ marginBottom: 6 }}>
               <div className="tabs sm" style={{ marginBottom: 0 }}>{[1, 2, 3, 4].map(n => <button key={n} className={q === n ? 'on' : ''} onClick={() => setQ(n)}>{n}쿼터</button>)}</div>
               <span className="tiny muted">{range ? `${md(range.start)}–${md(range.end)} · 수업 ${onWeeks.length}주` : '학사일정에 이 쿼터 개학·방학이 없습니다'}</span>
-              <button className="btn sm" style={{ marginLeft: 'auto' }} onClick={() => up({ weekly: autoWeekly(hub.calendar, p.weekly) })} title="빈 칸만 채웁니다">학사일정으로 다시 채우기</button>
+              <button className="btn sm" style={{ marginLeft: 'auto' }} onClick={() => up({ weekly: autoWeekly(hub.calendar, p.weekly, p.year) })} title="빈 칸만 채웁니다">학사일정으로 다시 채우기</button>
             </div>
             <table className="paper-table"><tbody>
               <tr><th>{QUARTER_LABEL[q]}</th><td>주당 <input style={{ width: 50, display: 'inline-block' }} type="number" min={0} value={p.blocks[q] ?? ''} onChange={e => up({ blocks: { ...p.blocks, [q]: Number(e.target.value) } })} aria-label="주당 블록" /> 블록 · 중점 <CellInput style={{ width: 'calc(100% - 170px)', display: 'inline-block' }} value={p.focus[q] || ''} onChange={e => up({ focus: { ...p.focus, [q]: e.target.value } })} aria-label="중점 내용" /></td></tr>

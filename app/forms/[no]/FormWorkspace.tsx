@@ -6,7 +6,7 @@ import { FORMS } from '@/lib/forms';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
-import { DEMO_TODAY } from '@/lib/rules';
+import { today } from '@/lib/rules';
 import { completion, parseForm, type FormValues } from '@/lib/formTemplate';
 import { downloadBlob, formToDocx } from '@/lib/formDocx';
 import type { FormRecord, FormValue } from '@/lib/types';
@@ -41,7 +41,7 @@ export default function FormWorkspace({ no, md }: { no: number; md: string }) {
     const values: FormValues = {};
     if (studentId) studentKeys.forEach(k => { values[k] = studentId; });
     const r: FormRecord = {
-      id: hub.newId('f'), formNo: no, title: '', date: DEMO_TODAY, author: auth.me?.name || '', values, studentId,
+      id: hub.newId('f'), formNo: no, title: '', date: today(), author: auth.me?.name || '', values, studentId,
       status: '작성중', private: !!f.privateForm, updatedAt: new Date().toISOString(),
     };
     r.title = titleFor(r);

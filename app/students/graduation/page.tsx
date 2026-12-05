@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
-import { DEMO_TODAY, gradeLabel } from '@/lib/rules';
+import { today, gradeLabel } from '@/lib/rules';
 import { TRACK_CLASS, TRACK_LABEL, gradStatus, gradSummary, itemsOf, reviewedThisSemester, semesterOf, trackOf, type GradStatus } from '@/lib/graduation';
 import { putFile } from '@/lib/fileStore';
 import type { GradTrack, Student, SubmissionKind } from '@/lib/types';
@@ -53,15 +53,15 @@ function TrackTable({ track, students }: { track: GradTrack; students: Student[]
   const items = itemsOf(track);
   const toggle = (sid: string, key: string) => {
     const cur = hub.gradChecks[sid]?.[key];
-    hub.setGradCheck(sid, key, cur?.done ? null : { done: true, date: DEMO_TODAY });
+    hub.setGradCheck(sid, key, cur?.done ? null : { done: true, date: today() });
   };
-  const review = (sid: string) => hub.setGradCheck(sid, '_review', reviewedThisSemester(hub, sid, DEMO_TODAY) ? null : { done: true, date: DEMO_TODAY });
-  const sem = semesterOf(DEMO_TODAY).replace('-', '년 ') + '학기';
+  const review = (sid: string) => hub.setGradCheck(sid, '_review', reviewedThisSemester(hub, sid, today()) ? null : { done: true, date: today() });
+  const sem = semesterOf(today()).replace('-', '년 ') + '학기';
   return (
     <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
       <div className="spread toolbar">
         <h3 style={{ margin: 0 }}>{TRACK_LABEL[track]} <span className="tiny muted">{TRACK_CLASS[track]} · 별표 2</span></h3>
-        <span className="tiny muted">{sem} 점검 {students.filter(s => reviewedThisSemester(hub, s.id, DEMO_TODAY)).length}/{students.length}명</span>
+        <span className="tiny muted">{sem} 점검 {students.filter(s => reviewedThisSemester(hub, s.id, today())).length}/{students.length}명</span>
       </div>
       <table className="t grad">
         <thead>
@@ -85,7 +85,7 @@ function TrackTable({ track, students }: { track: GradTrack; students: Student[]
                   </td>
                 ))}
                 <td><Badge tone={sum.ready ? 'green' : 'gold'}>{sum.met}/{sum.total}</Badge></td>
-                <td>{reviewedThisSemester(hub, s.id, DEMO_TODAY)
+                <td>{reviewedThisSemester(hub, s.id, today())
                   ? <button className="btn sm" onClick={() => review(s.id)} title="눌러서 취소">✓ {hub.gradChecks[s.id]?._review?.date}</button>
                   : <button className="btn sm" onClick={() => review(s.id)}>점검 완료</button>}</td>
               </tr>
@@ -126,7 +126,7 @@ function BulkUpload() {
     const ok = pending.filter(x => x.studentId);
     for (const p of ok) {
       const fileId = await putFile(p.file);
-      hub.saveSubmission({ id: hub.newId('sub'), studentId: p.studentId, kind: p.kind, title: p.title, date: DEMO_TODAY, fileId, fileName: p.file.name, ...(p.kind === '발표' ? { presentType: '기타 발표' as const } : {}) });
+      hub.saveSubmission({ id: hub.newId('sub'), studentId: p.studentId, kind: p.kind, title: p.title, date: today(), fileId, fileName: p.file.name, ...(p.kind === '발표' ? { presentType: '기타 발표' as const } : {}) });
     }
     setPending(p => p.filter(x => !x.studentId));
     setDone(`${ok.length}개를 학생 기록에 넣었습니다`);

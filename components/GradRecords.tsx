@@ -5,7 +5,7 @@
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { useHub } from '@/lib/store';
-import { DEMO_TODAY, gradeLabel } from '@/lib/rules';
+import { today, gradeLabel } from '@/lib/rules';
 import { TRACK_LABEL, gradStatus, gradSummary, itemsOf, readingCount, trackOf, volunteerHours, type GradStatus } from '@/lib/graduation';
 import { deleteFile, openFile, putFile } from '@/lib/fileStore';
 import type { GradTrack, PresentType, Student, Submission, SubmissionKind } from '@/lib/types';
@@ -154,7 +154,7 @@ function AddRow({ studentId, kinds, present, titleHolder }: { studentId: string;
   const [kind, setKind] = useState<SubmissionKind>(kinds[0]);
   const [ptype, setPtype] = useState<PresentType>('포트폴리오 발표');
   const [title, setTitle] = useState('');
-  const [date, setDate] = useState(DEMO_TODAY);
+  const [date, setDate] = useState(today());
   const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
@@ -206,7 +206,7 @@ function TeacherChecks({ student }: { student: Student }) {
               onBlur={e => { const note = e.target.value.trim(); if (note !== (c?.note || '')) hub.setGradCheck(student.id, i.key, { done: !!c?.done, date: c?.date, note: note || undefined }); }} />
             {c?.done
               ? <button className="btn sm rec-check-on" onClick={() => hub.setGradCheck(student.id, i.key, c.note ? { done: false, note: c.note } : null)} title="눌러서 취소">✓ 확인 {c.date?.slice(5).replace('-', '/')}</button>
-              : <button className="btn sm" onClick={() => hub.setGradCheck(student.id, i.key, { done: true, date: DEMO_TODAY, note: c?.note })}>확인</button>}
+              : <button className="btn sm" onClick={() => hub.setGradCheck(student.id, i.key, { done: true, date: today(), note: c?.note })}>확인</button>}
           </li>
         );
       })}

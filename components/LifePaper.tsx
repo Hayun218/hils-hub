@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
-import { DEMO_TODAY, DEMERIT_ITEMS, MERIT_ITEMS, accumulation, demeritsInQuarter, guidanceCount, meritsInQuarter, quarterOf, stageFor } from '@/lib/rules';
+import { today, DEMERIT_ITEMS, MERIT_ITEMS, accumulation, demeritsInQuarter, guidanceCount, meritsInQuarter, quarterOf, stageFor } from '@/lib/rules';
 import { ArtLink } from './ui';
 import CellInput from './CellInput';
 
@@ -13,7 +13,7 @@ export default function LifePaper({ sheet, onSheet, studentId, onSaved }: { shee
   const hub = useHub();
   const auth = useAuth();
   const [sid, setSid] = useState(studentId || '');
-  const [date, setDate] = useState(DEMO_TODAY);
+  const [date, setDate] = useState(today());
   const [author, setAuthor] = useState(auth.me?.teacherId || hub.teachers.find(t => t.homeroomFor)?.id || '');
   const students = hub.students.filter(x => x.status === '재학').sort((a, b) => a.name.localeCompare(b.name));
   const s = hub.students.find(x => x.id === sid);
