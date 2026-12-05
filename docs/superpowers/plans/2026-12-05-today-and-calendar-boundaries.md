@@ -81,7 +81,7 @@
 - 상태(12-05 14:53): 이 세션의 권한 검사가 운영 DB 조회를 막음 → manager에 보고, 하윤이 직접 실행하거나 권한을 허락할 때까지 대기. 구현은 Task 0과 무관하게 진행.
 - [ ] 결과를 manager에 보고하고 로그에 한 줄. 수정 · 삭제하지 않는다.
 
-### Task 1: 오늘 날짜 · 학년도 함수와 결정 대기 블록
+### Task 1: 오늘 날짜 · 학년도 함수와 결정 대기 블록 — 완료 a84d6ee · 27decee
 
 **Files:**
 - Modify: `lib/rules.ts:4-6` (새 함수 + 결정 대기 블록, 옛 상수는 Task 2에서 삭제)
@@ -96,7 +96,7 @@
   - `nextQuarter(year: number, q: number): { year: number; q: number }`.
   - 결정 대기 상수 `SEMESTER_CHARGE_MONTHS = [3, 9]`.
 
-- [ ] **Step 1: 실패하는 테스트**
+- [x] **Step 1: 실패하는 테스트**
 
 ```ts
 // withEnv: 테스트 파일 안의 작은 도우미 — 세 env를 넣고, 끝나면 원래 값으로
@@ -127,28 +127,30 @@ test('nextQuarter', () => {
   assert.deepEqual(nextQuarter(2027, 1), { year: 2027, q: 2 });
 });
 ```
-- [ ] **Step 2:** `npm test` → `isCloud is not a function`으로 실패
-- [ ] **Step 3:** 구현 (env 글자 그대로)
-- [ ] **Step 4:** `npm test && npm run typecheck` 통과
-- [ ] **Step 5:** 커밋 `묶음 A: today() · schoolYear() · nextQuarter()와 결정 대기 블록` (README: 실행 · 두 가지 모드의 시연 날짜 설명)
+- [x] **Step 2:** `npm test` → `isCloud is not a function`으로 실패
+- [x] **Step 3:** 구현 (env 글자 그대로)
+- [x] **Step 4:** `npm test && npm run typecheck` 통과
+- [x] **Step 5:** 커밋 `묶음 A: today() · schoolYear() · nextQuarter()와 결정 대기 블록` (README: 실행 · 두 가지 모드의 시연 날짜 설명)
 
-### Task 2: 사용처 38개 파일을 함수로
+### Task 2: 사용처 38개 파일을 함수로 — 완료 f98bae5 · c753459
+
+> 확인 메모: 같은 폴더에서 dev 서버 두 개(3100 · 3101)를 띄우면 `.next`를 같이 써서 env가 섞인다. 날짜 없는 확인은 3100을 잠시 env 없이 다시 띄우거나 check 워크트리(3200)에서.
 
 **Files:** `grep -rln "DEMO_TODAY\|SCHOOL_YEAR" app components lib` (38개) + 아래 UTC 날짜 자리
 
 **커밋 둘 (check R2 조건 2):** ① Step 1 · 3 상수 → 함수 + 상수 삭제 ② Step 2 UTC 날짜 자리. ②만 되돌려도 ①이 선다.
 
-- [ ] **Step 1:** `DEMO_TODAY` → `today()`, `SCHOOL_YEAR` → `schoolYear()`. 컴포넌트 밖 모듈 상수로 잡은 곳은 컴포넌트 안으로(탭을 열어 둔 채 날이 바뀌어도 새로 계산). 준비 화면의 다음 해 고르기는 Task 2b.
-- [ ] **Step 2: UTC · 자체 날짜를 같은 함수로**
+- [x] **Step 1:** `DEMO_TODAY` → `today()`, `SCHOOL_YEAR` → `schoolYear()`. 컴포넌트 밖 모듈 상수로 잡은 곳은 컴포넌트 안으로(탭을 열어 둔 채 날이 바뀌어도 새로 계산). 준비 화면의 다음 해 고르기는 Task 2b.
+- [x] **Step 2: UTC · 자체 날짜를 같은 함수로**
   - 반드시: `lib/certificates.ts:40` `certBody` 기본 인자 `today()` (지금 `toISOString` → 오전 9시 전엔 어제), `lib/store.tsx:370` 증명서 번호 연도 `Number(today().slice(0, 4))` (번호는 달력 해마다 새로).
   - 같이: `components/StudentHome.tsx:29,324`, `app/api/me/route.ts:51`, `components/StaffHR.tsx:20,57`, `components/CertIssue.tsx:25,53`, `lib/archive.ts:41,168`, `lib/archiveDocs.ts:29,108`. (`updatedAt` 같은 시각 기록 `toISOString()`은 그대로 — 날짜가 아니라 시각.)
-- [ ] **Step 3:** `lib/rules.ts`에서 `DEMO_TODAY` · `SCHOOL_YEAR` 삭제 → `npm run typecheck`가 남은 사용처 0을 확인
-- [ ] **Step 4:** `npm test && npm run typecheck` 통과
-- [ ] **Step 5: 로컬 모드 브라우저 확인** (Global Constraints의 명령, 포트 3100, 시안 띠 먼저 확인)
+- [x] **Step 3:** `lib/rules.ts`에서 `DEMO_TODAY` · `SCHOOL_YEAR` 삭제 → `npm run typecheck`가 남은 사용처 0을 확인
+- [x] **Step 4:** `npm test && npm run typecheck` 통과
+- [x] **Step 5: 로컬 모드 브라우저 확인** (Global Constraints의 명령, 포트 3100, 시안 띠 먼저 확인)
   - env 없음: 출석 기본 날짜 · 홈 · 수납 · 정기 업무가 실제 오늘(12/5), 학년도 2026.
   - `NEXT_PUBLIC_DEMO_TODAY=2027-03-16`을 명령 앞에 더해 다시 실행: 같은 화면이 2027-03-16.
   - 운영 모드의 날짜 판별은 Task 1 단위 테스트로 갈음한다(운영 화면 확인이 필요하면 manager에 올림).
-- [ ] **Step 6:** README(시연 기준일) 갱신 후 커밋 ① `묶음 A: 오늘 날짜 상수를 today() · schoolYear()로 — 운영 모드는 실제 날짜`, 커밋 ② `묶음 A: UTC로 셈하던 날짜 자리를 today()로 — 증명서 날짜 · 번호 연도 등`
+- [x] **Step 6:** README(시연 기준일) 갱신 후 커밋 ① `묶음 A: 오늘 날짜 상수를 today() · schoolYear()로 — 운영 모드는 실제 날짜`, 커밋 ② `묶음 A: UTC로 셈하던 날짜 자리를 today()로 — 증명서 날짜 · 번호 연도 등`
 
 ### Task 2b: 준비 화면에서 다음 쿼터 · 다음 해 고르기
 
