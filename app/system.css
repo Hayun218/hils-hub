@@ -1347,8 +1347,10 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 
 /* D1 · 시간표: 포스터는 본문 전체 폭, 학칙 검사는 포스터 위 한 줄(다른 곳이 있을 때만 목록). 블록을 고르면 편집 칸만 옆에 */
 .page.flat .tt-layout { grid-template-columns: minmax(0, 1fr); }
-.page.flat .tt-layout.with-side { grid-template-columns: minmax(0, 1fr) 300px; }
-@media screen and (max-width: 1000px) { .page.flat .tt-layout.with-side { grid-template-columns: 1fr; } }
+/* 블록 편집 칸은 격자 칸이 아니라 화면 오른쪽에 뜨는 패널: 고르기 전과 포스터 폭이 같다 (R2 반드시 1) */
+.page.flat .tt-side { position: fixed; top: 88px; right: 24px; width: 320px; max-height: calc(100vh - 112px); overflow-y: auto; z-index: 25; }
+.page.flat .tt-side > .card { box-shadow: var(--shadow-md); border: 1px solid var(--line-secondary); background: var(--bg-primary); }
+@media screen and (max-width: 760px) { .page.flat .tt-side { top: auto; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); width: auto; max-height: 60vh; } }
 .tt-checks { margin: 0 0 8px; }
 .tt-checks-line { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; min-height: 32px; }
 .tt-checks-line > b { font: 700 var(--t-label1); color: var(--fg-primary); }

@@ -166,7 +166,7 @@ export default function TimetablePage() {
       <LandscapePage />
       <PageHead
         title="시간표"
-        desc={<>학칙 기준(75분 블록, 휴식 15분, 별표 5 시간)으로 자동 생성한 뒤 직접 고칩니다. 학칙과 다르게 고칠 수 있지만 권장하지 않으며, 다른 곳은 오른쪽 검사에 표시됩니다 <ArtLink no={26} /> <Link className="chip" href="/hakchik#bp5">별표 5</Link></>}
+        desc={<>학칙 기준(75분 블록, 휴식 15분, 별표 5 시간)으로 자동 생성한 뒤 직접 고칩니다. 학칙과 다르게 고칠 수 있지만 권장하지 않으며, 다른 곳은 아래 학칙 검사에 표시됩니다 <ArtLink no={26} /> <Link className="chip" href="/hakchik#bp5">별표 5</Link></>}
         right={<>
           <Select value={ti} onChange={setTi} title="대상 쿼터" options={targets.map((t, i) => ({ value: i, label: `${t.year}학년도 ${t.q}쿼터` }))} />
           {/* 시간표가 있을 때만 보관 · 인쇄 · 다시 만들기 (없을 때 주요 동작은 아래 빈 상태의 "자동 생성" 하나) */}
@@ -218,7 +218,7 @@ export default function TimetablePage() {
         {/* 학칙 검사: 포스터 옆 칸 대신 포스터 위 요약 한 줄, 다른 곳이 있을 때만 목록 */}
         <Checks issues={issues} blocks={blocks} onPick={setSel} />
         <p className="tt-help no-print">{note || '더블클릭: 새 블록 · 끌기: 옮기기 · 아래 끝: 시간 · ⌘C·⌘V 복사·붙여넣기 · Delete 삭제'}</p>
-        <div className={`tt-layout print-target${cur ? ' with-side' : ''}`}>
+        <div className="tt-layout print-target">
           <div ref={sheetRef} className={`card tt-card poster print-sheet${printing ? ' printing' : ''}`}>
             <PosterHeader name={`${view === '전체' ? '전체' : viewTeacher ? `${hub.teacherName(viewTeacher)} 선생님` : student ? student.name : view} 일과 스케줄표`} sub="HILS DAILY TIMETABLE" year={target.year} quarter={target.q} />
             <div className="tt-head" style={{ gridTemplateColumns: `56px repeat(${days}, minmax(0, 1fr))` }}>
@@ -301,8 +301,8 @@ function BlockEditor({ b, presets, issues, onChange, onRemove, onCopy, onClose }
           <option value="">없음</option>{hub.teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
       </label>
-      <div className="grid g3">
-        <label className="field">요일<select value={b.day} onChange={e => onChange({ day: Number(e.target.value) })}>{DAY_NAMES.map((d, i) => <option key={d} value={i}>{d}</option>)}</select></label>
+      <label className="field">요일<select value={b.day} onChange={e => onChange({ day: Number(e.target.value) })}>{DAY_NAMES.map((d, i) => <option key={d} value={i}>{d}</option>)}</select></label>
+      <div className="grid g2">
         <label className="field">시작<input type="time" step={300} value={b.start} onChange={e => e.target.value && onChange({ start: e.target.value })} /></label>
         <label className="field">끝<input type="time" step={300} value={b.end} onChange={e => e.target.value && onChange({ end: e.target.value })} /></label>
       </div>
