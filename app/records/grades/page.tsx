@@ -28,11 +28,11 @@ export default function GradesPage() {
       />
       <div className="grid" style={{ gridTemplateColumns: '320px minmax(0, 1fr)', alignItems: 'start' }}>
         <div className="grade-side">
-          <div className="grade-side-head">
+          {hub.grades.length > 0 && <div className="grade-side-head">
             <select className="input" style={{ width: '100%' }} value={kind} onChange={e => setKind(e.target.value as GradeKind | '전체')} aria-label="평가 종류">
               <option value="전체">전체 평가</option>{KINDS.map(k => <option key={k}>{k}</option>)}
             </select>
-          </div>
+          </div>}
           <ul className="sheet-list">
             {list.map(g => {
               const n = g.students.filter(id => Object.values(g.scores[id] || {}).some(v => v)).length;
@@ -63,6 +63,18 @@ function ScoreSheet({ g, onDelete }: { g: GradeSheet; onDelete: () => void }) {
   // 점수 검사: 숫자가 아니거나 만점을 넘으면 칸을 빨갛게 표시하고 평균에서 뺀다 (등급 · P/F 같은 글자는 비숫자 칸에만)
   const max = g.max || 100;
   const bad = (v: string | undefined) => !!v && v.trim() !== '' && (Number.isNaN(Number(v)) || Number(v) < 0 || Number(v) > max);
+  const over = (v: string | undefined) => !!v && v.trim() !== '' && !Number.isNaN(Number(v)) && Number(v) > max;
+  // Enter = 다음 학생의 같은 칸 (마지막 학생이면 그대로)
+  const nextRow = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    const td = e.currentTarget.closest('td'), tr = td?.parentElement;
+    if (!td || !tr) return;
+    const col = [...tr.children].indexOf(td);
+    let next = tr.nextElementSibling;
+    while (next && !next.children[col]?.querySelector('input')) next = next.nextElementSibling;
+    next?.children[col]?.querySelector<HTMLInputElement>('input')?.focus();
+  };
   const avg = (col: string) => {
     const xs = g.students.map(id => g.scores[id]?.[col]).filter(v => v && !bad(v)).map(Number).filter(x => x > 0);
     return xs.length ? (xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(1) : '-';
@@ -87,7 +99,8 @@ function ScoreSheet({ g, onDelete }: { g: GradeSheet; onDelete: () => void }) {
                 <td><b>{s.name}</b> <span className="tiny muted">{gradeLabel(s.birthYear)}</span></td>
                 {g.columns.map(c => (
                   <td key={c} className="num">
-                    <input className={`input score${bad(g.scores[id]?.[c]) ? ' invalid' : ''}`} title={bad(g.scores[id]?.[c]) ? `0~${max} 사이 숫자를 넣어 주세요` : undefined} inputMode="numeric" value={g.scores[id]?.[c] || ''} onChange={e => setScore(id, c, e.target.value)} aria-label={`${s.name} ${c}`} />
+                    <input className={`input score${bad(g.scores[id]?.[c]) ? ' invalid' : ''}`} title={bad(g.scores[id]?.[c]) ? `0~${max} 사이 숫자를 넣어 주세요` : undefined} inputMode="numeric" value={g.scores[id]?.[c] || ''} onChange={e => setScore(id, c, e.target.value)} onKeyDown={nextRow} aria-label={`${s.name} ${c}`} />
+                    {over(g.scores[id]?.[c]) && <div className="tiny score-over">만점 {max}점을 넘었습니다</div>}
                   </td>
                 ))}
               </tr>

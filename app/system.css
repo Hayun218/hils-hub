@@ -1503,3 +1503,7 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
   .stu-kpi-lines li { flex-wrap: wrap; gap: 0 8px; } .stu-kpi-lines .nm { flex-basis: 100%; white-space: normal; }
   .stu-kpi-acts .stu-cta { flex: 1 1 100%; }
 }
+/* D1 마무리 · 성적: 고른 평가 줄(옅은 바탕 + 왼쪽 deep 선)에 글자가 붙지 않게 줄 안쪽 여백 12 (모든 줄 같게, 고를 때 글자가 움직이지 않음) */
+.grade-side .sheet-list button { padding-left: 12px; padding-right: 12px; }
+/* 만점을 넘은 점수: 칸은 빨갛게(저장은 됨) + 칸 아래 한 줄 */
+.page.flat .score-over { color: var(--tone-danger-fg); margin-top: 2px; white-space: nowrap; }

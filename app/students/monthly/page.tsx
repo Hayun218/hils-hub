@@ -97,6 +97,7 @@ function LogPanel({ sid, month, withBilling, onClose }: { sid: string; month: st
     studyPlans: hub.studyPlans || [], calendar: hub.calendar || [], invoices: withBilling ? hub.invoices : undefined,
   });
   const sent = saved?.status === '발송';
+  const confirmed = saved?.status === '확인';
   const text = sent && saved?.sentText ? saved.sentText : monthlyText(s.name, month, d, note);
   const save = (status: St, extra: Partial<MonthlyLog> = {}) => hub.saveMonthlyLog({ id, studentId: sid, month, note, status, ...extra });
   const copy = async () => {
@@ -127,10 +128,12 @@ function LogPanel({ sid, month, withBilling, onClose }: { sid: string; month: st
           </>
         ) : (
           <>
-            <button className="btn" onClick={() => { save('확인'); toast('확인했습니다', 'ok'); }}>저장 · 확인</button>
-            <button className="btn" onClick={copy}>복사</button>
+            {/* 주요 버튼은 상태에 따라 하나: 작성중 = 저장 · 확인, 확인 뒤 = 복사. 발송 표시는 확인 뒤에만 (보조) */}
+            <button className={confirmed ? 'btn' : 'btn primary'} onClick={() => { save('확인'); toast('확인했습니다', 'ok'); }}>{confirmed ? '다시 저장' : '저장 · 확인'}</button>
+            <button className={confirmed ? 'btn primary' : 'btn'} onClick={copy}>복사</button>
             <button className="btn" onClick={print}>인쇄</button>
-            <button className="btn primary" onClick={() => { save('발송', { sentAt: new Date().toISOString(), sentText: monthlyText(s.name, month, d, note) }); toast('발송으로 표시했습니다', 'ok'); }}>발송 표시</button>
+            <button className="btn" disabled={!confirmed} title={confirmed ? undefined : '먼저 저장 · 확인을 누르세요'} onClick={() => { save('발송', { sentAt: new Date().toISOString(), sentText: monthlyText(s.name, month, d, note) }); toast('발송으로 표시했습니다', 'ok'); }}>발송 표시</button>
+            {!confirmed && <span className="tiny muted">확인한 뒤 발송 표시를 할 수 있습니다</span>}
           </>
         )}
       </div>
