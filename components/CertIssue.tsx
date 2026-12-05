@@ -66,7 +66,7 @@ export default function CertIssue({ init, onClose }: { init?: Partial<CertReques
         {body && <>
           {!!body.blocked?.length && <div className="callout red small" style={{ marginTop: 12 }}>발급할 수 없습니다: {body.blocked.join(', ')}</div>}
           {body.missing.length > 0 && <div className="callout gold small" style={{ marginTop: 12 }}>비어 있는 칸: {body.missing.join(', ')}. {isStaffKind(kind) ? '교직원 > 인사 · 증명서' : '학생 상세'}와 학교 정보에서 채우면 증명서에 들어갑니다.</div>}
-          <table className="t small" style={{ marginTop: 12 }}>
+          <table className="t small cert-kv" style={{ marginTop: 12 }}>
             <tbody>{body.rows.map(r => r.length === 4
               ? <tr key={r[0]}><th style={{ width: 110 }}>{r[0]}</th><td>{r[1] || '–'}</td><th style={{ width: 90 }}>{r[2]}</th><td>{r[3] || '–'}</td></tr>
               : <tr key={r[0]}><th style={{ width: 110 }}>{r[0]}</th><td colSpan={3}>{r[1] || '–'}</td></tr>)}</tbody>
