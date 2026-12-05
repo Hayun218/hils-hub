@@ -7,6 +7,8 @@ import { useHub } from '@/lib/store';
 import { PERMISSIONS, TEACHER_PERMISSIONS } from '@/lib/permissions';
 import type { Account, Permission } from '@/lib/types';
 import { toast } from '@/lib/toast';
+import { optionLabel, pickable } from '@/lib/staff';
+import { today as todayKst } from '@/lib/rules';
 
 /** 읽기 쉬운 첫 비밀번호 (헷갈리는 글자 0·O·1·l 빼고 10자) */
 export const makePassword = () => {
@@ -67,7 +69,7 @@ export default function AccountCreate({ role, studentId, defaultName, onClose }:
               : <label className="field">이름<input value={name} onChange={e => setName(e.target.value)} /></label>}
             <label className="field">아이디<input value={loginId} onChange={e => setLoginId(e.target.value.replace(/\s/g, ''))} placeholder="영문·숫자 (예: hils2027a)" autoCapitalize="none" /></label>
             <label className="field">첫 비밀번호<input value={password} onChange={e => setPassword(e.target.value)} /></label>
-            {role === 'staff' && <label className="field">연결할 교사<select value={teacherId} onChange={e => setTeacherId(e.target.value)}><option value="">연결 안 함</option>{hub.teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
+            {role === 'staff' && <label className="field">연결할 교사<select value={teacherId} onChange={e => setTeacherId(e.target.value)}><option value="">연결 안 함</option>{pickable(hub.teachers, todayKst(), teacherId).map(t => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())}</option>)}</select></label>}
           </div>
           {role === 'staff' && (
             <div className="export-cols">

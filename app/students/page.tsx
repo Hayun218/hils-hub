@@ -10,6 +10,8 @@ import RosterExport from '@/components/RosterExport';
 import { homeroomCandidates } from '@/lib/homeroom';
 import { schoolYear, age, gradeLabel } from '@/lib/rules';
 import { backdropClose, PageHead, Badge, StatusBadge, ArtLink, ListTabs, FilterBar, ClassFilter } from '@/components/ui';
+import { optionLabel, pickable } from '@/lib/staff';
+import { today as todayKst } from '@/lib/rules';
 
 const STATUSES: (StudentStatus | '전체')[] = ['재학', '체험입학', '문의', '졸업', '퇴교', '전체'];
 
@@ -141,7 +143,7 @@ function AddStudent({ onClose }: { onClose: () => void }) {
           <label className="field">담임 (제35조)
             <select value={homeroom} onChange={e => setHomeroom(e.target.value)}>
               <option value="">미지정</option>
-              {teachers.map(t => <option key={t.id} value={t.id}>{t.name} (현재 {hub.students.filter(s => s.homeroom === t.id && s.status === '재학').length}명)</option>)}
+              {teachers.map(t => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())} (현재 {hub.students.filter(s => s.homeroom === t.id && s.status === '재학').length}명)</option>)}
             </select>
           </label>
           <label className="field">보호자<input value={guardian} onChange={e => setGuardian(e.target.value)} /></label>

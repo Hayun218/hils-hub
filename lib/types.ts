@@ -124,19 +124,19 @@ export interface Teacher {
   areas: string[]; // 운영 영역 (제35조 제4항): 교육과정 · 생활교육 · 행정·대외협력, (정)/(부)
   role?: StaffRole;
   homeroomFor?: '초등' | '중고등'; // 맡는 담임. 없으면 담임 안 함 (제35조 제3항)
-  leaving?: boolean; // 다음 학년도 이직 예정
+  leaving?: boolean; // 다음 학년도 이직 예정 (예전 표시, employStatus '이직 예정'과 같은 뜻으로 읽는다)
   strengths?: string[]; // Gallup 강점 TOP 5 (역할 배치 참고)
   note?: string;
   // 인사 (재직증명서 자동 발행)
   employStatus?: EmployStatus; // 없으면 재직
   hireDate?: string; // 입사일 YYYY-MM-DD
-  leaveDate?: string; // 퇴직일 (퇴직일 때)
+  leaveDate?: string; // 퇴직(예정)일: 퇴직이면 퇴직일, 이직 예정이면 예정일(없으면 미정)
   position?: string; // 직위 (재직증명서에 적는 이름, 예: 교사·교장·교목·행정실장). 없으면 역할
   birthDate?: string; // 생년월일 (재직증명서)
   address?: string; // 주소 (재직증명서)
   duties?: string; // 담당 업무 (재직·경력증명서)
 }
-export type EmployStatus = '재직' | '휴직' | '퇴직';
+export type EmployStatus = '재직' | '휴직' | '이직 예정' | '퇴직'; // 이직 예정: 지금은 재직처럼, leaveDate가 지나면 퇴직 취급(lib/staff.ts effectiveStatus)
 /** 학교 정보 (재직증명서 등 학교 이름으로 내는 문서) */
 export interface SchoolInfo {
   name: string; // 기관명 (예: 대안교육기관 HILS)

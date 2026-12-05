@@ -16,9 +16,9 @@ create table if not exists staff (
   leaving boolean not null default false,       -- 다음 학년도 이직 예정
   strengths text[] not null default '{}',       -- Gallup 강점 TOP 5 (역할 배치 참고, 담당 교직원만)
   note text,
-  employ_status text not null default '재직' check (employ_status in ('재직', '휴직', '퇴직')), -- 인사
+  employ_status text not null default '재직' check (employ_status in ('재직', '휴직', '이직 예정', '퇴직')), -- 인사 (이직 예정은 leave_date가 지나면 퇴직 취급)
   hire_date date,                               -- 입사일
-  leave_date date,                              -- 퇴직일
+  leave_date date,                              -- 퇴직(예정)일
   position text,                                -- 직위 (재직증명서)
   birth_date date,                              -- 생년월일 (재직증명서, 담당 교직원만)
   address text,                                 -- 주소 (재직증명서, 담당 교직원만)

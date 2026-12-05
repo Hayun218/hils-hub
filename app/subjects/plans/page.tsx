@@ -15,6 +15,8 @@ import { bandOf } from '@/lib/roadmaps';
 import { subjectKey, subjectKind } from '@/lib/rules';
 import { SubjectKindBadge } from '@/components/ui';
 import { toast } from '@/lib/toast';
+import { optionLabel, pickable } from '@/lib/staff';
+import { today as todayKst } from '@/lib/rules';
 
 /** 학사일정으로 주차별 계획 채우기: 빈 칸만 채운다 (수업 없는 주·진단·점검·수업일이 줄어든 주) */
 function autoWeekly(cal: CalendarEvent[], weekly: SyllabusPlan['weekly'], year: number) {
@@ -146,7 +148,7 @@ function PlanSheet({ plan: p, onBack }: { plan: SyllabusPlan; onBack: () => void
               <th>학년도</th>
               <td><input type="number" value={p.year} onChange={e => up({ year: Number(e.target.value) })} aria-label="학년도" /></td>
               <th>담당 교사</th>
-              <td><select value={p.teacher} onChange={e => up({ teacher: e.target.value })} aria-label="담당 교사"><option value="">선택</option>{hub.teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></td>
+              <td><select value={p.teacher} onChange={e => up({ teacher: e.target.value })} aria-label="담당 교사"><option value="">선택</option>{pickable(hub.teachers, todayKst(), p.teacher).map(t => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())}</option>)}</select></td>
             </tr>
           </tbody></table>
 

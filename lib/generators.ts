@@ -1,7 +1,8 @@
 // 시간표·당번표 자동 생성 (시안). 학칙의 조건을 코드로 옮겼다.
 // 시간표: 제20조, 제24조 제3항, 제26조, 별표 3·5·7 / 당번표: 제31조 제10항
 import type { Student, Teacher } from './types';
-import { age, gradeLabel } from './rules';
+import { age, gradeLabel, today } from './rules';
+import { isRetired } from './staff';
 
 export const DAYS = ['월', '화', '수', '목', '금'] as const;
 
@@ -91,7 +92,7 @@ export function generateTimetable(students: Student[], teachers: Teacher[], c: T
   const leveled = (lv: 'enLevel' | 'mathLevel', id: string) => !!regular.find(s => s.id === id)?.[lv];
 
   const can = (t: Teacher, subject: string) =>
-    t.leaving || t.role === '행정' || t.role === '학교장' ? false
+    isRetired(t, today()) || t.role === '행정' || t.role === '학교장' ? false // 퇴직만 뺀다, 이직 예정은 재직처럼 (오더 S)
       : subject === '예배자 학교' ? t.id === 'pastor' || t.role === '목사'
       : subject === '프로젝트' || /AI|코딩|특강/.test(subject) ? t.role !== '목사' && t.id !== 'pastor'
       : subject === '기초교과' ? t.subjects.some(x => ['국어', '과학', '사회'].includes(x))

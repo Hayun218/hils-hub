@@ -13,6 +13,8 @@ import type { PurchaseRequest, PurchaseStatus } from '@/lib/types';
 import { downloadBlob } from '@/lib/formDocx';
 import { backdropClose, Badge, StatusBadge } from '@/components/ui';
 import CellInput from './CellInput';
+import { optionLabel, pickable } from '@/lib/staff';
+import { today as todayKst } from '@/lib/rules';
 
 const CATEGORIES = ['학습 소모품', '교재비', '청소·생활용품', '시설·비품', '행사비', '급식·기숙', '차량·교통', '기타'];
 type Tab = '구입 신청' | '결재' | '구입 처리' | '전체 장부';
@@ -58,7 +60,7 @@ export function RequestTab({ me }: { me: string }) {
         <h1 className="paper-title" style={{ fontSize: 20 }}>비 품 구 입 신 청</h1>
         <div className="paper-sub">신청일 {dayLabel(today())}</div>
         <table className="paper-table"><tbody>
-          <tr><th>신청자</th><td><select value={f.requester} onChange={e => set({ requester: e.target.value })} aria-label="신청자"><option value="">선택</option>{hub.teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></td></tr>
+          <tr><th>신청자</th><td><select value={f.requester} onChange={e => set({ requester: e.target.value })} aria-label="신청자"><option value="">선택</option>{pickable(hub.teachers, todayKst(), f.requester).map(t => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())}</option>)}</select></td></tr>
           <tr><th>신청 물품</th><td><CellInput value={f.item} onChange={e => set({ item: e.target.value })} placeholder="예: 빨간 볼펜 1.0" aria-label="신청 물품" /></td></tr>
           <tr><th>수량</th><td><CellInput value={f.quantity} onChange={e => set({ quantity: e.target.value })} placeholder="예: 3set (1 set = 4개)" aria-label="수량" /></td></tr>
           <tr><th>예상 금액</th><td><div className="row" style={{ flexWrap: 'nowrap' }}><input inputMode="numeric" value={f.min} onChange={e => set({ min: e.target.value })} placeholder="3,000" aria-label="예상 금액 최소" /><span>–</span><input inputMode="numeric" value={f.max} onChange={e => set({ max: e.target.value })} placeholder="6,000" aria-label="예상 금액 최대" /><span>원</span></div><div className="tiny muted" style={{ marginTop: 4 }}>값이 하나면 왼쪽만 적어요</div></td></tr>

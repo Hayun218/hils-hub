@@ -11,6 +11,8 @@ import { deleteFile, openFile, putFile } from '@/lib/fileStore';
 import type { DiagRound, DiagSubject, DiagnosticExam, Student } from '@/lib/types';
 import { ArtLink, Badge, PageHead, YearSelect } from '@/components/ui';
 import CellInput from '@/components/CellInput';
+import { optionLabel, pickable } from '@/lib/staff';
+import { today as todayKst } from '@/lib/rules';
 
 type Tab = '진단평가 기록' | '학생별 이력' | '운영 기준';
 const TONE: Record<DiagSubject, 'green' | 'gold' | 'deep'> = { 문해력: 'gold', 영어: 'green', 수학: 'deep' };
@@ -143,7 +145,7 @@ function ExamSheet({ exam: d, onBack }: { exam: DiagnosticExam; onBack: () => vo
           <label className="field">날짜<input type="date" value={d.date} onChange={e => up({ date: e.target.value })} /></label>
           <label className="field">회차<select value={d.round} onChange={e => up({ round: e.target.value as DiagRound })}>{DIAG_ROUNDS.map(r => <option key={r} value={r}>{ROUND_LABEL[r]}</option>)}</select></label>
           <label className="field">장소<input value={d.place} onChange={e => up({ place: e.target.value })} /></label>
-          <label className="field">담당 교사<select value={d.teacher} onChange={e => up({ teacher: e.target.value })}><option value="">선택</option>{hub.teachers.filter(t => t.role !== '학교장' && t.role !== '목사').map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+          <label className="field">담당 교사<select value={d.teacher} onChange={e => up({ teacher: e.target.value })}><option value="">선택</option>{pickable(hub.teachers, todayKst(), d.teacher).filter(t => t.role !== '학교장' && t.role !== '목사').map(t => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())}</option>)}</select></label>
           <label className="field">문항지<select value={d.form} onChange={e => up({ form: e.target.value as DiagnosticExam['form'] })}><option>가형</option><option>나형</option></select></label>
         </div>
         <p className="tiny muted" style={{ margin: '8px 0 0' }}>방법: {g.method} · {g.time} · 결과: {g.result}</p>

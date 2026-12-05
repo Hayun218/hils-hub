@@ -6,6 +6,8 @@ import { today, gradeLabel } from '@/lib/rules';
 import type { Gender, GedLevel, LeaveType, Student, StudentStatus } from '@/lib/types';
 import { backdropClose, ArtLink } from './ui';
 import { homeroomCandidates } from '@/lib/homeroom';
+import { optionLabel } from '@/lib/staff';
+import { today as todayKst } from '@/lib/rules';
 
 const STATUSES: StudentStatus[] = ['문의', '체험입학', '재학', '졸업', '퇴교'];
 const LEAVE: { k: LeaveType; d: string }[] = [
@@ -54,7 +56,7 @@ export default function StudentEdit({ s, onClose }: { s: Student; onClose: () =>
           <label className="field">담임
             <select value={v.homeroom} onChange={e => set({ homeroom: e.target.value })}>
               <option value="">미지정</option>
-              {homeroomCandidates(hub.teachers, s.homeroom).map(t => <option key={t.id} value={t.id}>{t.name} (현재 {counts(t.id)}명)</option>)}
+              {homeroomCandidates(hub.teachers, s.homeroom).map(t => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())} (현재 {counts(t.id)}명)</option>)}
             </select>
           </label>
           <div className="field">생활
