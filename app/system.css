@@ -1354,7 +1354,12 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .page.flat .tt-layout { grid-template-columns: minmax(0, 1fr); }
 /* 블록 편집 칸은 격자 칸이 아니라 화면 오른쪽에 뜨는 패널: 고르기 전과 포스터 폭이 같다 (R2 반드시 1) */
 .page.flat .tt-side { position: fixed; top: 88px; right: 24px; width: 320px; max-height: calc(100vh - 112px); overflow-y: auto; z-index: 25; }
-.page.flat .tt-side > .card { box-shadow: var(--shadow-md); border: 1px solid var(--line-secondary); background: var(--bg-primary); }
+.page.flat .tt-side { padding: 20px; border-radius: 12px; background: var(--bg-primary); border: 1px solid var(--line-secondary); box-shadow: var(--shadow-md); }
+.page.flat .tt-side > .card { padding: 0; border: 0; box-shadow: none; background: none; } /* 패널이 겉 상자, 안의 카드는 맨 내용만 */
+/* 고른 블록이 오른쪽 절반(목 · 금 …)이면 패널을 왼쪽에 띄워 고른 블록을 덮지 않는다 (사이드 메뉴 오른쪽 끝 + 16) */
+.page.flat .tt-side.at-left { right: auto; left: 264px; }
+@media screen and (max-width: 1000px) { .page.flat .tt-side.at-left { left: 24px; } }
+@media screen and (max-width: 760px) { .page.flat .tt-side, .page.flat .tt-side.at-left { left: 12px; right: 12px; } } /* 휴대폰은 아래 시트 그대로 */
 @media screen and (max-width: 760px) { .page.flat .tt-side { top: auto; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); width: auto; max-height: 60vh; } }
 .tt-checks { margin: 0 0 8px; }
 .tt-checks-line { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; min-height: 32px; }
@@ -1367,10 +1372,10 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .re-list-head.re-list-head-2 { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; } /* D1 · 진도 보고서 편집 학생 목록 머리: ← 목록 / 학년도 쿼터 두 줄 */
 /* D1 · 교과 로드맵 과목 목록: 묶음 이름 · 미정 칸 수를 가장 작은 글자 토큰(12px)으로 (11 · 11.5px였음). 로드맵 표(.rm-grid)는 보고서 고정 서식과 같아 그대로 */
 .page.flat .subj-group-label, .page.flat .subj-count, .page.flat .subj-tag { font: 600 var(--t-caption1); letter-spacing: var(--ls-caption1); }
-/* D1 · 시간표 "전체" 보기(하윤 결정 2026-12-05): 화면에서만 격자를 넓히고 카드(.tt-card, overflow-x: auto) 안에서 옆으로 민다.
+/* D1 · 시간표: 나란한 블록이 3개 이상인 요일(보기 상관없이, 하윤 결정 · manager 판단 2026-12-05): 화면에서만 그 요일 칸을 넓히고 카드(.tt-card, overflow-x: auto) 안에서 옆으로 민다.
    인쇄(@media print)와 반 · 개인 보기는 그대로. 시간 칸은 밀어도 왼쪽에 붙어 있다 */
 @media screen {
-  .tt-card.tt-wide:not(.printing) .tt-head, .tt-card.tt-wide:not(.printing) .tt-grid { min-width: var(--tt-wide-min); }
+  .tt-card.tt-wide:not(.printing) .tt-head, .tt-card.tt-wide:not(.printing) .tt-grid { min-width: var(--tt-wide-min); grid-template-columns: var(--tt-wide-cols) !important; } /* 인라인 같은 폭 칸(인쇄용)을 화면에서만 덮음 */
   .tt-card.tt-wide:not(.printing) .tt-axis { position: sticky; left: 0; z-index: 3; background: #fff; }
   .tt-card.tt-wide:not(.printing) .tt-head > div:first-child { position: sticky; left: 0; z-index: 3; background: #fff; }
 }

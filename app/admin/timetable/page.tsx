@@ -119,13 +119,19 @@ export default function TimetablePage() {
   // 끌어서 옮기기·늘리기
   useEffect(() => {
     if (!drag) return;
-    const colW = () => { const g = gridRef.current; return g ? (g.getBoundingClientRect().width - 56) / days : 100; };
+    // 요일 칸 폭이 서로 다를 수 있어(나란한 블록이 많은 요일만 넓힘) 포인터가 놓인 요일 칸을 실제 위치로 찾는다
+    const dayAt = (x: number) => {
+      const cols = [...(gridRef.current?.querySelectorAll<HTMLElement>('.tt-col') || [])];
+      if (!cols.length) return drag.day;
+      const i = cols.findIndex(c => { const r = c.getBoundingClientRect(); return x >= r.left && x < r.right; });
+      return i >= 0 ? i : x < cols[0].getBoundingClientRect().left ? 0 : cols.length - 1;
+    };
     const snap = (m: number) => Math.round(m / SNAP) * SNAP;
     const move = (e: PointerEvent) => {
       const dy = (e.clientY - drag.y) / PPM, dx = e.clientX - drag.x;
       if (Math.abs(dx) + Math.abs(e.clientY - drag.y) > 3) drag.moved = true;
       if (drag.mode === 'move') {
-        const dd = Math.max(-drag.day, Math.min(days - 1 - drag.day, Math.round(dx / colW())));
+        const dd = Math.abs(dx) < 4 ? 0 : Math.max(-drag.day, Math.min(days - 1 - drag.day, dayAt(e.clientX) - drag.day));
         const len = drag.end - drag.start;
         const s = Math.max(startMin, Math.min(endMin - len, snap(drag.start + dy)));
         setGhost({ day: drag.day + dd, start: s, end: s + len });
@@ -160,8 +166,13 @@ export default function TimetablePage() {
   };
 
   // "전체" 보기: 한 요일에 나란한 블록이 많으면 화면에서만 포스터 격자를 넓혀 옆으로 민다 (블록 한 칸 최소 110px, 인쇄는 그대로)
-  const maxLanes = view === '전체' ? Math.max(1, ...Array.from({ length: days }, (_, d) => Math.max(0, ...[...layoutDay(visible.filter(b => b.day === d)).values()].map(p => p.lanes)))) : 1;
-  const wideMin = maxLanes > 1 ? 56 + days * maxLanes * 110 : 0;
+  // 화면에서만: 나란한 블록이 3개 이상인 요일이 있으면 요일마다 (그 요일의 나란한 수 × 110px)까지 넓히고 카드 안에서 옆으로 민다.
+  // 보기 종류와 상관없이 나란한 수로 정한다 (manager 판단 2026-12-05). 인쇄는 인라인 grid-template-columns(같은 폭) 그대로
+  const dayLanes = Array.from({ length: days }, (_, d) => Math.max(1, ...[...layoutDay(visible.filter(b => b.day === d)).values()].map(p => p.lanes)));
+  const wide = dayLanes.some(n => n >= 3);
+  const dayMin = dayLanes.map(n => n * 110); // 넓힐 때는 모든 요일이 나란한 수 × 110 (두 개 나란한 요일도 블록마다 110)
+  const wideCols = `56px ${dayMin.map(m => `minmax(${m}px, ${m}fr)`).join(' ')}`;
+  const wideMin = wide ? 56 + dayMin.reduce((a, b) => a + b, 0) : 0;
 
   const hours = Array.from({ length: Math.floor((endMin - startMin) / 60) + 1 }, (_, i) => startMin + i * 60);
 
@@ -223,7 +234,7 @@ export default function TimetablePage() {
         <Checks issues={issues} blocks={blocks} onPick={setSel} />
         <p className="tt-help no-print">{note || '더블클릭: 새 블록 · 끌기: 옮기기 · 아래 끝: 시간 · ⌘C·⌘V 복사·붙여넣기 · Delete 삭제'}</p>
         <div className="tt-layout print-target">
-          <div ref={sheetRef} className={`card tt-card poster print-sheet${printing ? ' printing' : ''}${wideMin ? ' tt-wide' : ''}`} style={wideMin ? { ['--tt-wide-min' as string]: `${wideMin}px` } : undefined}>
+          <div ref={sheetRef} className={`card tt-card poster print-sheet${printing ? ' printing' : ''}${wideMin ? ' tt-wide' : ''}`} style={wide ? { ['--tt-wide-min' as string]: `${wideMin}px`, ['--tt-wide-cols' as string]: wideCols } : undefined}>
             <PosterHeader name={`${view === '전체' ? '전체' : viewTeacher ? `${hub.teacherName(viewTeacher)} 선생님` : student ? student.name : view} 일과 스케줄표`} sub="HILS DAILY TIMETABLE" year={target.year} quarter={target.q} />
             <div className="tt-head" style={{ gridTemplateColumns: `56px repeat(${days}, minmax(0, 1fr))` }}>
               <div />{DAY_NAMES.slice(0, days).map(d => <div key={d}>{d}</div>)}
@@ -269,7 +280,7 @@ export default function TimetablePage() {
             </div>
           </div>
 
-          {cur && <aside className="tt-side no-print">
+          {cur && <aside className={`tt-side no-print${cur.day >= days / 2 ? ' at-left' : ''}`}>
             {locked ? <div className="card stack"><h3 style={{ margin: 0 }}>{cur.subject}</h3><p className="small muted" style={{ margin: 0 }}>{DAY_NAMES[cur.day]} {cur.start}–{cur.end} · {cur.group}</p><p className="small" style={{ margin: 0 }}>고정한 개인 시간표입니다. 고치려면 위에서 '수정'을 누르세요.</p></div>
               : <BlockEditor b={cur} presets={presets} issues={issueOf(cur.id)} onChange={p => update(cur.id, p)} onRemove={() => remove(cur.id)}
               onCopy={() => { const c = { ...cur, id: newBlock(0, '09:00', presets[0]).id }; commit([...blocks, c]); setSel(c.id); }} onClose={() => setSel(null)} />}
