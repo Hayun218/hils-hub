@@ -152,7 +152,7 @@ test('nextQuarter', () => {
   - 운영 모드의 날짜 판별은 Task 1 단위 테스트로 갈음한다(운영 화면 확인이 필요하면 manager에 올림).
 - [x] **Step 6:** README(시연 기준일) 갱신 후 커밋 ① `묶음 A: 오늘 날짜 상수를 today() · schoolYear()로 — 운영 모드는 실제 날짜`, 커밋 ② `묶음 A: UTC로 셈하던 날짜 자리를 today()로 — 증명서 날짜 · 번호 연도 등`
 
-### Task 2b: 준비 화면에서 다음 쿼터 · 다음 해 고르기
+### Task 2b: 준비 화면에서 다음 쿼터 · 다음 해 고르기 — 완료 5743bdb
 
 **Files:**
 - Modify: `components/PosterHeader.tsx:20` (선택 인자 `year` · `quarter`, 모양 그대로)
@@ -164,12 +164,12 @@ test('nextQuarter', () => {
 - Consumes: `schoolYear()`, `nextQuarter()`, `quarterOf(today())` (Task 1)
 - `PosterHeader({ name, sub, year?, quarter? })`
 
-- [ ] **Step 1:** 구현 (`Select`는 `components/ui.tsx` 부품, 새 스타일 없음). 시간표 자동 생성 창의 쿼터 기본값(`app/admin/timetable/page.tsx:343` `useState(1)`)을 "대상 쿼터"로 맞춘다(check R2 권장 4).
-- [ ] **Step 2:** `npm run typecheck` 통과
-- [ ] **Step 3:** 로컬 모드 브라우저(오늘 12/5): 시간표에서 "2027학년도 1쿼터"를 고르면 인쇄 미리보기 머리 · 보관 이름이 2027 1쿼터, 당번표 같음, 로드맵 보관에서 2027을 고를 수 있음, 과목 운영안 학년도 목록에 2027이 있고 새로 만들면 2027. 인쇄 머리 모양(글꼴 · 크기 · 위치)은 그대로.
-- [ ] **Step 4:** README(시간표 · 로드맵 · 과목 운영안) 갱신 후 커밋 `묶음 A: 준비 화면에서 다음 쿼터 · 다음 해 고르기`
+- [x] **Step 1:** 구현 (`Select`는 `components/ui.tsx` 부품, 새 스타일 없음). 시간표 자동 생성 창의 쿼터 기본값(`app/admin/timetable/page.tsx:343` `useState(1)`)을 "대상 쿼터"로 맞춘다(check R2 권장 4).
+- [x] **Step 2:** `npm run typecheck` 통과
+- [x] **Step 3:** 로컬 모드 브라우저(오늘 12/5): 시간표에서 "2027학년도 1쿼터"를 고르면 인쇄 미리보기 머리 · 보관 이름이 2027 1쿼터, 당번표 같음, 로드맵 보관에서 2027을 고를 수 있음, 과목 운영안 학년도 목록에 2027이 있고 새로 만들면 2027. 인쇄 머리 모양(글꼴 · 크기 · 위치)은 그대로.
+- [x] **Step 4:** README(시간표 · 로드맵 · 과목 운영안) 갱신 후 커밋 `묶음 A: 준비 화면에서 다음 쿼터 · 다음 해 고르기`
 
-### Task 3: 쿼터 기한 함수 하나 (정기 업무 · 홈)
+### Task 3: 쿼터 기한 함수 하나 (정기 업무 · 홈) — 완료 407461f
 
 **Files:**
 - Modify: `lib/weeks.ts:9-14` (`quarterRange`에 해 인자)
@@ -187,7 +187,7 @@ test('nextQuarter', () => {
 - `nextDue(t, today, cal)` — **세 번째 인자 `cal` 추가**(홈 · 정기 업무 화면은 `hub.calendar`). 쿼터 주기의 기한 = `quarterDeadline`. `lastDone`이 든 쿼터는 처리된 것으로 보고 그다음 쿼터 기한을 준다. 학기 주기도 같은 원리(`lastDone`이 든 학기 다음). 매주 · 매월 · 매년은 그대로.
 - 쿼터 주기의 `dueDay`: 저장된 값은 두되 쓰지 않는다. 정기 업무 입력 창에서 쿼터를 고르면 날짜 칸 대신 "쿼터 기한(학사일정)" 한 줄 안내, 예시 "소방 시설 자체 점검"의 `dueDay: 25`를 뺀다. 21줄 설명은 "쿼터 기한(학사일정)".
 
-- [ ] **Step 1: 실패하는 테스트** (`CAL_2027`은 `lib/calendar.ts`의 `CALENDAR_2027`을 그대로 import)
+- [x] **Step 1: 실패하는 테스트** (`CAL_2027`은 `lib/calendar.ts`의 `CALENDAR_2027`을 그대로 import)
 
 ```ts
 test('quarterDeadline: 학사일정 쿼터 기간 (개학 ~ 방학 시작 전날)', () => {
@@ -216,14 +216,14 @@ test('정기 업무 학기: 6월에 끝내면 다음 기한은 12월', () => {
   assert.equal(nextDue({ ...t, lastDone: '2027-06-05' }, '2027-06-06', CAL_2027), '2027-12-20');
 });
 ```
-- [ ] **Step 2:** `npm test` → 실패 확인
-- [ ] **Step 3:** 구현. 기존 recurring 테스트 중 3 · 6 · 9 · 12월을 가정한 쿼터 단언은 새 규칙으로.
-- [ ] **Step 4:** `npm test && npm run typecheck` 통과
-- [ ] **Step 5:** 로컬 모드 브라우저(`NEXT_PUBLIC_DEMO_TODAY=2027-03-16`): 홈 "주기별 할 일"의 1쿼터 기한과 정기 업무 화면의 쿼터 기한이 둘 다 4/13
-- [ ] **Step 6:** README(정기 업무) 갱신 후 커밋 둘(check R2 권장 8): ① `묶음 A: 쿼터 기한을 학사일정 쿼터 기간 함수 하나로 — 정기 업무 · 홈 · 운영안 주차` ② `묶음 A: 쿼터 · 학기 업무를 기한 전에 끝내면 다음 기한으로`
+- [x] **Step 2:** `npm test` → 실패 확인
+- [x] **Step 3:** 구현. 기존 recurring 테스트 중 3 · 6 · 9 · 12월을 가정한 쿼터 단언은 새 규칙으로.
+- [x] **Step 4:** `npm test && npm run typecheck` 통과
+- [x] **Step 5:** 로컬 모드 브라우저(`NEXT_PUBLIC_DEMO_TODAY=2027-03-16`): 홈 "주기별 할 일"의 1쿼터 기한과 정기 업무 화면의 쿼터 기한이 둘 다 4/13
+- [x] **Step 6:** README(정기 업무) 갱신 후 커밋 둘(check R2 권장 8): ① `묶음 A: 쿼터 기한을 학사일정 쿼터 기간 함수 하나로 — 정기 업무 · 홈 · 운영안 주차` ② `묶음 A: 쿼터 · 학기 업무를 기한 전에 끝내면 다음 기한으로`
 - 범위 밖(고치지 않고 완료 보고에 적음, check R2 권장 7): 매월 주기도 기한 전에 끝내면 같은 기한이 다시 뜬다.
 
-### Task 4: 쿼터 청구 달을 학사일정에서 (학기 청구 달은 결정 대기)
+### Task 4: 쿼터 청구 달을 학사일정에서 (학기 청구 달은 결정 대기) — 완료 7211003
 
 **Files:**
 - Modify: `lib/rules.ts` (`quarterStartMonths`)
@@ -234,7 +234,7 @@ test('정기 업무 학기: 6월에 끝내면 다음 기한은 12월', () => {
 - `quarterStartMonths(year: number): number[]` — 그해 "N쿼터 개학" 달(1–12, 겹치면 한 번), 일정이 없으면 `[1, 4, 7, 10]`.
 - `chargesInMonth(fee, ym)`: 쿼터 = `quarterStartMonths(해)`, 학기 = `SEMESTER_CHARGE_MONTHS`(기본 `[3, 9]` 그대로).
 
-- [ ] **Step 1: 실패하는 테스트**
+- [x] **Step 1: 실패하는 테스트**
 
 ```ts
 test('chargesInMonth 쿼터: 학사일정 개학 달', () => {
@@ -252,12 +252,12 @@ test('9월에 3 · 4쿼터가 함께 시작하면 쿼터 청구는 학생당 한
 });
 ```
 기존 `chargesInMonth({ …쿼터 }, '2027-06') === true` 단언은 새 규칙으로 바꾸고, 학기 단언(`'2027-03' → true`)은 그대로 둔다. (`generateInvoices` 인자 순서는 `lib/finance.ts`의 실제 시그니처에 맞춘다.)
-- [ ] **Step 2:** `npm test` → 실패 확인
-- [ ] **Step 3:** 구현, `QUARTER_MONTHS` 삭제, `SEMESTER_MONTHS` → `SEMESTER_CHARGE_MONTHS`
-- [ ] **Step 4:** `npm test` 통과
-- [ ] **Step 5:** README(수납) 갱신 후 커밋 `묶음 A: 쿼터 청구 달을 학사일정 개학 달로 (학기는 결정 대기)`
+- [x] **Step 2:** `npm test` → 실패 확인
+- [x] **Step 3:** 구현, `QUARTER_MONTHS` 삭제, `SEMESTER_MONTHS` → `SEMESTER_CHARGE_MONTHS`
+- [x] **Step 4:** `npm test` 통과
+- [x] **Step 5:** README(수납) 갱신 후 커밋 `묶음 A: 쿼터 청구 달을 학사일정 개학 달로 (학기는 결정 대기)`
 
-### Task 5: 회계 연도 시작 달 (기본 1월, 화면 칸 없음)
+### Task 5: 회계 연도 시작 달 (기본 1월, 화면 칸 없음) — 완료 5f8e0c3
 
 **Files:**
 - Modify: `lib/types.ts:141-148` (`SchoolInfo.fiscalStartMonth?: number`) ↔ `supabase/schema.sql:451-456` (`fiscal_start_month int not null default 1`, 파일만 — 운영 DB에 실행하지 않는다)
@@ -270,7 +270,7 @@ test('9월에 3 · 4쿼터가 함께 시작하면 쿼터 청구는 학생당 한
 - `fiscalMonths(today: string, startMonth = 1): string[]` (`lib/budget.ts`로 옮김) — 그 회계 연도 열두 달 `YYYY-MM`.
 - `budgetReport(…, startMonth = 1)`, `projectSummary(…, startMonth = 1)`. `Finance.tsx`는 `hub.schoolInfo?.fiscalStartMonth ?? 1`을 넘긴다.
 
-- [ ] **Step 1: 실패하는 테스트**
+- [x] **Step 1: 실패하는 테스트**
 
 ```ts
 test('schoolYearOf: 기본 1월, 설정으로 바꿈', () => {
@@ -289,14 +289,14 @@ test('budgetReport: 1월 거래가 그해 예산에', () => {
 });
 ```
 (`budgetReport`의 실제 시그니처 · 반환 필드에 맞춰 단언을 적는다.)
-- [ ] **Step 2:** `npm test` → `schoolYearOf('2027-01-15') === 2026`으로 실패
-- [ ] **Step 3:** 구현 (화면 칸은 만들지 않는다)
-- [ ] **Step 4:** `npm test && npm run typecheck` 통과
-- [ ] **Step 5:** README(수납) 갱신 후 커밋 `묶음 A: 회계 연도 시작 달 설정값 (기본 1월) — 수납 달 목록 · 예산`
+- [x] **Step 2:** `npm test` → `schoolYearOf('2027-01-15') === 2026`으로 실패
+- [x] **Step 3:** 구현 (화면 칸은 만들지 않는다)
+- [x] **Step 4:** `npm test && npm run typecheck` 통과
+- [x] **Step 5:** README(수납) 갱신 후 커밋 `묶음 A: 회계 연도 시작 달 설정값 (기본 1월) — 수납 달 목록 · 예산`
 
 ### Task 6: 확인과 검수 요청
 
-- [ ] `npm test && npm run typecheck` 결과 저장
-- [ ] 고정 서식 확인(로컬 모드): 시간표 · 당번표 인쇄 미리보기, 학습 진도 보고서 — 모양 그대로, 글자만(학년도 · 쿼터)
-- [ ] `git diff main --stat`으로 저장 키 · `lib/seed.ts` · 저장 형식 변경 없음 확인
+- [x] `npm test && npm run typecheck` 결과 저장 (57/57, 타입 오류 0)
+- [x] 고정 서식 확인(로컬 모드): 시간표 · 당번표 인쇄 미리보기, 학습 진도 보고서 — 모양 그대로, 글자만(학년도 · 쿼터)
+- [x] `git diff main --stat`으로 저장 키 · `lib/seed.ts` · 저장 형식 변경 없음 확인
 - [ ] 로그 한 줄 + check에 검수 요청(SendMessage): 한 것 / 브랜치 `feat/today-calendar` · 커밋 해시 / 테스트 결과 / 스스로 확인한 것(테스트, DESIGN.md · 토큰 · 부품, 고정 서식) / 남은 결정 대기(학기 청구 달 · 쿼터 고지 · 9월 두 쿼터, 회계 연도 시작 달, Task 0 보류). push · main 반영은 하지 않는다.
