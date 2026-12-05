@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isCloud, nextQuarter, schoolYear, today } from './rules.ts';
+import { isCloud, nextQuarter, schoolYear, targetQuarters, today } from './rules.ts';
 
 const KEYS = ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'NEXT_PUBLIC_DEMO_TODAY'] as const;
 /** 세 env를 주어진 값으로만 두고 fn을 돌린 뒤 원래대로 */
@@ -40,4 +40,10 @@ test('schoolYear: 달력 해 (12/5 · 1/3 · 1/7)', () => {
 test('nextQuarter', () => {
   assert.deepEqual(nextQuarter(2026, 4), { year: 2027, q: 1 });
   assert.deepEqual(nextQuarter(2027, 1), { year: 2027, q: 2 });
+});
+
+test('targetQuarters: 12/5에는 이번 2026 4쿼터 · 다음 2027 1쿼터 (준비 화면 대상 쿼터)', () => {
+  withEnv(CLOUD_ENV, () => {
+    assert.deepEqual(targetQuarters(new Date('2026-12-05T03:00:00Z')), [{ year: 2026, q: 4 }, { year: 2027, q: 1 }]);
+  });
 });
