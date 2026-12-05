@@ -67,3 +67,21 @@ test('담임 자동 배정: 이직 예정은 재직처럼 배정되고 퇴직(�
   assert.deepEqual(homeroomCandidates(ts, undefined, '2026-12-19').map(t => t.id), ['a']);
   assert.deepEqual(homeroomCandidates(ts, 'b', '2026-12-19').map(t => t.id), ['a', 'b']);
 });
+
+test('새 기록 기본 교사: 퇴직자는 건너뛴다', async () => {
+  const { defaultTeacher } = await import('./staff.ts');
+  const ts = [T({ id: 'r', employStatus: '퇴직' }), T({ id: 'p', employStatus: '이직 예정', leaveDate: '2026-12-18' }), T({ id: 'a' })];
+  assert.equal(defaultTeacher(ts, '2026-12-19', undefined, 'r'), 'a'); // 담임이 퇴직 → 퇴직 아닌 첫 사람
+  assert.equal(defaultTeacher(ts, '2026-12-19', 'p', 'r'), 'a'); // 예정일 지난 이직 예정도 퇴직
+  assert.equal(defaultTeacher(ts, '2026-12-18', 'p'), 'p'); // 당일은 재직처럼
+  assert.equal(defaultTeacher([T({ id: 'r', employStatus: '퇴직' })], '2026-12-19'), '');
+});
+
+test('인사 표 경고 · 홈 할 일: 처음부터 퇴직으로 저장한 사람도 남은 배정이 있으면', async () => {
+  const { remainingWarning, leaveTodos } = await import('./staff.ts');
+  const hub = { students: [{ id: 's', homeroom: 'r', status: '재학' }], timetable: [], duties: [] } as never;
+  const r = T({ id: 'r', name: '가상', employStatus: '퇴직' });
+  assert.equal(remainingWarning(r, hub, '2026-12-05'), '가상 선생님은 퇴직했는데 담임 1명이 남아 있습니다');
+  assert.deepEqual(leaveTodos([r], hub, '2026-12-05').map(t => t.id), ['r']);
+  assert.equal(remainingWarning(T({ id: 'x' }), hub, '2026-12-05'), '');
+});

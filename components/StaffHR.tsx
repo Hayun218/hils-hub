@@ -10,7 +10,7 @@ import { Badge, CountStrip } from './ui';
 import CellInput from './CellInput';
 import CertIssue from './CertIssue';
 import { koDate, served } from '@/lib/certificates';
-import { effectiveStatus, remaining, statusLabel } from '@/lib/staff';
+import { effectiveStatus, remainingWarning, statusLabel } from '@/lib/staff';
 
 const STATUS: EmployStatus[] = ['재직', '휴직', '이직 예정', '퇴직'];
 
@@ -24,18 +24,17 @@ export function StaffHR() {
   return (
     <>
       <CountStrip items={STATUS.map(s => ({ label: s, n: hub.teachers.filter(t => eff(t) === s).length, tone: s === '재직' ? 'ok' : s === '휴직' || s === '이직 예정' ? 'caution' : 'neutral' }))} />
+      {/* 퇴직 · 이직 예정인데 배정이 남아 있으면 표 위에 한 줄씩 (역할 탭 담임 경고와 같은 모양, 자동으로 바꾸지 않는다) */}
+      {hub.teachers.map(t => remainingWarning(t, hub, today)).filter(Boolean).map(w => <div key={w} className="callout gold small" style={{ margin: '12px 0 6px' }}>{w}</div>)}
       <div className="card no-line" style={{ padding: 0, overflowX: 'auto', marginTop: 12 }}>
         <table className="t">
           <thead><tr><th>이름</th><th>재직 상태</th><th>입사일</th><th>퇴직(예정)일</th><th>근속</th><th>직위</th><th>담당업무</th><th>생년월일</th><th>주소</th><th /></tr></thead>
           <tbody>{hub.teachers.map(t => {
             const up = (p: Partial<Teacher>) => hub.updateTeacher(t.id, p);
-            const left = remaining(t, hub);
             const label = statusLabel(t, today);
             return (
               <tr key={t.id}>
-                <td><b>{t.name}</b><div className="tiny muted">{t.role || '교사'}</div>
-                  {/* 퇴직 · 이직 예정인데 배정이 남아 있으면 한 줄 (자동으로 바꾸지 않는다) */}
-                  {(eff(t) === '퇴직' || eff(t) === '이직 예정') && left.text && <div className="tiny caution-text">{left.text}</div>}</td>
+                <td><b>{t.name}</b><div className="tiny muted">{t.role || '교사'}</div></td>
                 <td><select className="input compact" value={st(t)} onChange={e => up({ employStatus: e.target.value as EmployStatus, leaving: undefined, leaveDate: e.target.value === '퇴직' ? t.leaveDate || today : t.leaveDate })} aria-label="재직 상태">{STATUS.map(s => <option key={s}>{s}</option>)}</select>
                   {label !== st(t) && <div className="tiny muted">{label}</div>}</td>
                 <td><input className="input compact" type="date" value={t.hireDate || ''} onChange={e => up({ hireDate: e.target.value || undefined })} aria-label="입사일" /></td>
