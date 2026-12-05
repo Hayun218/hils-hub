@@ -80,7 +80,7 @@ npm test           # 규칙 검사 (node --test, lib/*.test.ts)
 | | `/admin/routine` | 정기 업무(매주 · 매월 · 쿼터 · 학기 · 매년), 문서 · 계약 만료 알림. 쿼터 기한 = 학사일정의 쿼터 방학 전날(홈 "주기별 할 일"과 같은 `quarterDeadline`), 쿼터 · 학기 일은 기한 전에 끝내면 다음 기간으로 | |
 | **재무** | `/admin/accounting` | 구입 신청 (모두) | |
 | | `/admin/accounting/approve` | 결재 (회계 권한) | |
-| | `/admin/finance` | 수납: 비용표 → 청구 자동 → 은행 거래내역 CSV·XLSX → 입금 매칭, 출금 분류, 예산, 월 결산, 교육비 납입 증명서, 지원사업 (회계 권한) | |
+| | `/admin/finance` | 수납: 비용표 → 청구 자동(쿼터 비용은 학사일정 쿼터 개학 달, 학기 비용 달은 결정 대기) → 은행 거래내역 CSV·XLSX → 입금 매칭, 출금 분류, 예산, 월 결산, 교육비 납입 증명서, 지원사업 (회계 권한) | |
 | | `/admin/accounting/ledger` | 회계 장부 · CSV (회계 권한) | |
 | **학칙 · 서식** | `/hakchik`, `/hakchik/edit` | 학칙 전문, 편집 (개발 서버에서만, `.hakchik-history/` 백업) | 제5조 |
 | | `/forms`, `/forms/[no]` | 별지 1–11: 웹 작성·기록. 1–8은 Word, 9–11(입학 서류)은 원본 HWP | 별지 |

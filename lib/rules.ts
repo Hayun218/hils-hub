@@ -65,6 +65,13 @@ export function setQuarterStarts(cal: { start: string; title: string }[]) {
   }
 }
 
+/** 그해 쿼터 청구 달 = 학사일정의 "N쿼터 개학" 달 (겹치면 한 번, 2027: 1 · 4 · 9월). 일정이 없는 해는 1 · 4 · 7 · 10월 */
+export function quarterStartMonths(year: number): number[] {
+  const starts = QUARTER_STARTS[String(year)]?.filter(Boolean) || [];
+  if (!starts.length) return [1, 4, 7, 10];
+  return [...new Set(starts.map(d => Number(d.slice(5, 7))))].sort((a, b) => a - b);
+}
+
 /** 쿼터의 마지막 날: 다음 쿼터 개학 전날 (일정이 없으면 그 쿼터 마지막 달 말일) */
 export function quarterEnd(year: number, q: number): string {
   const next = q < 4 ? QUARTER_STARTS[String(year)]?.[q] : undefined;

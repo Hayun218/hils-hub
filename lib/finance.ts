@@ -1,16 +1,15 @@
 // 재무 계산 (순수 함수, React · Supabase 없음): 비용표 → 학생별 청구, 은행 입금 → 청구 매칭.
 // 설계: docs/plan/system-spec.md 4장. 검사: lib/finance.test.ts (npm test)
 import type { BankTx, Discount, FeeItem, Invoice, MatchRule, Student } from './types';
+import { quarterStartMonths, SEMESTER_CHARGE_MONTHS } from './rules.ts';
 
-const QUARTER_MONTHS = [3, 6, 9, 12];
-const SEMESTER_MONTHS = [3, 9];
-
-/** 그달(YYYY-MM)에 이 비용을 자동으로 청구하는가. '한 번'(입학금 등)은 손으로 청구한다 */
+/** 그달(YYYY-MM)에 이 비용을 자동으로 청구하는가. '한 번'(입학금 등)은 손으로 청구한다.
+ *  쿼터 = 학사일정 개학 달(9월에 3 · 4쿼터가 같이 시작하면 한 번, 결정 대기), 학기 = SEMESTER_CHARGE_MONTHS(결정 대기) */
 export function chargesInMonth(fee: FeeItem, ym: string): boolean {
   const m = Number(ym.slice(5, 7));
   if (fee.cycle === '매월') return true;
-  if (fee.cycle === '쿼터') return QUARTER_MONTHS.includes(m);
-  if (fee.cycle === '학기') return SEMESTER_MONTHS.includes(m);
+  if (fee.cycle === '쿼터') return quarterStartMonths(Number(ym.slice(0, 4))).includes(m);
+  if (fee.cycle === '학기') return SEMESTER_CHARGE_MONTHS.includes(m);
   return false;
 }
 
