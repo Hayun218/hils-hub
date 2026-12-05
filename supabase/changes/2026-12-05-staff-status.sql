@@ -10,9 +10,11 @@
 --      b. 적용:            같은 명령 + --apply
 --         → teachers 줄 전체를 <백업 폴더>/hub_kv-teachers-<시각>.json에 저장한 뒤, 읽은 updated_at과 같을 때만 쓴다
 --
--- 3) 되돌리기 (둘 중 하나)
---    a. 스크립트: node scripts/ops/set-staff-status.mjs <.env.local> <백업 폴더> --restore <백업 파일> --apply
---    b. SQL Editor에서 백업 파일의 "value"를 그대로 붙여 넣어:
+-- 3) 되돌리기 (먼저 --apply 없이 실행해 "백업 이후 달라진 교직원 N명"을 본다)
+--    a. 스크립트(권장): node scripts/ops/set-staff-status.mjs <.env.local> <백업 폴더> --restore <백업 파일> --apply
+--       → 스크립트가 바꾼 사람(백업 파일 changed)의 employStatus · leaveDate · leaving만 되돌린다. 그 사이 인사 탭 수정은 남는다.
+--       줄 전체를 덮으려면 --restore-all (그 사이 다른 교직원 수정까지 사라진다).
+--    b. SQL Editor에서 줄 전체를 백업으로 덮기 — 주의: 적용 뒤 화면에서 고친 다른 교직원 값(입사일 · 직위 등)도 사라진다:
 --
 --    update public.hub_kv
 --       set value = '<백업 파일의 value jsonb>'::jsonb,
