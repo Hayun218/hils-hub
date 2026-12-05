@@ -1377,8 +1377,8 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
    인쇄(@media print)와 반 · 개인 보기는 그대로. 시간 칸은 밀어도 왼쪽에 붙어 있다 */
 @media screen {
   .tt-card.tt-wide:not(.printing) .tt-head, .tt-card.tt-wide:not(.printing) .tt-grid { min-width: var(--tt-wide-min); grid-template-columns: var(--tt-wide-cols) !important; } /* 인라인 같은 폭 칸(인쇄용)을 화면에서만 덮음 */
-  .tt-card.tt-wide:not(.printing) .tt-axis { position: sticky; left: 0; z-index: 3; background: #fff; }
-  .tt-card.tt-wide:not(.printing) .tt-head > div:first-child { position: sticky; left: 0; z-index: 3; background: #fff; }
+  .tt-card.tt-wide:not(.printing) .tt-axis { position: sticky; left: 0; z-index: 3; background: #fff; box-shadow: -24px 0 0 #fff; } /* 카드 왼쪽 안쪽 여백까지 덮어 밀린 블록이 비치지 않게 */
+  .tt-card.tt-wide:not(.printing) .tt-head > div:first-child { position: sticky; left: 0; z-index: 3; background: #fff; box-shadow: -24px 0 0 #fff; }
 }
 /* D1 · 기간 고르기 자리(학년도 · 쿼터 · 달): 화면 머리 아래 첫 줄 왼쪽, 탭 위. 머리 오른쪽에는 동작 버튼만 (/reports .report-bar와 같은 모양) */
 .period-bar { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; margin-bottom: 16px; }
