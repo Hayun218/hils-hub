@@ -32,6 +32,8 @@ export default function Finance() {
   const months = fiscalMonths(today, hub.schoolInfo?.fiscalStartMonth ?? 1); // 회계 연도 열두 달 (기본 1–12월)
   const [tab, setTab] = useState<Tab>('이번 달');
   const [month, setMonth] = useState(today.slice(0, 7));
+  const thisYear = schoolYearOf(today, hub.schoolInfo?.fiscalStartMonth ?? 1);
+  const [year, setYear] = useState(thisYear); // 예산 탭의 학년도 (기간 자리에)
   const f = financeOf(hub);
   const name = (id?: string) => hub.students.find(s => s.id === id)?.name || '–';
 
@@ -48,8 +50,14 @@ export default function Finance() {
           <p>비용표대로 청구를 만들고, 은행 거래내역 파일을 올리면 입금은 청구에, 출금은 항목에 자동으로 맞춰집니다. 못 맞춘 것만 확인하고, 예산 · 월 결산은 그 결과로 계산됩니다.</p>
         </div>
       </div>
-      {/* 기간(달)은 머리 아래 첫 줄 왼쪽 (D1 행정 R1 반드시 4) */}
-      {tab !== '예산' && tab !== '설정' && <div className="period-bar"><Select label="달" value={month} onChange={setMonth} options={months.map(m => ({ value: m, label: monthLabel(m) }))} /></div>}
+      {/* 기간은 머리 아래 첫 줄 왼쪽, 탭을 바꿔도 이 자리는 늘 있다(탭 줄이 움직이지 않게, D1 재무 반드시 4): 예산은 학년도, 설정은 달과 상관없다는 안내 */}
+      <div className="period-bar fin-period">
+        {tab === '예산'
+          ? <Select label="학년도" value={String(year)} onChange={v => setYear(Number(v))} options={[thisYear + 1, thisYear, thisYear - 1, thisYear - 2].map(y => ({ value: String(y), label: `${y}학년도` }))} />
+          : tab === '설정'
+            ? <span className="small muted">설정은 모든 달에 적용됩니다</span>
+            : <Select label="달" value={month} onChange={setMonth} options={months.map(m => ({ value: m, label: monthLabel(m) }))} />}
+      </div>
       <ListTabs<Tab> value={tab} onChange={setTab} items={[
         { key: '이번 달' },
         { key: '거래 내역', count: monthTx.length },
@@ -61,7 +69,7 @@ export default function Finance() {
       {tab === '이번 달' && <MonthTab month={month} today={today} toCheck={toCheck} unpaid={unpaid} name={name} me={auth.me?.name || ''} onSetup={() => setTab('설정')} />}
       {tab === '거래 내역' && <TxTab month={month} name={name} />}
       {tab === '청구' && <InvoiceTab month={month} today={today} name={name} />}
-      {tab === '예산' && <BudgetTab today={today} />}
+      {tab === '예산' && <BudgetTab year={year} />}
       {tab === '결산' && <CloseTab month={month} today={today} />}
       {tab === '설정' && <SettingsTab />}
     </>
@@ -377,12 +385,10 @@ function SettingsTab() {
 }
 
 /** 예산 (틀): 학년도 × 항목 예산과 실제 쓴 돈. 값은 지난 내역을 올려 분석한 뒤 채운다 (사용자 2026-12-03). */
-function BudgetTab({ today }: { today: string }) {
+function BudgetTab({ year }: { year: number }) {
   const hub = useHub();
   const f = financeOf(hub);
   const start = hub.schoolInfo?.fiscalStartMonth ?? 1; // 회계 연도 시작 달 (결정 대기, 기본 1월)
-  const thisYear = schoolYearOf(today, start);
-  const [year, setYear] = useState(thisYear);
   const r = budgetReport(f.budgetLines, f.bankTx, year, start);
   const projects = projectSummary(f.bankTx, year, start);
   const lineOf = (c: string) => f.budgetLines.find(l => l.year === year && l.category === c);
@@ -396,7 +402,6 @@ function BudgetTab({ today }: { today: string }) {
   return (
     <div className="stack">
       <div className="report-bar">
-        <Select label="학년도" value={String(year)} onChange={v => setYear(Number(v))} options={[thisYear + 1, thisYear, thisYear - 1, thisYear - 2].map(y => ({ value: String(y), label: `${y}학년도` }))} />
         <p className="summary-line">
           <span>예산 <b>{won(r.totalBudget)}</b></span>
           <span>쓴 돈 <b>{won(r.totalActual)}</b>{r.totalBudget ? ` (${Math.round((r.totalActual / r.totalBudget) * 100)}%)` : ''}</span>

@@ -1419,3 +1419,4 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .page.flat .acct-field { display: inline-flex; align-items: center; gap: 8px; }
 .page.flat .disc-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 16px; }
 .page.flat .disc-form .field { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.page.flat .fin-period { min-height: var(--input-h); } /* 탭마다 같은 높이 (D1 재무 반드시 4) */
