@@ -3,6 +3,7 @@
 import type { CalendarEvent, CertKind, CertificateIssue, HubState, SchoolInfo } from './types';
 import { gradeLabel, quarterDeadline, today as kstToday } from './rules.ts';
 import { trackOf } from './graduation.ts';
+import { isRetired } from './staff.ts';
 import { toast } from './toast.ts';
 
 export const STAFF_KINDS: CertKind[] = ['재직증명서', '경력증명서'];
@@ -30,7 +31,7 @@ export function served(from?: string, to?: string) {
 export function kindsFor(hub: HubState, who: { teacherId?: string; studentId?: string }): CertKind[] {
   if (who.teacherId) {
     const t = hub.teachers.find(x => x.id === who.teacherId);
-    return t?.employStatus === '퇴직' ? ['경력증명서'] : STAFF_KINDS;
+    return t && isRetired(t, kstToday()) ? ['경력증명서'] : STAFF_KINDS; // 예정일 지난 이직 예정도 퇴직 (lib/staff.ts)
   }
   const s = hub.students.find(x => x.id === who.studentId);
   if (!s) return [];
@@ -52,7 +53,7 @@ export function certBody(hub: HubState, c: { kind: CertKind; teacherId?: string;
   if (!school.address) missing.push('학교 주소');
   if (c.teacherId) {
     const t = hub.teachers.find(x => x.id === c.teacherId)!;
-    const retired = t.employStatus === '퇴직';
+    const retired = isRetired(t, today);
     const until = retired ? t.leaveDate : today;
     if (!t.hireDate) missing.push('입사일');
     if (!t.birthDate) missing.push('생년월일');

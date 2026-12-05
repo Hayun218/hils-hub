@@ -54,3 +54,17 @@ test('다른 증명서 문장은 그대로', () => {
   const h = hub([stu('a', '재학')]);
   assert.equal(certBody(h, { kind: '재학증명서', studentId: 'a', purpose: 'x' }, '2027-03-16').sentence, '위 학생은 본 기관에 재학하고 있음을 증명합니다.');
 });
+
+test('이직 예정: 예정일까지는 재직증명서 · 재직 문장, 지나면 퇴직처럼 경력증명서 · 근무하였음 · 근무기간 끝 = 예정일', () => {
+  const t = { id: 'tx', name: '가상 교사', subjects: [], areas: [], employStatus: '이직 예정', hireDate: '2024-03-01', leaveDate: '2026-12-18' };
+  const hub = { teachers: [t], students: [], schoolInfo: { name: '가상 학교', address: '가상 주소', phone: '', principal: '' } } as never;
+  const before = certBody(hub, { kind: '재직증명서', teacherId: 'tx', purpose: '제출용' }, '2026-12-18');
+  assert.match(before.sentence, /재직하고 있음을/);
+  assert.match(String(before.rows[2][1]), /현재/);
+  const after = certBody(hub, { kind: '경력증명서', teacherId: 'tx', purpose: '제출용' }, '2026-12-19');
+  assert.match(after.sentence, /근무하였음을/);
+  assert.match(String(after.rows[2][1]), /2026년 12월 18일/);
+  const past = { teachers: [{ ...t, leaveDate: '2026-01-01' }], students: [] } as never;
+  assert.deepEqual(kindsFor(past, { teacherId: 'tx' }), ['경력증명서']);
+  assert.deepEqual(kindsFor({ teachers: [{ ...t, leaveDate: undefined }], students: [] } as never, { teacherId: 'tx' }), ['재직증명서', '경력증명서']);
+});
