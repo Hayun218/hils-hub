@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
@@ -84,6 +84,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   const [drawer, setDrawer] = useState(false);
   // 위쪽 탭의 펼친 세부 메뉴는 늘 하나: 마우스 · 키보드가 같은 값을 쓴다 (전에는 :hover와 :focus-within이 따로라 눌렀던 탭 메뉴가 남았다)
   const [tabOpen, setTabOpen] = useState<string | null>(null);
+  const escTab = useRef(false); // Esc로 닫고 탭 링크로 포커스를 돌릴 때 그 포커스로 다시 열지 않게
   const [profileOpen, setProfileOpen] = useState(false);
   // 위쪽 막대에 떠 있는 메뉴는 하나만: 프로필을 열면 탭 메뉴를 닫고, 탭에 들어가면 프로필을 닫는다. Esc로 프로필도 닫힌다
   useEffect(() => {
@@ -258,8 +259,14 @@ export default function Shell({ children }: { children: ReactNode }) {
               return (
                 <div key={key} className={`tab-wrap${topOn(n) ? ' on' : ''}${tabOpen === key ? ' open' : ''}`}
                   onMouseEnter={() => { setTabOpen(key); setProfileOpen(false); }} onMouseLeave={() => setTabOpen(o => (o === key ? null : o))}
-                  onFocus={() => { setTabOpen(key); setProfileOpen(false); }} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setTabOpen(o => (o === key ? null : o)); }}
-                  onKeyDown={e => { if (e.key === 'Escape') setTabOpen(null); }}>
+                  onFocus={() => { if (escTab.current) { escTab.current = false; return; } setTabOpen(key); setProfileOpen(false); }} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setTabOpen(o => (o === key ? null : o)); }}
+                  onKeyDown={e => {
+                    if (e.key !== 'Escape') return;
+                    setTabOpen(null);
+                    // 숨은 세부 메뉴 항목에 포커스가 남지 않게 그 탭 링크로 돌려준다
+                    const tab = e.currentTarget.querySelector<HTMLElement>(':scope > a');
+                    if (tab && document.activeElement !== tab) { escTab.current = true; tab.focus(); }
+                  }}>
                   <Link href={firstHref(n)} className={topOn(n) ? 'on' : ''} aria-current={topOn(n) ? 'true' : undefined}>{label}{isGroup(n) && n.id === 'accounts' && pending ? <span className="n">{pending}</span> : null}</Link>
                   {/* 마우스를 올리면 그 묶음의 세부 메뉴가 작게 펼쳐진다 (왼쪽 메뉴를 접어도 바로 이동) */}
                   {leaves.length > 1 && <div className="tab-menu" role="menu">
