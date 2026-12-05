@@ -14,6 +14,7 @@ import { mondayOf, planState } from '@/lib/studyPlan';
 import { openRequests } from '@/lib/interviewRequest';
 import { stageOf } from '@/lib/admission';
 import { dueSoon, expiring } from '@/lib/recurring';
+import { leaveTodos } from '@/lib/staff';
 
 const prevMonth = (d: string) => { const x = new Date(`${d.slice(0, 7)}-01T00:00:00`); x.setMonth(x.getMonth() - 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
 
@@ -66,6 +67,8 @@ export default function Dashboard() {
     // 입학: 상담 잡을 문의 · 입학 처리할 합격 (체험 중인 학생은 기다리는 중이라 세지 않는다)
     // 정기 업무 · 문서 만료 (지난 것 + 곧 다가오는 것)
     { label: '정기 업무', href: '/admin/routine', n: dueSoon(hub.duties || [], today, hub.calendar).length },
+    // 이직 예정 교직원: 예정일 14일 전부터(지나도 계속) 담임 · 시간표 · 정기 업무가 남아 있으면 관리자에게 (오더 S)
+    ...(can(auth.me, 'admin') ? [{ label: '이직 예정 교직원의 담임 · 시간표 넘기기', href: '/admin/staff', n: leaveTodos(hub.teachers, hub, today).length, tone: 'gold' as const }] : []),
     { label: '만료 다가오는 문서', href: '/admin/routine', n: expiring(hub.documents || [], today).length },
     { label: '입학 문의 · 합격 처리', href: '/students/admission', n: hub.students.filter(x => { const st = stageOf(x); return st === '문의' || st === '합격'; }).length },
     { label: '학생 자기 평가 · 면담 신청', href: '/records/interviews', n: openRequests(hub.interviewRequests).filter(r => planStudents.some(s => s.id === r.studentId)).length, tone: 'gold' },

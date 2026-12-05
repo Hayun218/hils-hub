@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import { assignHomerooms, homeroomWarnings } from '@/lib/homeroom';
 import { ROLE_HINTS } from '@/lib/strengths';
+import { effectiveStatus, isLeaving, isRetired, statusLabel } from '@/lib/staff';
+import { today as kstToday } from '@/lib/rules';
 import type { StaffRole, Teacher } from '@/lib/types';
 import { PageHead, ArtLink, Badge, ListTabs } from '@/components/ui';
 import { StaffHR } from '@/components/StaffHR';
@@ -19,7 +21,9 @@ export default function StaffPage() {
   const [detail, setDetail] = useState<string | null>(null);
   const count = (id: string) => hub.students.filter(s => s.status === '재학' && s.homeroom === id).length;
   const warnings = homeroomWarnings(hub.students, hub.teachers);
-  const areaOwner = (a: string) => hub.teachers.filter(t => !t.leaving && t.areas.includes(a)).map(t => t.name);
+  const today = kstToday();
+  const out = (t: Teacher) => isLeaving(t, today) || isRetired(t, today);
+  const areaOwner = (a: string) => hub.teachers.filter(t => !out(t) && t.areas.includes(a)).map(t => t.name);
 
   return (
     <div className="page wide flat">
@@ -45,8 +49,8 @@ export default function StaffPage() {
             {hub.teachers.map(t => {
               const n = count(t.id);
               return (
-                <tr key={t.id} className={t.leaving ? 'leaving' : undefined}>
-                  <td><button type="button" className="linklike" style={{ fontWeight: 600 }} onClick={() => setDetail(t.id)}>{t.name}</button>{t.leaving && <span className="tiny muted"> · 이직 예정</span>}</td>
+                <tr key={t.id} className={out(t) ? 'leaving' : undefined}>
+                  <td><button type="button" className="linklike" style={{ fontWeight: 600 }} onClick={() => setDetail(t.id)}>{t.name}</button>{out(t) && <> <Badge tone={isRetired(t, today) ? 'line' : 'gold'}>{statusLabel(t, today)}</Badge></>}</td>
                   <td>{t.role || '교사'}</td>
                   <td>{t.homeroomFor ? `${t.homeroomFor} 담임` : <span className="muted">-</span>}</td>
                   <td className="num">{n ? <Badge tone="line">{n}명</Badge> : ''}</td>
@@ -75,7 +79,7 @@ export default function StaffPage() {
           <h3>강점으로 본 역할 후보 <span className="tiny muted">(이직 예정 제외)</span></h3>
           <table className="t small fit role-hints"><tbody>
             {ROLE_HINTS.map(h => {
-              const fit = hub.teachers.filter(t => !t.leaving && t.role !== '학교장' && t.role !== '목사')
+              const fit = hub.teachers.filter(t => !out(t) && t.role !== '학교장' && t.role !== '목사')
                 .map(t => ({ t, n: (t.strengths || []).filter(x => h.themes.includes(x)).length })).filter(x => x.n).sort((a, b) => b.n - a.n);
               // 역할 이름 한 줄 · 그 옆 후보와 아래 설명 한 줄 (좁은 왼쪽 칸에서 설명이 3줄씩 쪼개지던 것, check 권장)
               return <tr key={h.role}><td className="nowrap"><b>{h.role}</b></td><td>{fit.map(x => `${x.t.name}(${x.n})`).join(', ') || <span className="muted">-</span>}<div className="tiny muted">{h.why}</div></td></tr>;
@@ -111,7 +115,7 @@ export default function StaffPage() {
                   <CellInput className="input" defaultValue={(t.strengths || []).join(', ')} onBlur={e => up({ strengths: list(e.target.value) })} placeholder="신념, 지휘, …" />
                 </label>
                 <label className="field">비고<CellInput className="input" defaultValue={t.note || ''} onBlur={e => up({ note: e.target.value || undefined })} /></label>
-                <label className="check small"><input type="checkbox" checked={!!t.leaving} onChange={e => up({ leaving: e.target.checked || undefined })} /> 이직 예정 (담임 배정에서 뺌)</label>
+                <p className="small muted" style={{ margin: 0 }}>재직 상태: <b>{statusLabel(t, today)}</b> · 이직 예정 · 퇴직(예정)일은 <b>인사 · 증명서</b> 탭에서 바꿉니다{effectiveStatus(t, today) === '이직 예정' ? ' (담임 자동 배정에서 뺌)' : ''}</p>
               </div>
               <div className="spread" style={{ marginTop: 24 }}>
                 <button className="btn sm warn" onClick={() => { if (confirm(`${t.name}을(를) 명단에서 뺄까요? 담임 학생은 미지정이 됩니다.`)) { hub.removeTeacher(t.id); setDetail(null); } }}>명단에서 빼기</button>

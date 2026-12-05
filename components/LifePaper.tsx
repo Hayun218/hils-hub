@@ -6,6 +6,8 @@ import { useAuth } from '@/lib/auth';
 import { today, DEMERIT_ITEMS, MERIT_ITEMS, accumulation, demeritsInQuarter, guidanceCount, meritsInQuarter, quarterOf, stageFor } from '@/lib/rules';
 import { ArtLink } from './ui';
 import CellInput from './CellInput';
+import { optionLabel, pickable } from '@/lib/staff';
+import { today as todayKst } from '@/lib/rules';
 
 export type Sheet = '상점·벌점' | '생활·훈육 기록지';
 
@@ -73,7 +75,7 @@ export default function LifePaper({ sheet, onSheet, studentId, onSaved }: { shee
   const teacherRow = (
     <tr>
       <th>{sheet === '상점·벌점' ? '기록 교사' : '발견·기록 교사'}</th>
-      <td colSpan={3}><select value={author} onChange={e => setAuthor(e.target.value)} aria-label="교사"><option value="">선택</option>{hub.teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></td>
+      <td colSpan={3}><select value={author} onChange={e => setAuthor(e.target.value)} aria-label="교사"><option value="">선택</option>{pickable(hub.teachers, todayKst(), author).map(t => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())}</option>)}</select></td>
     </tr>
   );
 

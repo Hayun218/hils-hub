@@ -8,6 +8,8 @@ import type { Account, Permission } from '@/lib/types';
 import { PageHead, Badge, ListTabs } from '@/components/ui';
 import AccountCreate, { resetPassword } from '@/components/AccountCreate';
 import { toast } from '@/lib/toast';
+import { optionLabel, pickable } from '@/lib/staff';
+import { today as todayKst } from '@/lib/rules';
 
 const TONE = { 대기: 'gold', 승인: 'green', 거절: 'red' } as const;
 
@@ -81,7 +83,7 @@ export default function UsersPage() {
                     {/* "새 교사로 등록"은 Select의 마지막 항목 (버튼이 Select 옆 · 아래에 붙어 칸이 넓어지던 것, check 권장) */}
                     <select className="input compact link-select" value={a.teacherId || ''} onChange={e => { if (e.target.value === '__new') linkNew(a); else auth.linkTeacher(a.id, e.target.value || undefined); }} aria-label={`${a.name} 교사 연결`}>
                       <option value="">연결 안 함</option>
-                      {hub.teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                      {pickable(hub.teachers, todayKst(), a.teacherId).map(t => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())}</option>)}
                       {!a.teacherId && <option value="__new">+ 새 교사로 등록</option>}
                     </select>
                   </td>

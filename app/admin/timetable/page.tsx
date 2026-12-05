@@ -13,6 +13,8 @@ import PosterHeader from '@/components/PosterHeader';
 import ArchiveBar from '@/components/ArchiveBar';
 import { targetQuarters } from '@/lib/rules';
 import { LandscapePage, usePrintFit } from '@/components/usePrintFit';
+import { optionLabel, pickable } from '@/lib/staff';
+import { today as todayKst } from '@/lib/rules';
 
 const SCREEN_PPM = 1.1; // 화면: 1분당 px
 const SNAP = 5;
@@ -216,7 +218,7 @@ export default function TimetablePage() {
             <option value="전체">전체</option>
             <optgroup label="반 · 레벨">{presets.filter(p => p.name !== '전체' && p.students.length > 1).map(p => <option key={p.name} value={p.name}>{p.name}</option>)}</optgroup>
             <optgroup label="학생 (개인 시간표)">{hub.students.filter(s => s.status === '재학').sort((a, b) => a.name.localeCompare(b.name)).map(s => <option key={s.id} value={`s:${s.id}`}>{s.name}{blocks.some(b => b.owner === s.id) ? ` · 개인${s.personalTimetable === '고정' ? '(고정)' : ''}` : ''}</option>)}</optgroup>
-            <optgroup label="교사">{hub.teachers.map(t => <option key={t.id} value={`t:${t.id}`}>{t.name}</option>)}</optgroup>
+            <optgroup label="교사">{pickable(hub.teachers, todayKst(), view.startsWith('t:') ? view.slice(2) : undefined).map(t => <option key={t.id} value={`t:${t.id}`}>{optionLabel(t, todayKst())}</option>)}</optgroup>
           </select>
         </label>
         {student && (
@@ -330,7 +332,7 @@ function BlockEditor({ b, presets, issues, onChange, onRemove, onCopy, onClose }
       </label>
       <label className="field">교사
         <select value={b.teacher || ''} onChange={e => onChange({ teacher: e.target.value || undefined })}>
-          <option value="">없음</option>{hub.teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+          <option value="">없음</option>{pickable(hub.teachers, todayKst(), b.teacher).map(t => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())}</option>)}
         </select>
       </label>
       <label className="field">요일<select value={b.day} onChange={e => onChange({ day: Number(e.target.value) })}>{DAY_NAMES.map((d, i) => <option key={d} value={i}>{d}</option>)}</select></label>

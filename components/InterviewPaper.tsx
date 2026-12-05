@@ -8,6 +8,8 @@ import { today, guidanceCount, interviewTitle, stageFor } from '@/lib/rules';
 import type { InterviewKind, StudentRecord } from '@/lib/types';
 import { ArtLink } from './ui';
 import CellInput from './CellInput';
+import { optionLabel, pickable } from '@/lib/staff';
+import { today as todayKst } from '@/lib/rules';
 
 const KINDS: InterviewKind[] = ['정기', '학습', '지도'];
 const SUBJECTS = ['국어', '영어', '수학', '사고력·독서', '영성', '기초교과'];
@@ -86,7 +88,7 @@ export default function InterviewPaper({ record, studentId, initialKind, onSaved
             <td>
               <select value={d.author} onChange={e => set({ author: e.target.value })} aria-label="면담자">
                 <option value="">선택</option>
-                {hub.teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                {pickable(hub.teachers, todayKst(), d.author).map(t => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())}</option>)}
               </select>
             </td>
           </tr>
