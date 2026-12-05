@@ -1,0 +1,24 @@
+-- 오더 S (2026-12-05): 교직원 재직 상태 "이직 예정" 추가 · 데이터 적용
+--
+-- 1) 운영 저장(hub_kv)은 jsonb라 표 구조 변경이 없다. 새 값 employStatus = '이직 예정'은 코드(lib/staff.ts)가 읽는다.
+--    정규화 표(supabase/schema.sql staff.employ_status 체크)는 2단계용 문서라 운영 DB에 적용하지 않는다.
+--
+-- 2) 데이터 적용 = scripts/ops/set-staff-status.mjs (hub_kv의 teachers 줄 하나만, 이 파일에는 이름이 없다)
+--    순서: check 검수 → manager가 실행
+--      a. dry-run (기본):  node scripts/ops/set-staff-status.mjs <.env.local> <레포 밖 백업 폴더> --set "이름:이직 예정" --set "이름:퇴직:YYYY-MM-DD"
+--         → 바뀔 줄 수와 상태 변화만 출력, 쓰지 않음
+--      b. 적용:            같은 명령 + --apply
+--         → teachers 줄 전체를 <백업 폴더>/hub_kv-teachers-<시각>.json에 저장한 뒤, 읽은 updated_at과 같을 때만 쓴다
+--
+-- 3) 되돌리기 (둘 중 하나)
+--    a. 스크립트: node scripts/ops/set-staff-status.mjs <.env.local> <백업 폴더> --restore <백업 파일> --apply
+--    b. SQL Editor에서 백업 파일의 "value"를 그대로 붙여 넣어:
+--
+--    update public.hub_kv
+--       set value = '<백업 파일의 value jsonb>'::jsonb,
+--           updated_at = now()
+--     where key = 'teachers';
+--
+-- 4) 바꾸지 않는 것: 계정(Supabase Auth · profiles) — 퇴직자의 로그인 계정을 어떻게 할지는 결정 대기(하윤).
+--    학생 기록 · 시간표 · 담임 배정은 자동으로 바꾸지 않는다(인사 표와 홈 할 일에 남은 배정만 알린다).
+select 1; -- 이 파일은 절차 문서다. 실행할 SQL 없음
