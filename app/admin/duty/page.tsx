@@ -51,23 +51,28 @@ export default function DutyPage() {
         {(['설거지', '청소'] as Kind[]).map(k => <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{k} 당번</button>)}
       </div>
 
-      <div className="grid duty-layout print-target">
-        <div className="card stack no-print">
+      {/* 설정은 포스터 위 한 묶음, 포스터는 본문 전체 폭 (D1 행정 R2 반드시 1 · 3: 옆 설정 칸이 포스터를 520px로 누르고,
+          휴대폰에서는 포스터 최소 폭이 한 칸 격자를 넓혀 화면이 넘쳤다). 포스터 모양 · 인쇄는 그대로 */}
+      <div className="duty-settings no-print">
+        <div className="duty-settings-row">
           <div className="seg">
             <button className={o.mix === '혼합' ? 'on' : ''} onClick={() => setO({ ...o, mix: '혼합' })}>혼합 연령 · 선배 조장</button>
             <button className={o.mix === '학교급별' ? 'on' : ''} onClick={() => setO({ ...o, mix: '학교급별' })}>학교급별</button>
           </div>
-          {o.mix === '혼합' && (
-            <div className="callout gold small">
-              실제 운영(혼합 연령 팀)대로 만듭니다. 학칙 제31조 제10항은 "학교급별 순번표"라고 되어 있어 학칙 개정이 필요합니다.
-            </div>
-          )}
-          <label className="field">조장 최소 나이
-            <input type="number" min={10} max={19} value={o.leaderAge} onChange={e => setO({ ...o, leaderAge: Number(e.target.value) })} />
+          <label className="duty-inline">조장 최소 나이
+            <input className="input" type="number" min={10} max={19} value={o.leaderAge} onChange={e => setO({ ...o, leaderAge: Number(e.target.value) })} />
           </label>
-
-          {kind === '청소' && (
-            <table className="t small">
+          <label className="check"><input type="checkbox" checked={detail} onChange={e => setDetail(e.target.checked)} /> 학년·성별 표시</label>
+          <button className="btn" onClick={() => setO({ ...o, seed: o.seed + 1 })}>다시 섞기</button>
+        </div>
+        {o.mix === '혼합' && (
+          <div className="callout gold small">
+            실제 운영(혼합 연령 팀)대로 만듭니다. 학칙 제31조 제10항은 "학교급별 순번표"라고 되어 있어 학칙 개정이 필요합니다.
+          </div>
+        )}
+        {kind === '청소' && (
+          <div className="duty-zones">
+            <table className="t small fit">
               <thead><tr><th>구역</th><th className="num">정원 (0 = 고르게)</th><th /></tr></thead>
               <tbody>
                 {zones.map((z, i) => (
@@ -79,26 +84,20 @@ export default function DutyPage() {
                 ))}
               </tbody>
             </table>
-          )}
-          {kind === '청소' && <button className="btn sm" onClick={() => setZones([...zones, { name: `${zones.length + 2}층`, size: 0 }])}>+ 구역 추가</button>}
-          {kind === '청소' && <p className="tiny muted" style={{ margin: 0 }}>학교 건물: 2층 러닝센터·강의실·초등부 교실, 3층 예배실, 4층 식당·발코니 (학교 리플렛)</p>}
-
-          <div className="row">
-            <button className="btn" onClick={() => setO({ ...o, seed: o.seed + 1 })}>다시 섞기</button>
-            <label className="check"><input type="checkbox" checked={detail} onChange={e => setDetail(e.target.checked)} /> 학년·성별 표시</label>
+            <button className="btn sm" onClick={() => setZones([...zones, { name: `${zones.length + 2}층`, size: 0 }])}>+ 구역 추가</button>
+            <p className="tiny muted" style={{ margin: 0 }}>학교 건물: 2층 러닝센터·강의실·초등부 교실, 3층 예배실, 4층 식당·발코니 (학교 리플렛)</p>
           </div>
+        )}
+        <p className="tiny muted" style={{ margin: 0 }}>
+          규칙: 나이 많은 학생을 팀마다 한 명씩 먼저 넣어 조장으로 삼고, 나머지는 인원이 적은 팀 → 같은 성별이 적은 팀 → 비슷한 나이가 적은 팀 순으로 넣습니다.
+          당번 대상 {pool.length}명{exempt.length > 0 && <> · 제외 {exempt.map(s => s.name).join(', ')}</>} (학생 명단에서 바꿉니다)
+        </p>
+        {res.warnings.map(w => <div key={w} className="callout gold small">{w}</div>)}
+      </div>
 
-          <p className="tiny muted" style={{ margin: 0 }}>
-            규칙: 나이 많은 학생을 팀마다 한 명씩 먼저 넣어 조장으로 삼고, 나머지는 인원이 적은 팀 → 같은 성별이 적은 팀 → 비슷한 나이가 적은 팀 순으로 넣습니다.
-            당번 대상 {pool.length}명{exempt.length > 0 && <> · 제외 {exempt.map(s => s.name).join(', ')}</>} (학생 명단에서 바꿉니다)
-          </p>
-        </div>
-
-        <div className="stack">
-          {res.warnings.map(w => <div key={w} className="callout gold small no-print">{w}</div>)}
-          <div ref={sheetRef} className="print-sheet"><DutySheet kind={kind} res={res} byId={byId} detail={detail} target={target} /></div>
-          <TeamSummary res={res} byId={byId} />
-        </div>
+      <div className="print-target stack">
+        <div className="duty-sheet-wrap"><div ref={sheetRef} className="print-sheet"><DutySheet kind={kind} res={res} byId={byId} detail={detail} target={target} /></div></div>
+        <TeamSummary res={res} byId={byId} />
       </div>
     </div>
   );
