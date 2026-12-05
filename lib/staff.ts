@@ -25,6 +25,16 @@ export function pickable(teachers: Teacher[], today: string, keep?: string | str
   return teachers.filter(t => !isRetired(t, today) || k.has(t.id));
 }
 
+/** 새 기록의 기본 교사: 후보(내 연결 교사 → 담임 …)를 차례로 보고 퇴직이 아닌 첫 사람, 없으면 퇴직이 아닌 첫 교직원.
+ *  pickable의 keep은 저장된 기록을 고칠 때만 쓰고, 새 기록 기본값은 이 함수로 (퇴직자가 말없이 들어가지 않게, check S R1) */
+export function defaultTeacher(teachers: Teacher[], today: string, ...candidates: (string | undefined)[]): string {
+  for (const id of candidates) {
+    const t = id ? teachers.find(x => x.id === id) : undefined;
+    if (t && !isRetired(t, today)) return t.id;
+  }
+  return teachers.find(t => !isRetired(t, today))?.id || '';
+}
+
 /** 고르는 목록의 이름: 이직 예정 · 퇴직이면 괄호로 */
 export function optionLabel(t: Teacher, today: string): string {
   const s = effectiveStatus(t, today);
@@ -48,14 +58,22 @@ export function remaining(t: Teacher, hub: Pick<HubState, 'students' | 'timetabl
   const last = String(parts[parts.length - 1] || '');
   const c = last.charCodeAt(last.length - 1) - 0xac00;
   const ga = c >= 0 && c <= 11171 && c % 28 !== 0 ? '이' : '가'; // 받침이면 "이" (명이 · 개가)
-  return { homeroom, blocks, duties, text: parts.length ? `${parts.join(' · ')}${ga} 남아 있음` : '' };
+  return { homeroom, blocks, duties, list: parts.join(' · '), ga, text: parts.length ? `${parts.join(' · ')}${ga} 남아 있음` : '' };
 }
 
-/** 관리자 홈 할 일 "이직 예정 교직원의 담임 · 시간표 넘기기": 예정일 14일 전부터(지나 퇴직 취급이 돼도 계속), 배정이 남아 있을 때만 */
+/** 인사 표 위 경고 한 줄 (역할 탭 담임 경고와 같은 말투). 퇴직 · 이직 예정이고 배정이 남아 있을 때만 */
+export function remainingWarning(t: Teacher, hub: Pick<HubState, 'students' | 'timetable' | 'duties'>, today: string): string {
+  const s = effectiveStatus(t, today);
+  if (s !== '퇴직' && s !== '이직 예정') return '';
+  const r = remaining(t, hub);
+  return r.list ? `${t.name} 선생님은 ${s === '퇴직' ? '퇴직했는데' : '이직 예정인데'} ${r.list}${r.ga} 남아 있습니다` : '';
+}
+
+/** 관리자 홈 할 일 "이직 예정 교직원의 담임 · 시간표 넘기기": 예정일 14일 전부터 · 퇴직(처음부터 퇴직으로 저장한 사람 포함), 배정이 남아 있을 때만 */
 export function leaveTodos(teachers: Teacher[], hub: Pick<HubState, 'students' | 'timetable' | 'duties'>, today: string): Teacher[] {
   return teachers.filter(t => {
     const s = effectiveStatus(t, today);
-    const soon = (s === '이직 예정' && !!t.leaveDate && today >= addDays(t.leaveDate, -14)) || (s === '퇴직' && t.employStatus === '이직 예정');
+    const soon = (s === '이직 예정' && !!t.leaveDate && today >= addDays(t.leaveDate, -14)) || s === '퇴직';
     return soon && remaining(t, hub).text !== '';
   });
 }

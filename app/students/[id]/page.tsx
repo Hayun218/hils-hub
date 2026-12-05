@@ -16,6 +16,9 @@ import { TYPE_LABEL, RecordItem } from '@/components/RecordForms';
 import { useOpenReport } from '@/components/useOpenReport';
 import { periodOf, gradesFor, periodLabel } from '@/lib/reports';
 import { currentItems } from '@/lib/roadmaps';
+import { optionLabel } from '@/lib/staff';
+import { today as todayKst } from '@/lib/rules';
+import { homeroomCandidates } from '@/lib/homeroom';
 
 
 export default function StudentPage() {
@@ -137,7 +140,8 @@ function AdmitModal({ s, onClose }: { s: Student; onClose: () => void }) {
   const [math, setMath] = useState(s.schoolLevel === '초등' ? '초등' : 'M-C');
   // 반 · 담임도 입학 때 정한다 (기능 점검: 입학한 학생이 "반 없음"으로 남던 문제). 담임은 맡은 학생이 적은 교사를 먼저 권한다
   const [cls, setCls] = useState(s.classGroup || (s.schoolLevel === '초등' ? '어니스트반' : gradeLabel(s.birthYear).startsWith('중') ? '드림반' : '콜링반'));
-  const homerooms = hub.teachers.filter(t => t.homeroomFor).map(t => ({ t, n: hub.students.filter(x => x.status === '재학' && x.homeroom === t.id).length })).sort((a, b) => a.n - b.n);
+  // 퇴직자는 빼고(지금 담임이면 남김) 이직 예정은 "(이직 예정)" — 담임 목록은 homeroomCandidates 하나로 (check S R1)
+  const homerooms = homeroomCandidates(hub.teachers, s.homeroom, todayKst()).map(t => ({ t, n: hub.students.filter(x => x.status === '재학' && x.homeroom === t.id).length })).sort((a, b) => a.n - b.n);
   const [hr, setHr] = useState(s.homeroom || homerooms[0]?.t.id || '');
   const ok = consent && devices && !!hr;
   // 입학금: 회계 권한이 있고 비용표에 "입학금"(한 번)이 있으면 이 달 청구를 같이 만든다 (기획 4-2)
@@ -168,7 +172,7 @@ function AdmitModal({ s, onClose }: { s: Student; onClose: () => void }) {
           </div>
           <div className="grid g2">
             <label className="field">반<select value={cls} onChange={e => setCls(e.target.value)}>{['어니스트반', '드림반', '콜링반'].map(c => <option key={c}>{c}</option>)}</select></label>
-            <label className="field">담임<select value={hr} onChange={e => setHr(e.target.value)}><option value="">고르세요</option>{homerooms.map(({ t, n }) => <option key={t.id} value={t.id}>{t.name} (담임 학생 {n}명)</option>)}</select></label>
+            <label className="field">담임<select value={hr} onChange={e => setHr(e.target.value)}><option value="">고르세요</option>{homerooms.map(({ t, n }) => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())} (담임 학생 {n}명)</option>)}</select></label>
           </div>
           {entryFee && <label className="check"><input type="checkbox" checked={billFee} onChange={e => setBillFee(e.target.checked)} /> {entryFee.name} 청구 만들기 ({entryFee.amount.toLocaleString('ko-KR')}원, 수납에 바로 보입니다)</label>}
         </div>

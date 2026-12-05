@@ -10,7 +10,7 @@ import { getFile } from '@/lib/fileStore';
 import { certBody, defaultExpectedGrad, isStaffKind, kindsFor, printCert } from '@/lib/certificates';
 import type { CertKind, CertRequest } from '@/lib/types';
 import { toast } from '@/lib/toast';
-import { optionLabel, pickable } from '@/lib/staff';
+import { defaultTeacher, optionLabel } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
 
 const dataUrl = (b: Blob) => new Promise<string>(res => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsDataURL(b); });
@@ -19,7 +19,8 @@ export default function CertIssue({ init, onClose }: { init?: Partial<CertReques
   const hub = useHub();
   const auth = useAuth();
   const [target, setTarget] = useState<'교직원' | '학생'>(init?.studentId ? '학생' : '교직원');
-  const [teacherId, setTeacherId] = useState(init?.teacherId || hub.teachers[0]?.id || '');
+  // 교직원을 정해 열면 그 사람(퇴직자 경력증명서 포함), 아니면 퇴직이 아닌 첫 교직원
+  const [teacherId, setTeacherId] = useState(() => init?.teacherId || defaultTeacher(hub.teachers, todayKst()));
   const [studentId, setStudentId] = useState(init?.studentId || '');
   const who = target === '교직원' ? { teacherId } : { studentId };
   const kinds = kindsFor(hub, who);
