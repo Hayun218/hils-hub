@@ -10,7 +10,7 @@ import { kindsFor } from '@/lib/certificates';
 import { bookOptions, cleanItems } from '@/lib/studyPlan';
 import { upsertRequest } from '@/lib/interviewRequest';
 import { periodOf } from '@/lib/reports';
-import { gradeLabel, setQuarterStarts } from '@/lib/rules';
+import { gradeLabel, schoolYear, setQuarterStarts } from '@/lib/rules';
 
 const STUDENT_KINDS: SubmissionKind[] = ['독서록', '독서 보고서', '포트폴리오', '발표', '실적', '진로 탐색 보고서', '진로 계획서', '말씀·기도 노트', '프로젝트 결과물', '기타'];
 
@@ -48,7 +48,7 @@ export async function GET(req: Request) {
   const t = trackOf(s);
   const st = gradStatus(mini, s);
   const grades = (h.grades || []).filter(g => g.scores?.[sid]).map(g => ({ id: g.id, date: g.date, subject: g.subject, kind: g.kind, title: g.title, columns: g.columns, score: g.scores[sid] }));
-  const att = Object.entries(h.attendance || {}).filter(([d]) => d.startsWith(new Date().getFullYear().toString())).map(([, v]) => v[sid]?.status).filter(Boolean) as string[];
+  const att = Object.entries(h.attendance || {}).filter(([d]) => d.startsWith(String(schoolYear()))).map(([, v]) => v[sid]?.status).filter(Boolean) as string[];
   const count = (x: string) => att.filter(v => v === x).length;
   return NextResponse.json({
     student: { id: s.id, name: s.name, classGroup: s.classGroup || s.schoolLevel, birthYear: s.birthYear, enLevel: s.enLevel, mathLevel: s.mathLevel },

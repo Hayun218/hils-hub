@@ -2,6 +2,7 @@
 // 교직원 > 인사 · 증명서: 재직 상태·입사일·퇴직일·직위·담당업무·생년월일·주소, 증명서 발급.
 // 교직원 > 학교 정보 · 발급 대장: 증명서에 들어가는 기관명·주소·연혁·직인, 지금까지 낸 증명서.
 import { useState } from 'react';
+import { schoolYear, today as kstToday } from '@/lib/rules';
 import { useHub } from '@/lib/store';
 import { putFile, openFile } from '@/lib/fileStore';
 import type { EmployStatus, SchoolInfo, Teacher } from '@/lib/types';
@@ -17,7 +18,7 @@ export function StaffHR() {
   const hub = useHub();
   const [cert, setCert] = useState<Teacher | null>(null);
   const st = (t: Teacher) => t.employStatus || '재직';
-  const today = new Date().toISOString().slice(0, 10);
+  const today = kstToday();
   return (
     <>
       <CountStrip items={STATUS.map(s => ({ label: s, n: hub.teachers.filter(t => st(t) === s).length, tone: s === '재직' ? 'ok' : s === '휴직' ? 'caution' : 'neutral' }))} />
@@ -54,7 +55,7 @@ export function SchoolInfoPanel() {
   const info: SchoolInfo = hub.schoolInfo || { name: '대안교육기관 HILS', address: '', phone: '', principal: '' };
   const set = (p: Partial<SchoolInfo>) => hub.setSchoolInfo({ ...info, ...p });
   const certs = [...(hub.certificates || [])].sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
-  const year = new Date().getFullYear();
+  const year = schoolYear();
   const before = typeof info.certIssuedBefore === 'object' && info.certIssuedBefore ? info.certIssuedBefore : {};
   const prefix = `HILS-${year}-`;
   const next = Math.max(before[String(year)] || 0, ...certs.filter(c => c.no.startsWith(prefix)).map(c => Number(c.no.slice(prefix.length)) || 0)) + 1;

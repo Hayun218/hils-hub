@@ -367,7 +367,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
     saveStudyPlan: (p) => setState(x => ({ ...x, studyPlans: upsert(x.studyPlans || [], { ...p, updatedAt: new Date().toISOString() }) })),
     saveCareerPlan: (p) => setState(x => ({ ...x, careerPlans: { ...(x.careerPlans || {}), [p.studentId]: { ...p, updatedAt: new Date().toISOString() } } })),
     addCertificate: (c) => {
-      const year = new Date().getFullYear();
+      const year = Number(today().slice(0, 4)); // 번호는 달력 해마다 새로 (한국 시간)
       // 원본 양식 번호 HILS-연도-0001: 그해 마지막 번호 + 1 (해가 바뀌면 0001부터). 이 시스템 전에 그해 낸 번호(학교 정보)에 이어 붙인다
       const prefix = `HILS-${year}-`;
       const before = state.schoolInfo?.certIssuedBefore;

@@ -23,7 +23,7 @@ import { parseForm } from './formTemplate';
 import { formToDocx } from './formDocx';
 import { FORMS } from './forms';
 import { periodLabel, gradesFor } from './reports';
-import { gradeLabel } from './rules';
+import { gradeLabel, today } from './rules';
 
 const csv = (rows: (string | number | undefined)[][]) =>
   '﻿' + rows.map(r => r.map(v => { const x = String(v ?? ''); return /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; }).join(',')).join('\n');
@@ -38,7 +38,7 @@ export type ArchiveMode = '보관' | '전달';
 
 export async function studentArchive(s: Student, hub: HubState, mode: ArchiveMode = '보관') {
   const zip = new JSZip();
-  const root = zip.folder(`${safe(s.name)}_학생기록${mode === '전달' ? '_전달용' : ''}_${new Date().toISOString().slice(0, 10)}`)!;
+  const root = zip.folder(`${safe(s.name)}_학생기록${mode === '전달' ? '_전달용' : ''}_${today()}`)!;
   const keepAll = mode === '보관';
   const tname = (id: string) => hub.teachers.find(t => t.id === id)?.name || id;
   const yearOf = (d: string) => d.slice(0, 4);
@@ -165,7 +165,7 @@ ${hub.prayers[r.period] ? `<h2>기도제목</h2><p>${esc(hub.prayers[r.period])}
   }, null, 2));
 
   root.file('00_안내.txt', [
-    `${s.name} 학생 기록 묶음 · ${keepAll ? '학교 보관용' : '졸업생·학부모 전달용'} (${new Date().toISOString().slice(0, 10)} 만듦, HILS Hub)`,
+    `${s.name} 학생 기록 묶음 · ${keepAll ? '학교 보관용' : '졸업생·학부모 전달용'} (${today()} 만듦, HILS Hub)`,
     '',
     '폴더 구조',
     '- 학적/ : 학생정보, 졸업·수료 지표 점검, 입학서류, 검정고시(성적표 원본 포함), 졸업 심사표',
