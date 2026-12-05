@@ -11,11 +11,22 @@ import { deleteFile, openFile, putFile } from '@/lib/fileStore';
 import type { GradTrack, PresentType, Student, Submission, SubmissionKind } from '@/lib/types';
 import { Badge } from './ui';
 import ReadingLogPaper from './ReadingLogPaper';
+import { quarterRate } from '@/lib/quarterKpi';
+import type { QuarterKpi } from '@/lib/types';
+import { schoolYear } from '@/lib/rules';
 
 export const PRESENT_TYPES: PresentType[] = ['포트폴리오 발표', '3분 발표', '영어 발표', '프로젝트 발표', '진로 발표', '기타 발표'];
 const TASK_KINDS: SubmissionKind[] = ['포트폴리오', '독서 보고서', '진로 탐색 보고서', '진로 계획서', '말씀·기도 노트', '프로젝트 결과물', '실적', '기타'];
 const MARK: Record<GradStatus, string> = { 충족: '●', 진행: '◐', 미충족: '○', '해당 없음': '–' };
 const isPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+
+/** 확정된 쿼터 KPI 장을 한 줄로 (올해 것, 쿼터 순). 없으면 — */
+function kpiLine(list: QuarterKpi[], sid: string) {
+  const year = String(schoolYear());
+  const done = list.filter(x => x.studentId === sid && x.status === '확정' && x.period.startsWith(year)).sort((a, b) => a.period.localeCompare(b.period));
+  if (!done.length) return '—';
+  return done.map(x => { const r = quarterRate(x); return `${Number(x.period.slice(-1))}쿼터 달성 ${r === null ? '–' : `${Math.round(r * 100)}%`}${x.presentation ? ` · 발표 ${x.presentation.grade}` : ''}`; }).join(' / ');
+}
 
 export default function GradRecords({ students }: { students: Student[] }) {
   const hub = useHub();
@@ -60,6 +71,8 @@ export default function GradRecords({ students }: { students: Student[] }) {
           <div>
             <h2><Link href={`/students/${s.id}`}>{s.name}</Link></h2>
             <p>{s.classGroup || s.schoolLevel} · {TRACK_LABEL[t]} 목표 · 지표 충족 {sum.met}/{sum.total}</p>
+            {/* 쿼터 KPI (묶음 K5): 확정된 장만, 쿼터마다 "1쿼터 달성 78% · 발표 충족". 없으면 — */}
+            <p className="rec-kpi">쿼터 KPI · {kpiLine(hub.quarterKpis || [], s.id)}</p>
           </div>
         </header>
 

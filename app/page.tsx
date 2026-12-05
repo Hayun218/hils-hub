@@ -15,6 +15,7 @@ import { openRequests } from '@/lib/interviewRequest';
 import { stageOf } from '@/lib/admission';
 import { dueSoon, expiring } from '@/lib/recurring';
 import { leaveTodos } from '@/lib/staff';
+import { kpiTodos } from '@/lib/kpiTodos';
 
 const prevMonth = (d: string) => { const x = new Date(`${d.slice(0, 7)}-01T00:00:00`); x.setMonth(x.getMonth() - 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
 
@@ -60,10 +61,16 @@ export default function Dashboard() {
   const wk = mondayOf(today);
   const planStudents = active.filter(s => !auth.me?.teacherId || !active.some(x => x.homeroom === auth.me?.teacherId) || s.homeroom === auth.me?.teacherId);
   const planFeedback = planStudents.filter(s => ['진행', '돌아보기'].includes(planState((hub.studyPlans || []).find(p => p.studentId === s.id && p.week === wk)))).length;
+  const kpi = kpiTodos(hub.quarterKpis || [], planStudents, hub.calendar || [], today);
   const todos: { label: string; href: string; n: number; tone?: 'red' | 'gold' }[] = [
     // 월간 일지: 매달 1~10일에 지난달 일지를 아직 보내지 않은 학생 (담임이면 내 담임만)
     ...(Number(today.slice(8, 10)) <= 10 ? [{ label: '지난달 월간 일지 보내기', href: '/students/monthly', n: planStudents.filter(s => (hub.monthlyLogs || []).find(l => l.studentId === s.id && l.month === prevMonth(today))?.status !== '발송').length }] : []),
     { label: '주간 계획 피드백', href: '/students/plans', n: planFeedback },
+    // 쿼터 KPI (묶음 K5): 상태 기준. 검토 대기는 늘, 안 쓴 학생은 쿼터 첫 주, 발표 평가는 마감 제출이 있을 때, 마감 안 함은 쿼터 마지막 주
+    { label: '쿼터 KPI 검토', href: '/students/kpi', n: kpi.review, tone: 'gold' },
+    { label: '쿼터 KPI 안 쓴 학생', href: '/students/kpi', n: kpi.missing },
+    { label: '쿼터 KPI 발표 평가', href: '/students/kpi', n: kpi.evaluate, tone: 'gold' },
+    { label: '쿼터 KPI 마감 안 한 학생', href: '/students/kpi', n: kpi.notClosed },
     // 입학: 상담 잡을 문의 · 입학 처리할 합격 (체험 중인 학생은 기다리는 중이라 세지 않는다)
     // 정기 업무 · 문서 만료 (지난 것 + 곧 다가오는 것)
     { label: '정기 업무', href: '/admin/routine', n: dueSoon(hub.duties || [], today, hub.calendar).length },

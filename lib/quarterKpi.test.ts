@@ -233,3 +233,31 @@ test('새지 않음: 진도 보고서 · 월간 일지 · AI 코드는 quarterKp
   const x = { student: { id: 's1', name: '가상' }, month: '2027-03', attendance: {}, records: [], grades: [], studyPlans: [], calendar: [], quarterKpis: [{ studentId: 's1', items: [{ name: 'KPI표식XYZ' }] }] };
   assert.ok(!JSON.stringify(buildMonthly(x as never)).includes('KPI표식XYZ'));
 });
+
+test('kpiTodos: 미작성은 첫 주에만, 검토 대기는 늘, 발표 평가 대기는 지난 쿼터 장도, 마감 안 함은 마지막 주에만', async () => {
+  const { kpiTodos } = await import('./kpiTodos.ts');
+  const cal = [{ start: '2027-01-07', title: '1쿼터 개학' }, { start: '2027-04-15', title: '1쿼터 방학' }, { start: '2027-04-27', title: '2쿼터 개학' }, { start: '2027-07-10', title: '2쿼터 방학' }] as CalendarEvent[];
+  const stu = (id: string) => ({ id, name: id, status: '재학', birthYear: 2012 }) as never;
+  const students = [stu('a'), stu('b'), stu('c')];
+  const sheet = (sid: string, period: string, status: QuarterKpi['status']) => ({ id: kpiId(sid, period), studentId: sid, period, status, items: [], history: [], updatedAt: 't' }) as QuarterKpi;
+  const list = [sheet('a', '2027-Q1', '검토 대기')];
+  assert.deepEqual(kpiTodos(list, students, cal, '2027-01-12'), { review: 1, missing: 2, evaluate: 0, notClosed: 0 });
+  assert.equal(kpiTodos(list, students, cal, '2027-01-14').missing, 0);
+  const later = [sheet('a', '2027-Q1', '마감 제출'), sheet('b', '2027-Q2', '승인')];
+  assert.equal(kpiTodos(later, students, cal, '2027-05-03').evaluate, 1); // 지난 쿼터 장도 센다
+  assert.equal(kpiTodos(later, students, cal, '2027-07-09').notClosed, 1); // 2쿼터 마지막 주
+  assert.equal(kpiTodos(later, students, cal, '2027-06-01').notClosed, 0);
+  assert.equal(kpiTodos([sheet('z', '2027-Q1', '검토 대기')], students, cal, '2027-01-12').review, 0); // 범위 밖 학생
+});
+
+test('새지 않음: 월간 일지 결과에 KPI가 없고, 진도 보고서 · 월간 일지 · AI 소스는 quarterKpis를 읽지 않는다', async () => {
+  const fs = await import('node:fs');
+  const { buildMonthly, monthlyText } = await import('./monthlyLog.ts');
+  const d = buildMonthly({ student: { id: 's1', name: '가상' }, month: '2027-02', attendance: {}, records: [], grades: [], studyPlans: [], calendar: [],
+    quarterKpis: [{ id: 'kpi-s1-2027-Q1', studentId: 's1', period: '2027-Q1', status: '승인', items: [it({ name: 'KPI표식XYZ' })], history: [], updatedAt: 't' }] } as never);
+  assert.ok(!JSON.stringify(d).includes('KPI표식XYZ'));
+  assert.ok(!monthlyText('가상', '2027-02', d, '').includes('KPI표식XYZ'));
+  for (const f of ['components/ReportSheet.tsx', 'components/Roadmap.tsx', 'lib/reports.ts', 'lib/monthlyLog.ts', 'lib/ai.ts']) {
+    assert.ok(!fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').includes('quarterKpis'), f);
+  }
+});

@@ -1,7 +1,8 @@
 // 기록 묶음(ZIP)에 넣는 서식 문서(Word). 출석부·성적표·면담 일지·생활 기록·검정고시·졸업 지표·학생 정보.
 // 학교 원본 양식이 정해진 것(학습 진도 보고서, 입학 서류)은 여기서 만들지 않는다.
 import { AlignmentType, BorderStyle, Document, Packer, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, WidthType } from 'docx';
-import type { DiagnosticExam, GedExam, GradeSheet, HubState, Student, StudentRecord } from './types';
+import type { DiagnosticExam, GedExam, GradeSheet, HubState, QuarterKpi, Student, StudentRecord } from './types';
+import { achievement, currentOf, quarterRate } from './quarterKpi';
 import { GRAD_ITEMS, TRACK_LABEL, gradStatus, itemsOf, trackOf } from './graduation';
 import { gradeLabel, today } from './rules';
 
@@ -59,6 +60,19 @@ export function gradesDocx(s: Student, year: string, sheets: GradeSheet[]) {
       h(k),
       table([['날짜', '과목', '평가', '점수', '만점'], ...sheets.filter(g => g.kind === k).sort((a, b) => a.date.localeCompare(b.date))
         .map(g => [g.date, g.subject, g.title, g.columns.map(c => `${g.columns.length > 1 ? `${c} ` : ''}${g.scores[s.id]?.[c] ?? ''}`).join(' / '), g.max ? String(g.max) : ''])]),
+    ]),
+  ]);
+}
+
+/** 쿼터 KPI (묶음 K5): 그 학년도 장을 쿼터마다 표 하나 — 종류 · KPI · 측정 방법 · 출발 · 최종 · 목표 · 달성, 아래 쿼터 달성 · 발표 평가 · 상태 */
+export function kpiDocx(s: Student, year: string, sheets: QuarterKpi[]) {
+  const pct = (r: number | null) => (r === null ? '' : `${Math.round(r * 100)}%`);
+  return doc([
+    ...title('쿼 터  K P I', `${year}학년도 · ${s.name} (${s.classGroup || s.schoolLevel})`),
+    ...[...sheets].sort((a, b) => a.period.localeCompare(b.period)).flatMap(k => [
+      h(`${Number(k.period.slice(-1))}쿼터 · ${k.status}`),
+      table([['종류', 'KPI', '측정 방법', '출발', '최종', '목표', '달성'], ...k.items.map(x => [x.kind, x.name, x.measure, String(x.start), currentOf(x) === null ? '' : String(currentOf(x)), `${x.target} ${x.unit}`, pct(achievement(x))])]),
+      p(`쿼터 달성 ${pct(quarterRate(k)) || '–'}${k.presentation ? ` · 발표 평가 ${k.presentation.grade}${k.presentation.note ? ` (${k.presentation.note})` : ''}` : ''}`),
     ]),
   ]);
 }
