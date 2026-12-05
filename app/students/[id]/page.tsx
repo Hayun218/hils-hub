@@ -86,6 +86,8 @@ export default function StudentPage() {
             {shown.map(r => <RecordItem key={r.id} r={r} />)}
           </ul>
           {shown.length === 0 && <p className="sd-empty">아직 기록이 없습니다. 면담 · 상점 · 벌점 · 독서 기록이 여기에 날짜순으로 모입니다.</p>}
+          {/* 검정고시는 학생 기록 아래 (오른쪽 칸만 길어져 왼쪽 아래가 비던 것) */}
+          <div className="sd-main-more"><GedPanel s={s} /></div>
         </section>
 
         <aside className="sd-side">
@@ -116,7 +118,6 @@ export default function StudentPage() {
             </dl>
           </section>
 
-          <GedPanel s={s} />
         </aside>
       </div>
 

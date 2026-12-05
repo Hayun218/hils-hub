@@ -1343,3 +1343,4 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 /* D1 · 프로필 메뉴가 열리면 탭 세부 메뉴는 흐려지는 전환 없이 바로 닫힌다 (두 메뉴가 한 프레임도 같이 보이지 않게).
    반대(탭 메뉴가 열릴 때)는 프로필 메뉴가 그 자리에서 빠지고 탭 메뉴는 .15초 뒤에 뜨므로 겹치지 않는다. */
 .topnav-tabs.prof-open .tab-menu { transition: none !important; visibility: hidden; opacity: 0; }
+.sd-main-more { margin-top: var(--section-gap, 48px); } /* D1 · 학생 상세 왼쪽 칸 아래 검정고시 */
