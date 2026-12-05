@@ -1387,7 +1387,11 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 @media screen and (max-width: 760px) {
   .cert-kv { table-layout: fixed; width: 100%; }
   .cert-kv th { width: 88px !important; white-space: normal !important; padding-right: 8px !important; word-break: keep-all; } /* 머리 글자가 넘으면 두 줄, 값과 8px 띄움 */
-  .cert-kv td { overflow-wrap: anywhere; word-break: keep-all; }
+  .cert-kv td { overflow-wrap: break-word; word-break: keep-all; }
+  /* 한 줄에 머리 · 값 두 쌍(4칸)이면 값 칸이 90px뿐이라 "대안교육기관"이 낱말 중간에서 꺾였다 → 줄마다 머리 88 · 값 나머지의 두 칸 격자, 둘째 쌍은 다음 줄로 */
+  .cert-kv, .cert-kv tbody { display: block; }
+  .cert-kv tr { display: grid; grid-template-columns: 88px minmax(0, 1fr); }
+  .cert-kv th, .cert-kv td { display: block; width: auto !important; }
 }
 /* D1 · 회계 장부 표: 본문이 좁으면(≤1100) 물품 칸이 3줄 넘게 쪼개지지 않게 표 최소 폭 860, 카드 안에서 옆으로 민다 */
 @media screen and (max-width: 1100px) { .page.flat table.t.ledger-t { min-width: 860px; } }
