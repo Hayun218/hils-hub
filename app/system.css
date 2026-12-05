@@ -523,7 +523,7 @@ table.t tr:hover td { background: var(--surface-tertiary); }
   .stu-who { order: 0; margin-left: auto; padding: 0; }
   .stu-out { order: 0; align-self: center; margin: 0; padding: 0 0 0 4px; }
   .stu-out:hover { background: none; }
-  .stu-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; flex-direction: row; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; height: calc(64px + env(safe-area-inset-bottom)); padding: 0 0 env(safe-area-inset-bottom); background: var(--bg-primary); border-right: 0; border-top: 1px solid var(--line-secondary); }
+  .stu-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; flex-direction: row; display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; height: calc(64px + env(safe-area-inset-bottom)); padding: 0 0 env(safe-area-inset-bottom); background: var(--bg-primary); border-right: 0; border-top: 1px solid var(--line-secondary); }
   .stu-nav button { flex-direction: column; justify-content: center; gap: 4px; min-height: 0; padding: 0; border-radius: 0; color: var(--cn-50); font: 500 12px/16px var(--font-ui); }
   .stu-nav button:hover { background: none; }
   .stu-nav button.on { background: none; }
@@ -658,7 +658,7 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 /* 교직원 휴대폰 아래 탭 (≤760): 홈 · 학생 · 출석 · 일정 · 더보기(서랍). 학생 .stu-nav와 같은 모양 */
 .tabbar { display: none; }
 @media screen and (max-width: 760px) {
-  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr); height: calc(64px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--bg-primary); border-top: 1px solid var(--line-secondary); }
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: calc(64px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--bg-primary); border-top: 1px solid var(--line-secondary); }
   .tabbar a, .tabbar button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; background: none; color: var(--cn-50); font: 500 12px/16px var(--font-ui); cursor: pointer; text-decoration: none; }
   .tabbar a:hover { text-decoration: none; color: var(--cn-50); }
   .tabbar a.on { color: var(--brand); font-weight: 700; }
