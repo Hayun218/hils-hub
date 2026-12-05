@@ -1,6 +1,7 @@
 // 학생 화면 미리보기(/preview/student) 전용 가상 기록. 반마다 가상 학생 한 명에게 "채워진 화면"을 얹는다.
 // 교직원 시연 데이터(lib/seed.ts)는 건드리지 않는다. 이름 · 내용은 모두 가상.
-import type { AttendanceStatus, CareerPlan, GradeSheet, HubState, InterviewRequest, StudentRecord, StudyPlan, Submission } from './types';
+import type { AttendanceStatus, CareerPlan, GradeSheet, HubState, InterviewRequest, QuarterKpi, StudentRecord, StudyPlan, Submission } from './types';
+import { gradeLabel } from './rules.ts';
 import { mondayOf } from './studyPlan.ts';
 import { periodOf } from './reports.ts';
 
@@ -76,6 +77,35 @@ export function withPreviewRecords<T extends Pick<HubState, 'students'> & Partia
     steps: '매달 진로 책 1권 · 2쿼터에 봉사처 정하기', updatedAt: `${shift(today, -6)}T17:00:00`,
     feedback: [{ id: `pv-${cp}-cf1`, by: base.students.find(s => s.id === cp)?.homeroom || '', date: shift(today, -5), text: '올해 목표가 셀 수 있게 적혀 있어 좋아요. 봉사처는 같이 찾아봐요.' }],
   };
+  // 쿼터 KPI (묶음 K4 미리보기): 반마다 채운 학생 — 첫째 담임 개별 초안(이대로 할게요), 둘째 돌려받음, 셋째(콜링반) 진행 중 + 지난 쿼터 확정.
+  // 초1 · 2 학생이 있으면 그 학생에게도 담임 초안(+1 · −1 화면). "발표 준비"는 날짜(쿼터 끝 14일 전)로만 열린다
+  const period = periodOf(today), at = `${shift(today, -9)}T09:00:00`;
+  const prevPeriod = period.endsWith('Q1') ? `${Number(period.slice(0, 4)) - 1}-Q4` : `${period.slice(0, 6)}${Number(period.slice(-1)) - 1}`;
+  const item = (id: string, kind: QuarterKpi['items'][number]['kind'], name: string, measure: string, unit: string, start: number, target: number, log: Record<string, number> = {}) => ({ id, kind, name, measure, unit, start, target, log });
+  const sheet = (sid: string, p: string, o: Partial<QuarterKpi>): QuarterKpi => ({ id: `kpi-${sid}-${p}`, studentId: sid, period: p, status: '작성 중', items: [], history: [], updatedAt: at, ...o });
+  const hr = (sid: string) => base.students.find(s => s.id === sid)?.homeroom || 'pv-teacher';
+  const quarterKpis: QuarterKpi[] = [];
+  const draft = (sid: string) => sheet(sid, period, { draftedBy: hr(sid), history: [{ at, by: '담임', text: '담임이 초안을 넣음' }], items: [
+    item('k1', '학업 결과', '수학 단원 끝내기', '지금까지 단원평가를 통과한 단원 수', '단원', 1, 3),
+    item('k3', '성장·진로', '독서 권수', '지금까지 독서록을 쓴 책 수', '권', 0, 5),
+  ] });
+  if (ids[0]) quarterKpis.push(draft(ids[0]));
+  const young = base.students.find(s => s.status === '재학' && ['초1', '초2'].includes(gradeLabel(s.birthYear)) && s.id !== ids[0]);
+  if (young) quarterKpis.push(sheet(young.id, period, { status: '승인', approvedBy: hr(young.id), approvedAt: at, items: [item('k1', '학업 과정', '매일 아침 큐티 후 말씀 한 구절 필사하고 가족에게 나누기까지 이어가기', '지금까지 필사한 날 수', '일', 0, 40, { [lastMon]: 18 })] }));
+  if (ids[1]) quarterKpis.push(sheet(ids[1], period, { status: '돌려받음', returnNote: "단원 수를 셀 수 있게 '단원평가 통과'로 바꿔 볼까?", history: [{ at, by: '학생', text: '선생님께 보냄' }, { at, by: '담임', text: "돌려보냄: 단원 수를 셀 수 있게 '단원평가 통과'로 바꿔 볼까?", toStudent: true }],
+    items: [item('k1', '학업 결과', '수학 열심히 하기', '수학 공부한 날', '일', 0, 20)] }));
+  if (cp) {
+    quarterKpis.push(sheet(cp, period, { status: '승인', approvedBy: hr(cp), approvedAt: at,
+      history: [{ at, by: '학생', text: '선생님께 보냄' }, { at, by: '담임', text: '담임이 수학 개념서 단원 끝내기 목표 8 → 6 단원으로 고쳐 승인', toStudent: true }],
+      items: [
+        item('k1', '학업 결과', '수학 개념서 단원 끝내기', '지금까지 단원평가 80점 이상 통과한 단원 수', '단원', 2, 6, { [lastMon]: 3, [mon]: 4 }),
+        item('k2', '학업 과정', '영단어 정답률', '최근 단어 시험 정답률', '%', 80, 95, { [lastMon]: 92 }),
+        { ...item('k3', '성장·진로', '진로 독서 · 정리', '지금까지 읽고 정리한 진로 책 수', '권', 0, 2), fromCareerGoal: `pv-${cp}-cg1` },
+      ] }));
+    quarterKpis.push(sheet(cp, prevPeriod, { status: '확정', approvedBy: hr(cp), presentation: { grade: '충족', note: '꾸준했어요', by: hr(cp), at },
+      history: [{ at, by: '담임', text: '발표 평가 충족 · 확정', toStudent: true }],
+      items: [item('k1', '학업 결과', '수학 1단원 끝내기', '통과한 단원 수', '단원', 0, 3, { [shift(lastMon, -70)]: 3 }), item('k3', '성장·진로', '진로 책 읽기', '읽은 책 수', '권', 0, 2, { [shift(lastMon, -70)]: 1 })] }));
+  }
   const merged = { ...(base.attendance || {}) } as Record<string, Record<string, { status: AttendanceStatus }>>;
   for (const [d, v] of Object.entries(attendance)) merged[d] = { ...(merged[d] || {}), ...v };
   return {
@@ -87,5 +117,6 @@ export function withPreviewRecords<T extends Pick<HubState, 'students'> & Partia
     interviewRequests: [...(base.interviewRequests || []), ...interviewRequests],
     attendance: merged,
     careerPlans,
+    quarterKpis: [...(base.quarterKpis || []), ...quarterKpis],
   };
 }

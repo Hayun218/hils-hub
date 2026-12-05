@@ -47,18 +47,18 @@ export function studentView(h: Partial<HubState>, sid: string) {
     careerPlan: (h.careerPlans || {})[sid] || null,
     certKinds: kindsFor({ ...mini, teachers: [] } as unknown as HubState, { studentId: sid }),
     certRequests: (h.certRequests || []).filter(r => r.studentId === sid).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)),
-    kpi: kpiOf(h, sid, t === '고등'),
+    kpi: kpiOf(h, sid, t === '고등', ['초1', '초2'].includes(gradeLabel(s.birthYear))),
   };
 }
 
 /** 쿼터 KPI: 이번 쿼터 장 + 지난 쿼터(승인 뒤) 장. 상태 문구는 저장하지 않는 계산 값 */
-function kpiOf(h: Partial<HubState>, sid: string, calling: boolean) {
+function kpiOf(h: Partial<HubState>, sid: string, calling: boolean, young: boolean) {
   const period = periodOf(today());
   const window = kpiWindow(h.calendar || [], period, today());
   const mine = (h.quarterKpis || []).filter(x => x.studentId === sid);
   const current = mine.find(x => x.id === kpiId(sid, period)) || null;
   return {
-    period, calling, window, current,
+    period, calling, young, window, current,
     shown: shownStatus(current || undefined, window.ended),
     past: mine.filter(x => x.period < period && ['승인', '마감 제출', '확정'].includes(x.status)).sort((a, b) => b.period.localeCompare(a.period)),
   };
