@@ -1362,3 +1362,10 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .re-list-head.re-list-head-2 { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; } /* D1 · 진도 보고서 편집 학생 목록 머리: ← 목록 / 학년도 쿼터 두 줄 */
 /* D1 · 교과 로드맵 과목 목록: 묶음 이름 · 미정 칸 수를 가장 작은 글자 토큰(12px)으로 (11 · 11.5px였음). 로드맵 표(.rm-grid)는 보고서 고정 서식과 같아 그대로 */
 .page.flat .subj-group-label, .page.flat .subj-count, .page.flat .subj-tag { font: 600 var(--t-caption1); letter-spacing: var(--ls-caption1); }
+/* D1 · 시간표 "전체" 보기(하윤 결정 2026-12-05): 화면에서만 격자를 넓히고 카드(.tt-card, overflow-x: auto) 안에서 옆으로 민다.
+   인쇄(@media print)와 반 · 개인 보기는 그대로. 시간 칸은 밀어도 왼쪽에 붙어 있다 */
+@media screen {
+  .tt-card.tt-wide:not(.printing) .tt-head, .tt-card.tt-wide:not(.printing) .tt-grid { min-width: var(--tt-wide-min); }
+  .tt-card.tt-wide:not(.printing) .tt-axis { position: sticky; left: 0; z-index: 3; background: #fff; }
+  .tt-card.tt-wide:not(.printing) .tt-head > div:first-child { position: sticky; left: 0; z-index: 3; background: #fff; }
+}

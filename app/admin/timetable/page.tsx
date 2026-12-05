@@ -159,6 +159,10 @@ export default function TimetablePage() {
     setSel(b.id);
   };
 
+  // "전체" 보기: 한 요일에 나란한 블록이 많으면 화면에서만 포스터 격자를 넓혀 옆으로 민다 (블록 한 칸 최소 110px, 인쇄는 그대로)
+  const maxLanes = view === '전체' ? Math.max(1, ...Array.from({ length: days }, (_, d) => Math.max(0, ...[...layoutDay(visible.filter(b => b.day === d)).values()].map(p => p.lanes)))) : 1;
+  const wideMin = maxLanes > 1 ? 56 + days * maxLanes * 110 : 0;
+
   const hours = Array.from({ length: Math.floor((endMin - startMin) / 60) + 1 }, (_, i) => startMin + i * 60);
 
   return (
@@ -219,7 +223,7 @@ export default function TimetablePage() {
         <Checks issues={issues} blocks={blocks} onPick={setSel} />
         <p className="tt-help no-print">{note || '더블클릭: 새 블록 · 끌기: 옮기기 · 아래 끝: 시간 · ⌘C·⌘V 복사·붙여넣기 · Delete 삭제'}</p>
         <div className="tt-layout print-target">
-          <div ref={sheetRef} className={`card tt-card poster print-sheet${printing ? ' printing' : ''}`}>
+          <div ref={sheetRef} className={`card tt-card poster print-sheet${printing ? ' printing' : ''}${wideMin ? ' tt-wide' : ''}`} style={wideMin ? { ['--tt-wide-min' as string]: `${wideMin}px` } : undefined}>
             <PosterHeader name={`${view === '전체' ? '전체' : viewTeacher ? `${hub.teacherName(viewTeacher)} 선생님` : student ? student.name : view} 일과 스케줄표`} sub="HILS DAILY TIMETABLE" year={target.year} quarter={target.q} />
             <div className="tt-head" style={{ gridTemplateColumns: `56px repeat(${days}, minmax(0, 1fr))` }}>
               <div />{DAY_NAMES.slice(0, days).map(d => <div key={d}>{d}</div>)}
