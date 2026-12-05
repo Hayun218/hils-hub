@@ -5,6 +5,30 @@ import type { StudentRecord, Student } from './types';
 export const DEMO_TODAY = '2027-03-16';
 export const SCHOOL_YEAR = 2027;
 
+/** 운영 모드(Supabase): 두 값이 다 있을 때. lib/supabase.ts의 CLOUD도 이 함수를 쓴다.
+ *  env는 글자 그대로 적는다 — 브라우저 번들은 process.env.NEXT_PUBLIC_X로 적힌 것만 값이 들어간다 */
+export const isCloud = () => !!(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+
+const KST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/** 오늘 (한국 시간, YYYY-MM-DD). 운영 모드는 항상 실제 날짜.
+ *  시안 모드만 NEXT_PUBLIC_DEMO_TODAY(Vercel 시안 배포용)를 쓰고, 없으면 실제 날짜 (하윤 결정 2026-12-05) */
+export function today(now = new Date()): string {
+  const demo = process.env.NEXT_PUBLIC_DEMO_TODAY;
+  if (!isCloud() && demo && /^\d{4}-\d{2}-\d{2}$/.test(demo)) return demo;
+  return KST.format(now);
+}
+
+/** 학년도 = 달력 해 (하윤 결정 2026-12-05: 방학 · 개학일로 바꾸지 않는다) */
+export const schoolYear = (now?: Date) => Number(today(now).slice(0, 4));
+
+/** 다음 쿼터 (준비 화면에서 다음 쿼터 · 다음 해를 고를 때) */
+export const nextQuarter = (year: number, q: number) => (q < 4 ? { year, q: q + 1 } : { year: year + 1, q: 1 });
+
+// ── 결정 대기 (하윤 결정 전까지 기존 동작. 값이 정해지면 여기만 바꾼다, docs/decisions) ──
+/** 학기 비용을 청구하는 달 (학기 청구 달 · 쿼터 고지 주기 결정 대기) */
+export const SEMESTER_CHARGE_MONTHS = [3, 9];
+
 /** 별표 5 수업 시간. 별표 5를 개정하면 여기만 고친다 (시간표 학칙 검사가 이 값을 쓴다) */
 export const CLASS_HOURS = {
   amStart: '09:00', amEnd: '12:00',

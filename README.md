@@ -25,7 +25,7 @@ npm test           # 규칙 검사 (node --test, lib/*.test.ts)
 | **운영** | `.env.local`에 `NEXT_PUBLIC_SUPABASE_URL` · `NEXT_PUBLIC_SUPABASE_ANON_KEY` · `SUPABASE_SERVICE_ROLE_KEY` | Supabase (`lib/supabase.ts`, `lib/cloudSync.ts`) | Supabase Auth |
 | **시안** | 키 없음 | 이 브라우저 localStorage `hils-hub-demo-v2` | 목업, 관리자로 자동 진입 (`NEXT_PUBLIC_AUTO_ADMIN=off`로 끔) |
 
-- 시연 기준일 `2027-03-16` (2027학년도 1쿼터, `lib/rules.ts` `DEMO_TODAY`)
+- 오늘 날짜 `today()`(`lib/rules.ts`, 한국 시간): 운영 모드는 항상 실제 날짜. 시안 모드는 `NEXT_PUBLIC_DEMO_TODAY`(Vercel 시안 배포용)가 있으면 그 날짜, 없으면 실제 날짜. 학년도 = 달력 해(`schoolYear()`)
 - 선택 키: `OPENAI_API_KEY`(AI 초안, 모델 `OPENAI_MODEL` 기본 gpt-5), `ALADIN_TTB_KEY` 또는 `KAKAO_REST_API_KEY`(교재 최신판 확인)
 
 ### Supabase 설정 (운영 모드)
