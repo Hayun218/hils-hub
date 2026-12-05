@@ -335,15 +335,15 @@ function SettingsTab() {
         <div className="spread"><h2>비용표</h2><button className="btn sm" onClick={addFee}>비용 더하기</button></div>
         <p className="small muted">매월 = 매달 청구, 쿼터 = 3 · 6 · 9 · 12월, 학기 = 3 · 9월, 한 번 = 입학금처럼 청구 탭에서 손으로. 기숙비는 "기숙만"을 켭니다.</p>
         {f.feeItems.length === 0 ? <p className="small muted">비용이 없습니다. "비용 더하기"로 시작하세요.</p> : (
-          <div className="table-wrap"><table className="t"><thead><tr><th>이름</th><th className="num">금액(원)</th><th>주기</th><th className="num">기한(일)</th><th>기숙만</th><th>사용</th></tr></thead>
+          <div className="table-wrap"><table className="t rows-m"><thead><tr><th>이름</th><th className="num">금액(원)</th><th>주기</th><th className="num">기한(일)</th><th>기숙만</th><th>사용</th></tr></thead>
             <tbody>{f.feeItems.map(x => (
               <tr key={x.id}>
-                <td><input className="input compact" value={x.name} onChange={e => setFee(x.id, { name: e.target.value })} aria-label="이름" /></td>
-                <td className="num"><input className="input compact" aria-label="금액" inputMode="numeric" value={x.amount.toLocaleString()} onChange={e => setFee(x.id, { amount: num(e.target.value) })} style={{ textAlign: 'right', width: 120 }} /></td>
-                <td><select className="input compact" aria-label="주기" value={x.cycle} onChange={e => setFee(x.id, { cycle: e.target.value as FeeCycle })}>{CYCLES.map(c => <option key={c}>{c}</option>)}</select></td>
-                <td className="num"><input className="input compact" aria-label="기한(일)" inputMode="numeric" value={x.dueDay} onChange={e => setFee(x.id, { dueDay: Math.min(28, num(e.target.value)) || 1 })} style={{ textAlign: 'right', width: 56 }} /></td>
-                <td><input type="checkbox" checked={!!x.boardingOnly} onChange={e => setFee(x.id, { boardingOnly: e.target.checked })} aria-label="기숙 학생만" /></td>
-                <td><input type="checkbox" checked={x.active} onChange={e => setFee(x.id, { active: e.target.checked })} aria-label="사용" /></td>
+                <td data-label="이름"><input className="input compact" value={x.name} onChange={e => setFee(x.id, { name: e.target.value })} aria-label="이름" /></td>
+                <td className="num" data-label="금액(원)"><input className="input compact" aria-label="금액" inputMode="numeric" value={x.amount.toLocaleString()} onChange={e => setFee(x.id, { amount: num(e.target.value) })} style={{ textAlign: 'right', width: 120 }} /></td>
+                <td data-label="주기"><select className="input compact" aria-label="주기" value={x.cycle} onChange={e => setFee(x.id, { cycle: e.target.value as FeeCycle })}>{CYCLES.map(c => <option key={c}>{c}</option>)}</select></td>
+                <td className="num" data-label="기한(일)"><input className="input compact" aria-label="기한(일)" inputMode="numeric" value={x.dueDay} onChange={e => setFee(x.id, { dueDay: Math.min(28, num(e.target.value)) || 1 })} style={{ textAlign: 'right', width: 56 }} /></td>
+                <td data-label="기숙만"><input type="checkbox" checked={!!x.boardingOnly} onChange={e => setFee(x.id, { boardingOnly: e.target.checked })} aria-label="기숙 학생만" /></td>
+                <td data-label="사용"><input type="checkbox" checked={x.active} onChange={e => setFee(x.id, { active: e.target.checked })} aria-label="사용" /></td>
               </tr>
             ))}</tbody></table></div>
         )}
