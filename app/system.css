@@ -1340,3 +1340,6 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 }
 /* D1 · 홈 다가오는 학사일정 종류 표시: 다른 배지와 같은 크기(12px · 높이 22) */
 .page.flat .events .kind { font: 600 var(--badge-font); letter-spacing: var(--badge-ls); min-height: 22px; display: inline-flex; align-items: center; justify-content: center; }
+/* D1 · 프로필 메뉴가 열리면 탭 세부 메뉴는 흐려지는 전환 없이 바로 닫힌다 (두 메뉴가 한 프레임도 같이 보이지 않게).
+   반대(탭 메뉴가 열릴 때)는 프로필 메뉴가 그 자리에서 빠지고 탭 메뉴는 .15초 뒤에 뜨므로 겹치지 않는다. */
+.topnav-tabs.prof-open .tab-menu { transition: none !important; visibility: hidden; opacity: 0; }
