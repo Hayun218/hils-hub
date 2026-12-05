@@ -1410,6 +1410,9 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
   .page.flat table.t.rows-m td.act { flex: 1 1 100%; white-space: normal !important; margin-top: 4px; }
   .page.flat table.t.rows-m td.act .row { flex-wrap: wrap; }
   .page.flat table.t.rows-m td.empty-cell { flex: 1 1 100%; }
+  .page.flat table.t.rows-m td.fill { flex: 1 1 calc(100% - 44px); min-width: 0; } /* 체크 · 물품이 첫 줄 전체, 나머지는 다음 줄 */
+  .page.flat table.t.rows-m td.half { flex: 1 1 140px; min-width: 0; }      /* 입력 두 칸(실제 금액 · 메모)은 다음 줄에 나란히 */
+  .page.flat table.t.rows-m td.half .input { width: 100% !important; }
   .page.flat .table-wrap:has(> table.t.rows-m) { overflow-x: visible; }
 }
 /* D1 재무 · 결산의 들어온 돈 · 나간 돈(두 칸 표)은 휴대폰에서도 최소 폭 없이 상자 폭 100% (금액이 옆으로 밀려 안 보이던 것). 인쇄 모양 그대로 */
