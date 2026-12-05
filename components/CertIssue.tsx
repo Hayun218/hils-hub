@@ -10,6 +10,8 @@ import { getFile } from '@/lib/fileStore';
 import { certBody, defaultExpectedGrad, isStaffKind, kindsFor, printCert } from '@/lib/certificates';
 import type { CertKind, CertRequest } from '@/lib/types';
 import { toast } from '@/lib/toast';
+import { defaultTeacher, optionLabel } from '@/lib/staff';
+import { today as todayKst } from '@/lib/rules';
 
 const dataUrl = (b: Blob) => new Promise<string>(res => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsDataURL(b); });
 
@@ -17,7 +19,8 @@ export default function CertIssue({ init, onClose }: { init?: Partial<CertReques
   const hub = useHub();
   const auth = useAuth();
   const [target, setTarget] = useState<'교직원' | '학생'>(init?.studentId ? '학생' : '교직원');
-  const [teacherId, setTeacherId] = useState(init?.teacherId || hub.teachers[0]?.id || '');
+  // 교직원을 정해 열면 그 사람(퇴직자 경력증명서 포함), 아니면 퇴직이 아닌 첫 교직원
+  const [teacherId, setTeacherId] = useState(() => init?.teacherId || defaultTeacher(hub.teachers, todayKst()));
   const [studentId, setStudentId] = useState(init?.studentId || '');
   const who = target === '교직원' ? { teacherId } : { studentId };
   const kinds = kindsFor(hub, who);
@@ -54,7 +57,7 @@ export default function CertIssue({ init, onClose }: { init?: Partial<CertReques
             <select value={target} onChange={e => setTarget(e.target.value as '교직원' | '학생')} disabled={!!init?.id}><option>교직원</option><option>학생</option></select>
           </label>
           {target === '교직원'
-            ? <label className="field">교직원<select value={teacherId} onChange={e => setTeacherId(e.target.value)} disabled={!!init?.id}>{hub.teachers.map(t => <option key={t.id} value={t.id}>{t.name}{t.employStatus === '퇴직' ? ' (퇴직)' : ''}</option>)}</select></label>
+            ? <label className="field">교직원<select value={teacherId} onChange={e => setTeacherId(e.target.value)} disabled={!!init?.id}>{hub.teachers.map(t => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())}</option>)}</select></label>
             : <label className="field">학생<select value={studentId} onChange={e => setStudentId(e.target.value)} disabled={!!init?.id}><option value="">선택</option>{students.map(s => <option key={s.id} value={s.id}>{s.name} · {s.status}</option>)}</select></label>}
           <label className="field">종류<select value={kind} onChange={e => setKind(e.target.value as CertKind)}>{kinds.map(k => <option key={k}>{k}</option>)}</select></label>
           {kind === '성적증명서'

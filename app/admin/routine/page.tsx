@@ -9,6 +9,8 @@ import { daysBetween, dueState, expiryState, nextDue } from '@/lib/recurring';
 import { ListTabs, PageHead, backdropClose } from '@/components/ui';
 import { toast } from '@/lib/toast';
 import type { Cadence, RecurringTask, SchoolDocument } from '@/lib/types';
+import { optionLabel, pickable } from '@/lib/staff';
+import { today as todayKst } from '@/lib/rules';
 
 type View = '정기 업무' | '문서 · 계약';
 const CADENCES: Cadence[] = ['매주', '매월', '쿼터', '학기', '매년'];
@@ -113,7 +115,7 @@ export default function RoutinePage() {
 
 function OwnerSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const hub = useHub();
-  return <label className="field">담당<select value={value} onChange={e => onChange(e.target.value)}><option value="">정하지 않음</option>{hub.teachers.filter(t => !t.leaving).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>;
+  return <label className="field">담당<select value={value} onChange={e => onChange(e.target.value)}><option value="">정하지 않음</option>{pickable(hub.teachers, todayKst(), value).map(t => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())}</option>)}</select></label>;
 }
 
 function TaskModal({ t, onClose }: { t: RecurringTask | null; onClose: () => void }) {

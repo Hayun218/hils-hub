@@ -8,6 +8,8 @@ import { useAuth } from '@/lib/auth';
 import type { RecordType, Student, StudentRecord } from '@/lib/types';
 import { today, MERIT_ITEMS, DEMERIT_ITEMS, demeritsInQuarter, guidanceCount, interviewTitle, quarterOf, stageFor } from '@/lib/rules';
 import { Badge, ArtLink, FormLink } from './ui';
+import { defaultTeacher, optionLabel, pickable } from '@/lib/staff';
+import { today as todayKst } from '@/lib/rules';
 
 export const TYPE_LABEL: Record<RecordType, string> = {
   diagnosis: '진단', level: '레벨', reading: '독서', merit: '상점', demerit: '벌점', incident: '지도 사유', interview: '면담',
@@ -50,7 +52,7 @@ export function AuthorDate({ author, setAuthor, date, setDate }: { author: strin
   const hub = useHub();
   return (
     <div className="grid g2">
-      <label className="field">기록 교사<select value={author} onChange={e => setAuthor(e.target.value)}><option value="">선택</option>{hub.teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+      <label className="field">기록 교사<select value={author} onChange={e => setAuthor(e.target.value)}><option value="">선택</option>{pickable(hub.teachers, todayKst(), author).map(t => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())}</option>)}</select></label>
       <label className="field">날짜<input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
     </div>
   );
@@ -59,8 +61,8 @@ export function AuthorDate({ author, setAuthor, date, setDate }: { author: strin
 function useBase(s: Student) {
   const hub = useHub();
   const auth = useAuth();
-  // 기록 교사 기본값: 로그인한 교직원과 연결된 교사 → 담임 → 첫 교사
-  const [author, setAuthor] = useState(auth.me?.teacherId || s.homeroom || hub.teachers[0]?.id || '');
+  // 기록 교사 기본값: 로그인한 교직원과 연결된 교사 → 담임 → 첫 교사 (퇴직자는 건너뜀, lib/staff.ts)
+  const [author, setAuthor] = useState(() => defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId, s.homeroom));
   const [date, setDate] = useState(today());
   return { author, setAuthor, date, setDate };
 }
