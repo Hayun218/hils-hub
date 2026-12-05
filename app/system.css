@@ -1314,6 +1314,10 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 /* D1 · 휴대폰(≤760) 표 공통: 어떤 상자에 들어 있든 표 칸이 눌려 쪼개지지 않고 표가 옆으로 밀린다 (학생 명단 · 교직원과 같은 모양).
    고정 서식 안의 표는 해당 없음. 표의 바로 위 상자가 옆으로 밀리는 틀이 된다. */
 @media screen and (max-width: 760px) {
-  .page.flat table.t:not(:where(.poster *, .paper *, .re-paper *, .form-doc *, .rs *, .modal *, .tt-card *, .duty-sheet *, .cal-poster *)) { min-width: 560px; }
+  .page.flat table.t:not(.fit):not(:where(.poster *, .paper *, .re-paper *, .form-doc *, .rs *, .modal *, .tt-card *, .duty-sheet *, .cal-poster *)) { min-width: 560px; }
   .page.flat :has(> table.t):not(:where(.poster, .paper, .re-paper, .form-doc, .rs, .modal, .tt-card, .duty-sheet, .cal-poster, .poster *, .paper *, .re-paper *, .form-doc *, .rs *, .modal *, .tt-card *, .duty-sheet *, .cal-poster *)) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 }
+/* D1 · 학생 상세 입학 서류 줄: 제목 한 줄, 설명 · 상태 한 줄 (좁은 칸에서 3~4줄로 쪼개지던 것). .fit 표는 휴대폰에서도 최소 폭 없음 */
+.sd-docs .doc-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sd-docs .doc-sub { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.sd-docs td.num { width: 1%; white-space: nowrap; vertical-align: middle; }
