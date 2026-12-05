@@ -37,7 +37,8 @@ export default function CertIssue({ init, onClose }: { init?: Partial<CertReques
     if (kind === '졸업예정증명서') {
       const st = hub.students.find(x => x.id === studentId)?.status;
       if (st !== '재학') { toast(`졸업예정증명서는 재학생만 발급합니다 (지금 ${st || '알 수 없음'})`, 'error'); return; }
-      if (body?.missing.some(m => /졸업 예정일|고등 과정/.test(m))) { toast(`발급할 수 없습니다: ${body.missing.filter(m => /졸업 예정일|고등 과정/.test(m)).join(', ')}`, 'error'); return; }
+      if (body?.blocked?.length) { toast(`발급할 수 없습니다: ${body.blocked.join(', ')}`, 'error'); return; }
+      if (!gradDate) { toast('졸업 예정일을 넣어 주세요', 'error'); return; }
     }
     const c = hub.addCertificate({ kind, ...who, purpose: purpose.trim(), submitTo: init?.submitTo, year: kind === '성적증명서' ? year : undefined, expectedGradDate: kind === '졸업예정증명서' ? gradDate : undefined, issuedBy: auth.me?.name, requestId: init?.id });
     printCert({ ...hub, certificates: [...(hub.certificates || []), c] }, c, seal);
@@ -63,6 +64,7 @@ export default function CertIssue({ init, onClose }: { init?: Partial<CertReques
           {kind === '성적증명서' && <label className="field" style={{ gridColumn: '1 / -1' }}>용도<input value={purpose} onChange={e => setPurpose(e.target.value)} placeholder="예: 편입학 서류 제출용" /></label>}
         </div>
         {body && <>
+          {!!body.blocked?.length && <div className="callout red small" style={{ marginTop: 12 }}>발급할 수 없습니다: {body.blocked.join(', ')}</div>}
           {body.missing.length > 0 && <div className="callout gold small" style={{ marginTop: 12 }}>비어 있는 칸: {body.missing.join(', ')}. {isStaffKind(kind) ? '교직원 > 인사 · 증명서' : '학생 상세'}와 학교 정보에서 채우면 증명서에 들어갑니다.</div>}
           <table className="t small" style={{ marginTop: 12 }}>
             <tbody>{body.rows.map(r => r.length === 4
