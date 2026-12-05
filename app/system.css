@@ -1447,3 +1447,18 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .stu-foot .stu-preview { flex-wrap: nowrap; width: 100%; }
 .stu-foot .stu-preview .tiny { display: none; }
 .stu-foot .stu-preview select { flex: 1 1 auto; min-width: 0; max-width: none; }
+/* 묶음 K · 쿼터 KPI 담임 화면 (토큰 변수만) */
+.kpi-fill { display: inline-flex; align-items: center; gap: 8px; }
+.page.flat td.kpi-names { max-width: 420px; }
+.kpi-modal { width: min(720px, calc(100vw - 24px)); }
+.kpi-edit { display: flex; flex-direction: column; gap: 16px; margin-bottom: 12px; }
+.kpi-edit-item { display: flex; flex-direction: column; gap: 6px; }
+.kpi-edit-row, .kpi-sub { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.kpi-sub { margin: 12px 0; }
+.kpi-edit-row .grow, .kpi-sub .grow { flex: 1 1 180px; min-width: 0; }
+.kpi-num { display: inline-flex; align-items: center; gap: 4px; font: 500 var(--t-label2); color: var(--fg-secondary); }
+.kpi-num .input { width: 72px; }
+.kpi-unit { width: 64px; }
+.kpi-self { margin: 12px 0; }
+.kpi-self p { margin: 2px 0; }
+.modal-actions .kpi-hint { margin-right: auto; }

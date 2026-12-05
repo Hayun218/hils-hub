@@ -1,0 +1,124 @@
+'use client';
+// 쿼터 KPI (교사, 묶음 K): 학생이 쓴 KPI(항목 · 출발 · 목표)를 담임이 검토해 승인 · 돌려보내고, 쿼터 끝에 발표 평가로 확정한다.
+// 규칙은 전부 lib/quarterKpi.ts(staffKpi · shownStatus · quarterRate)를 부르고, 이 화면은 상태를 직접 바꾸지 않는다.
+// 승인은 학생 권한(students)이 있는 교직원 모두. 담임 계정은 기본 목록이 내 담임 학생일 뿐이다.
+import { useMemo, useState } from 'react';
+import { useHub } from '@/lib/store';
+import { useAuth } from '@/lib/auth';
+import { today, gradeLabel } from '@/lib/rules';
+import { periodOf, periodLabel } from '@/lib/reports';
+import { trackOf } from '@/lib/graduation';
+import { exampleItems, kpiId, kpiWindow, quarterRate, shownStatus, staffKpi } from '@/lib/quarterKpi';
+import type { QuarterKpi, ShownStatus } from '@/lib/types';
+import { CLASS_OPTIONS, CountStrip, FilterBar, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
+import KpiReview from '@/components/KpiReview';
+import { toast } from '@/lib/toast';
+
+type Tab = '검토 대기' | '미작성' | '진행 중' | '발표 평가 대기' | '전체';
+const TABS: Tab[] = ['검토 대기', '미작성', '진행 중', '발표 평가 대기', '전체'];
+/** 탭 ↔ 화면 상태 (진행 중 = 승인, 발표 평가 대기 = 마감 제출, 미작성 = 장 없음 · 작성 중 · 돌려받음) */
+const inTab = (t: Tab, s: ShownStatus) =>
+  t === '전체' || (t === '검토 대기' && s === '검토 대기') || (t === '진행 중' && s === '승인') || (t === '발표 평가 대기' && s === '마감 제출')
+  || (t === '미작성' && (s === '미작성' || s === '작성 중' || s === '돌려받음'));
+const STATUS_TEXT: Partial<Record<ShownStatus, string>> = { 승인: '진행 중', '마감 제출': '발표 평가 대기', 돌려받음: '돌려보냄' };
+
+export default function KpiPage() {
+  const hub = useHub();
+  const auth = useAuth();
+  const now = today();
+  const thisPeriod = periodOf(now);
+  const periods = useMemo(() => {
+    const has = new Set((hub.quarterKpis || []).map(x => x.period));
+    return [thisPeriod, ...[...has].filter(p => p < thisPeriod).sort().reverse()];
+  }, [hub.quarterKpis, thisPeriod]);
+  const [period, setPeriod] = useState(thisPeriod);
+  const win = kpiWindow(hub.calendar || [], period, now);
+  const myId = auth.me?.teacherId;
+  const hasMine = !!myId && hub.students.some(s => s.status === '재학' && s.homeroom === myId);
+  const [cls, setCls] = useState(hasMine ? '내 담임' : '전체');
+  const [tab, setTab] = useState<Tab>('검토 대기');
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  const students = hub.students
+    .filter(s => s.status === '재학' && (cls === '전체' || (cls === '내 담임' ? s.homeroom === myId : s.classGroup === cls)))
+    .sort((a, b) => b.birthYear - a.birthYear || a.name.localeCompare(b.name));
+  const sheet = (sid: string) => (hub.quarterKpis || []).find(x => x.id === kpiId(sid, period));
+  const rows = students.map(s => { const k = sheet(s.id); return { s, k, st: shownStatus(k, win.ended) }; });
+  const n = (st: ShownStatus) => rows.filter(r => r.st === st).length;
+  const shown = rows.filter(r => inTab(tab, r.st));
+  const isCurrent = period === thisPeriod;
+
+  // 반 전체에 기본 틀 넣기: 고른 반에서 장이 없는(미작성) 학생에게만 예시 초안. 이미 쓴 학생은 건너뛴다
+  const fillExamples = () => {
+    let put = 0, skip = 0;
+    for (const { s, k } of rows) {
+      if (k) { skip++; continue; }
+      const r = staffKpi(undefined, { op: 'draft', items: exampleItems(trackOf(s)) }, ctxFor(s.id));
+      if ('error' in r) { skip++; continue; }
+      hub.saveQuarterKpi(r); put++;
+    }
+    toast(`${put}명 넣음 · ${skip}명 건너뜀`);
+  };
+  const ctxFor = (sid: string) => {
+    const s = hub.students.find(x => x.id === sid)!;
+    return { sid, period, by: myId || auth.me?.id || '', byName: auth.me?.name || '담임', now: new Date().toISOString(), calling: trackOf(s) === '고등' };
+  };
+
+  return (
+    <div className="page flat">
+      <PageHead
+        title="쿼터 KPI"
+        desc="학생이 쿼터마다 KPI(셀 수 있는 목표 1~3개)를 쓰고 담임이 검토해 승인합니다. 매주 학생이 지금 값을 적고, 쿼터 끝에 마감하면 발표 평가로 확정합니다."
+        right={isCurrent && !win.ended && <span className="kpi-fill"><button className="btn" onClick={fillExamples}>반 전체에 기본 틀 넣기</button><span className="tiny muted">예시 틀이에요. 학생이 고쳐서 보냅니다</span></span>}
+      />
+      <div className="period-bar">
+        <Select label="쿼터" value={period} onChange={v => { setPeriod(v); setOpenId(null); }} options={periods.map(p => ({ value: p, label: `${periodLabel(p)}${p === thisPeriod ? ' (이번)' : ''}` }))} />
+        <CountStrip items={[
+          { label: '검토 대기', n: n('검토 대기'), tone: 'caution' },
+          { label: '돌려보냄', n: n('돌려받음'), tone: 'neutral' },
+          { label: '진행 중', n: n('승인'), tone: 'ok' },
+          { label: '발표 평가 대기', n: n('마감 제출'), tone: 'caution' },
+          { label: '확정', n: n('확정'), tone: 'ok' },
+          { label: '미작성', n: n('미작성') + n('작성 중'), tone: 'neutral' },
+          ...(win.ended ? [{ label: '작성 안 함', n: n('작성 안 함'), tone: 'danger' as const }] : []),
+        ]} />
+      </div>
+      <ListTabs value={tab} onChange={setTab} items={TABS.map(t => ({ key: t, count: rows.filter(r => inTab(t, r.st)).length }))} />
+      <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} /></FilterBar>
+
+      <div className="table-wrap"><table className="t">
+        <thead><tr><th>이름</th><th>상태</th><th>KPI</th><th className="num">달성률</th><th /></tr></thead>
+        <tbody>
+          {shown.map(({ s, k, st }) => {
+            const rate = k && ['승인', '마감 제출', '확정'].includes(k.status) ? quarterRate(k) : null;
+            return (
+              <tr key={s.id} className="row-link" onClick={() => setOpenId(s.id)}>
+                <td><b>{s.name}</b> <span className="tiny muted">{[gradeLabel(s.birthYear), s.classGroup].filter(Boolean).join(' · ')}</span></td>
+                <td className="small" style={{ whiteSpace: 'nowrap' }}>{st === '미작성' || st === '작성 안 함' ? <span className="muted">{st}</span> : STATUS_TEXT[st] || st}</td>
+                <td className="small kpi-names">{k?.items.map(x => x.name).join(' · ')}</td>
+                <td className="num">{rate === null ? '' : `${Math.round(rate * 100)}%`}</td>
+                <td className="chev">›</td>
+              </tr>
+            );
+          })}
+          {shown.length === 0 && <tr><td colSpan={5} className="empty-cell">{rows.length ? '이 상태의 학생이 없습니다.' : '조건에 맞는 학생이 없습니다. 반을 바꿔 보세요.'}</td></tr>}
+        </tbody>
+      </table></div>
+
+      {openId && (
+        <KpiReview
+          key={`${openId}-${period}`}
+          sid={openId}
+          period={period}
+          queue={shown.map(r => r.s.id)}
+          ctxFor={ctxFor}
+          onNext={id => setOpenId(id)}
+          onClose={() => setOpenId(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+export type KpiCtxFor = (sid: string) => { sid: string; period: string; by: string; byName: string; now: string; calling: boolean };
+export type { QuarterKpi };
