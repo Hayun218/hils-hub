@@ -62,9 +62,9 @@ export default function PlansPage() {
               return (
                 <tr key={s.id} className={`row-link${openId === s.id ? ' on' : ''}`} onClick={() => { const next = openId === s.id ? null : s.id; setOpenId(next); if (next && window.innerWidth <= 1100) setTimeout(() => document.querySelector('.plan-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }}>
                   <td><b>{s.name}</b> <span className="tiny muted">{[gradeLabel(s.birthYear), s.classGroup].filter(Boolean).join(' · ')}</span></td>
-                  <td className="small">{p ? ((p.items || []).map(i => i.subject).filter(Boolean).join(' · ') || (p.goals.split('\n')[0] || '-')) : <span className="muted">-</span>}</td>
-                  <td className="num">{pr.total ? `${pr.done}/${pr.total}` : '-'}</td>
-                  <td className="small">{p?.reflection ? '씀' : <span className="muted">-</span>}</td>
+                  <td className="small">{p ? ((p.items || []).map(i => i.subject).filter(Boolean).join(' · ') || (p.goals.split('\n')[0] || '')) : null}</td>
+                  <td className="num">{pr.total ? `${pr.done}/${pr.total}` : ''}</td>
+                  <td className="small">{p?.reflection ? '씀' : null}</td>
                   <td className="small">{st === '미제출' ? <span className="muted">미제출</span> : st}</td>
                   <td className="chev">›</td>
                 </tr>

@@ -1326,3 +1326,17 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .my-todo-line .todo-link { color: var(--fg-secondary); text-decoration: none; }
 .my-todo-line .todo-link:hover { color: var(--fg-primary); text-decoration: underline; }
 .my-todo-line .todo-link.urgent { color: var(--tone-danger-fg); font-weight: 600; }
+/* D1 · 창 아래 버튼 줄(.modal-btns): 휴대폰에서는 주요 버튼이 맨 위 한 줄을 꽉 채우고 나머지는 그 아래 한 줄에 나눠 앉는다 */
+@media screen and (max-width: 760px) {
+  .modal-btns { flex-wrap: wrap; }
+  .modal-btns > .btn { flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; }
+  .modal-btns > .btn.primary { order: -1; flex-basis: 100%; }
+}
+.page.flat td.nowrap { white-space: nowrap; } /* D1 · 학생 명단 이름 칸 "이름 · 통학" 한 줄 */
+/* D1 · 졸업 요건 교사 기입 줄: 1100px 이하(학생 기록이 반쪽 폭)에서는 메모 칸을 아랫줄로 내려 기준 글이 한 줄에 */
+@media screen and (min-width: 761px) and (max-width: 1100px) {
+  .rec-checks li { grid-template-columns: 96px minmax(0, 1fr) auto; }
+  .rec-checks .rec-check-note { grid-column: 2 / -1; }
+}
+/* D1 · 홈 다가오는 학사일정 종류 표시: 다른 배지와 같은 크기(12px · 높이 22) */
+.page.flat .events .kind { font: 600 var(--badge-font); letter-spacing: var(--badge-ls); min-height: 22px; display: inline-flex; align-items: center; justify-content: center; }

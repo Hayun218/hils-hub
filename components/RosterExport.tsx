@@ -108,7 +108,7 @@ tr { break-inside: avoid; }
           {rows.length > 6 && <p className="tiny muted" style={{ margin: '6px 0 0' }}>… 외 {rows.length - 6}명</p>}
         </div>
 
-        <div className="row" style={{ justifyContent: 'flex-end', marginTop: 18 }}>
+        <div className="row modal-btns" style={{ justifyContent: 'flex-end', marginTop: 18 }}>
           <button className="btn" onClick={onClose}>닫기</button>
           <button className="btn" onClick={print} disabled={!cols.length}>인쇄 · PDF</button>
           <button className="btn" onClick={image} disabled={!cols.length || !!busy}>{busy === '이미지' ? '만드는 중…' : '이미지 (PNG)'}</button>
