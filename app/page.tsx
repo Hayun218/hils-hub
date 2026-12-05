@@ -4,6 +4,7 @@ import { financeOf, useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { today as kstToday, QUARTER_LABEL, guidanceCount, lateDishes, quarterOf, stageFor, won } from '@/lib/rules';
+import { isNoClassDay } from '@/lib/weeks';
 import { fmtRange, upcoming } from '@/lib/calendar';
 import { periodLabel, periodOf } from '@/lib/reports';
 import { Badge } from '@/components/ui';
@@ -69,7 +70,8 @@ export default function Dashboard() {
     { label: '입학 문의 · 합격 처리', href: '/students/admission', n: hub.students.filter(x => { const st = stageOf(x); return st === '문의' || st === '합격'; }).length },
     { label: '학생 자기 평가 · 면담 신청', href: '/records/interviews', n: openRequests(hub.interviewRequests).filter(r => planStudents.some(s => s.id === r.studentId)).length, tone: 'gold' },
     { label: `${periodLabel(period)} 학습 진도 보고서 작성 전`, href: '/reports', n: noReport.length + (reports.length - reportDone), tone: 'gold' },
-    { label: '오늘 출석 미기록', href: '/records/attendance', n: active.length - checked, tone: 'gold' },
+    // 수업 없는 날(주말 · 휴일 · 방학)에는 출석 할 일을 띄우지 않는다
+    { label: '오늘 출석 미기록', href: '/records/attendance', n: isNoClassDay(hub.calendar, today) ? 0 : active.length - checked, tone: 'gold' },
     { label: '지도 면담 대기 (제33조)', href: '/records/interviews', n: pendingGuidance.length, tone: 'red' },
     { label: '구입 신청 결재 대기', href: '/admin/accounting/approve', n: waitingPurchase.length },
     ...(pendingAccounts ? [{ label: '가입 승인 대기', href: '/admin/users', n: pendingAccounts, tone: 'red' as const }] : []),

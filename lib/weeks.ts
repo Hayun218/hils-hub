@@ -20,6 +20,17 @@ export interface Week { no: number; mon: string; fri: string; classDays: number;
 const covers = (e: CalendarEvent, day: string) => e.start <= day && (e.end || e.start) >= day;
 const noClass = (e: CalendarEvent) => e.kind === '휴일' || e.kind === '방학' || /전교생/.test(e.note || '') || /전교생/.test(e.title);
 
+/** 토요일 수업 여부 (결정 대기 — manager에 물음). true면 토요일도 출석 할 일이 뜬다 */
+export const SATURDAY_CLASS = true;
+
+/** 수업 없는 날: 일요일, (SATURDAY_CLASS가 아니면) 토요일, 그날을 덮는 학사일정 휴일 · 방학.
+ *  홈 "오늘 출석 미기록"과 주기별 "매일"이 같이 쓴다 (주말 · 방학마다 거짓 할 일이 뜨지 않게) */
+export function isNoClassDay(cal: CalendarEvent[], date: string, saturdayClass = SATURDAY_CLASS): boolean {
+  const dow = new Date(`${date}T00:00:00`).getDay();
+  if (dow === 0 || (dow === 6 && !saturdayClass)) return true;
+  return cal.some(e => (e.kind === '휴일' || e.kind === '방학') && covers(e, date));
+}
+
 /** year = 그 운영안의 학년도 (12월에 다음 해 운영안을 열면 다음 해 주차) */
 export function weeksOf(cal: CalendarEvent[], q: number, year: number): Week[] {
   const r = quarterRange(cal, q, year);
