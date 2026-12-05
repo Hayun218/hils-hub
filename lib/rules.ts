@@ -21,6 +21,12 @@ export const schoolYear = (now?: Date) => Number(today(now).slice(0, 4));
 /** 다음 쿼터 (준비 화면에서 다음 쿼터 · 다음 해를 고를 때) */
 export const nextQuarter = (year: number, q: number) => (q < 4 ? { year, q: q + 1 } : { year: year + 1, q: 1 });
 
+/** 준비 화면의 "대상 쿼터" 고르기: 이번 쿼터 · 다음 쿼터 (학년도 = 달력 해, 하윤 결정 2026-12-05) */
+export function targetQuarters(now?: Date) {
+  const cur = { year: schoolYear(now), q: quarterOf(today(now)) };
+  return [cur, nextQuarter(cur.year, cur.q)];
+}
+
 // ── 결정 대기 (하윤 결정 전까지 기존 동작. 값이 정해지면 여기만 바꾼다, docs/decisions) ──
 /** 학기 비용을 청구하는 달 (학기 청구 달 · 쿼터 고지 주기 결정 대기) */
 export const SEMESTER_CHARGE_MONTHS = [3, 9];

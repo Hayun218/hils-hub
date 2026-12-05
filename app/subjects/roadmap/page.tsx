@@ -123,7 +123,7 @@ export default function TemplatePage() {
                 <Link href="/subjects/books">교재</Link>
                 <hr />
                 <div className="more-archive">
-                  <ArchiveBar kind="roadmaps" year={schoolYear()} label={`${schoolYear()}학년도 교과 로드맵`} current={hub.roadmaps}
+                  <ArchiveBar kind="roadmaps" year={schoolYear()} years={[schoolYear() + 1, schoolYear()]} label={y => `${y}학년도 교과 로드맵`} current={hub.roadmaps}
                     onRestore={d => hub.setRoadmaps(d as RD[])}
                     renderView={d => <div className="stack">{(d as RD[]).map(r => <RoadmapView key={r.id} rm={r} />)}</div>} />
                 </div>

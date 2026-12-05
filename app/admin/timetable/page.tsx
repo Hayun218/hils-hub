@@ -11,7 +11,7 @@ import type { TimetableBlock } from '@/lib/types';
 import { backdropClose, PageHead, ArtLink, Badge, Select } from '@/components/ui';
 import PosterHeader from '@/components/PosterHeader';
 import ArchiveBar from '@/components/ArchiveBar';
-import { today, quarterOf } from '@/lib/rules';
+import { targetQuarters } from '@/lib/rules';
 import { LandscapePage, usePrintFit } from '@/components/usePrintFit';
 
 const SCREEN_PPM = 1.1; // 화면: 1분당 px
@@ -28,6 +28,10 @@ export default function TimetablePage() {
   const [days, setDays] = useState(5);
   const [evening, setEvening] = useState(false);
   const [gen, setGen] = useState(false);
+  // 대상 쿼터: 이번 쿼터 · 다음 쿼터 (12월에 다음 해 1쿼터를 준비, 하윤 결정 2026-12-05). 화면 상태만, 저장하지 않는다
+  const targets = useMemo(() => targetQuarters(), []);
+  const [ti, setTi] = useState(0);
+  const target = targets[ti];
   const [drag, setDrag] = useState<Drag | null>(null);
   const [ghost, setGhost] = useState<{ day: number; start: number; end: number } | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -164,7 +168,8 @@ export default function TimetablePage() {
         title="시간표"
         desc={<>학칙 기준(75분 블록, 휴식 15분, 별표 5 시간)으로 자동 생성한 뒤 직접 고칩니다. 학칙과 다르게 고칠 수 있지만 권장하지 않으며, 다른 곳은 오른쪽 검사에 표시됩니다 <ArtLink no={26} /> <Link className="chip" href="/hakchik#bp5">별표 5</Link></>}
         right={<>
-          <ArchiveBar kind="timetable" year={Number(today().slice(0, 4))} label={`${today().slice(0, 4)}학년도 ${quarterOf(today())}쿼터 시간표`} current={blocks} onRestore={d => commit(d as TimetableBlock[])} />
+          <Select value={ti} onChange={setTi} title="대상 쿼터" options={targets.map((t, i) => ({ value: i, label: `${t.year}학년도 ${t.q}쿼터` }))} />
+          <ArchiveBar kind="timetable" year={target.year} label={`${target.year}학년도 ${target.q}쿼터 시간표`} current={blocks} onRestore={d => commit(d as TimetableBlock[])} />
           <button className="btn" onClick={() => window.print()}>인쇄</button>
           <button className="btn primary" onClick={() => setGen(true)}>학칙 기준으로 자동 생성</button>
         </>}
@@ -209,7 +214,7 @@ export default function TimetablePage() {
       ) : (
         <div className="tt-layout print-target">
           <div ref={sheetRef} className={`card tt-card poster print-sheet${printing ? ' printing' : ''}`}>
-            <PosterHeader name={`${view === '전체' ? '전체' : viewTeacher ? `${hub.teacherName(viewTeacher)} 선생님` : student ? student.name : view} 일과 스케줄표`} sub="HILS DAILY TIMETABLE" />
+            <PosterHeader name={`${view === '전체' ? '전체' : viewTeacher ? `${hub.teacherName(viewTeacher)} 선생님` : student ? student.name : view} 일과 스케줄표`} sub="HILS DAILY TIMETABLE" year={target.year} quarter={target.q} />
             <div className="tt-head" style={{ gridTemplateColumns: `56px repeat(${days}, minmax(0, 1fr))` }}>
               <div />{DAY_NAMES.slice(0, days).map(d => <div key={d}>{d}</div>)}
             </div>
@@ -263,7 +268,7 @@ export default function TimetablePage() {
         </div>
       )}
 
-      {gen && <Generate onClose={() => setGen(false)} hasBlocks={blocks.length > 0} onApply={commit} />}
+      {gen && <Generate onClose={() => setGen(false)} hasBlocks={blocks.length > 0} onApply={commit} quarter={target.q} />}
     </div>
   );
 }
@@ -334,13 +339,13 @@ function Checks({ issues, blocks, onPick }: { issues: Issue[]; blocks: Timetable
   );
 }
 
-function Generate({ onClose, hasBlocks, onApply }: { onClose: () => void; hasBlocks: boolean; onApply: (b: TimetableBlock[]) => void }) {
+function Generate({ onClose, hasBlocks, onApply, quarter }: { onClose: () => void; hasBlocks: boolean; onApply: (b: TimetableBlock[]) => void; quarter: number }) {
   const hub = useHub();
   const [c, setC] = useState<TimetableConditions>(DEFAULT_CONDITIONS);
   const [seed, setSeed] = useState(0);
   // 조건: 직접 입력 또는 교과 로드맵(현행·제안)의 쿼터 주당 블록 (제21조 제2항)
   const [src, setSrc] = useState<'직접' | '현행' | '제안'>('현행');
-  const [q, setQ] = useState(1);
+  const [q, setQ] = useState(quarter); // 기본값 = 화면의 대상 쿼터
   const rms = src === '제안' ? hub.roadmapProposal : src === '현행' ? hub.roadmaps : undefined;
   const plan = useMemo<ClassPlan | undefined>(() => {
     if (!rms) return undefined;
