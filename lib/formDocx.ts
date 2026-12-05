@@ -3,6 +3,7 @@ import {
   AlignmentType, BorderStyle, Document, HeadingLevel, Packer, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, WidthType,
 } from 'docx';
 import { repeatRows, type Block, type FormValues } from './formTemplate';
+import { bodyWidth, fitTable, spans } from './docxTable';
 
 const INK = '111111';
 const FONT = 'Malgun Gothic';
@@ -13,9 +14,9 @@ const para = (text: string, o: { bold?: boolean; color?: string; size?: number; 
 const border = { style: BorderStyle.SINGLE, size: 6, color: '333333' };
 const borders = { top: border, bottom: border, left: border, right: border };
 
-function tcell(text: string, head = false) {
+function tcell(text: string, head = false, width?: { size: number; type: typeof WidthType.DXA }) {
   return new TableCell({
-    borders,
+    borders, width,
     shading: head ? { type: ShadingType.CLEAR, color: 'auto', fill: 'F2F2F2' } : undefined,
     margins: { top: 60, bottom: 60, left: 100, right: 100 },
     children: text.split('\n').map(t => para(t, { bold: head, after: 0 })),
@@ -47,23 +48,21 @@ export async function formToDocx(opts: { no: number; title: string; meta: string
       children.push(para(str(b.key) || (blank ? `(${b.placeholder})` : ''), { color: str(b.key) ? undefined : '8A9396', after: blank ? 600 : 160 }));
     } else if (b.t === 'table') {
       const fixed = b.repeat ? b.rows.filter(r => r.some(c => c.kind === 'static' && c.text)) : b.rows;
-      const rows: TableRow[] = [new TableRow({ tableHeader: true, children: b.header.map(h => tcell(plain(h), true)) })];
+      const rows: string[][] = [b.header.map(h => plain(h))];
       for (const r of fixed) {
-        rows.push(new TableRow({
-          children: r.map(c => {
-            if (c.kind === 'static') return tcell(plain(c.text));
+        rows.push(r.map(c => {
+            if (c.kind === 'static') return plain(c.text);
             if (c.kind === 'choice') {
               const cur = v[c.key];
               const list = Array.isArray(cur) ? (cur as string[]) : typeof cur === 'string' && cur ? [cur] : [];
-              return tcell(c.options.map(o => `${list.includes(o) ? '■' : '□'} ${o}`).join('  '));
+              return c.options.map(o => `${list.includes(o) ? '■' : '□'} ${o}`).join('  ');
             }
             const val = c.student && opts.studentName ? opts.studentName(str(c.key)) : str(c.key);
-            return tcell(`${c.prefix ? c.prefix + ' ' : ''}${val || (blank && c.placeholder) || ''}${c.suffix || ''}`);
-          }),
-        }));
+            return `${c.prefix ? c.prefix + ' ' : ''}${val || (blank && c.placeholder) || ''}${c.suffix || ''}`;
+          }));
       }
-      if (b.repeat) for (const r of (blank ? [b.header.map(() => ''), b.header.map(() => ''), b.header.map(() => '')] : repeatRows(b, v))) rows.push(new TableRow({ children: r.map(x => tcell(x)) }));
-      children.push(new Table({ rows, width: { size: 100, type: WidthType.PERCENTAGE } }));
+      if (b.repeat) for (const r of (blank ? [b.header.map(() => ''), b.header.map(() => ''), b.header.map(() => '')] : repeatRows(b, v))) rows.push(r);
+      children.push(fitTable(spans(rows), bodyWidth(1000), (c, ri, _col, width) => tcell(c.text, ri === 0, width), 1));
       children.push(para('', { after: 80 }));
     }
   }

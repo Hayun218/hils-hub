@@ -2,6 +2,7 @@
 import { AlignmentType, BorderStyle, Document, Packer, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, WidthType } from 'docx';
 import type { SchoolRecordDoc, SrSubjectKind } from './types';
 import type { Attendance } from './schoolRecordModel';
+import { bodyWidth, fitTable } from './docxTable';
 
 export { LIMITS, attendanceOf } from './schoolRecordModel';
 
@@ -12,17 +13,17 @@ const b = { style: BorderStyle.SINGLE, size: 6, color: '333333' };
 const borders = { top: b, bottom: b, left: b, right: b };
 const p = (t: string, o: { bold?: boolean; size?: number; center?: boolean } = {}) =>
   new Paragraph({ alignment: o.center ? AlignmentType.CENTER : AlignmentType.LEFT, spacing: { after: 30 }, children: [new TextRun({ text: t, font: F, bold: o.bold, size: o.size ?? 18 })] });
-const cell = (t: string, head = false, span = 1, center = false) => new TableCell({
-  borders, columnSpan: span,
+const cell = (t: string, head = false, span = 1, center = false, width?: { size: number; type: typeof WidthType.DXA }) => new TableCell({
+  borders, columnSpan: span, width,
   shading: head ? { type: ShadingType.CLEAR, color: 'auto', fill: 'F2F2F2' } : undefined,
   children: (t || ' ').split('\n').map(x => p(x, { bold: head, center: head || center })),
 });
 /** rows[0]은 머리행. 칸 값이 [글, 합칠 칸 수]면 columnSpan */
 type C = string | [string, number];
-const table = (rows: C[][], headRows = 1) => new Table({
-  width: { size: 100, type: WidthType.PERCENTAGE },
-  rows: rows.map((r, i) => new TableRow({ children: r.map(c => (Array.isArray(c) ? cell(c[0], i < headRows, c[1]) : cell(c, i < headRows))) })),
-});
+/** 열 너비는 글 길이로 나눈다(docxTable, 오더 Z). 합친 칸은 덮는 열 너비의 합 */
+const table = (rows: C[][], headRows = 1) =>
+  fitTable(rows.map(r => r.map(c => (Array.isArray(c) ? { text: c[0], span: c[1] } : { text: c, span: 1 }))), bodyWidth(850),
+    (c, ri, _col, width) => cell(c.text, ri < headRows, c.span, false, width), headRows);
 const h = (t: string) => new Paragraph({ spacing: { before: 200, after: 70 }, children: [new TextRun({ text: t, font: F, bold: true, size: 21 })] });
 const sub = (t: string) => p(t, { bold: true, size: 18 });
 const none = (cols: number): C[][] => [[['해당 사항 없음', cols]]];
