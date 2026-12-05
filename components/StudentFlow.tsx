@@ -18,9 +18,11 @@ function DocRow({ s, no, title, desc }: { s: Student; no: number; title: string;
   const f = latest(hub.forms.filter(x => x.studentId === s.id && x.formNo === no));
   return (
     <tr>
-      <td className="muted">별지 {no}</td>
-      <td><b className="doc-title">{title}</b><div className="tiny muted">{f ? `${f.date} · ${f.author}` : desc}</div></td>
-      <td>{f ? <Badge tone={f.status === '완료' ? 'green' : 'gold'}>{f.status === '완료' ? '제출 완료' : '작성 중'}</Badge> : <Badge tone="line">미제출</Badge>}</td>
+      {/* 좁은 칸에서도 쪼개지지 않게 두 줄: [별지 N · 제목] / [설명 · 상태] + 오른쪽 버튼 */}
+      <td>
+        <div className="doc-line"><span className="muted">별지 {no}</span> <b className="doc-title">{title}</b></div>
+        <div className="doc-sub tiny muted">{f ? `${f.date} · ${f.author}` : desc} {f ? <Badge tone={f.status === '완료' ? 'green' : 'gold'}>{f.status === '완료' ? '제출 완료' : '작성 중'}</Badge> : <Badge tone="line">미제출</Badge>}</div>
+      </td>
       <td className="num">{f ? <Link className="btn sm" href={`/forms/${no}?open=${f.id}`}>열기</Link> : <Link className="btn sm" href={`/forms/${no}?new=1&student=${s.id}`}>작성</Link>}</td>
     </tr>
   );
@@ -28,7 +30,7 @@ function DocRow({ s, no, title, desc }: { s: Student; no: number; title: string;
 
 export function AdmissionDocs({ s }: { s: Student }) {
   return (
-    <table className="t sd-docs"><tbody>
+    <table className="t sd-docs fit"><tbody>
       <DocRow s={s} no={9} title="입학원서 · 학부모 질문지" desc="입학 원서 낼 때" />
       <DocRow s={s} no={11} title="학부모 서약서 및 동의서" desc="정식 입학 전" />
     </tbody></table>

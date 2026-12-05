@@ -253,7 +253,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           <div className="topnav-brandcell">
             <Link href="/" className="topnav-brand" aria-label="HILS Hub 홈" title="홈으로"><img src="/hils-emblem.svg" alt="" /><b>HILS Hub</b></Link>
           </div>
-          <nav className="topnav-tabs" aria-label="메뉴 묶음">
+          <nav className={`topnav-tabs${profileOpen ? ' prof-open' : ''}`} aria-label="메뉴 묶음">
             {tops.map(n => {
               const key = isGroup(n) ? n.id : n.href;
               const label = isGroup(n) ? (SHORT[n.id] || n.label) : n.label;

@@ -144,7 +144,7 @@ function CheckRow({ t, me }: { t: BankTx; me: string }) {
   const open = f.invoices.filter(i => i.studentId === pick && isOpen(i));
   return (
     <tr>
-      <td>{t.date.slice(5)}</td>
+      <td className="date">{t.date.slice(5)}</td>
       <td>{t.memo || '–'}<div className="tiny muted">{sug.reason}</div></td>
       <td className="num">{won(t.inAmount)}</td>
       <td>
@@ -244,7 +244,7 @@ function TxTab({ month, name }: { month: string; name: (id?: string) => string }
         {list.length === 0 ? <p className="small muted">{monthLabel(month)} 거래가 없습니다.</p> : (
           <div className="table-wrap"><table className="t"><thead><tr><th>날짜</th><th>내용</th><th className="num">입금</th><th className="num">출금</th><th className="num">잔액</th><th>연결</th><th>지원사업</th></tr></thead>
             <tbody>{list.map(t => (
-              <tr key={t.id}><td>{t.date.slice(5)}</td><td>{t.memo || '–'}<div className="tiny muted">{t.account}</div></td>
+              <tr key={t.id}><td className="date">{t.date.slice(5)}</td><td>{t.memo || '–'}<div className="tiny muted">{t.account}</div></td>
                 <td className="num">{t.inAmount ? won(t.inAmount) : ''}</td><td className="num">{t.outAmount ? won(t.outAmount) : ''}</td>
                 <td className="num">{t.balance !== undefined ? won(t.balance) : '–'}</td><td>{t.outAmount > 0 && t.link?.kind !== 'purchase' ? (
                   <select className={`input sm${t.category ? '' : ' need'}`} value={t.category || ''} onChange={e => setCategory(t, e.target.value)} aria-label="지출 항목">

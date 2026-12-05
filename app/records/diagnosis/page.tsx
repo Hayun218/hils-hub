@@ -74,7 +74,7 @@ function Archive({ onOpen }: { onOpen: (id: string) => void }) {
                 const moved = d.subject === '문해력' ? 0 : d.students.filter(id => { const r = d.results[id]; const prev = lastResult(hub, id, d.subject, d.date); return r?.level && prev && prev.level !== r.level; }).length;
                 return (
                   <tr key={d.id} className="clickable" onClick={() => onOpen(d.id)}>
-                    <td>{d.date}</td>
+                    <td className="date">{d.date}</td>
                     <td><Badge tone={TONE[d.subject]}>{d.subject}</Badge></td>
                     <td><b>{d.title}</b> <span className="tiny muted">{d.form}</span></td>
                     <td className="small">{d.round}</td>
@@ -237,7 +237,7 @@ function History() {
             const r = d.results[sid];
             return (
               <tr key={d.id}>
-                <td className="small">{semesterLabel(d.date)}</td><td>{d.date}</td>
+                <td className="small">{semesterLabel(d.date)}</td><td className="date">{d.date}</td>
                 <td><Badge tone={TONE[d.subject]}>{d.subject}</Badge></td><td className="small">{d.round}</td>
                 <td className="tiny">{d.sections.map(x => `${x} ${r.scores[x] || '-'}`).join(' · ')}</td>
                 <td><b>{r.level || '-'}</b></td><td className="small">{[r.gaps, r.note].filter(Boolean).join(' / ')}</td>

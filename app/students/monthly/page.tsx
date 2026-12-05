@@ -8,7 +8,7 @@ import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { today as kstToday, gradeLabel } from '@/lib/rules';
 import { buildMonthly, monthlyText } from '@/lib/monthlyLog';
-import { CLASS_OPTIONS, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
+import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
 import { toast } from '@/lib/toast';
 import type { MonthlyLog } from '@/lib/types';
 
@@ -56,8 +56,8 @@ export default function MonthlyPage() {
           <span>발송 <b>{count('발송')}</b> / {rows.length}</span>
         </p>
       </div>
-      <FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} />
       <ListTabs value={state} onChange={setState} items={STATES.map(x => ({ key: x, label: x, count: x === '전체' ? rows.length : count(x) }))} />
+      <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} /></FilterBar>
 
       <div className={openId ? 'plans-split' : ''}>
         <div className="table-wrap"><table className="t">

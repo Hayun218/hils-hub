@@ -44,6 +44,8 @@ function Life() {
         right={<FormLink no={4} label="별지 4 양식" />}
       />
 
+      {!writing && <div className="tabs">{(['상점·벌점', '생활·훈육 기록지'] as Sheet[]).map(x => <button key={x} className={sheet === x ? 'on' : ''} onClick={() => setSheet(x)}>{x === '생활·훈육 기록지' ? '생활·훈육 기록지 (별지 4)' : x}</button>)}</div>}
+
       <p className="summary-line">
         <span>오늘 저녁 설거지 <b>{dishes.length}</b>명{dishes.length ? ` (${dishes.map(name).join(', ')})` : ''}</span>
         <span className={summary.some(x => x.g) ? 'over' : ''}>{QUARTER_LABEL[q]} 지도 사유 대상 <b>{summary.filter(x => x.g).length}</b>명</span>
@@ -62,19 +64,16 @@ function Life() {
           <LifePaper sheet="생활·훈육 기록지" onSheet={() => {}} studentId={params.get('student') || undefined} onSaved={setFlash} />
         </div>
       ) : (
-        <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)', alignItems: 'start' }}>
+        <div className="grid life-grid">
           <div className="card" style={{ padding: 0 }}>
-            <div className="spread toolbar">
-              <div className="tabs sm" style={{ marginBottom: 0, borderBottom: 0 }}>{(['상점·벌점', '생활·훈육 기록지'] as Sheet[]).map(x => <button key={x} className={sheet === x ? 'on' : ''} onClick={() => setSheet(x)}>{x === '생활·훈육 기록지' ? '생활·훈육 기록지 (별지 4)' : x}</button>)}</div>
-              {sheet !== '상점·벌점' && <button className="btn primary" onClick={() => { setFlash(''); setWriting(true); }}>+ 생활·훈육 기록지</button>}
-            </div>
+            {sheet !== '상점·벌점' && <div className="spread toolbar"><span /><button className="btn primary" onClick={() => { setFlash(''); setWriting(true); }}>+ 생활·훈육 기록지</button></div>}
             {sheet === '상점·벌점' && <div style={{ padding: '0 0 12px' }}><QuickMerit onSaved={setFlash} studentId={params.get('student') || undefined} />{flash && <div className="callout gold small" style={{ marginTop: 8 }}>{flash}{/지도 사유 \d+건이 생겼습니다/.test(flash) && (() => { const sid = hub.records.filter(r => r.type === 'incident').slice(-1)[0]?.studentId; return sid ? <> <Link href={`/records/interviews?student=${sid}&kind=지도`}>지도 면담 쓰기 ›</Link></> : null; })()}</div>}</div>}
             <table className="t">
               <thead><tr><th>날짜</th><th>학생</th><th>구분</th><th>내용</th><th>교사</th><th /></tr></thead>
               <tbody>
                 {recent.map(r => (
                   <tr key={r.id}>
-                    <td className="small">{r.date}</td>
+                    <td className="small date">{r.date}</td>
                     <td><Link href={`/students/${r.studentId}`}><b>{name(r.studentId)}</b></Link></td>
                     <td><Badge tone={r.type === 'merit' ? 'green' : r.type === 'demerit' ? 'orange' : 'red'}>{r.type === 'merit' ? `상점 +${r.data.points}` : r.type === 'demerit' ? `벌점 ${r.data.points}` : '지도 사유'}</Badge>{r.private && <> <Badge tone="line">비공개</Badge></>}</td>
                     <td className="small">{r.title}{r.data.action ? ` · ${r.data.action}` : ''}</td>

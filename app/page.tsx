@@ -96,7 +96,10 @@ export default function Dashboard() {
     const g = pendingGuidance.find(x => x.s.id === s.id);
     if (g) items.push({ label: `지도 면담 ${g.st.step}단계`, href: '/records/interviews', tone: 'red' });
     return { s, items };
-  }).sort((a, b) => b.items.length - a.items.length);
+  }).sort((a, b) => Number(b.items.some(i => i.tone === 'red')) - Number(a.items.some(i => i.tone === 'red')) || b.items.length - a.items.length);
+  // 모두 같은 할 일(급한 것 없이)이면 학생 줄 대신 요약 한 줄
+  const sig = (items: { label: string }[]) => items.map(i => i.label).join('|');
+  const allSame = myTodos.length > 1 && myTodos.every(x => !x.items.some(i => i.tone === 'red') && sig(x.items) === sig(myTodos[0].items));
 
   // 주기별 할 일(출석 · 진도 보고서 등)과 겹치지 않는, 지금 처리할 일만 (0건은 숨김)
   // 지금 처리할 일 = 오늘 할 것과 기다리는 것 (진도 보고서처럼 쿼터 단위 일은 아래 주기별 할 일에만)
@@ -152,16 +155,18 @@ export default function Dashboard() {
         <div className="card dash-line my-students">
           <div className="spread"><h2>내 담임 학생 {mine.length}명</h2><Link className="small" href="/students">학생 명단</Link></div>
           {mine.length === 0 ? <p className="small muted">담임 학생이 없습니다. 학생 명단이나 교직원 화면에서 담임을 배정하세요.</p> : (
+            allSame ? (
+              <p className="my-todo-line small">{myTodos[0].items.length ? <>{mine.length}명 모두 <TodoLinks items={myTodos[0].items} /></> : <span className="muted">{mine.length}명 모두 할 일 없음</span>}</p>
+            ) : (
             <ul className="todo">
               {myTodos.map(({ s, items }) => (
                 <li key={s.id}>
                   <Link href={`/students/${s.id}`}><b>{s.name}</b> <span className="tiny muted">{s.classGroup}</span></Link>
-                  <span className="row" style={{ gap: 4 }}>
-                    {items.length ? items.map(i => <Link key={i.label} href={i.href} className={`chip todo-chip ${i.tone}`}>{i.label}</Link>) : <span className="tiny muted">할 일 없음</span>}
-                  </span>
+                  <span className="my-todo-line small">{items.length ? <TodoLinks items={items} /> : <span className="muted">할 일 없음</span>}</span>
                 </li>
               ))}
             </ul>
+            )
           )}
         </div>
       )}
@@ -175,3 +180,7 @@ export default function Dashboard() {
   );
 }
 
+/** 담임 학생 할 일: 알약 대신 회색 글자 링크 한 줄, 급한 것(지도 면담)만 빨간 글자 */
+function TodoLinks({ items }: { items: { label: string; href: string; tone: 'gold' | 'red' }[] }) {
+  return <>{items.map((i, n) => <span key={i.label}>{n > 0 && <span className="muted"> · </span>}<Link href={i.href} className={i.tone === 'red' ? 'todo-link urgent' : 'todo-link'}>{i.label}</Link></span>)}</>;
+}
