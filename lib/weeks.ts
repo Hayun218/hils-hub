@@ -6,9 +6,11 @@ const d2s = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 const s2d = (s: string) => new Date(`${s}T00:00:00`);
 const addDays = (s: string, n: number) => { const d = s2d(s); d.setDate(d.getDate() + n); return d2s(d); };
 
-export function quarterRange(cal: CalendarEvent[], q: number): { start: string; end: string } | null {
-  const open = cal.find(e => new RegExp(`${q}쿼터 개학`).test(e.title));
-  const brk = cal.filter(e => new RegExp(`${q}쿼터 방학`).test(e.title)).sort((a, b) => a.start.localeCompare(b.start))[0];
+/** 그해(year) 학사일정의 q쿼터 기간: 개학 ~ 방학 시작 전날. 다른 해 일정은 보지 않는다 */
+export function quarterRange(cal: CalendarEvent[], q: number, year: number): { start: string; end: string } | null {
+  const inYear = (e: CalendarEvent) => e.start.startsWith(String(year));
+  const open = cal.find(e => inYear(e) && new RegExp(`${q}쿼터 개학`).test(e.title));
+  const brk = cal.filter(e => inYear(e) && new RegExp(`${q}쿼터 방학`).test(e.title)).sort((a, b) => a.start.localeCompare(b.start))[0];
   if (!open || !brk) return null;
   return { start: open.start, end: addDays(brk.start, -1) };
 }
@@ -18,8 +20,9 @@ export interface Week { no: number; mon: string; fri: string; classDays: number;
 const covers = (e: CalendarEvent, day: string) => e.start <= day && (e.end || e.start) >= day;
 const noClass = (e: CalendarEvent) => e.kind === '휴일' || e.kind === '방학' || /전교생/.test(e.note || '') || /전교생/.test(e.title);
 
-export function weeksOf(cal: CalendarEvent[], q: number): Week[] {
-  const r = quarterRange(cal, q);
+/** year = 그 운영안의 학년도 (12월에 다음 해 운영안을 열면 다음 해 주차) */
+export function weeksOf(cal: CalendarEvent[], q: number, year: number): Week[] {
+  const r = quarterRange(cal, q, year);
   if (!r) return [];
   const first = s2d(r.start);
   const mon = new Date(first); mon.setDate(first.getDate() - ((first.getDay() + 6) % 7));

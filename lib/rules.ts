@@ -1,5 +1,6 @@
 // 학칙(HILS 교육 방향성)의 규칙을 코드로 옮긴 곳. 조문이 바뀌면 이 파일을 함께 고친다.
-import type { StudentRecord, Student } from './types';
+import type { CalendarEvent, StudentRecord, Student } from './types';
+import { quarterRange } from './weeks.ts';
 
 /** 운영 모드(Supabase): 두 값이 다 있을 때. lib/supabase.ts의 CLOUD도 이 함수를 쓴다.
  *  env는 글자 그대로 적는다 — 브라우저 번들은 process.env.NEXT_PUBLIC_X로 적힌 것만 값이 들어간다 */
@@ -73,6 +74,30 @@ export function quarterEnd(year: number, q: number): string {
   }
   const m = q * 3;
   return `${year}-${String(m).padStart(2, '0')}-${String(new Date(year, m, 0).getDate()).padStart(2, '0')}`;
+}
+
+const prevDay = (s: string) => { const d = new Date(`${s}T00:00:00`); d.setDate(d.getDate() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const monthEnd = (year: number, m: number) => `${year}-${String(m).padStart(2, '0')}-${String(new Date(year, m, 0).getDate()).padStart(2, '0')}`;
+
+/** 쿼터 기한 (하윤 결정 2026-12-05: 학사일정의 쿼터 기간 그대로). 정기 업무와 홈 "주기별 할 일"이 같이 쓴다.
+ *  그해 학사일정에 "q쿼터 방학"이 있으면 그 시작 전날, 방학이 없으면 다음 쿼터 개학 전날, 그해 일정이 없으면 3 · 6 · 9 · 12월 말 */
+export function quarterDeadline(year: number, q: number, cal: CalendarEvent[]): string {
+  const r = quarterRange(cal, q, year);
+  if (r) return r.end;
+  const next = q < 4 ? cal.find(e => e.start.startsWith(String(year)) && new RegExp(`${q + 1}쿼터 개학`).test(e.title)) : undefined;
+  if (next) return prevDay(next.start);
+  return monthEnd(year, q * 3);
+}
+
+/** 그 날짜가 든 쿼터 (학사일정 cal 기준, quarterOf와 같은 규칙: 그해 개학 가운데 그날 이전 마지막, 없으면 월 기준) */
+export function quarterIn(cal: CalendarEvent[], date: string): { year: number; q: number } {
+  const year = Number(date.slice(0, 4));
+  let q = 0;
+  for (const e of cal) {
+    const m = e.title.match(/([1-4])쿼터 개학/);
+    if (m && e.start.startsWith(String(year)) && e.start <= date) q = Math.max(q, Number(m[1]));
+  }
+  return { year, q: q || Math.ceil(Number(date.slice(5, 7)) / 3) };
 }
 
 /** 쿼터 (제24조 · 제25조): 학사일정의 쿼터 개학 날짜로 나눈다. 일정이 없으면 1~3월 1쿼터, 4~6월 2쿼터 … */

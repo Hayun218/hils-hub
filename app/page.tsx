@@ -64,7 +64,7 @@ export default function Dashboard() {
     { label: '주간 계획 피드백', href: '/students/plans', n: planFeedback },
     // 입학: 상담 잡을 문의 · 입학 처리할 합격 (체험 중인 학생은 기다리는 중이라 세지 않는다)
     // 정기 업무 · 문서 만료 (지난 것 + 곧 다가오는 것)
-    { label: '정기 업무', href: '/admin/routine', n: dueSoon(hub.duties || [], today).length },
+    { label: '정기 업무', href: '/admin/routine', n: dueSoon(hub.duties || [], today, hub.calendar).length },
     { label: '만료 다가오는 문서', href: '/admin/routine', n: expiring(hub.documents || [], today).length },
     { label: '입학 문의 · 합격 처리', href: '/students/admission', n: hub.students.filter(x => { const st = stageOf(x); return st === '문의' || st === '합격'; }).length },
     { label: '학생 자기 평가 · 면담 신청', href: '/records/interviews', n: openRequests(hub.interviewRequests).filter(r => planStudents.some(s => s.id === r.studentId)).length, tone: 'gold' },
