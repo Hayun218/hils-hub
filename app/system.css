@@ -1357,3 +1357,6 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .tt-help { margin: 0 0 12px; font: 400 var(--t-label2); color: var(--fg-tertiary); }
 /* D1 · 되돌리기 ↶ ↷ (시간표 · 학사일정 · 로드맵 표 편집 공통): 아이콘 버튼 32 */
 .xl-tools button { min-width: 32px; height: 32px; padding: 0 8px; font-size: 16px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+.re-list-head.re-list-head-2 { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; } /* D1 · 진도 보고서 편집 학생 목록 머리: ← 목록 / 학년도 쿼터 두 줄 */
+/* D1 · 교과 로드맵 과목 목록: 묶음 이름 · 미정 칸 수를 가장 작은 글자 토큰(12px)으로 (11 · 11.5px였음). 로드맵 표(.rm-grid)는 보고서 고정 서식과 같아 그대로 */
+.page.flat .subj-group-label, .page.flat .subj-count, .page.flat .subj-tag { font: 600 var(--t-caption1); letter-spacing: var(--ls-caption1); }

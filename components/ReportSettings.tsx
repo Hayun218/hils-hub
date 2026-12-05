@@ -28,9 +28,10 @@ export default function ReportSettings() {
   );
   return (
     <div className="card" style={{ marginBottom: 12 }}>
-      <button type="button" className="linklike small" onClick={() => setOpen(!open)} aria-expanded={open}>
-        {open ? '▾' : '▸'} 보고서 설정 <span className="muted">· 제목 「{tpl.title}」 · 과목 평가 기본 과목</span>
-      </button>
+      <div className="row" style={{ alignItems: 'center', gap: 8 }}>
+        <button type="button" className="btn sm" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? '보고서 설정 닫기' : '보고서 설정'}</button>
+        <span className="small muted">제목 「{tpl.title}」 · 과목 평가 기본 과목</span>
+      </div>
       {open && (
         <div className="grid g3" style={{ marginTop: 10 }}>
           <label className="field">보고서 제목<input value={tpl.title} disabled={!editable} onChange={e => hub.setReportTemplate({ ...tpl, title: e.target.value })} /></label>
