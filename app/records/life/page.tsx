@@ -62,7 +62,7 @@ function Life() {
           <LifePaper sheet="생활·훈육 기록지" onSheet={() => {}} studentId={params.get('student') || undefined} onSaved={setFlash} />
         </div>
       ) : (
-        <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)', alignItems: 'start' }}>
+        <div className="grid life-grid">
           <div className="card" style={{ padding: 0 }}>
             <div className="spread toolbar">
               <div className="tabs sm" style={{ marginBottom: 0, borderBottom: 0 }}>{(['상점·벌점', '생활·훈육 기록지'] as Sheet[]).map(x => <button key={x} className={sheet === x ? 'on' : ''} onClick={() => setSheet(x)}>{x === '생활·훈육 기록지' ? '생활·훈육 기록지 (별지 4)' : x}</button>)}</div>
@@ -74,7 +74,7 @@ function Life() {
               <tbody>
                 {recent.map(r => (
                   <tr key={r.id}>
-                    <td className="small">{r.date}</td>
+                    <td className="small date">{r.date}</td>
                     <td><Link href={`/students/${r.studentId}`}><b>{name(r.studentId)}</b></Link></td>
                     <td><Badge tone={r.type === 'merit' ? 'green' : r.type === 'demerit' ? 'orange' : 'red'}>{r.type === 'merit' ? `상점 +${r.data.points}` : r.type === 'demerit' ? `벌점 ${r.data.points}` : '지도 사유'}</Badge>{r.private && <> <Badge tone="line">비공개</Badge></>}</td>
                     <td className="small">{r.title}{r.data.action ? ` · ${r.data.action}` : ''}</td>

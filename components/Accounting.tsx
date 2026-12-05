@@ -82,7 +82,7 @@ export function RequestTab({ me }: { me: string }) {
           <tbody>
             {mine.map(p => (
               <tr key={p.id}>
-                <td>{dayLabel(p.date)}</td>
+                <td className="date">{dayLabel(p.date)}</td>
                 <td><b>{p.item}</b>{p.quantity && <span className="muted"> · {p.quantity}</span>}{p.rejectReason && <div className="tiny" style={{ color: 'var(--red)' }}>반려: {p.rejectReason}</div>}{p.purchaseNote && <div className="tiny muted">{p.purchaseNote}</div>}</td>
                 <td>{priceText(p)}</td>
                 <td><StatusBadge s={p.status} /></td>
@@ -112,7 +112,7 @@ export function ApproveTab() {
         <tbody>
           {list.map(p => (
             <tr key={p.id}>
-              <td className="small">{dayLabel(p.date)}</td>
+              <td className="small date">{dayLabel(p.date)}</td>
               <td className="small">{hub.teacherName(p.requester)}</td>
               <td><b>{p.item}</b>{p.quantity && <div className="tiny muted">{p.quantity}</div>}</td>
               <td className="small">{priceText(p)}</td>
@@ -223,7 +223,7 @@ export function LedgerTab() {
             <tbody>
               {list.map(p => (
                 <tr key={p.id}>
-                  <td>{p.date}</td><td>{hub.teacherName(p.requester)}</td>
+                  <td className="date">{p.date}</td><td>{hub.teacherName(p.requester)}</td>
                   <td><b>{p.item}</b>{p.quantity && <span className="muted"> · {p.quantity}</span>}{p.vendor && <div className="tiny muted">{p.vendor}</div>}</td>
                   <td>{priceText(p)}</td><td>{p.actualAmount != null ? won(p.actualAmount) : ''}</td>
                   <td>{p.category}</td><td><Badge tone={p.status === '반려' ? 'red' : p.status === '신청' ? 'gold' : p.status === '승인' ? 'line' : 'green'}>{LABEL[p.status]}</Badge></td>
