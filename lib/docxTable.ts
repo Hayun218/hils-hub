@@ -11,7 +11,17 @@ export const bodyWidth = (margin: number) => 11906 - margin * 2;
 /** 글 폭: 한글 · 한자 등은 2, 나머지는 1 (가장 긴 줄) */
 const units = (s: string) => Math.max(0, ...(s || '').split('\n').map(l => [...l].reduce((a, c) => a + (c.charCodeAt(0) >= 0x2e80 ? 2 : 1), 0)));
 
-/** 열 너비 나누기: 짧은 열은 글 폭만큼 먼저 받고, 남는 폭은 긴 열들이 글 폭 비율로 나눈다. 다 짧으면 남는 폭을 열마다 똑같이 더해 본문 폭을 채운다 */
+/** 열마다 머리행(첫 줄) 아래 빈 칸 수 (손으로 적을 자리) */
+function emptyCounts(rows: Span[][], n: number): number[] {
+  const out = Array<number>(n).fill(0);
+  for (const r of rows.slice(1)) {
+    let i = 0;
+    for (const c of r) { if (!c.text.trim()) for (let k = i; k < i + c.span && k < n; k++) out[k]++; i += c.span; }
+  }
+  return out;
+}
+
+/** 열 너비 나누기: 짧은 열은 글 폭만큼 먼저 받고, 남는 폭은 긴 열들이 글 폭 비율로 나눈다. 다 짧으면 남는 폭은 빈 칸이 많은 열에(빈 칸 수 비율), 빈 칸이 없으면 글 폭 비율로 나눠 본문 폭을 채운다 */
 export function colWidths(rows: Span[][], total: number): number[] {
   const n = Math.max(1, ...rows.map(r => r.reduce((a, c) => a + c.span, 0)));
   const need = Array<number>(n).fill(0);
@@ -35,8 +45,11 @@ export function colWidths(rows: Span[][], total: number): number[] {
     const sum = open.reduce((a, i) => a + nat[i], 0);
     for (const i of open) w[i] = (left * nat[i]) / sum;
   } else {
-    // 다 짧으면 남는 폭을 열마다 똑같이 더한다 (빈 양식의 "내용" 칸처럼 글이 없어도 쓸 자리가 생긴다)
-    for (let i = 0; i < n; i++) w[i] += left / n;
+    // 다 짧으면 남는 폭은 빈 칸(손으로 적을 자리)이 많은 열에 그 수만큼 준다. 빈 칸이 없으면 글 폭 비율로(긴 글 열이 더)
+    const e = emptyCounts(rows, n);
+    const weight = e.some(x => x > 0) ? e : nat;
+    const sum = weight.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < n; i++) w[i] += (left * weight[i]) / sum;
   }
   const out = w.map(Math.floor);
   out[n - 1] += total - out.reduce((a, b) => a + b, 0);
