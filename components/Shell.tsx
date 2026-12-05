@@ -82,6 +82,8 @@ export default function Shell({ children }: { children: ReactNode }) {
   }, []);
   // 모바일: 메뉴는 왼쪽에서 열리는 서랍. 다른 화면으로 가면 닫는다
   const [drawer, setDrawer] = useState(false);
+  // 위쪽 탭의 펼친 세부 메뉴는 늘 하나: 마우스 · 키보드가 같은 값을 쓴다 (전에는 :hover와 :focus-within이 따로라 눌렀던 탭 메뉴가 남았다)
+  const [tabOpen, setTabOpen] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
   const favKey = `hils-hub-favs-${auth.me?.id || 'anon'}`;
@@ -110,7 +112,7 @@ export default function Shell({ children }: { children: ReactNode }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
-  useEffect(() => { setDrawer(false); }, [path]);
+  useEffect(() => { setDrawer(false); setTabOpen(null); }, [path]);
   useEffect(() => {
     if (!drawer) return;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawer(false); };
@@ -247,11 +249,14 @@ export default function Shell({ children }: { children: ReactNode }) {
               const collectLeaves = (ns: Node[]) => ns.forEach(x => (isGroup(x) ? collectLeaves(allowed(x.items)) : leaves.push(x)));
               if (isGroup(n)) collectLeaves(allowed(n.items));
               return (
-                <div key={key} className={`tab-wrap${topOn(n) ? ' on' : ''}`}>
+                <div key={key} className={`tab-wrap${topOn(n) ? ' on' : ''}${tabOpen === key ? ' open' : ''}`}
+                  onMouseEnter={() => setTabOpen(key)} onMouseLeave={() => setTabOpen(o => (o === key ? null : o))}
+                  onFocus={() => setTabOpen(key)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setTabOpen(o => (o === key ? null : o)); }}
+                  onKeyDown={e => { if (e.key === 'Escape') setTabOpen(null); }}>
                   <Link href={firstHref(n)} className={topOn(n) ? 'on' : ''} aria-current={topOn(n) ? 'true' : undefined}>{label}{isGroup(n) && n.id === 'accounts' && pending ? <span className="n">{pending}</span> : null}</Link>
                   {/* 마우스를 올리면 그 묶음의 세부 메뉴가 작게 펼쳐진다 (왼쪽 메뉴를 접어도 바로 이동) */}
                   {leaves.length > 1 && <div className="tab-menu" role="menu">
-                    {leaves.map(l => <Link key={l.href} role="menuitem" href={l.href} className={on(l.href) ? 'on' : ''} onClick={e => (e.currentTarget as HTMLElement).blur()}>{l.label}</Link>)}
+                    {leaves.map(l => <Link key={l.href} role="menuitem" href={l.href} className={on(l.href) ? 'on' : ''} onClick={e => { (e.currentTarget as HTMLElement).blur(); setTabOpen(null); }}>{l.label}</Link>)}
                   </div>}
                 </div>
               );
