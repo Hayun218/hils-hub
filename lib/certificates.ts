@@ -42,7 +42,8 @@ export function kindsFor(hub: HubState, who: { teacherId?: string; studentId?: s
 }
 
 type Row = [string, string] | [string, string, string, string];
-export interface CertBody { title: CertKind; rows: Row[]; sentence: string; table?: { head: string[]; body: string[][] }; missing: string[] }
+/** missing = 비어 있는 칸(채우면 증명서에 들어감), blocked = 이대로는 발급할 수 없는 이유 */
+export interface CertBody { title: CertKind; rows: Row[]; sentence: string; table?: { head: string[]; body: string[][] }; missing: string[]; blocked?: string[] }
 
 /** 증명서 내용 (미리보기와 인쇄가 같이 쓴다) */
 export function certBody(hub: HubState, c: { kind: CertKind; teacherId?: string; studentId?: string; purpose: string; year?: number; expectedGradDate?: string }, today = kstToday()): CertBody {
@@ -84,12 +85,13 @@ export function certBody(hub: HubState, c: { kind: CertKind; teacherId?: string;
     };
   }
   if (c.kind === '졸업예정증명서') {
-    if (s.status !== '재학') missing.push(`재학생만 발급 (지금 ${s.status})`);
-    if (track !== '고등') missing.push(`고등 과정(콜링반)만 발급 (지금 ${course})`);
+    const blocked: string[] = [];
+    if (s.status !== '재학') blocked.push(`재학생만 발급 (지금 ${s.status})`);
+    if (track !== '고등') blocked.push(`고등 과정(콜링반)만 발급 (지금 ${course})`);
     if (!c.expectedGradDate) missing.push('졸업 예정일');
-    else if (c.expectedGradDate < today) missing.push('졸업 예정일이 지난 날짜');
+    else if (c.expectedGradDate < today) blocked.push('졸업 예정일이 지난 날짜');
     return {
-      title: c.kind, missing,
+      title: c.kind, missing, blocked,
       rows: [...base, ['재학기간', period], ['졸업예정일', koDate(c.expectedGradDate)], ['용도', c.purpose]],
       // 원본 졸업예정증명서(양식 docx · 2021 · 2022 발급본) 문장 틀 그대로: "위 사람은 (졸업 예정일) 본교 전 과정 졸업예정자임을 증명합니다."
       // "본교"만 이 시스템의 다른 학생 증명서(재학 · 졸업)와 같은 "본 기관"으로 (manager 판단 2026-12-05)

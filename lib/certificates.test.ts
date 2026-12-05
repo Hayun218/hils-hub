@@ -14,7 +14,7 @@ test('졸업예정증명서: 학생 종류에 있고 재학 중인 콜링반(고
   for (const id of ['b', 'c', 'd', 'e', 'f']) assert.ok(!kindsFor(h, { studentId: id }).includes('졸업예정증명서'), id);
   // 신청 · 발급 화면이 다른 반 학생에게 억지로 만들어도 막힘 알림
   const b = certBody(h, { kind: '졸업예정증명서', studentId: 'e', purpose: 'x', expectedGradDate: '2027-12-31' }, '2027-03-16');
-  assert.ok(b.missing.some(m => m.startsWith('고등 과정(콜링반)만')));
+  assert.ok(b.blocked?.some(m => m.startsWith('고등 과정(콜링반)만')));
 });
 
 test('졸업예정증명서 내용: 졸업 예정일 칸 · 증명 문장 · 빈 칸 알림', () => {
@@ -32,13 +32,15 @@ test('졸업예정증명서 내용: 졸업 예정일 칸 · 증명 문장 · 빈
 test('졸업예정증명서: 졸업 · 퇴교한 학생이면 빈 칸 알림으로 막는다', () => {
   const h = hub([stu('b', '졸업', { statusDate: '2026-12-20' })]);
   const b = certBody(h, { kind: '졸업예정증명서', studentId: 'b', purpose: 'x', expectedGradDate: '2027-12-31' }, '2027-03-16');
-  assert.ok(b.missing.some(m => m.startsWith('재학생만 발급')));
+  assert.ok(b.blocked?.some(m => m.startsWith('재학생만 발급')));
+  assert.ok(!b.missing.some(m => m.startsWith('재학생만')), '막힌 이유는 빈 칸 목록에 섞지 않는다');
 });
 
 test('졸업 예정일: 지난 날짜면 막힘 알림', () => {
   const h = hub([stu('a', '재학')]);
   const b = certBody(h, { kind: '졸업예정증명서', studentId: 'a', purpose: 'x', expectedGradDate: '2020-01-01' }, '2027-03-16');
-  assert.ok(b.missing.includes('졸업 예정일이 지난 날짜'));
+  assert.ok(b.blocked?.includes('졸업 예정일이 지난 날짜'));
+  assert.ok(!b.missing.includes('졸업 예정일이 지난 날짜'));
 });
 
 test('졸업 예정일 기본값: 학사일정 4쿼터 끝, 일정이 없으면 12월 말, 이미 지났으면 다음 해', () => {
