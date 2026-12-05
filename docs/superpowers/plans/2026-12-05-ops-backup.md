@@ -1,3 +1,5 @@
+> **보류: 하윤 결정 2026-12-05, 백업 화면 불필요.** 운영 모드 내보내기 화면 · exportLog · 복원 스크립트 · 복원 리허설은 만들지 않는다. 묶음 B는 문서만(README 운영 모드 기준, CLAUDE.md 현재 상태 문장은 manager 반영). 이 계획은 나중에 다시 필요할 때를 위해 그대로 남긴다.
+
 # 묶음 B: 운영 백업 · 문서 Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
