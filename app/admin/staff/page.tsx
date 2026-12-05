@@ -73,11 +73,12 @@ export default function StaffPage() {
         </div>
         <div className="card">
           <h3>강점으로 본 역할 후보 <span className="tiny muted">(이직 예정 제외)</span></h3>
-          <table className="t small"><tbody>
+          <table className="t small fit role-hints"><tbody>
             {ROLE_HINTS.map(h => {
               const fit = hub.teachers.filter(t => !t.leaving && t.role !== '학교장' && t.role !== '목사')
                 .map(t => ({ t, n: (t.strengths || []).filter(x => h.themes.includes(x)).length })).filter(x => x.n).sort((a, b) => b.n - a.n);
-              return <tr key={h.role}><td style={{ width: 170 }}><b>{h.role}</b><div className="tiny muted">{h.why}</div></td><td>{fit.map(x => `${x.t.name}(${x.n})`).join(', ') || <span className="muted">-</span>}</td></tr>;
+              // 역할 이름 한 줄 · 그 옆 후보와 아래 설명 한 줄 (좁은 왼쪽 칸에서 설명이 3줄씩 쪼개지던 것, check 권장)
+              return <tr key={h.role}><td className="nowrap"><b>{h.role}</b></td><td>{fit.map(x => `${x.t.name}(${x.n})`).join(', ') || <span className="muted">-</span>}<div className="tiny muted">{h.why}</div></td></tr>;
             })}
           </tbody></table>
           <p className="tiny muted" style={{ margin: '6px 0 0' }}>괄호 안은 그 역할과 맞는 강점 수. 배치를 정할 때 참고만 하고, 결정은 학교장이 합니다.</p>

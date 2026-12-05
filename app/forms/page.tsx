@@ -11,7 +11,7 @@ export default function FormsPage() {
     <div className="page flat">
       <PageHead
         title="별지 서식"
-        desc="학칙이 정한 서식 8종. 웹에서 바로 작성해 기록으로 남기거나, Word로 내려받아 씁니다."
+        desc={`학칙이 정한 서식 ${FORMS.length}종. 웹에서 바로 작성해 기록으로 남기거나, Word로 내려받아 씁니다.`}
       />
       <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
         <table className="t">
@@ -27,7 +27,7 @@ export default function FormsPage() {
                   {f.privateForm && <> <Badge tone="line">비공개</Badge></>}
                 </td>
                 <td><div className="row" style={{ gap: 4 }}>{f.articles.map(a => <ArtLink key={a} no={a} />)}</div></td>
-                <td className="small">{f.when}</td>
+                <td className="small form-when">{f.when}</td>
                 <td className="small">{f.writer}</td>
                 <td className="num">{count(f.no) || ''}</td>
                 <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
