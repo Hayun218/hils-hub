@@ -78,11 +78,14 @@ export default function UsersPage() {
                     </div>
                   </td>
                   <td>
-                    <select className="input" style={{ padding: '4px 6px' }} value={a.teacherId || ''} onChange={e => auth.linkTeacher(a.id, e.target.value || undefined)} aria-label={`${a.name} 교사 연결`}>
+                    {/* Select와 보조 버튼을 한 줄에 (위아래로 쌓여 줄 높이가 두 배이던 것, check 권장) */}
+                    <div className="row nowrap-row">
+                    <select className="input compact" value={a.teacherId || ''} onChange={e => auth.linkTeacher(a.id, e.target.value || undefined)} aria-label={`${a.name} 교사 연결`}>
                       <option value="">연결 안 함</option>
                       {hub.teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
                     </select>
-                    {!a.teacherId && <button className="btn sm" style={{ marginLeft: 6 }} onClick={() => linkNew(a)}>새 교사로 등록</button>}
+                    {!a.teacherId && <button className="btn sm" onClick={() => linkNew(a)}>새 교사로 등록</button>}
+                    </div>
                   </td>
                   {PERMISSIONS.map(p => (
                     <td key={p.key} style={{ textAlign: 'center' }}>

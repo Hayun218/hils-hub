@@ -1404,3 +1404,5 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 @media screen { .duty-sheet-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; } .duty-sheet-wrap .duty-sheet { min-width: 700px; } } /* 포스터 모양 그대로 두고 좁으면 상자 안에서 민다. 700 = 1024 · 768 본문(704)에서 밀지 않는 폭 (check 권장) */
 /* D1 · 당번표 화면: 이름 옆 "고3 · 여"는 한 덩어리로 (조장 표시가 있는 이름에서 "고3 / · 여"로 꺾이던 것). 인쇄는 그대로 */
 @media screen { .duty-name > .tiny { white-space: nowrap; } }
+/* D1 · 계정 · 권한: 교사 연결 Select와 "새 교사로 등록"을 한 줄에 */
+.page.flat .nowrap-row { flex-wrap: nowrap; gap: 6px; white-space: nowrap; }
