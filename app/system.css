@@ -1359,7 +1359,8 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 /* 고른 블록이 오른쪽 절반(목 · 금 …)이면 패널을 왼쪽에 띄워 고른 블록을 덮지 않는다 (사이드 메뉴 오른쪽 끝 + 16) */
 .page.flat .tt-side.at-left { right: auto; left: 264px; }
 @media screen and (max-width: 1000px) { .page.flat .tt-side.at-left { left: 24px; } }
-@media screen and (max-width: 760px) { .page.flat .tt-side, .page.flat .tt-side.at-left { left: 12px; right: 12px; } } /* 휴대폰은 아래 시트 그대로 */
+.page.flat .tt-side.at-far-left { right: auto; left: 24px; } /* 좁은 본문(1001~1100 등)에서 넓은 블록이 두 자리 모두에 걸릴 때: 사이드 메뉴 위 */
+@media screen and (max-width: 760px) { .page.flat .tt-side, .page.flat .tt-side.at-left, .page.flat .tt-side.at-far-left { left: 12px; right: 12px; } } /* 휴대폰은 아래 시트 그대로 */
 @media screen and (max-width: 760px) { .page.flat .tt-side { top: auto; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); width: auto; max-height: 60vh; } }
 .tt-checks { margin: 0 0 8px; }
 .tt-checks-line { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; min-height: 32px; }

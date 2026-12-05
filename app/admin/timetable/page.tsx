@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useHub } from '@/lib/store';
 import { DEFAULT_CONDITIONS, generateTimetable, type ClassPlan, type TimetableConditions } from '@/lib/generators';
@@ -24,6 +24,20 @@ export default function TimetablePage() {
   const hub = useHub();
   const blocks = hub.timetable;
   const [sel, setSel] = useState<string | null>(null);
+  // 편집 패널을 띄울 쪽: 블록을 고른 순간 그 블록의 화면 위치로 정한다 (요일 칸 폭이 다르고 카드가 옆으로 밀리므로 요일 번호로는 알 수 없다).
+  // 고른 뒤 카드를 밀어도 다시 계산하지 않는다 (휴대폰은 아래 시트라 상관없음)
+  const [side, setSide] = useState<'' | ' at-left' | ' at-far-left'>('');
+  useLayoutEffect(() => {
+    if (!sel) return;
+    const el = gridRef.current?.querySelector<HTMLElement>(`[data-block="${CSS.escape(sel)}"]`);
+    if (!el) return;
+    // 패널 자리 세 곳(system.css .tt-side, 폭 320): 오른쪽 끝 24px → 포스터 왼쪽 264px(≤1000은 24px) → 맨 왼쪽 24px(사이드 메뉴 위).
+    // 고른 블록과 안 겹치는 첫 자리, 모두 겹치면 가장 덜 겹치는 자리
+    const r = el.getBoundingClientRect(), W = window.innerWidth, PW = 320;
+    const overlap = (left: number) => Math.max(0, Math.min(r.right, left + PW) - Math.max(r.left, left));
+    const spots = [{ c: '' as const, x: W - 24 - PW }, { c: ' at-left' as const, x: W <= 1000 ? 24 : 264 }, { c: ' at-far-left' as const, x: 24 }];
+    setSide(spots.find(p => overlap(p.x) === 0)?.c ?? spots.reduce((a, b) => (overlap(b.x) < overlap(a.x) ? b : a)).c);
+  }, [sel]);
   const [view, setView] = useState('전체');
   const [days, setDays] = useState(5);
   const [evening, setEvening] = useState(false);
@@ -258,7 +272,7 @@ export default function TimetablePage() {
                       const s = g ? g.start : toMin(b.start), e = g ? g.end : toMin(b.end);
                       const bad = issueOf(b.id);
                       return (
-                        <div key={b.id}
+                        <div key={b.id} data-block={b.id}
                           className={`tt-block ${SUBJECT_CLS[b.subject] || 'c-etc'}${sel === b.id ? ' sel' : ''}${bad.some(i => i.level === '겹침') ? ' conflict' : bad.length ? ' warn' : ''}${g ? ' dragging' : ''}`}
                           style={{ top: (s - startMin) * PPM, height: Math.max(18, (e - s) * PPM - 2), left: `calc(${(p.lane / p.lanes) * 100}% + 2px)`, width: `calc(${100 / p.lanes}% - 4px)` }}
                           onPointerDown={ev => begin(ev, b, 'move')}
@@ -280,7 +294,7 @@ export default function TimetablePage() {
             </div>
           </div>
 
-          {cur && <aside className={`tt-side no-print${cur.day >= days / 2 ? ' at-left' : ''}`}>
+          {cur && <aside className={`tt-side no-print${side}`}>
             {locked ? <div className="card stack"><h3 style={{ margin: 0 }}>{cur.subject}</h3><p className="small muted" style={{ margin: 0 }}>{DAY_NAMES[cur.day]} {cur.start}–{cur.end} · {cur.group}</p><p className="small" style={{ margin: 0 }}>고정한 개인 시간표입니다. 고치려면 위에서 '수정'을 누르세요.</p></div>
               : <BlockEditor b={cur} presets={presets} issues={issueOf(cur.id)} onChange={p => update(cur.id, p)} onRemove={() => remove(cur.id)}
               onCopy={() => { const c = { ...cur, id: newBlock(0, '09:00', presets[0]).id }; commit([...blocks, c]); setSel(c.id); }} onClose={() => setSel(null)} />}
