@@ -23,6 +23,7 @@
   - 입학원서·학부모 질문지(별지 9), 학부모 서약서 및 동의서(별지 11): 원본 `reference/admission/*.hwp` 문구 그대로. 내려받기는 원본 HWP(`public/forms/admission`)이고 Word를 만들지 않는다.
 - **레퍼런스는 실제 자료다**: `reference/`(명단·교직원·학사일정·입학 서류·보고서 원본 등)와 화면에서 입력한 기록은 Supabase로 옮길 때 그대로 가져간다 (`reference/README.md`의 이관 목록).
 - 한 번에 크게 바꾸지 않는다. 변경마다 무엇을 왜 바꿨는지 짧게 남긴다.
+- **커밋할 때마다 `README.md`를 그 변경에 맞게 갱신해 같이 커밋한다** (사용자 요청). `.claude/hooks/readme-check.sh`가 README 없이 커밋하면 막는다. 반영할 것이 정말 없으면 명령에 `# readme:ok`.
 
 ## 운영 모드 (Supabase, 2026-12-02~)
 
