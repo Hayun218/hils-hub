@@ -22,7 +22,7 @@ import { getFile } from './fileStore';
 import { parseForm } from './formTemplate';
 import { formToDocx } from './formDocx';
 import { FORMS } from './forms';
-import { periodLabel, gradesFor } from './reports';
+import { periodLabel, periodOf, gradesFor } from './reports';
 import { gradeLabel, today } from './rules';
 
 const csv = (rows: (string | number | undefined)[][]) =>
@@ -76,7 +76,7 @@ export async function studentArchive(s: Student, hub: HubState, mode: ArchiveMod
     const yg = grades.filter(g => g.date.startsWith(y));
     if (yg.length) edu(y).file(`성적표_${y}학년도.docx`, await gradesDocx(s, y, yg));
     const yk = kpis.filter(k => k.period.startsWith(y));
-    if (yk.length) edu(y).file('쿼터 KPI.docx', await kpiDocx(s, y, yk));
+    if (yk.length) edu(y).file('쿼터 KPI.docx', await kpiDocx(s, y, yk, periodOf(today())));
     const lifeRecs = open.filter(r => r.date.startsWith(y) && r.type !== 'interview');
     const pl = privRecs.filter(r => r.date.startsWith(y) && r.type !== 'interview');
     if (talk && pl.length) talk.file(`지도사유_${y}학년도.docx`, await lifeDocx(s, y, pl, tname, '지 도 사 유'));

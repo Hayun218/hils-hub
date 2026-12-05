@@ -178,13 +178,13 @@ export function studentKpi(list: QuarterKpi[], req: StudentKpiOp, ctx: StudentCt
 
 export type StaffKpiOp =
   | { op: 'draft'; items: KpiItem[] }
-  | { op: 'approve'; items?: KpiItem[] }
+  | { op: 'approve'; items?: KpiItem[]; seen?: string } // seen = 창을 열 때 본 updatedAt (그 사이 학생이 고쳤으면 막는다)
   | { op: 'return'; note: string }
   | { op: 'editTarget'; itemId: string; target: number; reason: string }
   | { op: 'closeFor' }
   | { op: 'evaluate'; grade: PresentGrade; note?: string }
   | { op: 'reopen'; reason: string };
-export interface StaffCtx { sid: string; period: string; by: string; byName: string; now: string; calling: boolean }
+export interface StaffCtx { sid: string; period: string; by: string; byName: string; now: string; calling: boolean; finalOpen?: boolean } // finalOpen: 쿼터 끝 14일 전부터(대신 마감)
 
 /** 담임(교직원) 동작. 늘 그 순간 저장된 장을 넘긴다 */
 export function staffKpi(s: QuarterKpi | undefined, op: StaffKpiOp, ctx: StaffCtx): QuarterKpi | { error: string } {
@@ -202,6 +202,7 @@ export function staffKpi(s: QuarterKpi | undefined, op: StaffKpiOp, ctx: StaffCt
   if (!s) return { error: NO };
   if (op.op === 'approve') {
     if (st !== '검토 대기') return { error: NO };
+    if (op.seen && op.seen !== s.updatedAt) return { error: '학생이 그 사이 고쳐 보냈어요. 다시 열어 보세요' };
     const items = op.items ? cleanItems(op.items, s.items) : s.items;
     const bad = validateItems(items, ctx.calling);
     if (bad) return { error: bad };
@@ -231,6 +232,7 @@ export function staffKpi(s: QuarterKpi | undefined, op: StaffKpiOp, ctx: StaffCt
   }
   if (op.op === 'closeFor') {
     if (st !== '승인') return { error: NO };
+    if (!ctx.finalOpen) return { error: '대신 마감은 쿼터 끝 2주 전부터예요' };
     return { ...s, status: '마감 제출', closedBy: ctx.by, history: [...s.history, h('담임이 대신 마감', true)], updatedAt: ctx.now };
   }
   if (op.op === 'evaluate') {

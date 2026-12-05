@@ -2,7 +2,8 @@
 // 쿼터 KPI (교사, 묶음 K): 학생이 쓴 KPI(항목 · 출발 · 목표)를 담임이 검토해 승인 · 돌려보내고, 쿼터 끝에 발표 평가로 확정한다.
 // 규칙은 전부 lib/quarterKpi.ts(staffKpi · shownStatus · quarterRate)를 부르고, 이 화면은 상태를 직접 바꾸지 않는다.
 // 승인은 학생 권한(students)이 있는 교직원 모두. 담임 계정은 기본 목록이 내 담임 학생일 뿐이다.
-import { useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { today, gradeLabel } from '@/lib/rules';
@@ -14,15 +15,24 @@ import { CLASS_OPTIONS, CountStrip, FilterBar, FilterChips, ListTabs, PageHead, 
 import KpiReview from '@/components/KpiReview';
 import { toast } from '@/lib/toast';
 
-type Tab = '검토 대기' | '미작성' | '진행 중' | '발표 평가 대기' | '전체';
-const TABS: Tab[] = ['검토 대기', '미작성', '진행 중', '발표 평가 대기', '전체'];
+type Tab = '검토 대기' | '안 씀 · 쓰는 중' | '진행 중' | '발표 평가 대기' | '전체';
+const TABS: Tab[] = ['검토 대기', '안 씀 · 쓰는 중', '진행 중', '발표 평가 대기', '전체'];
 /** 탭 ↔ 화면 상태 (진행 중 = 승인, 발표 평가 대기 = 마감 제출, 미작성 = 장 없음 · 작성 중 · 돌려받음) */
 const inTab = (t: Tab, s: ShownStatus) =>
   t === '전체' || (t === '검토 대기' && s === '검토 대기') || (t === '진행 중' && s === '승인') || (t === '발표 평가 대기' && s === '마감 제출')
-  || (t === '미작성' && (s === '미작성' || s === '작성 중' || s === '돌려받음'));
-const STATUS_TEXT: Partial<Record<ShownStatus, string>> = { 승인: '진행 중', '마감 제출': '발표 평가 대기', 돌려받음: '돌려보냄' };
+  || (t === '안 씀 · 쓰는 중' && (s === '미작성' || s === '작성 중' || s === '돌려받음'));
+/** 요약 · 탭 · 줄이 같은 말을 쓴다: 안 씀 · 쓰는 중 · 돌려보냄 · 진행 중 · 발표 평가 대기 */
+const STATUS_TEXT: Partial<Record<ShownStatus, string>> = { 미작성: '안 씀', '작성 중': '쓰는 중', 승인: '진행 중', '마감 제출': '발표 평가 대기', 돌려받음: '돌려보냄' };
 
-export default function KpiPage() {
+/** 홈 할 일에서 들어올 때 맞는 탭으로 연다 (?tab=review · missing · evaluate · notClosed) */
+const TAB_PARAM: Record<string, Tab> = { review: '검토 대기', missing: '안 씀 · 쓰는 중', evaluate: '발표 평가 대기', notClosed: '진행 중' };
+
+export default function Page() {
+  return <Suspense><KpiPage /></Suspense>;
+}
+
+function KpiPage() {
+  const params = useSearchParams();
   const hub = useHub();
   const auth = useAuth();
   const now = today();
@@ -36,7 +46,7 @@ export default function KpiPage() {
   const myId = auth.me?.teacherId;
   const hasMine = !!myId && hub.students.some(s => s.status === '재학' && s.homeroom === myId);
   const [cls, setCls] = useState(hasMine ? '내 담임' : '전체');
-  const [tab, setTab] = useState<Tab>('검토 대기');
+  const [tab, setTab] = useState<Tab>(TAB_PARAM[params.get('tab') || ''] || '검토 대기');
   const [openId, setOpenId] = useState<string | null>(null);
 
   const students = hub.students
@@ -47,9 +57,16 @@ export default function KpiPage() {
   const n = (st: ShownStatus) => rows.filter(r => r.st === st).length;
   const shown = rows.filter(r => inTab(tab, r.st));
   const isCurrent = period === thisPeriod;
+  // 지난 쿼터에 발표 평가를 기다리는 장 (홈 할 일 "발표 평가"에 같이 세는 것): 이번 쿼터를 볼 때 요약 아래 한 줄로 알린다
+  const ids = new Set(students.map(s => s.id));
+  const pastWaiting = (hub.quarterKpis || []).filter(x => x.period < thisPeriod && x.status === '마감 제출' && ids.has(x.studentId));
+  const pastFirst = [...new Set(pastWaiting.map(x => x.period))].sort().reverse()[0];
 
   // 반 전체에 기본 틀 넣기: 고른 반에서 장이 없는(미작성) 학생에게만 예시 초안. 이미 쓴 학생은 건너뛴다
   const fillExamples = () => {
+    const targets = rows.filter(r => !r.k).length;
+    if (!targets) { toast('넣을 학생이 없습니다 (모두 이미 썼거나 초안이 있습니다)'); return; }
+    if (!window.confirm(`${cls === '전체' ? '전교생' : cls} 중 아직 안 쓴 ${targets}명에게 예시 틀을 넣을까요? 학생이 고쳐서 보냅니다.`)) return;
     let put = 0, skip = 0;
     for (const { s, k } of rows) {
       if (k) { skip++; continue; }
@@ -61,7 +78,7 @@ export default function KpiPage() {
   };
   const ctxFor = (sid: string) => {
     const s = hub.students.find(x => x.id === sid)!;
-    return { sid, period, by: myId || auth.me?.id || '', byName: auth.me?.name || '담임', now: new Date().toISOString(), calling: trackOf(s) === '고등' };
+    return { sid, period, by: myId || auth.me?.id || '', byName: auth.me?.name || '담임', now: new Date().toISOString(), calling: trackOf(s) === '고등', finalOpen: win.finalOpen };
   };
 
   return (
@@ -79,10 +96,14 @@ export default function KpiPage() {
           { label: '진행 중', n: n('승인'), tone: 'ok' },
           { label: '발표 평가 대기', n: n('마감 제출'), tone: 'caution' },
           { label: '확정', n: n('확정'), tone: 'ok' },
-          { label: '미작성', n: n('미작성') + n('작성 중'), tone: 'neutral' },
+          { label: '쓰는 중', n: n('작성 중'), tone: 'neutral' },
+          { label: '안 씀', n: n('미작성'), tone: 'neutral' },
           ...(win.ended ? [{ label: '작성 안 함', n: n('작성 안 함'), tone: 'danger' as const }] : []),
         ]} />
       </div>
+      {isCurrent && pastFirst && (
+        <p className="summary-line kpi-past">지난 쿼터 발표 평가 대기 {pastWaiting.length} · <button className="linklike" onClick={() => { setPeriod(pastFirst); setTab('발표 평가 대기'); setOpenId(null); }}>{periodLabel(pastFirst)} 보기</button></p>
+      )}
       <ListTabs value={tab} onChange={setTab} items={TABS.map(t => ({ key: t, count: rows.filter(r => inTab(t, r.st)).length }))} />
       <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} /></FilterBar>
 
@@ -94,7 +115,7 @@ export default function KpiPage() {
             return (
               <tr key={s.id} className="row-link" onClick={() => setOpenId(s.id)}>
                 <td><b>{s.name}</b> <span className="tiny muted">{[gradeLabel(s.birthYear), s.classGroup].filter(Boolean).join(' · ')}</span></td>
-                <td className="small" style={{ whiteSpace: 'nowrap' }}>{st === '미작성' || st === '작성 안 함' ? <span className="muted">{st}</span> : STATUS_TEXT[st] || st}</td>
+                <td className="small" style={{ whiteSpace: 'nowrap' }}>{st === '미작성' || st === '작성 안 함' ? <span className="muted">{STATUS_TEXT[st] || st}</span> : STATUS_TEXT[st] || st}</td>
                 <td className="small kpi-names">{k?.items.map(x => x.name).join(' · ')}</td>
                 <td className="num">{rate === null ? '' : `${Math.round(rate * 100)}%`}</td>
                 <td className="chev">›</td>
@@ -120,5 +141,5 @@ export default function KpiPage() {
   );
 }
 
-export type KpiCtxFor = (sid: string) => { sid: string; period: string; by: string; byName: string; now: string; calling: boolean };
+export type KpiCtxFor = (sid: string) => { sid: string; period: string; by: string; byName: string; now: string; calling: boolean; finalOpen: boolean };
 export type { QuarterKpi };

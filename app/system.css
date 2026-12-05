@@ -1461,7 +1461,6 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .kpi-unit { width: 64px; }
 .kpi-self { margin: 12px 0; }
 .kpi-self p { margin: 2px 0; }
-.modal-actions .kpi-hint { margin-right: auto; }
 /* 묶음 K4 · 학생 쿼터 KPI 띠 (계획 탭 맨 위). 막대 없이 글자, 상태 색은 tone 네 가지만 */
 .stu-kpi { gap: 8px; }
 .stu-kpi-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
@@ -1507,3 +1506,11 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .grade-side .sheet-list button { padding-left: 12px; padding-right: 12px; }
 /* 만점을 넘은 점수: 칸은 빨갛게(저장은 됨) + 칸 아래 한 줄 */
 .page.flat .score-over { color: var(--tone-danger-fg); margin-top: 2px; white-space: nowrap; }
+/* K R1: 검토 창 아래 줄은 오른쪽 정렬 · 간격 8, 안내 글은 버튼 위 한 줄, 돌려보내기 한마디 칸은 창 폭 전체, 표 숫자 · 고치기 줄바꿈 금지 */
+.kpi-modal .kpi-actions { justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.kpi-modal .kpi-hint { margin: 12px 0 0; }
+.kpi-modal textarea.kpi-note-input { display: block; width: 100%; box-sizing: border-box; margin-top: 12px; }
+.kpi-modal td.nowrap { white-space: nowrap; }
+.kpi-modal .kpi-weeks { margin: 2px 0 0; }
+.stu-kpi-lab { font: 500 var(--t-caption1); color: var(--fg-tertiary); margin-top: 4px; } /* 학생 고치기 칸 위 작은 이름표 (값이 차 있어도 무슨 칸인지) */
+.kpi-past { margin: 8px 0 0; } /* 지난 쿼터 발표 평가 대기 한 줄 (K5 R1) */

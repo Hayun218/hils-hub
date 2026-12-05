@@ -159,9 +159,11 @@ function Write({ kpi, career, post, goPlan }: { kpi: MeKpi; career: CareerPlan |
             <span className="kind">{['①', '②', '③'][n]} {kind}</span>
             {!x ? <div><p className="stu-sub">{GUIDE[kind]}{kpi.calling && kind === '성장·진로' ? ' (콜링반은 꼭 적어요)' : ''}</p><button type="button" className="stu-chip" onClick={() => add(kind)}>+ 적기</button></div> : (
               <div className="stu-kpi-form">
-                <input value={x.name} onChange={e => set(x.id, { name: e.target.value })} placeholder="KPI 이름 (예: 수학 개념서 단원 끝내기)" aria-label={`${kind} 이름`} />
+                <span className="stu-kpi-lab">이름</span>
+                <input value={x.name} onChange={e => set(x.id, { name: e.target.value })} placeholder="예: 수학 개념서 단원 끝내기" aria-label={`${kind} 이름`} />
                 {kind === '성장·진로' && goals.length > 0 && <select value="" onChange={e => e.target.value && set(x.id, { name: e.target.value, fromCareerGoal: goals.find(g => g.text === e.target.value)?.id })} aria-label="진로 목표에서 가져오기"><option value="">진로 목표에서 가져오기</option>{goals.map(g => <option key={g.id} value={g.text}>{g.text}</option>)}</select>}
-                <input value={x.measure} onChange={e => set(x.id, { measure: e.target.value })} placeholder="어떻게 세나요 (예: 지금까지 통과한 단원 수)" aria-label={`${kind} 측정 방법`} />
+                <span className="stu-kpi-lab">어떻게 세나요</span>
+                <input value={x.measure} onChange={e => set(x.id, { measure: e.target.value })} placeholder="예: 지금까지 통과한 단원 수" aria-label={`${kind} 측정 방법`} />
                 <div className="stu-kpi-nums">
                   <label>출발<input type="number" inputMode="numeric" value={x.start} onChange={e => set(x.id, { start: Number(e.target.value) })} /></label>
                   <label>목표<input type="number" inputMode="numeric" value={x.target} onChange={e => set(x.id, { target: Number(e.target.value) })} /></label>

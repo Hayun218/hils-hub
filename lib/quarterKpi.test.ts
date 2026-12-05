@@ -134,7 +134,8 @@ test('담임: 고쳐서 승인은 이력 한 줄(toStudent), 돌려보내기는 
 
 test('담임: 대신 마감 · 발표 평가 → 확정, 확정 뒤 reopen 외 모든 op 거절', () => {
   const s: QuarterKpi = { id: 'x', studentId: 's1', period: '2027-Q1', status: '승인', items: [it({})], history: [], updatedAt: 't' };
-  const c = ok(staffKpi(s, { op: 'closeFor' }, tctx()));
+  assert.deepEqual(staffKpi(s, { op: 'closeFor' }, tctx()), { error: '대신 마감은 쿼터 끝 2주 전부터예요' });
+  const c = ok(staffKpi(s, { op: 'closeFor' }, tctx({ finalOpen: true })));
   assert.equal(c.status, '마감 제출');
   assert.equal(c.closedBy, 't1');
   const f = ok(staffKpi(c, { op: 'evaluate', grade: '충족', note: '잘했어요' }, tctx()));
@@ -243,6 +244,8 @@ test('kpiTodos: 미작성은 첫 주에만, 검토 대기는 늘, 발표 평가 
   const list = [sheet('a', '2027-Q1', '검토 대기')];
   assert.deepEqual(kpiTodos(list, students, cal, '2027-01-12'), { review: 1, missing: 2, evaluate: 0, notClosed: 0 });
   assert.equal(kpiTodos(list, students, cal, '2027-01-14').missing, 0);
+  // 기본 틀을 넣어도(작성 중) · 돌려받아도 아직 안 낸 학생으로 센다
+  assert.equal(kpiTodos([...list, sheet('b', '2027-Q1', '작성 중'), sheet('c', '2027-Q1', '돌려받음')], students, cal, '2027-01-12').missing, 2);
   const later = [sheet('a', '2027-Q1', '마감 제출'), sheet('b', '2027-Q2', '승인')];
   assert.equal(kpiTodos(later, students, cal, '2027-05-03').evaluate, 1); // 지난 쿼터 장도 센다
   assert.equal(kpiTodos(later, students, cal, '2027-07-09').notClosed, 1); // 2쿼터 마지막 주
@@ -260,4 +263,10 @@ test('새지 않음: 월간 일지 결과에 KPI가 없고, 진도 보고서 · 
   for (const f of ['components/ReportSheet.tsx', 'components/Roadmap.tsx', 'lib/reports.ts', 'lib/monthlyLog.ts', 'lib/ai.ts']) {
     assert.ok(!fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').includes('quarterKpis'), f);
   }
+});
+
+test('승인: 창을 연 뒤 학생이 회수 · 다시 보냈으면 막는다 (seen = 연 때의 updatedAt)', () => {
+  const s = { id: kpiId('s1', '2027-Q1'), studentId: 's1', period: '2027-Q1', status: '검토 대기', items: [it({})], history: [], updatedAt: 't2' } as QuarterKpi;
+  assert.deepEqual(staffKpi(s, { op: 'approve', seen: 't1' }, tctx()), { error: '학생이 그 사이 고쳐 보냈어요. 다시 열어 보세요' });
+  assert.equal(ok(staffKpi(s, { op: 'approve', seen: 't2' }, tctx())).status, '승인');
 });

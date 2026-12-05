@@ -1,6 +1,6 @@
 // 기록 묶음(ZIP)에 넣는 서식 문서(Word). 출석부·성적표·면담 일지·생활 기록·검정고시·졸업 지표·학생 정보.
 // 학교 원본 양식이 정해진 것(학습 진도 보고서, 입학 서류)은 여기서 만들지 않는다.
-import { AlignmentType, BorderStyle, Document, Packer, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, WidthType } from 'docx';
+import { AlignmentType, BorderStyle, Document, Packer, Paragraph, ShadingType, Table, TableCell, TableLayoutType, TableRow, TextRun, WidthType } from 'docx';
 import type { DiagnosticExam, GedExam, GradeSheet, HubState, QuarterKpi, Student, StudentRecord } from './types';
 import { achievement, currentOf, quarterRate } from './quarterKpi';
 import { GRAD_ITEMS, TRACK_LABEL, gradStatus, itemsOf, trackOf } from './graduation';
@@ -19,6 +19,11 @@ const cell = (t: string, head = false) => new TableCell({
 const table = (rows: string[][], side = false) => new Table({
   width: { size: 100, type: WidthType.PERCENTAGE },
   rows: rows.map((r, i) => new TableRow({ children: r.map((c, j) => cell(c, side ? j === 0 : i === 0)) })),
+});
+/** 열 너비를 정한 표 (DXA, 합 10100 = A4 본문 폭). 너비 없이 100%만 주면 보는 프로그램에 따라 칸이 한 글자 폭으로 접힌다 */
+const fixedTable = (rows: string[][], widths: number[]) => new Table({
+  width: { size: widths.reduce((a, b) => a + b, 0), type: WidthType.DXA }, layout: TableLayoutType.FIXED, columnWidths: widths,
+  rows: rows.map((r, i) => new TableRow({ children: r.map((c, j) => new TableCell({ ...{ borders, shading: i === 0 ? { type: ShadingType.CLEAR, color: 'auto', fill: 'F2F2F2' } : undefined }, width: { size: widths[j], type: WidthType.DXA }, children: (c || ' ').split('\n').map(x => p(x, { bold: i === 0 })) })) })),
 });
 const h = (t: string) => new Paragraph({ spacing: { before: 220, after: 80 }, children: [new TextRun({ text: t, font: F, bold: true, size: 22 })] });
 const title = (t: string, sub: string) => [p(t, { bold: true, size: 32, center: true }), p(sub, { center: true, size: 18, color: '555555' })];
@@ -65,13 +70,15 @@ export function gradesDocx(s: Student, year: string, sheets: GradeSheet[]) {
 }
 
 /** 쿼터 KPI (묶음 K5): 그 학년도 장을 쿼터마다 표 하나 — 종류 · KPI · 측정 방법 · 출발 · 최종 · 목표 · 달성, 아래 쿼터 달성 · 발표 평가 · 상태 */
-export function kpiDocx(s: Student, year: string, sheets: QuarterKpi[]) {
+export function kpiDocx(s: Student, year: string, sheets: QuarterKpi[], current: string) {
+  // 쿼터 제목은 화면 말로: 승인 = 진행 중(지난 쿼터면 마감 안 함), 마감 제출 = 발표 평가 대기
+  const word = (k: QuarterKpi) => k.status === '승인' ? (k.period < current ? '마감 안 함' : '진행 중') : k.status === '마감 제출' ? '발표 평가 대기' : k.status;
   const pct = (r: number | null) => (r === null ? '' : `${Math.round(r * 100)}%`);
   return doc([
     ...title('쿼 터  K P I', `${year}학년도 · ${s.name} (${s.classGroup || s.schoolLevel})`),
     ...[...sheets].sort((a, b) => a.period.localeCompare(b.period)).flatMap(k => [
-      h(`${Number(k.period.slice(-1))}쿼터 · ${k.status}`),
-      table([['종류', 'KPI', '측정 방법', '출발', '최종', '목표', '달성'], ...k.items.map(x => [x.kind, x.name, x.measure, String(x.start), currentOf(x) === null ? '' : String(currentOf(x)), `${x.target} ${x.unit}`, pct(achievement(x))])]),
+      h(`${Number(k.period.slice(-1))}쿼터 · ${word(k)}`),
+      fixedTable([['종류', 'KPI', '측정 방법', '출발', '최종', '목표', '달성'], ...k.items.map(x => [x.kind, x.name, x.measure, String(x.start), currentOf(x) === null ? '' : String(currentOf(x)), `${x.target} ${x.unit}`, pct(achievement(x))])], [1200, 2700, 2700, 700, 700, 1200, 900]),
       p(`쿼터 달성 ${pct(quarterRate(k)) || '–'}${k.presentation ? ` · 발표 평가 ${k.presentation.grade}${k.presentation.note ? ` (${k.presentation.note})` : ''}` : ''}`),
     ]),
   ]);

@@ -1,5 +1,5 @@
 // 홈 할 일 · 쿼터 KPI (묶음 K5, spec 5절 E): 시기가 아니라 상태로 센다.
-// review = 이번 쿼터 검토 대기(늘), missing = 쿼터 첫 주에만 장이 없는 학생, evaluate = 마감 제출(지난 쿼터 장 포함),
+// review = 이번 쿼터 검토 대기(늘), missing = 쿼터 첫 주에만 아직 내지 않은 학생(장 없음 · 쓰는 중 · 돌려받음), evaluate = 마감 제출(지난 쿼터 장 포함),
 // notClosed = 쿼터 마지막 주에만 아직 승인(진행 중)인 장. students는 부르는 쪽이 범위(담임이면 내 담임 학생)를 정해 넘긴다.
 import type { CalendarEvent, QuarterKpi, Student } from './types';
 import { quarterOf, setQuarterStarts } from './rules.ts';
@@ -14,7 +14,7 @@ export function kpiTodos(list: QuarterKpi[], students: Student[], cal: CalendarE
   const now = mine.filter(x => x.period === period);
   return {
     review: w.ended ? 0 : now.filter(x => x.status === '검토 대기').length,
-    missing: w.firstWeek ? [...ids].filter(id => !mine.some(x => x.id === kpiId(id, period))).length : 0,
+    missing: w.firstWeek ? [...ids].filter(id => { const k = mine.find(x => x.id === kpiId(id, period)); return !k || k.status === '작성 중' || k.status === '돌려받음'; }).length : 0,
     evaluate: mine.filter(x => x.status === '마감 제출').length,
     notClosed: w.lastWeek ? now.filter(x => x.status === '승인').length : 0,
   };
