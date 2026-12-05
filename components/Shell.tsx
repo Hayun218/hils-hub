@@ -85,6 +85,13 @@ export default function Shell({ children }: { children: ReactNode }) {
   // 위쪽 탭의 펼친 세부 메뉴는 늘 하나: 마우스 · 키보드가 같은 값을 쓴다 (전에는 :hover와 :focus-within이 따로라 눌렀던 탭 메뉴가 남았다)
   const [tabOpen, setTabOpen] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  // 위쪽 막대에 떠 있는 메뉴는 하나만: 프로필을 열면 탭 메뉴를 닫고, 탭에 들어가면 프로필을 닫는다. Esc로 프로필도 닫힌다
+  useEffect(() => {
+    if (!profileOpen) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setProfileOpen(false); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [profileOpen]);
   const [pwOpen, setPwOpen] = useState(false);
   const favKey = `hils-hub-favs-${auth.me?.id || 'anon'}`;
   const [favs, setFavs] = useState<string[] | null>(null);
@@ -207,7 +214,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   // 오른쪽 위 프로필: 내 계정만(비밀번호 · 로그아웃). 교직원 · 학생 계정과 권한은 상단 "계정 관리" 탭 (사용자 결정 2026-12-02). 데이터 내보내기 · 초기화는 시안 모드에만
   const Profile = () => (
     <div className="profile">
-      <button type="button" className="profile-btn" aria-haspopup="menu" aria-expanded={profileOpen} onClick={() => setProfileOpen(o => !o)}>
+      <button type="button" className="profile-btn" aria-haspopup="menu" aria-expanded={profileOpen} onClick={() => { setTabOpen(null); setProfileOpen(o => !o); }}>
         <span className="avatar" aria-hidden>{(auth.me!.name || '?').slice(0, 1)}</span>
         <span className="profile-name">{auth.me!.name}</span>
       </button>
@@ -250,8 +257,8 @@ export default function Shell({ children }: { children: ReactNode }) {
               if (isGroup(n)) collectLeaves(allowed(n.items));
               return (
                 <div key={key} className={`tab-wrap${topOn(n) ? ' on' : ''}${tabOpen === key ? ' open' : ''}`}
-                  onMouseEnter={() => setTabOpen(key)} onMouseLeave={() => setTabOpen(o => (o === key ? null : o))}
-                  onFocus={() => setTabOpen(key)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setTabOpen(o => (o === key ? null : o)); }}
+                  onMouseEnter={() => { setTabOpen(key); setProfileOpen(false); }} onMouseLeave={() => setTabOpen(o => (o === key ? null : o))}
+                  onFocus={() => { setTabOpen(key); setProfileOpen(false); }} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setTabOpen(o => (o === key ? null : o)); }}
                   onKeyDown={e => { if (e.key === 'Escape') setTabOpen(null); }}>
                   <Link href={firstHref(n)} className={topOn(n) ? 'on' : ''} aria-current={topOn(n) ? 'true' : undefined}>{label}{isGroup(n) && n.id === 'accounts' && pending ? <span className="n">{pending}</span> : null}</Link>
                   {/* 마우스를 올리면 그 묶음의 세부 메뉴가 작게 펼쳐진다 (왼쪽 메뉴를 접어도 바로 이동) */}
