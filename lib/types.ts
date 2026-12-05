@@ -148,9 +148,9 @@ export interface SchoolInfo {
   fiscalStartMonth?: number; // 회계 연도 시작 달 1–12 (없으면 1월 = 달력 해, 결정 대기라 화면 칸 없음)
 }
 /** 증명서 종류: 교직원(재직·경력), 학생(재학·졸업·수료·성적) */
-export type CertKind = '재직증명서' | '경력증명서' | '재학증명서' | '졸업증명서' | '수료증명서' | '성적증명서';
+export type CertKind = '재직증명서' | '경력증명서' | '재학증명서' | '졸업예정증명서' | '졸업증명서' | '수료증명서' | '성적증명서';
 /** 증명서 발급 대장 (번호 HILS-연도-0001) */
-export interface CertificateIssue { id: string; no: string; kind: CertKind; teacherId?: string; studentId?: string; purpose: string; submitTo?: string; year?: number; issuedAt: string; issuedBy?: string; requestId?: string }
+export interface CertificateIssue { id: string; no: string; kind: CertKind; teacherId?: string; studentId?: string; purpose: string; submitTo?: string; year?: number; /** 졸업예정증명서의 졸업 예정일 (YYYY-MM-DD, 발급할 때 넣음) */ expectedGradDate?: string; issuedAt: string; issuedBy?: string; requestId?: string }
 /** 증명서 신청: 교직원·학생 본인이 신청 → 관리자가 발급 또는 반려 */
 export interface CertRequest { id: string; kind: CertKind; teacherId?: string; studentId?: string; purpose: string; submitTo?: string; year?: number; requestedBy: string; requestedAt: string; status: '신청' | '발급' | '반려'; certificateId?: string; note?: string }
 
