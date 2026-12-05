@@ -1398,3 +1398,17 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .duty-inline .input { width: 72px; }
 .duty-zones { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 @media screen { .duty-sheet-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; } .duty-sheet-wrap .duty-sheet { min-width: 820px; } } /* 포스터 모양 그대로 두고 좁으면 상자 안에서 민다 */
+/* D1 재무 · 휴대폰(≤760)에서 버튼이 있는 목록 표(.rows-m)는 줄을 카드로: 내용이 흐르고 맨 아래 버튼 줄(td.act)이 첫 화면에.
+   결재 승인 · 반려, 수납 확인할 입금 · 미납 면제가 같은 방식이다. 데스크톱 표 모양은 그대로 */
+@media screen and (max-width: 760px) {
+  .page.flat table.t.rows-m { display: block; min-width: 0 !important; width: 100%; }
+  .page.flat table.t.rows-m thead { display: none; }
+  .page.flat table.t.rows-m tbody { display: block; }
+  .page.flat table.t.rows-m tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
+  .page.flat table.t.rows-m td { display: block; border: 0; height: auto; padding: 0 !important; text-align: left !important; white-space: normal; }
+  .page.flat table.t.rows-m td.grow { flex: 1 1 100%; }
+  .page.flat table.t.rows-m td.act { flex: 1 1 100%; white-space: normal !important; margin-top: 4px; }
+  .page.flat table.t.rows-m td.act .row { flex-wrap: wrap; }
+  .page.flat table.t.rows-m td.empty-cell { flex: 1 1 100%; }
+  .page.flat .table-wrap:has(> table.t.rows-m) { overflow-x: visible; }
+}

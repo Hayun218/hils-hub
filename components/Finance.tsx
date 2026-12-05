@@ -112,18 +112,18 @@ function MonthTab({ month, today, toCheck, unpaid, name, me, onSetup }: { month:
         <h2>확인할 입금 <span className="muted">{toCheck.length}</span></h2>
         {toCheck.length === 0
           ? <p className="small muted">모든 입금이 청구에 맞춰졌습니다. 은행 파일은 <b>거래 내역</b> 탭에서 올립니다.</p>
-          : <div className="table-wrap"><table className="t"><thead><tr><th>날짜</th><th>입금자 · 내용</th><th className="num">금액</th><th>누구의 돈인가요</th></tr></thead>
+          : <div className="table-wrap"><table className="t rows-m"><thead><tr><th>날짜</th><th>입금자 · 내용</th><th className="num">금액</th><th>누구의 돈인가요</th></tr></thead>
             <tbody>{toCheck.map(t => <CheckRow key={t.id} t={t} me={me} />)}</tbody></table></div>}
       </section>
 
       <section>
         <h2>미납 <span className="muted">{unpaid.length}</span></h2>
         {unpaid.length === 0 ? <p className="small muted">기한 지난 미납이 없습니다.</p> : (
-          <div className="table-wrap"><table className="t"><thead><tr><th>학생</th><th>비용</th><th>기간</th><th className="num">남은 돈</th><th>기한</th><th /></tr></thead>
+          <div className="table-wrap"><table className="t rows-m"><thead><tr><th>학생</th><th>비용</th><th>기간</th><th className="num">남은 돈</th><th>기한</th><th /></tr></thead>
             <tbody>{unpaid.sort((a, b) => a.due.localeCompare(b.due)).map(i => (
               <tr key={i.id}><td><b>{name(i.studentId)}</b></td><td>{i.feeName}</td><td>{monthLabel(i.period)}</td>
                 <td className="num">{won(remaining(i))}</td><td>{i.due} <InvoiceBadge i={i} today={today} /></td>
-                <td className="num"><button className="btn sm" onClick={() => waive(i.id)}>면제</button></td></tr>
+                <td className="num act"><button className="btn sm" onClick={() => waive(i.id)}>면제</button></td></tr>
             ))}</tbody></table></div>
         )}
       </section>
@@ -157,7 +157,7 @@ function CheckRow({ t, me }: { t: BankTx; me: string }) {
       <td className="date">{t.date.slice(5)}</td>
       <td>{t.memo || '–'}<div className="tiny muted">{sug.reason}</div></td>
       <td className="num">{won(t.inAmount)}</td>
-      <td>
+      <td className="act">
         <div className="row" style={{ gap: 6 }}>
           <select value={pick} onChange={e => setPick(e.target.value)} aria-label="학생">
             <option value="">학생 고르기</option>

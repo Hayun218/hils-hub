@@ -107,18 +107,18 @@ export function ApproveTab() {
   };
   return (
     <div className="card" style={{ padding: 0 }}>
-      <table className="t">
+      <table className="t rows-m">
         <thead><tr><th>신청일</th><th>신청자</th><th>물품 · 수량</th><th>예상 금액</th><th>구입처</th><th>목적</th><th /></tr></thead>
         <tbody>
           {list.map(p => (
             <tr key={p.id}>
               <td className="small date">{dayLabel(p.date)}</td>
               <td className="small">{hub.teacherName(p.requester)}</td>
-              <td><b>{p.item}</b>{p.quantity && <div className="tiny muted">{p.quantity}</div>}</td>
+              <td className="grow"><b>{p.item}</b>{p.quantity && <div className="tiny muted">{p.quantity}</div>}</td>
               <td className="small">{priceText(p)}</td>
               <td className="small">{p.vendor || '-'}</td>
               <td className="small">{p.reason}</td>
-              <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
+              <td className="act" style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
                 <button className="btn sm" onClick={() => decide(p, true)}>승인</button>{' '}
                 <button className="btn sm warn" onClick={() => decide(p, false)}>반려</button>
               </td>
