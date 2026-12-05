@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/auth';
 import { today as kstToday, won } from '@/lib/rules';
 import { applyPayment, autoMatch, generateInvoices, invoiceFor, isOpen, learnRule, remaining, suggestMatch, unpaidInvoices } from '@/lib/finance';
 import { mergeTx, readBankFile, rowsToTx } from '@/lib/bankFile';
-import { EXPENSE_CATEGORIES, FIXED_CATEGORIES, autoCategorize, budgetReport, monthClose, projectSummary, schoolYearOf } from '@/lib/budget';
+import { EXPENSE_CATEGORIES, FIXED_CATEGORIES, autoCategorize, budgetReport, fiscalMonths, monthClose, projectSummary, schoolYearOf } from '@/lib/budget';
 import { toast } from '@/lib/toast';
 import TuitionCert from '@/components/TuitionCert';
 import type { BankTx, BudgetLine, Discount, FeeCycle, FeeItem, Invoice } from '@/lib/types';
@@ -17,15 +17,6 @@ type Tab = '이번 달' | '거래 내역' | '청구' | '예산' | '결산' | '�
 const CYCLES: FeeCycle[] = ['매월', '쿼터', '학기', '한 번'];
 const INCOME_KINDS = ['후원금', '지원사업', '이자', '환불', '기타 수입'];
 
-/** 학년도(3월 시작) 열두 달 */
-function monthsOf(today: string) {
-  const y = Number(today.slice(0, 4)) - (Number(today.slice(5, 7)) < 3 ? 1 : 0);
-  return Array.from({ length: 12 }, (_, i) => {
-    const m = ((i + 2) % 12) + 1;
-    const yy = i < 10 ? y : y + 1;
-    return `${yy}-${String(m).padStart(2, '0')}`;
-  });
-}
 const monthLabel = (ym: string) => `${ym.slice(0, 4)}년 ${Number(ym.slice(5))}월`;
 
 function InvoiceBadge({ i, today }: { i: Invoice; today: string }) {
@@ -38,7 +29,7 @@ export default function Finance() {
   const hub = useHub();
   const auth = useAuth();
   const today = kstToday();
-  const months = monthsOf(today);
+  const months = fiscalMonths(today, hub.schoolInfo?.fiscalStartMonth ?? 1); // 회계 연도 열두 달 (기본 1–12월)
   const [tab, setTab] = useState<Tab>('이번 달');
   const [month, setMonth] = useState(today.slice(0, 7));
   const f = financeOf(hub);
@@ -378,10 +369,11 @@ function SettingsTab() {
 function BudgetTab({ today }: { today: string }) {
   const hub = useHub();
   const f = financeOf(hub);
-  const thisYear = schoolYearOf(today);
+  const start = hub.schoolInfo?.fiscalStartMonth ?? 1; // 회계 연도 시작 달 (결정 대기, 기본 1월)
+  const thisYear = schoolYearOf(today, start);
   const [year, setYear] = useState(thisYear);
-  const r = budgetReport(f.budgetLines, f.bankTx, year);
-  const projects = projectSummary(f.bankTx, year);
+  const r = budgetReport(f.budgetLines, f.bankTx, year, start);
+  const projects = projectSummary(f.bankTx, year, start);
   const lineOf = (c: string) => f.budgetLines.find(l => l.year === year && l.category === c);
   const save = (c: string, patch: Partial<BudgetLine>) => hub.updateFinance(x => {
     const cur = x.budgetLines.find(l => l.year === year && l.category === c);
