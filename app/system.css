@@ -1321,3 +1321,8 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .sd-docs .doc-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sd-docs .doc-sub { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
 .sd-docs td.num { width: 1%; white-space: nowrap; vertical-align: middle; }
+/* D1 · 홈 내 담임 학생: 할 일은 회색 글자 링크, 급한 것만 위험 색 글자 (노란 알약 벽이었음) */
+.my-todo-line { color: var(--fg-tertiary); }
+.my-todo-line .todo-link { color: var(--fg-secondary); text-decoration: none; }
+.my-todo-line .todo-link:hover { color: var(--fg-primary); text-decoration: underline; }
+.my-todo-line .todo-link.urgent { color: var(--tone-danger-fg); font-weight: 600; }
