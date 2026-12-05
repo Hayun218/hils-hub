@@ -36,7 +36,7 @@ export default function ReportEditor() {
   return (
     <div className="report-editor">
       <aside className="re-list no-print">
-        <div className="re-list-head">
+        <div className="re-list-head re-list-head-2">
           <Link href="/reports" className="small">← 목록</Link>
           <b>{periodLabel(r.period)}</b>
         </div>

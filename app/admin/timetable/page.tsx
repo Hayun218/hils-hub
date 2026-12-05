@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useHub } from '@/lib/store';
 import { DEFAULT_CONDITIONS, generateTimetable, type ClassPlan, type TimetableConditions } from '@/lib/generators';
@@ -8,7 +8,7 @@ import { CLASSES, blockOf } from '@/lib/curriculum';
 import { quarterKind, subjectKey } from '@/lib/rules';
 import { DAY_NAMES, checkRules, dur, fromGenerated, fromMin, groupPresets, layoutDay, newBlock, toMin, type Issue } from '@/lib/timetable';
 import type { TimetableBlock } from '@/lib/types';
-import { backdropClose, PageHead, ArtLink, Badge, Select } from '@/components/ui';
+import { backdropClose, PageHead, ArtLink, Badge, CountStrip, Select } from '@/components/ui';
 import PosterHeader from '@/components/PosterHeader';
 import ArchiveBar from '@/components/ArchiveBar';
 import { targetQuarters } from '@/lib/rules';
@@ -24,6 +24,20 @@ export default function TimetablePage() {
   const hub = useHub();
   const blocks = hub.timetable;
   const [sel, setSel] = useState<string | null>(null);
+  // 편집 패널을 띄울 쪽: 블록을 고른 순간 그 블록의 화면 위치로 정한다 (요일 칸 폭이 다르고 카드가 옆으로 밀리므로 요일 번호로는 알 수 없다).
+  // 고른 뒤 카드를 밀어도 다시 계산하지 않는다 (휴대폰은 아래 시트라 상관없음)
+  const [side, setSide] = useState<'' | ' at-left' | ' at-far-left'>('');
+  useLayoutEffect(() => {
+    if (!sel) return;
+    const el = gridRef.current?.querySelector<HTMLElement>(`[data-block="${CSS.escape(sel)}"]`);
+    if (!el) return;
+    // 패널 자리 세 곳(system.css .tt-side, 폭 320): 오른쪽 끝 24px → 포스터 왼쪽 264px(≤1000은 24px) → 맨 왼쪽 24px(사이드 메뉴 위).
+    // 고른 블록과 안 겹치는 첫 자리, 모두 겹치면 가장 덜 겹치는 자리
+    const r = el.getBoundingClientRect(), W = window.innerWidth, PW = 320;
+    const overlap = (left: number) => Math.max(0, Math.min(r.right, left + PW) - Math.max(r.left, left));
+    const spots = [{ c: '' as const, x: W - 24 - PW }, { c: ' at-left' as const, x: W <= 1000 ? 24 : 264 }, { c: ' at-far-left' as const, x: 24 }];
+    setSide(spots.find(p => overlap(p.x) === 0)?.c ?? spots.reduce((a, b) => (overlap(b.x) < overlap(a.x) ? b : a)).c);
+  }, [sel]);
   const [view, setView] = useState('전체');
   const [days, setDays] = useState(5);
   const [evening, setEvening] = useState(false);
@@ -119,13 +133,19 @@ export default function TimetablePage() {
   // 끌어서 옮기기·늘리기
   useEffect(() => {
     if (!drag) return;
-    const colW = () => { const g = gridRef.current; return g ? (g.getBoundingClientRect().width - 56) / days : 100; };
+    // 요일 칸 폭이 서로 다를 수 있어(나란한 블록이 많은 요일만 넓힘) 포인터가 놓인 요일 칸을 실제 위치로 찾는다
+    const dayAt = (x: number) => {
+      const cols = [...(gridRef.current?.querySelectorAll<HTMLElement>('.tt-col') || [])];
+      if (!cols.length) return drag.day;
+      const i = cols.findIndex(c => { const r = c.getBoundingClientRect(); return x >= r.left && x < r.right; });
+      return i >= 0 ? i : x < cols[0].getBoundingClientRect().left ? 0 : cols.length - 1;
+    };
     const snap = (m: number) => Math.round(m / SNAP) * SNAP;
     const move = (e: PointerEvent) => {
       const dy = (e.clientY - drag.y) / PPM, dx = e.clientX - drag.x;
       if (Math.abs(dx) + Math.abs(e.clientY - drag.y) > 3) drag.moved = true;
       if (drag.mode === 'move') {
-        const dd = Math.max(-drag.day, Math.min(days - 1 - drag.day, Math.round(dx / colW())));
+        const dd = Math.abs(dx) < 4 ? 0 : Math.max(-drag.day, Math.min(days - 1 - drag.day, dayAt(e.clientX) - drag.day));
         const len = drag.end - drag.start;
         const s = Math.max(startMin, Math.min(endMin - len, snap(drag.start + dy)));
         setGhost({ day: drag.day + dd, start: s, end: s + len });
@@ -159,6 +179,15 @@ export default function TimetablePage() {
     setSel(b.id);
   };
 
+  // "전체" 보기: 한 요일에 나란한 블록이 많으면 화면에서만 포스터 격자를 넓혀 옆으로 민다 (블록 한 칸 최소 110px, 인쇄는 그대로)
+  // 화면에서만: 나란한 블록이 3개 이상인 요일이 있으면 요일마다 (그 요일의 나란한 수 × 110px)까지 넓히고 카드 안에서 옆으로 민다.
+  // 보기 종류와 상관없이 나란한 수로 정한다 (manager 판단 2026-12-05). 인쇄는 인라인 grid-template-columns(같은 폭) 그대로
+  const dayLanes = Array.from({ length: days }, (_, d) => Math.max(1, ...[...layoutDay(visible.filter(b => b.day === d)).values()].map(p => p.lanes)));
+  const wide = dayLanes.some(n => n >= 3);
+  const dayMin = dayLanes.map(n => n * 110); // 넓힐 때는 모든 요일이 나란한 수 × 110 (두 개 나란한 요일도 블록마다 110)
+  const wideCols = `56px ${dayMin.map(m => `minmax(${m}px, ${m}fr)`).join(' ')}`;
+  const wideMin = wide ? 56 + dayMin.reduce((a, b) => a + b, 0) : 0;
+
   const hours = Array.from({ length: Math.floor((endMin - startMin) / 60) + 1 }, (_, i) => startMin + i * 60);
 
   return (
@@ -166,16 +195,19 @@ export default function TimetablePage() {
       <LandscapePage />
       <PageHead
         title="시간표"
-        desc={<>학칙 기준(75분 블록, 휴식 15분, 별표 5 시간)으로 자동 생성한 뒤 직접 고칩니다. 학칙과 다르게 고칠 수 있지만 권장하지 않으며, 다른 곳은 오른쪽 검사에 표시됩니다 <ArtLink no={26} /> <Link className="chip" href="/hakchik#bp5">별표 5</Link></>}
+        desc={<>학칙 기준(75분 블록, 휴식 15분, 별표 5 시간)으로 자동 생성한 뒤 직접 고칩니다. 학칙과 다르게 고칠 수 있지만 권장하지 않으며, 다른 곳은 아래 학칙 검사에 표시됩니다 <ArtLink no={26} /> <Link className="chip" href="/hakchik#bp5">별표 5</Link></>}
         right={<>
           <Select value={ti} onChange={setTi} title="대상 쿼터" options={targets.map((t, i) => ({ value: i, label: `${t.year}학년도 ${t.q}쿼터` }))} />
-          <ArchiveBar kind="timetable" year={target.year} label={`${target.year}학년도 ${target.q}쿼터 시간표`} current={blocks} onRestore={d => commit(d as TimetableBlock[])} />
-          <button className="btn" onClick={() => window.print()}>인쇄</button>
-          <button className="btn primary" onClick={() => setGen(true)}>학칙 기준으로 자동 생성</button>
+          {/* 시간표가 있을 때만 보관 · 인쇄 · 다시 만들기 (없을 때 주요 동작은 아래 빈 상태의 "자동 생성" 하나) */}
+          {blocks.length > 0 && <>
+            <ArchiveBar kind="timetable" size="md" year={target.year} label={`${target.year}학년도 ${target.q}쿼터 시간표`} current={blocks} onRestore={d => commit(d as TimetableBlock[])} />
+            <button className="btn" onClick={() => window.print()}>인쇄</button>
+            <button className="btn" onClick={() => setGen(true)}>다시 만들기</button>
+          </>}
         </>}
       />
 
-      <div className="card tt-bar no-print">
+      {blocks.length > 0 && <div className="card tt-bar no-print">
         <label className="field" style={{ minWidth: 200 }}>보기
           <select value={view} onChange={e => { setView(e.target.value); setSel(null); }}>
             <option value="전체">전체</option>
@@ -196,11 +228,10 @@ export default function TimetablePage() {
         <div className="seg">{[5, 6, 7].map(n => <button key={n} className={days === n ? 'on' : ''} onClick={() => setDays(n)}>월–{DAY_NAMES[n - 1]}</button>)}</div>
         <label className="check small"><input type="checkbox" checked={evening} onChange={e => setEvening(e.target.checked)} /> 저녁 시간까지 (야간 자율학습)</label>
         <span className="xl-tools" style={{ marginLeft: 'auto' }}>
-          <button onClick={undo} disabled={!past.length} title="되돌리기 (⌘/Ctrl+Z)">↶</button>
-          <button onClick={redo} disabled={!future.length} title="다시 실행 (⌘/Ctrl+Shift+Z)">↷</button>
+          <button onClick={undo} disabled={!past.length} title="되돌리기 (⌘/Ctrl+Z)" aria-label="되돌리기">↶</button>
+          <button onClick={redo} disabled={!future.length} title="다시 실행 (⌘/Ctrl+Shift+Z)" aria-label="다시 실행">↷</button>
         </span>
-        <span className="tiny muted">{note || '더블클릭: 새 블록 · 끌기: 옮기기 · 아래 끝: 시간 · ⌘C·⌘V 복사·붙여넣기 · Delete 삭제'}</span>
-      </div>
+      </div>}
 
       {blocks.length === 0 ? (
         <div className="card empty-cta">
@@ -212,8 +243,12 @@ export default function TimetablePage() {
           </div>
         </div>
       ) : (
+        <>
+        {/* 학칙 검사: 포스터 옆 칸 대신 포스터 위 요약 한 줄, 다른 곳이 있을 때만 목록 */}
+        <Checks issues={issues} blocks={blocks} onPick={setSel} />
+        <p className="tt-help no-print">{note || '더블클릭: 새 블록 · 끌기: 옮기기 · 아래 끝: 시간 · ⌘C·⌘V 복사·붙여넣기 · Delete 삭제'}</p>
         <div className="tt-layout print-target">
-          <div ref={sheetRef} className={`card tt-card poster print-sheet${printing ? ' printing' : ''}`}>
+          <div ref={sheetRef} className={`card tt-card poster print-sheet${printing ? ' printing' : ''}${wideMin ? ' tt-wide' : ''}`} style={wide ? { ['--tt-wide-min' as string]: `${wideMin}px`, ['--tt-wide-cols' as string]: wideCols } : undefined}>
             <PosterHeader name={`${view === '전체' ? '전체' : viewTeacher ? `${hub.teacherName(viewTeacher)} 선생님` : student ? student.name : view} 일과 스케줄표`} sub="HILS DAILY TIMETABLE" year={target.year} quarter={target.q} />
             <div className="tt-head" style={{ gridTemplateColumns: `56px repeat(${days}, minmax(0, 1fr))` }}>
               <div />{DAY_NAMES.slice(0, days).map(d => <div key={d}>{d}</div>)}
@@ -237,7 +272,7 @@ export default function TimetablePage() {
                       const s = g ? g.start : toMin(b.start), e = g ? g.end : toMin(b.end);
                       const bad = issueOf(b.id);
                       return (
-                        <div key={b.id}
+                        <div key={b.id} data-block={b.id}
                           className={`tt-block ${SUBJECT_CLS[b.subject] || 'c-etc'}${sel === b.id ? ' sel' : ''}${bad.some(i => i.level === '겹침') ? ' conflict' : bad.length ? ' warn' : ''}${g ? ' dragging' : ''}`}
                           style={{ top: (s - startMin) * PPM, height: Math.max(18, (e - s) * PPM - 2), left: `calc(${(p.lane / p.lanes) * 100}% + 2px)`, width: `calc(${100 / p.lanes}% - 4px)` }}
                           onPointerDown={ev => begin(ev, b, 'move')}
@@ -259,13 +294,13 @@ export default function TimetablePage() {
             </div>
           </div>
 
-          <aside className="tt-side no-print">
-            {cur && locked ? <div className="card stack"><h3 style={{ margin: 0 }}>{cur.subject}</h3><p className="small muted" style={{ margin: 0 }}>{DAY_NAMES[cur.day]} {cur.start}–{cur.end} · {cur.group}</p><p className="small" style={{ margin: 0 }}>고정한 개인 시간표입니다. 고치려면 위에서 '수정'을 누르세요.</p></div>
-              : cur ? <BlockEditor b={cur} presets={presets} issues={issueOf(cur.id)} onChange={p => update(cur.id, p)} onRemove={() => remove(cur.id)}
-              onCopy={() => { const c = { ...cur, id: newBlock(0, '09:00', presets[0]).id }; commit([...blocks, c]); setSel(c.id); }} onClose={() => setSel(null)} />
-              : <Checks issues={issues} blocks={blocks} onPick={setSel} />}
-          </aside>
+          {cur && <aside className={`tt-side no-print${side}`}>
+            {locked ? <div className="card stack"><h3 style={{ margin: 0 }}>{cur.subject}</h3><p className="small muted" style={{ margin: 0 }}>{DAY_NAMES[cur.day]} {cur.start}–{cur.end} · {cur.group}</p><p className="small" style={{ margin: 0 }}>고정한 개인 시간표입니다. 고치려면 위에서 '수정'을 누르세요.</p></div>
+              : <BlockEditor b={cur} presets={presets} issues={issueOf(cur.id)} onChange={p => update(cur.id, p)} onRemove={() => remove(cur.id)}
+              onCopy={() => { const c = { ...cur, id: newBlock(0, '09:00', presets[0]).id }; commit([...blocks, c]); setSel(c.id); }} onClose={() => setSel(null)} />}
+          </aside>}
         </div>
+        </>
       )}
 
       {gen && <Generate onClose={() => setGen(false)} hasBlocks={blocks.length > 0} onApply={commit} quarter={target.q} />}
@@ -295,8 +330,8 @@ function BlockEditor({ b, presets, issues, onChange, onRemove, onCopy, onClose }
           <option value="">없음</option>{hub.teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
       </label>
-      <div className="grid g3">
-        <label className="field">요일<select value={b.day} onChange={e => onChange({ day: Number(e.target.value) })}>{DAY_NAMES.map((d, i) => <option key={d} value={i}>{d}</option>)}</select></label>
+      <label className="field">요일<select value={b.day} onChange={e => onChange({ day: Number(e.target.value) })}>{DAY_NAMES.map((d, i) => <option key={d} value={i}>{d}</option>)}</select></label>
+      <div className="grid g2">
         <label className="field">시작<input type="time" step={300} value={b.start} onChange={e => e.target.value && onChange({ start: e.target.value })} /></label>
         <label className="field">끝<input type="time" step={300} value={b.end} onChange={e => e.target.value && onChange({ end: e.target.value })} /></label>
       </div>
@@ -321,20 +356,23 @@ function Checks({ issues, blocks, onPick }: { issues: Issue[]; blocks: Timetable
   const rules = issues.filter(i => i.level === '학칙');
   const lessons = blocks.filter(b => !b.fixed);
   return (
-    <div className="card stack">
-      <h3 style={{ margin: 0 }}>학칙 검사</h3>
-      <div className="row">
-        <Badge tone={conflicts.length ? 'red' : 'green'}>겹침 {conflicts.length}</Badge>
-        <Badge tone={rules.length ? 'gold' : 'green'}>학칙과 다름 {rules.length}</Badge>
-        <Badge tone="line">수업 {lessons.length}블록</Badge>
+    <div className="tt-checks no-print">
+      <div className="tt-checks-line">
+        <b>학칙 검사</b>
+        <CountStrip items={[{ label: '겹침', n: conflicts.length, tone: 'danger' }, { label: '학칙과 다름', n: rules.length, tone: 'caution' }, { label: '수업 블록', n: lessons.length, tone: 'neutral' }]} />
+        {issues.length === 0 && <span className="small muted">학칙 기준에 맞습니다</span>}
       </div>
-      {issues.length === 0 && <p className="small muted">학칙 기준에 맞습니다.</p>}
-      <ul className="issue-list">
-        {[...conflicts, ...rules].slice(0, 40).map((i, k) => (
-          <li key={k}><button className={i.level === '겹침' ? 'red' : ''} onClick={() => onPick(i.id)}>{i.text}</button></li>
-        ))}
-      </ul>
-      <p className="tiny muted" style={{ margin: 0 }}>학칙: 블록 75분, 블록 사이 휴식 15분, 오전 09:00–12:00, 오후 13:30–18:00 (초등 15:00). 블록을 누르면 편집합니다.</p>
+      {issues.length > 0 && (
+        <details className="tt-checks-list">
+          <summary>다른 곳 {issues.length}건 보기</summary>
+          <ul className="issue-list">
+            {[...conflicts, ...rules].slice(0, 40).map((i, k) => (
+              <li key={k}><button className={i.level === '겹침' ? 'red' : ''} onClick={() => onPick(i.id)}>{i.text}</button></li>
+            ))}
+          </ul>
+          <p className="tiny muted" style={{ margin: 0 }}>학칙: 블록 75분, 블록 사이 휴식 15분, 오전 09:00–12:00, 오후 13:30–18:00 (초등 15:00). 누르면 그 블록을 편집합니다.</p>
+        </details>
+      )}
     </div>
   );
 }
