@@ -125,7 +125,10 @@ export default function StaffPage() {
                 <p className="small muted" style={{ margin: 0 }}>재직 상태: <b>{statusLabel(t, today)}</b> · 이직 예정 · 퇴직(예정)일은 <b>인사 · 증명서</b> 탭에서 바꿉니다{effectiveStatus(t, today) === '이직 예정' ? ' (담임 자동 배정에서 뺌)' : ''}</p>
               </div>
               <div className="spread" style={{ marginTop: 24 }}>
-                <button className="btn sm warn" onClick={() => { if (confirm(`${t.name}을(를) 명단에서 뺄까요? 담임 학생은 미지정이 됩니다.`)) { hub.removeTeacher(t.id); setFresh(null); setDetail(null); } }}>명단에서 빼기</button>
+                {/* 막 추가한 줄은 "취소"(묻지 않고 줄을 지우고 닫음), 이미 있는 교직원만 "명단에서 빼기" */}
+                {detail === fresh
+                  ? <button className="btn sm" onClick={() => { hub.removeTeacher(t.id); setFresh(null); setDetail(null); }}>취소</button>
+                  : <button className="btn sm warn" onClick={() => { if (confirm(`${t.name}을(를) 명단에서 뺄까요? 담임 학생은 미지정이 됩니다.`)) { hub.removeTeacher(t.id); setFresh(null); setDetail(null); } }}>명단에서 빼기</button>}
                 <button className="btn primary" onClick={closeDetail}>{detail === fresh ? '추가' : '닫기'}</button>
               </div>
             </div>
