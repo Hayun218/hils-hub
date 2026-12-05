@@ -28,11 +28,11 @@ export default function GradesPage() {
       />
       <div className="grid" style={{ gridTemplateColumns: '320px minmax(0, 1fr)', alignItems: 'start' }}>
         <div className="grade-side">
-          <div className="grade-side-head">
+          {hub.grades.length > 0 && <div className="grade-side-head">
             <select className="input" style={{ width: '100%' }} value={kind} onChange={e => setKind(e.target.value as GradeKind | '전체')} aria-label="평가 종류">
               <option value="전체">전체 평가</option>{KINDS.map(k => <option key={k}>{k}</option>)}
             </select>
-          </div>
+          </div>}
           <ul className="sheet-list">
             {list.map(g => {
               const n = g.students.filter(id => Object.values(g.scores[id] || {}).some(v => v)).length;
