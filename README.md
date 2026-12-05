@@ -3,7 +3,7 @@
 대안교육기관 HILS(Hyoja International Leaders' School, 초1–고3, 학생 20명 내외, 교사 2~3명)의 학교 운영 시스템.
 학칙 **「HILS 교육 방향성」**(`content/hakchik.md`)이 기준이고, 시스템은 학칙에 정한 절차와 서식(별지·별표)을 그대로 실행하고 기록을 남기는 도구다.
 
-**지금은 운영 모드로 쓴다**: 기록은 Supabase(`hub_kv`, 2026-12-02부터, 재학생 · 교직원 · 로드맵 · 학사일정 등 이관), 교직원 · 학생은 Supabase Auth 계정으로 로그인한다. 2027-01-07 운영 시작. 개발 · 검수는 운영 DB를 건드리지 않도록 **로컬 모드**로만 한다(`docs/sessions.md`).
+**지금은 운영 모드로 쓴다**: 기록은 Supabase(`hub_kv`, 2026-12-02부터, 재학생 · 교직원 · 로드맵 · 학사일정 등 이관), 교직원 · 학생은 Supabase Auth 계정으로 로그인한다. 2027-01-07(1쿼터 개학)부터 학교 전체가 쓴다(`docs/sessions.md`). 개발 · 검수는 운영 DB를 건드리지 않도록 **로컬 모드**로만 한다(`docs/sessions.md`).
 
 - 기획: `docs/plan/system-spec.md` (피그마 인계 `figma-handoff.md`, 과거 자료 `past-reference.md`, 교재안 `curriculum-key-draft.md`)
 - 화면 규칙: `DESIGN.md` · 작업 규칙: `CLAUDE.md`
@@ -40,7 +40,7 @@ npm test           # 규칙 검사 (node --test, lib/*.test.ts)
 2. 첫 관리자: `node scripts/create-admin.mjs` (첫 로그인 때 비밀번호 바꿈)
 3. 관리자가 상단 **계정 관리**에서 교직원·학생 계정을 아이디 + 첫 비밀번호로 만든다 (아이디는 `아이디@hils-hub.local`로 저장)
 4. 정규화 표 `supabase/schema.sql`(`lib/types.ts`와 1:1)은 2단계
-- **백업**: Supabase 자체 백업에 의존한다(주기 · 보관 기간은 요금제 확인 필요). 운영 데이터 내보내기 화면은 만들지 않는다(하윤 결정 2026-12-05). 로컬 모드 프로필 메뉴의 "데이터 내보내기"는 그 브라우저 기록만 받는다.
+- **백업**: 이 앱에는 운영 데이터 내보내기 화면이 없다(하윤 결정 2026-12-05). 백업은 Supabase 쪽뿐이다. Supabase 문서(Backups, 2026-12-05 확인) 기준으로 ① 자동 일일 백업은 Pro · Team · Enterprise 요금제만(보관 7 · 14 · 최대 30일), **Free 요금제에는 자동 백업이 없다** ② **DB 백업에는 Storage 파일(`hub-files` 버킷: 포트폴리오 · 스캔본 · 직인 등)이 들어가지 않는다** ③ 시점 복구(PITR)는 Pro부터 유료 추가 기능. 지금 요금제 · 백업 주기 · 파일 백업 방법은 **확인 필요**. 로컬 모드 프로필 메뉴의 "데이터 내보내기"는 그 브라우저 기록만 받는다.
 5. **운영 DB 변경 절차** (하윤 승인 2026-12-05): 바꾸는 SQL은 변경마다 `supabase/changes/YYYY-MM-DD-이름.sql`(무엇 · 왜 · 오더 번호, 적용 SQL, 되돌리는 SQL) → 데이터를 고치면 먼저 백업(DB 안 `backup_YYYYMMDD_이름` 또는 `reference/private/backups/`) → check 검수 → 실행 → `docs/log`에 한 줄. DROP · TRUNCATE · 조건 없는 DELETE/UPDATE는 금지. 기존 `hub_phase1*.sql`은 고치지 않는다.
 
 **사용자**: 관리자(교직원 + `admin` 권한) · 교사(교직원 + 고른 권한) · 학생(본인 화면만). 로그인 첫 화면에서 학생/교직원을 고른다.
