@@ -3,6 +3,8 @@
 대안교육기관 HILS(Hyoja International Leaders' School, 초1–고3, 학생 20명 내외, 교사 2~3명)의 학교 운영 시스템.
 학칙 **「HILS 교육 방향성」**(`content/hakchik.md`)이 기준이고, 시스템은 학칙에 정한 절차와 서식(별지·별표)을 그대로 실행하고 기록을 남기는 도구다.
 
+**지금은 운영 모드로 쓴다**: 기록은 Supabase(`hub_kv`, 2026-12-02부터, 재학생 · 교직원 · 로드맵 · 학사일정 등 이관), 교직원 · 학생은 Supabase Auth 계정으로 로그인한다. 2027-01-07 운영 시작. 개발 · 검수는 운영 DB를 건드리지 않도록 **로컬 모드**로만 한다(`docs/sessions.md`).
+
 - 기획: `docs/plan/system-spec.md` (피그마 인계 `figma-handoff.md`, 과거 자료 `past-reference.md`, 교재안 `curriculum-key-draft.md`)
 - 화면 규칙: `DESIGN.md` · 작업 규칙: `CLAUDE.md`
 
@@ -10,7 +12,7 @@
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000
+npm run dev        # http://localhost:3000 (.env.local이 있으면 운영 DB에 붙는다)
 npm run typecheck  # 타입 검사
 npm test           # 규칙 검사 (node --test, lib/*.test.ts)
 ```
@@ -23,9 +25,10 @@ npm test           # 규칙 검사 (node --test, lib/*.test.ts)
 | 모드 | 조건 | 저장 | 로그인 |
 | --- | --- | --- | --- |
 | **운영** | `.env.local`에 `NEXT_PUBLIC_SUPABASE_URL` · `NEXT_PUBLIC_SUPABASE_ANON_KEY` · `SUPABASE_SERVICE_ROLE_KEY` | Supabase (`lib/supabase.ts`, `lib/cloudSync.ts`) | Supabase Auth |
-| **시안** | 키 없음 | 이 브라우저 localStorage `hils-hub-demo-v2` | 목업, 관리자로 자동 진입 (`NEXT_PUBLIC_AUTO_ADMIN=off`로 끔) |
+| **로컬** (시안) | 키 없음 | 이 브라우저 localStorage `hils-hub-demo-v2` · 파일은 IndexedDB `hils-hub-files` | 목업, 관리자로 자동 진입 (`NEXT_PUBLIC_AUTO_ADMIN=off`로 끔) |
 
-- 오늘 날짜 `today()`(`lib/rules.ts`, 한국 시간): 운영 모드는 항상 실제 날짜. 시안 모드는 `NEXT_PUBLIC_DEMO_TODAY`(Vercel 시안 배포용)가 있으면 그 날짜, 없으면 실제 날짜. 학년도 = 달력 해(`schoolYear()`)
+- 개발 · 검수(로컬 모드): `NEXT_PUBLIC_SUPABASE_URL= NEXT_PUBLIC_SUPABASE_ANON_KEY= SUPABASE_SERVICE_ROLE_KEY= npx next dev -p 3100` — 빈 값이 `.env.local`보다 앞서 운영 DB에 붙지 않는다. 위쪽 막대의 "시안 · 이 브라우저에만 저장" 배지(좁은 폭은 안내 띠)로 확인. 3000은 이관 원본 브라우저 저장소라 쓰지 않는다.
+- 오늘 날짜 `today()`(`lib/rules.ts`, 한국 시간): 운영 모드는 항상 실제 날짜. 로컬 모드는 `NEXT_PUBLIC_DEMO_TODAY`(Vercel 시안 배포용)가 있으면 그 날짜, 없으면 실제 날짜. 학년도 = 달력 해(`schoolYear()`)
 - 선택 키: `OPENAI_API_KEY`(AI 초안, 모델 `OPENAI_MODEL` 기본 gpt-5), `ALADIN_TTB_KEY` 또는 `KAKAO_REST_API_KEY`(교재 최신판 확인)
 
 ### Supabase 설정 (운영 모드)
@@ -37,6 +40,7 @@ npm test           # 규칙 검사 (node --test, lib/*.test.ts)
 2. 첫 관리자: `node scripts/create-admin.mjs` (첫 로그인 때 비밀번호 바꿈)
 3. 관리자가 상단 **계정 관리**에서 교직원·학생 계정을 아이디 + 첫 비밀번호로 만든다 (아이디는 `아이디@hils-hub.local`로 저장)
 4. 정규화 표 `supabase/schema.sql`(`lib/types.ts`와 1:1)은 2단계
+- **백업**: Supabase 자체 백업에 의존한다(주기 · 보관 기간은 요금제 확인 필요). 운영 데이터 내보내기 화면은 만들지 않는다(하윤 결정 2026-12-05). 로컬 모드 프로필 메뉴의 "데이터 내보내기"는 그 브라우저 기록만 받는다.
 5. **운영 DB 변경 절차** (하윤 승인 2026-12-05): 바꾸는 SQL은 변경마다 `supabase/changes/YYYY-MM-DD-이름.sql`(무엇 · 왜 · 오더 번호, 적용 SQL, 되돌리는 SQL) → 데이터를 고치면 먼저 백업(DB 안 `backup_YYYYMMDD_이름` 또는 `reference/private/backups/`) → check 검수 → 실행 → `docs/log`에 한 줄. DROP · TRUNCATE · 조건 없는 DELETE/UPDATE는 금지. 기존 `hub_phase1*.sql`은 고치지 않는다.
 
 **사용자**: 관리자(교직원 + `admin` 권한) · 교사(교직원 + 고른 권한) · 학생(본인 화면만). 로그인 첫 화면에서 학생/교직원을 고른다.
@@ -130,7 +134,7 @@ app/tokens.css        디자인 토큰 (튜닝은 맨 아래 "컴포넌트 토�
 public/               로고, 입학 서류 원본 HWP, PWA 아이콘
 reference/            실제 자료 (private/은 git 제외)
 supabase/             hub_phase1*.sql (운영 1단계), schema.sql (정규화 2단계)
-scripts/              create-admin.mjs
+scripts/              create-admin.mjs, ops/count-demo-date.mjs (운영 DB 읽기 전용 점검)
 docs/plan/            기획서
 docs/superpowers/plans/  작업 계획 (묶음별)
 docs/log/             세션 로그 (날짜별, 오더 · 검수 · 판정 한 줄씩)
