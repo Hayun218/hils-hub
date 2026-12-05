@@ -1,0 +1,50 @@
+// 학생 화면(StudentHome)에 보내는 본인 데이터: 운영 모드는 /api/me가 service role로 읽은 hub_kv에서,
+// 로컬 모드 미리보기(/preview/student)는 가상 시연 데이터에서 같은 함수로 만든다.
+// 비공개 기록(제38조: 지도 사유 · 지도 면담)과 교사용 기록(생기부 초안 · 면담)은 넣지 않는다.
+import type { HubState } from './types';
+import { gradStatus, itemsOf, readingCount, trackOf, TRACK_LABEL } from './graduation';
+import { kindsFor } from './certificates';
+import { bookOptions } from './studyPlan';
+import { periodOf } from './reports';
+import { gradeLabel, schoolYear, today } from './rules';
+
+export type StudentView = NonNullable<ReturnType<typeof studentView>>;
+
+export function studentView(h: Partial<HubState>, sid: string) {
+  const s = (h.students || []).find(x => x.id === sid);
+  if (!s) return null;
+  const subs = (h.submissions || []).filter(x => x.studentId === sid);
+  const recs = (h.records || []).filter(r => r.studentId === sid && !r.private && (r.type === 'merit' || r.type === 'demerit' || r.type === 'reading' || r.type === 'level'));
+  // 지표 계산에 필요한 만큼만 (본인 것)
+  const mini = {
+    students: [s], submissions: subs, records: recs, gradSettings: h.gradSettings, gradChecks: { [sid]: (h.gradChecks || {})[sid] || {} },
+    gedExams: (h.gedExams || []).filter(g => g.studentId === sid), schoolRecords: (h.schoolRecords || []).filter(d => d.studentId === sid), forms: (h.forms || []).filter(f => f.formNo === 5 && f.studentId === sid),
+  } as unknown as HubState;
+  const t = trackOf(s);
+  const st = gradStatus(mini, s);
+  const grades = (h.grades || []).filter(g => g.scores?.[sid]).map(g => ({ id: g.id, date: g.date, subject: g.subject, kind: g.kind, title: g.title, columns: g.columns, score: g.scores[sid] }));
+  const att = Object.entries(h.attendance || {}).filter(([d]) => d.startsWith(String(schoolYear()))).map(([, v]) => v[sid]?.status).filter(Boolean) as string[];
+  const count = (x: string) => att.filter(v => v === x).length;
+  return {
+    student: { id: s.id, name: s.name, classGroup: s.classGroup || s.schoolLevel, birthYear: s.birthYear, enLevel: s.enLevel, mathLevel: s.mathLevel },
+    homeroom: (h.teachers || []).find(x => x.id === s.homeroom)?.name || '',
+    track: TRACK_LABEL[t],
+    indicators: itemsOf(t).map(i => ({ key: i.key, area: i.area, label: i.label, target: i.target[t], status: st[i.key].status, detail: st[i.key].detail })),
+    reading: { count: readingCount(mini, sid), target: h.gradSettings?.[t]?.readingCount ?? null },
+    submissions: subs.map(({ content, ...x }) => ({ ...x, hasContent: !!content })),
+    // 선생님이 적은 독서 기록 (지표 독서 수에 들어가므로 학생 목록에도 보인다)
+    readingRecords: recs.filter(r => r.type === 'reading').map(r => ({ id: r.id, date: r.date, title: r.title })),
+    merits: recs.filter(r => r.type === 'merit' || r.type === 'demerit').map(r => ({ id: r.id, date: r.date, type: r.type, title: r.title, points: Number(r.data.points || 0) })),
+    grades,
+    attendance: { 출석: count('출석'), 지각: count('지각'), 결석: count('결석'), 조퇴: count('조퇴'), 외출: count('외출') },
+    studyPlans: (h.studyPlans || []).filter(x => x.studentId === sid).sort((a, b) => b.week.localeCompare(a.week)),
+    // 계획 줄을 고를 때 쓰는 교재: 교과 로드맵(현행)의 내 학년 열
+    books: bookOptions(h.roadmaps, gradeLabel(s.birthYear)),
+    // 내 자기 평가 · 면담 신청 (교사 메모는 없다: 면담 일지는 교사용이라 보내지 않는다)
+    interviewRequests: (h.interviewRequests || []).filter(r => r.studentId === sid).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(({ interviewId, ...r }) => r),
+    period: periodOf(today()),
+    careerPlan: (h.careerPlans || {})[sid] || null,
+    certKinds: kindsFor({ ...mini, teachers: [] } as unknown as HubState, { studentId: sid }),
+    certRequests: (h.certRequests || []).filter(r => r.studentId === sid).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)),
+  };
+}

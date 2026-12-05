@@ -15,6 +15,7 @@ type Me = {
   indicators: { key: string; area: string; label: string; target: string | null; status: '충족' | '진행' | '미충족' | '해당 없음'; detail: string }[];
   reading: { count: number; target: number | null };
   submissions: (Omit<Submission, 'content'> & { hasContent: boolean })[];
+  readingRecords?: { id: string; date: string; title: string }[];
   merits: { id: string; date: string; type: string; title: string; points: number }[];
   grades: { id: string; date: string; subject: string; kind: string; title: string; columns: string[]; score: Record<string, string> }[];
   attendance: Record<string, number>;
@@ -30,15 +31,19 @@ type Tab = '홈' | '계획' | '기록' | '성장' | '신청';
 const monday = () => mondayOf(today()); // 내 컴퓨터 날짜 기준 (UTC로 바꾸면 한국 월요일 아침이 전 주가 된다)
 const uid = () => Math.random().toString(36).slice(2, 10);
 
-export default function StudentHome() {
+/** preview: 로컬 모드 미리보기(/preview/student)에서 가상 학생 데이터로 그린다. 저장 · 파일은 하지 않는다 */
+export default function StudentHome({ preview }: { preview?: { me: unknown; exit: React.ReactNode } } = {}) {
   const auth = useAuth();
   const [me, setMe] = useState<Me | null>(null);
   const [err, setErr] = useState('');
   const [tab, setTab] = useState<Tab>('홈');
   const call = useCallback(async (init?: RequestInit) => {
+    if (preview) return init?.method === 'POST'
+      ? new Response(JSON.stringify({ error: '미리보기에서는 저장하지 않습니다' }), { status: 400 })
+      : new Response(JSON.stringify(preview.me), { status: 200 });
     const t = await auth.token();
     return fetch('/api/me', { ...init, headers: { ...(init?.headers || {}), authorization: `Bearer ${t}` } });
-  }, [auth]);
+  }, [auth, preview]);
   const load = useCallback(async () => {
     const r = await call();
     const j = await r.json().catch(() => ({}));
@@ -58,6 +63,7 @@ export default function StudentHome() {
     await load(); return true;
   };
   const openFile = async (x: { fileId?: string; fileName?: string }) => {
+    if (preview) { toast('미리보기에서는 파일을 열지 않습니다', 'info'); return; }
     const r = await fetch(`/api/me/file?id=${encodeURIComponent(x.fileId!)}`, { headers: { authorization: `Bearer ${await auth.token()}` } });
     if (!r.ok) { toast('파일을 열 수 없습니다', 'error'); return; }
     const url = URL.createObjectURL(await r.blob());
@@ -69,8 +75,8 @@ export default function StudentHome() {
     <div className="stu">
       <header className="stu-top">
         <div className="stu-brand"><img src="/hils-emblem.svg" alt="" /><b>HILS Hub</b></div>
-        <span className="stu-who">{me ? `${me.student.name} · ${me.student.classGroup}` : auth.me?.name}</span>
-        <button className="stu-out" onClick={auth.logout}>로그아웃</button>
+        {!preview && <span className="stu-who">{me ? `${me.student.name} · ${me.student.classGroup}` : auth.me?.name}</span>}
+        {preview ? preview.exit : <button className="stu-out" onClick={auth.logout}>로그아웃</button>}
       </header>
       <main className="stu-main">
         {err && <div className="stu-block stu-err">{err}</div>}
@@ -91,8 +97,8 @@ export default function StudentHome() {
           </button>
         ))}
         <div className="stu-foot">
-          <span>{me ? `${me.student.name} · ${me.student.classGroup}` : auth.me?.name}</span>
-          <button onClick={auth.logout}>로그아웃</button>
+          {!preview && <span>{me ? `${me.student.name} · ${me.student.classGroup}` : auth.me?.name}</span>}
+          {preview ? preview.exit : <button onClick={auth.logout}>로그아웃</button>}
         </div>
       </nav>
     </div>
@@ -318,6 +324,7 @@ function Files({ me, kinds, hint, upload, remove, open }: FileProps & { kinds: S
   const [key, setKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const list = me.submissions.filter(x => kinds.includes(x.kind)).sort((a, b) => b.date.localeCompare(a.date));
+  const teacherReads = [...(me.readingRecords || [])].sort((a, b) => b.date.localeCompare(a.date)); // 홈 독서 수와 맞게
   const reading = kinds[0] === '독서록';
   const add = async () => {
     const fd = new FormData();
@@ -344,8 +351,8 @@ function Files({ me, kinds, hint, upload, remove, open }: FileProps & { kinds: S
         <button className="stu-cta" onClick={add} disabled={busy || (!t.trim() && !file)}>{busy ? '올리는 중…' : '올리기'}</button>
       </section>
       <section className="stu-block">
-        <div className="stu-row-head"><h2>{reading ? '읽은 책' : '올린 자료'}</h2><span className="stu-meta">{list.length}{reading ? '권' : '개'}</span></div>
-        {list.length ? <ul className="stu-rows">{list.map(x => (
+        <div className="stu-row-head"><h2>{reading ? '읽은 책' : '올린 자료'}</h2><span className="stu-meta">{list.length + (reading ? teacherReads.length : 0)}{reading ? '권' : '개'}</span></div>
+        {list.length || (reading && teacherReads.length) ? <ul className="stu-rows">{list.map(x => (
           <li key={x.id}>
             <div><b>{reading ? x.title : x.title}</b><small>{x.date.slice(5).replace('-', '/')}{!reading && ` · ${x.kind === '발표' ? x.presentType : x.kind}`}{x.by !== 'student' && ' · 선생님이 올림'}</small></div>
             <span className="stu-acts">
@@ -354,6 +361,8 @@ function Files({ me, kinds, hint, upload, remove, open }: FileProps & { kinds: S
               {x.by === 'student' && <button className="del" onClick={() => { if (confirm(`'${x.title}'을 지울까요?`)) remove(x.id); }}>지우기</button>}
             </span>
           </li>
+        ))}{reading && teacherReads.map(r => (
+          <li key={r.id}><div><b>{r.title}</b><small>{r.date.slice(5).replace('-', '/')} · 선생님 기록</small></div></li>
         ))}</ul> : <p className="stu-empty">{reading ? '첫 독서록을 올려 보세요.' : '아직 올린 자료가 없어요.'}</p>}
       </section>
     </>
