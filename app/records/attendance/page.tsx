@@ -4,7 +4,7 @@ import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { today, gradeLabel } from '@/lib/rules';
 import type { AttendanceStatus, Student } from '@/lib/types';
-import { PageHead, ArtLink, Badge, CLASS_OPTIONS, FilterChips, CountStrip, type Tone } from '@/components/ui';
+import { PageHead, ArtLink, Badge, CLASS_OPTIONS, FilterBar, FilterChips, CountStrip, type Tone } from '@/components/ui';
 
 const STATUSES: AttendanceStatus[] = ['출석', '지각', '결석', '조퇴', '외출'];
 const MARK: Record<AttendanceStatus, string> = { 출석: '○', 지각: '지', 결석: '결', 조퇴: '조', 외출: '외' };
@@ -51,8 +51,8 @@ export default function AttendancePage() {
           <button className="btn sm" onClick={() => setDate(shift(date, 1))} aria-label="다음날">→</button>
           <span className="small muted">{DOW[dow]}요일{date === today() ? ' · 오늘' : ''}</span>
         </div>
-        <FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={v => { setPicked(true); setCls(v); }} />
       </div>
+      <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={v => { setPicked(true); setCls(v); }} /></FilterBar>
 
       {tab === '일별' ? (
         <>

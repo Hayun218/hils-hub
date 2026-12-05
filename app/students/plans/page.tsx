@@ -7,7 +7,7 @@ import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { today, gradeLabel } from '@/lib/rules';
 import { mondayOf, planProgress, planState, type PlanState } from '@/lib/studyPlan';
-import { CLASS_OPTIONS, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
+import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
 import { toast } from '@/lib/toast';
 
 const shift = (d: string, n: number) => {
@@ -50,8 +50,8 @@ export default function PlansPage() {
           <span className={count('돌아보기') + count('진행') ? 'over' : ''}>피드백 남음 <b>{count('돌아보기') + count('진행')}</b>명</span>
         </p>
       </div>
-      <FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} />
       <ListTabs value={state} onChange={setState} items={STATES.map(x => ({ key: x, label: x, count: x === '전체' ? rows.length : count(x) }))} />
+      <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} /></FilterBar>
 
       <div className={open ? 'plans-split' : ''}>
         <div className="table-wrap"><table className="t">
