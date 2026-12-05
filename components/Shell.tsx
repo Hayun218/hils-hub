@@ -191,7 +191,10 @@ export default function Shell({ children }: { children: ReactNode }) {
   const tops = allowed(menu);
   const firstHref = (n: Node): string => (isGroup(n) ? firstHref(n.items[0]) : n.href);
   const topOn = (n: Node) => (isGroup(n) ? contains(n) : on(n.href));
-  const current = tops.find(n => isGroup(n) && contains(n)) as Group | undefined;
+  // 보이는 세부 메뉴가 하나뿐이라 상단 탭이 그 메뉴 하나로 접힌 묶음(예: 교사 계정의 재무 → 구입 신청)도
+  // 왼쪽에는 즐겨찾기가 아니라 그 묶음의 메뉴 한 줄을 보인다
+  const current = (tops.find(n => isGroup(n) && contains(n)) as Group | undefined)
+    ?? menu.filter(isGroup).map(g => ({ ...g, items: allowed(g.items) }) as Group).find(g => g.items.length > 0 && contains(g));
   const leafLabel = (() => {
     let found = '';
     const walk = (ns: Node[]) => ns.forEach(n => { if (isGroup(n)) walk(n.items); else if (!found && on(n.href)) found = n.label; });
