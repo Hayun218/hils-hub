@@ -1098,9 +1098,12 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .subj-item.on { background: var(--brand-weak-nav, rgba(18,64,70,.12)); color: var(--brand); }
 .subj-item.on::before { display: none; }
 .subj-item:hover:not(.on) { background: var(--surface-tertiary); }
-/* 휴대폰 · 태블릿 시안 안내: 두세 줄 띠 대신 한 줄(넘치면 말줄임) */
+/* 휴대폰 · 태블릿 시안 안내: 긴 문장 대신 짧은 문장(잘리지 않게 줄바꿈, 390에서도 두 줄까지) */
+.demo-banner .banner-short { display: none; }
 @media screen and (max-width: 1000px) {
-  .demo-banner.demo-only { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 8px 16px; font: 400 var(--t-caption1); }
+  .demo-banner.demo-only { padding: 8px 16px; font: 400 var(--t-caption1); }
+  .demo-banner .banner-long { display: none; }
+  .demo-banner .banner-short { display: inline; }
 }
 /* 위쪽 탭 펼침 목록 안의 현재 메뉴: 밑줄 없이 옅은 바탕만 (밑줄은 위쪽 1단계 탭 하나뿐) */
 .tab-menu a::after, .tab-menu a.on::after { display: none !important; content: none !important; }

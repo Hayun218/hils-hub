@@ -306,7 +306,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       </aside>
       <div className="main">
         {pwOpen && <div className="pw-overlay"><ChangePasswordScreen onClose={() => setPwOpen(false)} /></div>}
-        {CLOUD ? <CloudBanner /> : <div className="demo-banner demo-only no-print">2027학년도부터 사용할 HILS 학교 운영 시스템 <b>시안</b>입니다. 데이터베이스 연결 전이라 입력한 기록은 이 브라우저에만 저장되고, 학생 이름은 가상입니다.</div>}
+        {CLOUD ? <CloudBanner /> : <div className="demo-banner demo-only no-print"><span className="banner-long">2027학년도부터 사용할 HILS 학교 운영 시스템 <b>시안</b>입니다. 데이터베이스 연결 전이라 입력한 기록은 이 브라우저에만 저장되고, 학생 이름은 가상입니다.</span><span className="banner-short"><b>시안</b> · 입력한 기록은 이 브라우저에만 저장되고, 학생 이름은 가상입니다.</span></div>}
         {children}
       </div>
       <nav className="tabbar no-print" aria-label="자주 쓰는 메뉴">
