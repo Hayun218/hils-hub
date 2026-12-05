@@ -535,6 +535,21 @@ create table if not exists interview_requests (  -- 학생 자기 평가 · 면�
   status text not null default '신청' check (status in ('신청', '면담 완료')),
   interview_id uuid
 );
+create table if not exists quarter_kpis (  -- 쿼터 KPI (학생 × 쿼터 한 장, lib/quarterKpi.ts)
+  id text primary key,                          -- 'kpi-학생-YYYY-Qn'
+  student_id uuid not null references students (id) on delete cascade,
+  period text not null,                         -- 'YYYY-Qn'
+  status text not null default '작성 중' check (status in ('작성 중', '검토 대기', '돌려받음', '승인', '마감 제출', '확정')),
+  items jsonb not null default '[]',            -- [{id, kind, name, measure, unit, start, target, log: {주: 값}, fromCareerGoal}]
+  return_note text,
+  drafted_by uuid references staff (id),
+  approved_by uuid references staff (id), approved_at timestamptz,
+  closed_by uuid references staff (id),
+  presentation jsonb,                           -- {grade: 우수|충족|보완, note, by, at}
+  history jsonb not null default '[]',          -- [{at, by, text, toStudent}]
+  updated_at timestamptz not null default now(),
+  unique (student_id, period)
+);
 create table if not exists career_plans (
   student_id uuid primary key references students (id) on delete cascade,
   vision text not null default '', strengths text not null default '', interests text not null default '',

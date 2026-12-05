@@ -8,6 +8,8 @@ import { useAuth } from '@/lib/auth';
 import type { CareerPlan, CareerTerm, CertKind, CertRequest, InterviewRequest, PlanItem, PresentType, StudyPlan, Submission, SubmissionKind } from '@/lib/types';
 import { mondayOf, planProgress } from '@/lib/studyPlan';
 import { toast } from '@/lib/toast';
+import StudentKpi, { rateWord, type MeKpi } from './StudentKpi';
+import { achievement, quarterRate } from '@/lib/quarterKpi';
 
 type Me = {
   student: { id: string; name: string; classGroup: string; enLevel?: string; mathLevel?: string };
@@ -26,6 +28,7 @@ type Me = {
   certKinds?: CertKind[];
   certRequests?: CertRequest[];
   careerPlan: CareerPlan | null;
+  kpi?: MeKpi; // 쿼터 KPI (묶음 K)
 };
 type Tab = '홈' | '계획' | '기록' | '성장' | '신청';
 const monday = () => mondayOf(today()); // 내 컴퓨터 날짜 기준 (UTC로 바꾸면 한국 월요일 아침이 전 주가 된다)
@@ -83,7 +86,11 @@ export default function StudentHome({ preview }: { preview?: { me: unknown; exit
         {!me && !err && <p className="stu-loading">불러오는 중…</p>}
         {me && <>
           {tab === '홈' && <Home me={me} go={setTab} />}
-          {tab === '계획' && <Study me={me} save={p => post({ action: 'study', plan: p })} />}
+          {tab === '계획' && <>
+            {me.kpi && <StudentKpi kpi={me.kpi} career={me.careerPlan} selfEval={(me.interviewRequests || []).find(r => r.kind === '자기 평가' && r.period === me.kpi!.period)}
+              post={req => post({ action: 'kpi', req })} goPlan={() => document.getElementById('stu-plan')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} goApply={() => { setTab('신청'); window.scrollTo(0, 0); }} />}
+            <Study me={me} save={p => post({ action: 'study', plan: p })} />
+          </>}
           {tab === '기록' && <Records me={me} upload={upload} remove={id => post({ action: 'removeSubmission', id })} open={openFile} />}
           {tab === '성장' && <Growth me={me} save={p => post({ action: 'career', plan: p })} />}
           {tab === '신청' && <Requests me={me} post={post} />}
@@ -127,6 +134,8 @@ function Home({ me, go }: { me: Me; go: (t: Tab) => void }) {
     <>
       <h1 className="stu-title">{me.student.name}님의 이번 주</h1>
 
+      {me.kpi && <KpiSummary kpi={me.kpi} go={() => go('계획')} />}
+
       <section className="stu-block">
         <div className="stu-row-head"><h2>이번 주 계획</h2><span className="stu-meta">{week.slice(5).replace('-', '/')} 주</span></div>
         <p className="stu-lead">{planState}</p>
@@ -167,6 +176,17 @@ function Home({ me, go }: { me: Me; go: (t: Tab) => void }) {
   );
 }
 
+/** 홈 요약 한 줄: "1쿼터 KPI · 진행 중 · 2 / 3개 반 넘음 →" (막대 없음) */
+function KpiSummary({ kpi, go }: { kpi: MeKpi; go: () => void }) {
+  const k = kpi.current;
+  const q = `${Number(kpi.period.slice(-1))}쿼터 KPI`;
+  const st = kpi.shown;
+  const word = st === '미작성' ? '아직 안 썼어요' : st === '작성 중' ? (k?.draftedBy ? '선생님 초안이 왔어요' : '쓰는 중') : st === '돌려받음' ? '다시 고쳐 주세요' : st === '검토 대기' ? '선생님이 보는 중'
+    : st === '승인' ? (k ? `진행 중 · ${k.items.filter(x => (achievement(x) ?? 0) >= 0.5).length} / ${k.items.length}개 반 넘음` : '진행 중')
+    : st === '마감 제출' ? '발표 평가를 기다려요' : st === '확정' ? `끝 · ${k ? rateWord(quarterRate(k)) : ''}` : '이번 쿼터는 쓰지 않았어요';
+  return <button type="button" className="stu-kpi-sum" onClick={go}><b>{q}</b> · {word} <span aria-hidden="true">→</span></button>;
+}
+
 /** 자기주도 학습 주간 계획: 월요일에 과목별 할 일(교재 · 분량)을 적고, 끝낼 때마다 체크(진도 체크) → 금요일에 돌아보기.
  *  담임 피드백은 읽기만. 교재 목록은 교과 로드맵의 내 학년 열에서 온다 */
 function Study({ me, save }: { me: Me; save: (p: StudyPlan) => Promise<boolean> }) {
@@ -191,7 +211,7 @@ function Study({ me, save }: { me: Me; save: (p: StudyPlan) => Promise<boolean> 
   const unused = books.filter(b => !items.some(i => i.subject === b.subject));
   return (
     <>
-      <h1 className="stu-title">이번 주 계획</h1>
+      <h1 className="stu-title" id="stu-plan">이번 주 계획</h1>
       <section className="stu-block">
         <div className="stu-row-head"><h2>할 일</h2><span className="stu-meta">{week.slice(5).replace('-', '/')} 주{prog.total ? ` · ${prog.done}/${prog.total}` : ''}</span></div>
         <p className="stu-sub">과목마다 이번 주에 할 분량을 적고, 끝내면 체크해요. 담임 선생님이 금요일에 함께 봐요.</p>

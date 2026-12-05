@@ -396,6 +396,33 @@ export interface StudyPlan {
   feedbackBy?: string;
   updatedAt: string;
 }
+/** 쿼터 KPI (묶음 K, spec docs/superpowers/specs/2026-12-05-quarter-kpi-design.md · 규칙 lib/quarterKpi.ts).
+ *  학생이 쿼터마다 1~3개(종류마다 하나)를 쓰고 담임이 승인 · 발표 평가한다. 비공개 기록이 아니다 */
+export type KpiKind = '학업 결과' | '학업 과정' | '성장·진로';
+export type KpiStatus = '작성 중' | '검토 대기' | '돌려받음' | '승인' | '마감 제출' | '확정'; // 저장 값
+export type ShownStatus = KpiStatus | '미작성' | '작성 안 함'; // 화면용 계산 값, 저장하지 않음
+export interface KpiItem {
+  id: string; kind: KpiKind;
+  name: string; measure: string; unit: string;
+  start: number; target: number;          // target < start면 감소형
+  log: Record<string, number>;            // 주(월요일 YYYY-MM-DD) → 그 주의 "지금까지" 값
+  fromCareerGoal?: string;
+}
+export interface QuarterKpi {
+  id: string;                             // `kpi-${studentId}-${period}`
+  studentId: string;
+  period: string;                         // 'YYYY-Qn', 서버가 정한다
+  status: KpiStatus;
+  items: KpiItem[];
+  returnNote?: string;
+  draftedBy?: string;
+  approvedBy?: string; approvedAt?: string;
+  closedBy?: string;
+  presentation?: { grade: string; note?: string; by: string; at: string };
+  history: { at: string; by: string; text: string; toStudent?: boolean }[];
+  updatedAt: string;
+}
+
 /** 학생이 면담 전에 보내는 것 (기획 U3): 쿼터 정기 면담 전 자기 평가, 또는 따로 면담 신청.
  *  추가 진단평가는 쿼터 정기 면담에서 신청한다 (제20조 · 별표 7) — wantDiagnosis로 함께 보낸다 */
 export interface InterviewRequest {
@@ -581,6 +608,7 @@ export interface HubState {
   certificates?: CertificateIssue[]; // 증명서 발급 대장
   certRequests?: CertRequest[]; // 증명서 신청
   studyPlans?: StudyPlan[]; // 학생 자기주도 학습 주간 계획
+  quarterKpis?: QuarterKpi[]; // 쿼터 KPI (학생 × 쿼터 한 장)
   interviewRequests?: InterviewRequest[]; // 학생 자기 평가 · 면담 신청 (면담 일지로 이어짐)
   monthlyLogs?: MonthlyLog[]; // 학부모 월간 일지 (담임 한마디 · 상태 · 보낸 글)
   budgetLines?: BudgetLine[]; // 재무: 학년도 예산 (회계 권한만)

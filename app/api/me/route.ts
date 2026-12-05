@@ -4,7 +4,10 @@
 import { NextResponse } from 'next/server';
 import { admin, caller, mutateKey } from '@/lib/supabaseAdmin';
 import { FILE_BUCKET } from '@/lib/supabase';
-import type { CareerPlan, CertKind, CertRequest, HubState, InterviewRequest, PresentType, StudyPlan, Submission, SubmissionKind } from '@/lib/types';
+import type { CareerPlan, CertKind, CertRequest, HubState, InterviewRequest, PresentType, QuarterKpi, StudyPlan, Submission, SubmissionKind } from '@/lib/types';
+import { kpiWindow, studentKpi, type StudentKpiOp } from '@/lib/quarterKpi';
+import { mondayOf } from '@/lib/studyPlan';
+import { trackOf } from '@/lib/graduation';
 import { kindsFor } from '@/lib/certificates';
 import { cleanItems } from '@/lib/studyPlan';
 import { upsertRequest } from '@/lib/interviewRequest';
@@ -32,7 +35,7 @@ export async function GET(req: Request) {
   const p = await student(req);
   if (!p) return NextResponse.json({ error: '학생 계정만 볼 수 있습니다' }, { status: 403 });
   const sid = p.student_id!;
-  const h = await readKeys(['students', 'teachers', 'grades', 'submissions', 'records', 'attendance', 'studyPlans', 'careerPlans', 'gradSettings', 'gradChecks', 'gedExams', 'schoolRecords', 'forms', 'certRequests', 'roadmaps', 'interviewRequests', 'calendar']);
+  const h = await readKeys(['students', 'teachers', 'grades', 'submissions', 'records', 'attendance', 'studyPlans', 'careerPlans', 'gradSettings', 'gradChecks', 'gedExams', 'schoolRecords', 'forms', 'certRequests', 'roadmaps', 'interviewRequests', 'calendar', 'quarterKpis']);
   setQuarterStarts(h.calendar || []); // 쿼터는 학사일정 개학 날짜로 (교사 화면과 같게)
   const v = studentView(h, sid);
   if (!v) return NextResponse.json({ error: '학생 정보를 찾을 수 없습니다' }, { status: 404 });
@@ -70,13 +73,30 @@ export async function POST(req: Request) {
       await mutateKey<Submission[]>('submissions', cur => [...(cur || []), sub]);
       return NextResponse.json({ ok: true });
     }
-    const b = await req.json() as { action: 'interviewRequest'; request: Partial<InterviewRequest> } | { action: 'study'; plan: StudyPlan } | { action: 'career'; plan: CareerPlan } | { action: 'removeSubmission'; id: string } | { action: 'certRequest'; kind: CertKind; purpose: string; submitTo?: string; year?: number };
+    const b = await req.json() as { action: 'interviewRequest'; request: Partial<InterviewRequest> } | { action: 'study'; plan: StudyPlan } | { action: 'career'; plan: CareerPlan } | { action: 'removeSubmission'; id: string } | { action: 'certRequest'; kind: CertKind; purpose: string; submitTo?: string; year?: number } | { action: 'kpi'; req: StudentKpiOp };
     if (b.action === 'interviewRequest') {
       setQuarterStarts((await readKeys(['calendar'])).calendar || []);
       const period = periodOf(today());
       const newId = `ir${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
       await mutateKey<InterviewRequest[]>('interviewRequests', cur => {
         const out = upsertRequest(cur || [], b.request || {}, sid, period, now, newId);
+        if ('error' in out) throw new Refuse(out.error);
+        return out;
+      });
+      return NextResponse.json({ ok: true });
+    }
+    if (b.action === 'kpi') {
+      // 학생 · 쿼터 · 주 · 반은 서버가 정한다. 학생이 보낸 상태 · 평가 · 이력은 studentKpi가 버린다
+      const h = await readKeys(['calendar', 'students']);
+      setQuarterStarts(h.calendar || []);
+      const s = (h.students || []).find(x => x.id === sid);
+      if (!s) return NextResponse.json({ error: '학생 정보를 찾을 수 없습니다' }, { status: 404 });
+      const t = today();
+      const period = periodOf(t);
+      const w = kpiWindow(h.calendar || [], period, t);
+      const ctx = { sid, period, calling: trackOf(s) === '고등', now, week: mondayOf(t), finalOpen: w.finalOpen, range: { start: w.start, end: w.end } };
+      await mutateKey<QuarterKpi[]>('quarterKpis', cur => {
+        const out = studentKpi(cur || [], b.req, ctx);
         if ('error' in out) throw new Refuse(out.error);
         return out;
       });

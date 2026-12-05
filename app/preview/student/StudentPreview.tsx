@@ -21,8 +21,8 @@ export default function StudentPreview() {
   const exit = (
     <span className="stu-preview">
       <span className="tiny">미리보기 · 가상 학생</span>
-      <select value={sid} onChange={e => setSid(e.target.value)} aria-label="미리 볼 가상 학생">
-        {list.map(s => <option key={s.id} value={s.id}>{s.name} · {s.classGroup || s.schoolLevel}{filled.has(s.id) ? ' · 기록 있음' : ''}</option>)}
+      <select value={sid} onChange={e => setSid(e.target.value)} aria-label="미리 볼 가상 학생 (● = 가상 기록이 채워진 학생)" title="● = 가상 기록이 채워진 학생">
+        {list.map(s => <option key={s.id} value={s.id}>{s.name} · {s.classGroup || s.schoolLevel}{filled.has(s.id) ? ' ●' : ''}</option>)}
       </select>
       <Link href="/">나가기</Link>
     </span>

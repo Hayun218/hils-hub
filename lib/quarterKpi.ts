@@ -1,0 +1,277 @@
+// 쿼터 KPI 규칙 (묶음 K, spec docs/superpowers/specs/2026-12-05-quarter-kpi-design.md).
+// 서버(/api/me 학생 쓰기)와 담임 화면이 같은 순수 함수를 쓴다. 화면에서 상태를 직접 바꾸지 않는다.
+// 진도 보고서 · 월간 일지 · AI는 이 모음을 읽지 않는다 (테스트).
+import type { CalendarEvent, GradTrack, KpiItem, KpiKind, QuarterKpi, ShownStatus } from './types';
+import { quarterRange, isNoClassDay } from './weeks.ts';
+import { quarterEnd } from './rules.ts';
+
+export const KPI_KINDS: KpiKind[] = ['학업 결과', '학업 과정', '성장·진로'];
+export const PRESENT_GRADES = ['우수', '충족', '보완'] as const;
+export type PresentGrade = typeof PRESENT_GRADES[number];
+export const kpiId = (sid: string, period: string) => `kpi-${sid}-${period}`;
+
+const EXAMPLE = '예시 · ';
+const NO = '지금은 고칠 수 없어요';
+const d2s = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const addDays = (s: string, n: number) => { const d = new Date(`${s}T00:00:00`); d.setDate(d.getDate() + n); return d2s(d); };
+/** 받침에 맞는 "(으)로" */
+const ro = (w: string) => {
+  const c = w.trim().slice(-1).charCodeAt(0) - 0xac00;
+  if (c < 0 || c > 11171) return '로';
+  const jong = c % 28;
+  return jong === 0 || jong === 8 ? '로' : '으로';
+};
+
+/** 지금 실적 = log의 가장 늦은 주 값 */
+export function currentOf(item: KpiItem): number | null {
+  const weeks = Object.keys(item.log || {}).sort();
+  return weeks.length ? item.log[weeks[weeks.length - 1]] : null;
+}
+
+/** (지금 − 출발) ÷ (목표 − 출발). 초과는 자르지 않고 뒤로 가면 0, 기록 없으면 null */
+export function achievement(item: KpiItem): number | null {
+  const now = currentOf(item);
+  if (now === null) return null;
+  const span = item.target - item.start;
+  if (span === 0) return now === item.target ? 1 : 0;
+  return Math.max(0, (now - item.start) / span);
+}
+
+/** 쿼터 달성률: 항목마다 100%에서 자른 평균 (기록 없는 항목은 빼고, 모두 없으면 null) */
+export function quarterRate(s: Pick<QuarterKpi, 'items'>): number | null {
+  const rs = s.items.map(achievement).filter((r): r is number => r !== null).map(r => Math.min(1, r));
+  return rs.length ? rs.reduce((a, b) => a + b, 0) / rs.length : null;
+}
+
+export function validateItems(items: KpiItem[], calling: boolean): string | null {
+  if (!items.length) return 'KPI를 하나 이상 적어 주세요';
+  if (items.length > 3) return 'KPI는 3개까지예요';
+  if (items.some(x => !KPI_KINDS.includes(x.kind))) return '종류를 골라 주세요';
+  if (new Set(items.map(x => x.kind)).size !== items.length) return '종류마다 하나씩 적어요';
+  if (items.some(x => !x.name?.trim() || !x.measure?.trim() || !x.unit?.trim())) return '이름 · 측정 방법 · 단위를 적어 주세요';
+  if (items.some(x => x.name.trim().startsWith(EXAMPLE.trim()))) return '예시를 내 목표로 고쳐 주세요';
+  if (items.some(x => !Number.isFinite(x.start) || !Number.isFinite(x.target))) return '출발 · 목표는 숫자로 적어요';
+  if (calling && !items.some(x => x.kind === '성장·진로')) return '콜링반은 성장·진로 KPI가 꼭 있어야 해요';
+  return null;
+}
+
+/** 출발 = 목표인 항목 이름 (학생 보내기는 막고, 담임 승인은 경고만: 유지형 KPI) */
+export const sameStartTarget = (items: KpiItem[]) => items.filter(x => x.start === x.target).map(x => x.name);
+
+/** 담임이 숫자까지 넣은 개별 초안이면 학생 화면에 "이대로 할게요" */
+export const canAcceptDraft = (s: QuarterKpi) =>
+  !!s.draftedBy && s.status === '작성 중' && validateItems(s.items, false) === null && sameStartTarget(s.items).length === 0;
+
+/** 그 주(월~일)가 쿼터 기간과 하루라도 겹치면 그 쿼터의 주 */
+export const weekInQuarter = (week: string, range: { start: string; end: string }) => week <= range.end && addDays(week, 6) >= range.start;
+
+export interface KpiWindow { start: string; end: string; firstWeek: boolean; lastWeek: boolean; finalOpen: boolean; ended: boolean }
+
+/** 쿼터 범위(학사일정 개학 ~ 방학 전날, 없으면 월 기준)와 시기 */
+export function kpiWindow(cal: CalendarEvent[], period: string, today: string): KpiWindow {
+  const year = Number(period.slice(0, 4));
+  const q = Number(period.slice(-1));
+  const r = quarterRange(cal, q, year) || { start: `${year}-${String((q - 1) * 3 + 1).padStart(2, '0')}-01`, end: quarterEnd(year, q) };
+  const nthClassDay = (from: string, step: 1 | -1) => {
+    let d = from, n = 0;
+    for (let i = 0; i < 40; i++) {
+      if (!isNoClassDay(cal, d)) n++;
+      if (n === 5) return d;
+      d = addDays(d, step);
+    }
+    return d;
+  };
+  const firstEnd = nthClassDay(r.start, 1);
+  const lastStart = nthClassDay(r.end, -1);
+  return {
+    start: r.start, end: r.end,
+    firstWeek: today >= r.start && today <= firstEnd,
+    lastWeek: today >= lastStart && today <= r.end,
+    finalOpen: today >= addDays(r.end, -14),
+    ended: today > r.end,
+  };
+}
+
+/** 화면용 상태 (저장하지 않는다): 장 없음 → 미작성, 쿼터가 끝났는데 승인 전이면 작성 안 함 */
+export function shownStatus(s: QuarterKpi | undefined, ended: boolean): ShownStatus {
+  if (!s) return ended ? '작성 안 함' : '미작성';
+  if (ended && ['작성 중', '돌려받음', '검토 대기'].includes(s.status)) return '작성 안 함';
+  return s.status;
+}
+
+/** 들어온 항목에서 허용한 칸만 남긴다. log는 들어온 것을 버리고 같은 id의 저장된 값을 쓴다 */
+function cleanItems(raw: unknown, existing: KpiItem[] = []): KpiItem[] {
+  const list = Array.isArray(raw) ? raw.slice(0, 4) : [];
+  const used = new Set<string>();
+  return list.map((r: Record<string, unknown>, i) => {
+    let id = typeof r?.id === 'string' && r.id && r.id.length <= 40 ? r.id : `k${i + 1}`;
+    while (used.has(id)) id = `${id}x`;
+    used.add(id);
+    const old = existing.find(x => x.id === id);
+    const item: KpiItem = {
+      id, kind: String(r?.kind ?? '') as KpiKind,
+      name: String(r?.name ?? '').trim().slice(0, 80), measure: String(r?.measure ?? '').trim().slice(0, 120), unit: String(r?.unit ?? '').trim().slice(0, 12),
+      start: Number(r?.start), target: Number(r?.target),
+      log: { ...(old?.log || {}) },
+    };
+    if (typeof r?.fromCareerGoal === 'string' && r.fromCareerGoal) item.fromCareerGoal = r.fromCareerGoal.slice(0, 40);
+    return item;
+  });
+}
+
+const blank = (sid: string, period: string, now: string): QuarterKpi => ({ id: kpiId(sid, period), studentId: sid, period, status: '작성 중', items: [], history: [], updatedAt: now });
+
+export type StudentKpiOp =
+  | { op: 'save'; items: KpiItem[] }
+  | { op: 'send'; items?: KpiItem[] }
+  | { op: 'recall' }
+  | { op: 'log'; itemId: string; week: string; value: number }
+  | { op: 'close' };
+export interface StudentCtx { sid: string; period: string; calling: boolean; now: string; week: string; finalOpen: boolean; range: { start: string; end: string } }
+
+/** 학생 쓰기: 학생 자신의 이번 쿼터 장 하나만 바꾼 전체 목록 */
+export function studentKpi(list: QuarterKpi[], req: StudentKpiOp, ctx: StudentCtx): QuarterKpi[] | { error: string } {
+  const id = kpiId(ctx.sid, ctx.period);
+  const cur = list.find(x => x.id === id);
+  const log = (text: string) => ({ at: ctx.now, by: '학생', text });
+  const put = (s: QuarterKpi) => (cur ? list.map(x => (x.id === id ? s : x)) : [...list, s]);
+  const editable = !cur || cur.status === '작성 중' || cur.status === '돌려받음';
+  const base = cur || blank(ctx.sid, ctx.period, ctx.now);
+
+  if (req.op === 'save') {
+    if (!editable) return { error: NO };
+    const items = cleanItems(req.items, base.items);
+    if (items.length > 3) return { error: 'KPI는 3개까지예요' };
+    return put({ ...base, items, updatedAt: ctx.now });
+  }
+  if (req.op === 'send') {
+    if (!editable) return { error: NO };
+    const items = req.items ? cleanItems(req.items, base.items) : base.items;
+    const bad = validateItems(items, ctx.calling);
+    if (bad) return { error: bad };
+    if (sameStartTarget(items).length) return { error: '출발과 목표가 같아요' };
+    return put({ ...base, items, status: '검토 대기', returnNote: undefined, history: [...base.history, log('선생님께 보냄')], updatedAt: ctx.now });
+  }
+  if (!cur) return { error: NO };
+  if (req.op === 'recall') {
+    if (cur.status !== '검토 대기') return { error: NO };
+    return put({ ...cur, status: '작성 중', history: [...cur.history, log('다시 고치려고 가져옴')], updatedAt: ctx.now });
+  }
+  if (req.op === 'log') {
+    if (cur.status !== '승인') return { error: NO };
+    const item = cur.items.find(x => x.id === req.itemId);
+    if (!item) return { error: 'KPI를 찾을 수 없어요' };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(req.week))) return { error: '주를 알 수 없어요' };
+    if (req.week > ctx.week) return { error: '아직 오지 않은 주예요' };
+    if (!weekInQuarter(req.week, ctx.range)) return { error: '이번 쿼터의 주가 아니에요' };
+    const value = Number(req.value);
+    if (typeof req.value !== 'number' || !Number.isFinite(value)) return { error: '숫자로 적어 주세요' };
+    return put({ ...cur, items: cur.items.map(x => (x.id === item.id ? { ...x, log: { ...x.log, [req.week]: value } } : x)), updatedAt: ctx.now });
+  }
+  if (req.op === 'close') {
+    if (cur.status !== '승인') return { error: NO };
+    if (!ctx.finalOpen) return { error: '마감 제출은 쿼터 끝 2주 전부터예요' };
+    return put({ ...cur, status: '마감 제출', history: [...cur.history, log('마감 제출')], updatedAt: ctx.now });
+  }
+  return { error: NO };
+}
+
+export type StaffKpiOp =
+  | { op: 'draft'; items: KpiItem[] }
+  | { op: 'approve'; items?: KpiItem[]; seen?: string } // seen = 창을 열 때 본 updatedAt (그 사이 학생이 고쳤으면 막는다)
+  | { op: 'return'; note: string }
+  | { op: 'editTarget'; itemId: string; target: number; reason: string }
+  | { op: 'closeFor' }
+  | { op: 'evaluate'; grade: PresentGrade; note?: string }
+  | { op: 'reopen'; reason: string };
+export interface StaffCtx { sid: string; period: string; by: string; byName: string; now: string; calling: boolean; finalOpen?: boolean } // finalOpen: 쿼터 끝 14일 전부터(대신 마감)
+
+/** 담임(교직원) 동작. 늘 그 순간 저장된 장을 넘긴다 */
+export function staffKpi(s: QuarterKpi | undefined, op: StaffKpiOp, ctx: StaffCtx): QuarterKpi | { error: string } {
+  const h = (text: string, toStudent?: boolean) => ({ at: ctx.now, by: ctx.byName, text, ...(toStudent ? { toStudent: true } : {}) });
+  const st = s?.status;
+  if (st === '확정' && op.op !== 'reopen') return { error: NO };
+
+  if (op.op === 'draft') {
+    if (s && st !== '작성 중' && st !== '돌려받음') return { error: NO };
+    const base = s || blank(ctx.sid, ctx.period, ctx.now);
+    const items = cleanItems(op.items, base.items);
+    if (items.length > 3) return { error: 'KPI는 3개까지예요' };
+    return { ...base, items, status: '작성 중', draftedBy: ctx.by, history: [...base.history, h('담임이 초안을 넣음')], updatedAt: ctx.now };
+  }
+  if (!s) return { error: NO };
+  if (op.op === 'approve') {
+    if (st !== '검토 대기') return { error: NO };
+    if (op.seen && op.seen !== s.updatedAt) return { error: '학생이 그 사이 고쳐 보냈어요. 다시 열어 보세요' };
+    const items = op.items ? cleanItems(op.items, s.items) : s.items;
+    const bad = validateItems(items, ctx.calling);
+    if (bad) return { error: bad };
+    const changes = items.flatMap(x => {
+      const o = s.items.find(y => y.id === x.id);
+      return o && o.target !== x.target ? [`${x.name} 목표 ${o.target} → ${x.target} ${x.unit}`] : [];
+    });
+    const other = op.items && JSON.stringify(items.map(x => ({ ...x, target: 0 }))) !== JSON.stringify(s.items.map(x => ({ ...x, target: 0 })));
+    const text = changes.length ? `담임이 ${changes.join(', ')}${ro(changes[changes.length - 1])} 고쳐 승인` : other ? '담임이 고쳐 승인' : '승인';
+    return { ...s, items, status: '승인', approvedBy: ctx.by, approvedAt: ctx.now, history: [...s.history, h(text, changes.length > 0 || other)], updatedAt: ctx.now };
+  }
+  if (op.op === 'return') {
+    if (st !== '검토 대기') return { error: NO };
+    const note = String(op.note || '').trim();
+    if (!note) return { error: '돌려보낼 때는 한마디를 적어 주세요' };
+    return { ...s, status: '돌려받음', returnNote: note, history: [...s.history, h(`돌려보냄: ${note}`, true)], updatedAt: ctx.now };
+  }
+  if (op.op === 'editTarget') {
+    if (st !== '승인') return { error: NO };
+    const item = s.items.find(x => x.id === op.itemId);
+    if (!item) return { error: 'KPI를 찾을 수 없어요' };
+    if (!Number.isFinite(op.target)) return { error: '목표는 숫자로 적어요' };
+    const reason = String(op.reason || '').trim();
+    if (!reason) return { error: '목표를 고친 까닭을 적어 주세요' };
+    const unitPart = `${op.target} ${item.unit}`;
+    return { ...s, items: s.items.map(x => (x.id === item.id ? { ...x, target: op.target } : x)), history: [...s.history, h(`담임이 ${item.name} 목표 ${item.target} → ${unitPart}${ro(unitPart)} 고침 (${reason})`, true)], updatedAt: ctx.now };
+  }
+  if (op.op === 'closeFor') {
+    if (st !== '승인') return { error: NO };
+    if (!ctx.finalOpen) return { error: '대신 마감은 쿼터 끝 2주 전부터예요' };
+    return { ...s, status: '마감 제출', closedBy: ctx.by, history: [...s.history, h('담임이 대신 마감', true)], updatedAt: ctx.now };
+  }
+  if (op.op === 'evaluate') {
+    if (st !== '마감 제출') return { error: NO };
+    if (!PRESENT_GRADES.includes(op.grade)) return { error: '발표 평가를 골라 주세요' };
+    const note = op.note?.trim();
+    return { ...s, status: '확정', presentation: { grade: op.grade, ...(note ? { note } : {}), by: ctx.by, at: ctx.now }, history: [...s.history, h(`발표 평가 ${op.grade} · 확정`, true)], updatedAt: ctx.now };
+  }
+  if (op.op === 'reopen') {
+    if (st !== '확정') return { error: NO };
+    const reason = String(op.reason || '').trim();
+    if (!reason) return { error: '확정을 풀 때는 사유를 적어 주세요' };
+    return { ...s, status: '마감 제출', presentation: undefined, history: [...s.history, h(`확정 풀기: ${reason}`)], updatedAt: ctx.now };
+  }
+  return { error: NO };
+}
+
+type Example = Omit<KpiItem, 'id' | 'log' | 'start' | 'target'>;
+/** "반 전체에 기본 틀 넣기"용 예시 (학생이 고쳐서 보낸다). 출발 · 목표는 0으로 넣는다 */
+export const KPI_EXAMPLES: Record<GradTrack, Example[]> = {
+  초등: [
+    { kind: '학업 결과', name: `${EXAMPLE}수학 단원 끝내기`, measure: '지금까지 단원평가를 통과한 단원 수', unit: '단원' },
+    { kind: '학업 과정', name: `${EXAMPLE}영어 소리 내어 읽기`, measure: '지금까지 낭독한 날 수', unit: '일' },
+    { kind: '성장·진로', name: `${EXAMPLE}독서 권수`, measure: '지금까지 독서록을 쓴 책 수', unit: '권' },
+  ],
+  중등: [
+    { kind: '학업 결과', name: `${EXAMPLE}수학 개념서 단원 끝내기`, measure: '지금까지 단원평가 80점 이상 통과한 단원 수', unit: '단원' },
+    { kind: '학업 과정', name: `${EXAMPLE}영단어 정답률`, measure: '최근 단어 시험 정답률', unit: '%' },
+    { kind: '성장·진로', name: `${EXAMPLE}진로 독서`, measure: '지금까지 읽고 정리한 진로 책 수', unit: '권' },
+  ],
+  고등: [
+    { kind: '학업 결과', name: `${EXAMPLE}수학 단원 끝내기`, measure: '지금까지 단원평가 80점 이상 통과한 단원 수', unit: '단원' },
+    { kind: '학업 과정', name: `${EXAMPLE}영단어 정답률`, measure: '최근 단어 시험 정답률', unit: '%' },
+    { kind: '성장·진로', name: `${EXAMPLE}진로 독서 · 정리`, measure: '지금까지 읽고 정리한 진로 책 수', unit: '권' },
+  ],
+};
+
+/** 예시 틀 → 편집 칸에 넣을 항목 (출발 · 목표 0) */
+export const exampleItems = (t: GradTrack): KpiItem[] => KPI_EXAMPLES[t].map((x, i) => ({ ...x, id: `k${i + 1}`, start: 0, target: 0, log: {} }));
+
+/** 명단에서 지운 학생(자퇴 등)의 KPI 장은 다른 기록과 같이 뺀다 (lib/store.tsx mergeRoster) */
+export const dropStudents = (list: QuarterKpi[] | undefined, gone: Set<string>) => list?.filter(x => !gone.has(x.studentId));

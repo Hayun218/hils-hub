@@ -3,7 +3,7 @@
 //   00_안내.txt
 //   학적/                학생정보 · 졸업수료지표 점검 · 입학서류/ · 검정고시/ (+성적표 원본) · 졸업 심사표
 //   2027학년도/          학교생활기록부 (학년도 종합)
-//     교과/              진단평가 · 성적표 · 학습진도보고서_N쿼터 · 별지 서식(교과)
+//     교과/              진단평가 · 성적표 · 쿼터 KPI · 학습진도보고서_N쿼터 · 별지 서식(교과)
 //     생활/              출석부 · 생활기록(상점·벌점·레벨)
 //   졸업과제/종류/       독서록(웹 작성은 Word, 올린 파일은 원본) · 포트폴리오 PDF 등
 //   원자료/              CSV·JSON (데이터베이스로 옮길 때 쓰는 데이터)
@@ -14,7 +14,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import FormView from '@/components/FormView';
 import type { HubState, Student, StudentRecord } from './types';
-import { attendanceDocx, diagnosisDocx, gedDocx, gradDocx, gradesDocx, interviewDocx, lifeDocx, studentInfoDocx } from './archiveDocs';
+import { attendanceDocx, diagnosisDocx, gedDocx, gradDocx, gradesDocx, interviewDocx, kpiDocx, lifeDocx, studentInfoDocx } from './archiveDocs';
 import { readingLogDocx } from './readingLog';
 import { attendanceOf } from './schoolRecordModel';
 import { schoolRecordDocx } from './schoolRecord';
@@ -22,7 +22,7 @@ import { getFile } from './fileStore';
 import { parseForm } from './formTemplate';
 import { formToDocx } from './formDocx';
 import { FORMS } from './forms';
-import { periodLabel, gradesFor } from './reports';
+import { periodLabel, periodOf, gradesFor } from './reports';
 import { gradeLabel, today } from './rules';
 
 const csv = (rows: (string | number | undefined)[][]) =>
@@ -64,8 +64,10 @@ export async function studentArchive(s: Student, hub: HubState, mode: ArchiveMod
   const grades = hub.grades.filter(g => g.students.includes(s.id) && g.scores[s.id]);
   if (grades.length) raw.file('성적.csv', csv([['날짜', '종류', '과목', '평가', '점수'], ...grades.map(g => [g.date, g.kind, g.subject, g.title, g.columns.map(c => `${c} ${g.scores[s.id][c] || ''}`).join(' / ')])]));
 
+  // 쿼터 KPI: 승인 뒤 장만(쓰다 만 · 돌려받은 장은 기록이 아니다)
+  const kpis = (hub.quarterKpis || []).filter(k => k.studentId === s.id && ['승인', '마감 제출', '확정'].includes(k.status));
   // 학년도 폴더: 교과(진단평가·성적표) · 생활(출석부·생활 기록) · 학교생활기록부
-  const years = [...new Set([...att.map(([d]) => yearOf(d)), ...grades.map(g => yearOf(g.date)), ...recs.map(r => yearOf(r.date)), ...hub.schoolRecords.filter(d => d.studentId === s.id).map(d => String(d.year)), ...hub.reports.filter(r => r.studentId === s.id).map(r => r.period.slice(0, 4)), ...hub.diagnostics.filter(d => d.results[s.id]).map(d => d.date.slice(0, 4))])].sort();
+  const years = [...new Set([...att.map(([d]) => yearOf(d)), ...grades.map(g => yearOf(g.date)), ...recs.map(r => yearOf(r.date)), ...hub.schoolRecords.filter(d => d.studentId === s.id).map(d => String(d.year)), ...hub.reports.filter(r => r.studentId === s.id).map(r => r.period.slice(0, 4)), ...hub.diagnostics.filter(d => d.results[s.id]).map(d => d.date.slice(0, 4)), ...kpis.map(k => k.period.slice(0, 4))])].sort();
   for (const y of years) {
     const ya = att.filter(([d]) => d.startsWith(y));
     if (ya.length) life(y).file(`출석부_${y}학년도.docx`, await attendanceDocx(s, y, ya));
@@ -73,6 +75,8 @@ export async function studentArchive(s: Student, hub: HubState, mode: ArchiveMod
     if (yd2.length) edu(y).file(`진단평가_${y}학년도.docx`, await diagnosisDocx(s, y, yd2));
     const yg = grades.filter(g => g.date.startsWith(y));
     if (yg.length) edu(y).file(`성적표_${y}학년도.docx`, await gradesDocx(s, y, yg));
+    const yk = kpis.filter(k => k.period.startsWith(y));
+    if (yk.length) edu(y).file('쿼터 KPI.docx', await kpiDocx(s, y, yk, periodOf(today())));
     const lifeRecs = open.filter(r => r.date.startsWith(y) && r.type !== 'interview');
     const pl = privRecs.filter(r => r.date.startsWith(y) && r.type !== 'interview');
     if (talk && pl.length) talk.file(`지도사유_${y}학년도.docx`, await lifeDocx(s, y, pl, tname, '지 도 사 유'));
@@ -170,7 +174,7 @@ ${hub.prayers[r.period] ? `<h2>기도제목</h2><p>${esc(hub.prayers[r.period])}
     '폴더 구조',
     '- 학적/ : 학생정보, 졸업·수료 지표 점검, 입학서류, 검정고시(성적표 원본 포함), 졸업 심사표',
     '- NNNN학년도/ : 학교생활기록부',
-    '  - 교과/ : 진단평가, 성적표, 학습 진도 보고서(쿼터별)',
+    '  - 교과/ : 진단평가, 성적표, 쿼터 KPI, 학습 진도 보고서(쿼터별)',
     '  - 생활/ : 출석부, 생활기록(상점·벌점)',
     '- 졸업과제/ : 독서록·포트폴리오 등 제출물 (올린 원본 그대로)',
     ...(keepAll

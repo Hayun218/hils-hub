@@ -30,6 +30,7 @@ const MENU: Node[] = [
       { href: '/records/attendance', label: '출석' },
       { href: '/records/life', label: '생활 기록' },
       { href: '/students/plans', label: '주간 계획' },
+      { href: '/students/kpi', label: '쿼터 KPI' },
       { href: '/records/interviews', label: '면담 일지' },
       { href: '/students/monthly', label: '월간 일지' },
       { href: '/records/schoolrecord', label: '학교생활기록부' },

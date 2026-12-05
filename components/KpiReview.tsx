@@ -1,0 +1,148 @@
+'use client';
+// 쿼터 KPI 검토 창 (담임): 검토 대기 → 승인 · 고쳐서 승인 · 돌려보내기, 진행 중 → 목표 고치기 · 대신 마감,
+// 마감 제출 → 발표 평가(우수 · 충족 · 보완) · 확정, 확정 → 확정 풀기, 미작성 · 작성 중 → 초안 넣기(예시).
+// 동작은 늘 그 순간 store에 저장된 장을 다시 읽어 staffKpi에 넘긴다(옛 화면으로 덮지 않음).
+import { useState } from 'react';
+import { useHub } from '@/lib/store';
+import { gradeLabel } from '@/lib/rules';
+import { periodLabel } from '@/lib/reports';
+import { trackOf } from '@/lib/graduation';
+import { achievement, currentOf, exampleItems, kpiId, KPI_KINDS, PRESENT_GRADES, quarterRate, sameStartTarget, staffKpi, type PresentGrade, type StaffKpiOp } from '@/lib/quarterKpi';
+import type { KpiItem, KpiKind } from '@/lib/types';
+import { backdropClose } from './ui';
+import { toast } from '@/lib/toast';
+import type { KpiCtxFor } from '@/app/students/kpi/page';
+
+const pct = (r: number | null) => (r === null ? '–' : `${Math.round(r * 100)}%`);
+
+export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose }: {
+  sid: string; period: string; queue: string[]; ctxFor: KpiCtxFor; onNext: (id: string) => void; onClose: () => void;
+}) {
+  const hub = useHub();
+  const s = hub.students.find(x => x.id === sid)!;
+  const k = (hub.quarterKpis || []).find(x => x.id === kpiId(sid, period));
+  const st = k?.status;
+  const [items, setItems] = useState<KpiItem[]>(() => (k && k.items.length ? k.items : exampleItems(trackOf(s))).map(x => ({ ...x })));
+  const [note, setNote] = useState('');
+  const [returning, setReturning] = useState(false);
+  const [grade, setGrade] = useState<PresentGrade | ''>('');
+  const [edit, setEdit] = useState<{ itemId: string; target: string; reason: string } | null>(null);
+  const pos = queue.indexOf(sid);
+  const [seen] = useState(k?.updatedAt); // 창을 열 때 본 장 (그 사이 학생이 고쳐 보냈으면 승인이 막힌다)
+  const finalOpen = ctxFor(sid).finalOpen;
+  const editable = st === '검토 대기' || !k || st === '작성 중' || st === '돌려받음';
+  const changed = !!k && JSON.stringify(items) !== JSON.stringify(k.items);
+  const selfEval = (hub.interviewRequests || []).find(r => r.studentId === sid && r.kind === '자기 평가' && r.period === period);
+
+  /** 지금 저장된 장으로 다시 검사하고 저장. 다음 학생이 있으면 넘어간다 */
+  const run = (op: StaffKpiOp, done: string, next = true) => {
+    const cur = (hub.quarterKpis || []).find(x => x.id === kpiId(sid, period));
+    const r = staffKpi(cur, op, ctxFor(sid));
+    if ('error' in r) { toast(r.error, 'error'); return; }
+    hub.saveQuarterKpi(r);
+    toast(done);
+    const after = queue[pos + 1];
+    if (next && after) onNext(after); else onClose();
+  };
+  const set = (i: number, p: Partial<KpiItem>) => setItems(xs => xs.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const same = sameStartTarget(items);
+
+  return (
+    <div className="modal-bg" onClick={backdropClose(onClose)}>
+      <div className="modal kpi-modal" role="dialog" aria-label={`${s.name} 쿼터 KPI`}>
+        <div className="spread">
+          <h2>{s.name} <span className="tiny muted">{gradeLabel(s.birthYear)} · {periodLabel(period)}</span></h2>
+          {queue.length > 1 && pos >= 0 && <span className="tiny muted">{pos + 1} / {queue.length}</span>}
+        </div>
+        <p className="small muted" style={{ margin: '0 0 12px' }}>
+          {!k ? '아직 쓰지 않았습니다. 예시로 초안을 넣어 줄 수 있어요(학생이 고쳐서 보냅니다).'
+            : st === '작성 중' ? '학생이 쓰는 중입니다.' : st === '돌려받음' ? `돌려보냄: ${k.returnNote || ''}`
+            : st === '검토 대기' ? '학생이 보냈습니다. 칸을 고쳐서 승인할 수 있습니다.'
+            : st === '승인' ? `진행 중 · 쿼터 달성률 ${pct(quarterRate(k))}`
+            : st === '마감 제출' ? `마감 제출 · 쿼터 달성률 ${pct(quarterRate(k))}. 발표를 듣고 평가해 확정합니다.`
+            : `확정 · 발표 ${k.presentation?.grade || ''}${k.presentation?.note ? ` · ${k.presentation.note}` : ''}`}
+        </p>
+
+        {editable ? (
+          <div className="kpi-edit">
+            {items.map((x, i) => (
+              <div key={x.id} className="kpi-edit-item">
+                <div className="kpi-edit-row">
+                  <select className="input compact" value={x.kind} onChange={e => set(i, { kind: e.target.value as KpiKind })} aria-label="종류">{KPI_KINDS.map(t => <option key={t}>{t}</option>)}</select>
+                  <input className="input compact grow" value={x.name} onChange={e => set(i, { name: e.target.value })} placeholder="KPI 이름" aria-label="KPI 이름" />
+                  <button className="btn sm" onClick={() => setItems(xs => xs.filter((_, j) => j !== i))} aria-label="이 KPI 빼기">빼기</button>
+                </div>
+                <div className="kpi-edit-row">
+                  <input className="input compact grow" value={x.measure} onChange={e => set(i, { measure: e.target.value })} placeholder="어떻게 세나요" aria-label="측정 방법" />
+                  <label className="kpi-num">출발<input className="input compact" type="number" value={x.start} onChange={e => set(i, { start: Number(e.target.value) })} /></label>
+                  <label className="kpi-num">목표<input className="input compact" type="number" value={x.target} onChange={e => set(i, { target: Number(e.target.value) })} /></label>
+                  <input className="input compact kpi-unit" value={x.unit} onChange={e => set(i, { unit: e.target.value })} placeholder="단위" aria-label="단위" />
+                </div>
+              </div>
+            ))}
+            {items.length < 3 && <button className="linklike small" onClick={() => setItems(xs => [...xs, { id: `k${Date.now()}`, kind: KPI_KINDS.find(t => !xs.some(x => x.kind === t)) || '학업 결과', name: '', measure: '', unit: '', start: 0, target: 0, log: {} }])}>+ KPI 더하기</button>}
+            {st === '검토 대기' && same.length > 0 && <p className="tiny caution-text">출발과 목표가 같습니다(유지형): {same.join(', ')}</p>}
+          </div>
+        ) : k && (
+          <table className="t small kpi-table">
+            <thead><tr><th>KPI</th><th className="num">출발</th><th className="num">지금</th><th className="num">목표</th><th className="num">달성</th>{st === '승인' && <th />}</tr></thead>
+            <tbody>{k.items.map(x => (
+              <tr key={x.id}>
+                <td><b>{x.name}</b><div className="tiny muted">{x.kind} · {x.measure}</div>
+                  {/* 주마다 적은 값 (최근 4주): 코칭할 때 */}
+                  {Object.keys(x.log || {}).length > 0 && <div className="tiny muted kpi-weeks">{Object.keys(x.log).sort().slice(-4).map(w => `${Number(w.slice(5, 7))}/${Number(w.slice(8, 10))} 주 ${x.log[w]}`).join(' → ')}</div>}</td>
+                <td className="num">{x.start}</td><td className="num">{currentOf(x) ?? '–'}</td><td className="num nowrap">{x.target} {x.unit}</td><td className="num">{pct(achievement(x))}</td>
+                {st === '승인' && <td className="nowrap"><button className="linklike tiny" onClick={() => setEdit({ itemId: x.id, target: String(x.target), reason: '' })}>고치기</button></td>}
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
+
+        {edit && (
+          <div className="kpi-sub">
+            <b className="small">{k?.items.find(i => i.id === edit.itemId)?.name}</b>
+            <label className="kpi-num">새 목표<input className="input compact" type="number" value={edit.target} onChange={e => setEdit({ ...edit, target: e.target.value })} /></label>
+            <input className="input compact grow" value={edit.reason} onChange={e => setEdit({ ...edit, reason: e.target.value })} placeholder="고친 까닭 (학생에게 보입니다)" aria-label="고친 까닭" />
+            <button className="btn sm" onClick={() => setEdit(null)}>취소</button>
+            <button className="btn sm" onClick={() => run({ op: 'editTarget', itemId: edit.itemId, target: Number(edit.target), reason: edit.reason }, '목표를 고쳤습니다', false)}>고치기</button>
+          </div>
+        )}
+
+        {(st === '마감 제출' || st === '확정') && selfEval && (
+          <div className="kpi-self">
+            <h3 className="small">그 쿼터 자기 평가</h3>
+            <p className="small"><b>잘한 것</b> {selfEval.good || '–'}</p>
+            <p className="small"><b>어려운 것</b> {selfEval.hard || '–'}</p>
+          </div>
+        )}
+
+        {st === '마감 제출' && (
+          <div className="kpi-sub">
+            <div className="seg" role="radiogroup" aria-label="발표 평가">{PRESENT_GRADES.map(g => <button key={g} className={grade === g ? 'on' : ''} onClick={() => setGrade(g)}>{g}</button>)}</div>
+            <input className="input compact grow" value={note} onChange={e => setNote(e.target.value)} placeholder="한마디 (선택)" aria-label="한마디" />
+          </div>
+        )}
+        {returning && <textarea className="input kpi-note-input" rows={2} value={note} onChange={e => setNote(e.target.value)} placeholder={st === '확정' ? '확정을 푸는 사유' : '무엇을 고치면 좋을지 한마디 (학생에게 보입니다)'} aria-label={st === '확정' ? '확정을 푸는 사유' : '돌려보내는 한마디'} autoFocus />}
+
+        {st === '검토 대기' && !returning && <p className="tiny muted kpi-hint">승인 전에 볼 것: 셀 수 있나 · 내 힘으로 · 출발점 · 주 단위</p>}
+        {/* 아래 줄: 오른쪽 정렬, 간격 8, 닫기(또는 취소) → 보조 → 주요 순 */}
+        <div className="row modal-actions kpi-actions">
+          {returning
+            ? <button className="btn" onClick={() => { setReturning(false); setNote(''); }}>취소</button>
+            : <button className="btn" onClick={onClose}>닫기</button>}
+          {st === '검토 대기' && !returning && <>
+            <button className="btn" onClick={() => setReturning(true)}>돌려보내기</button>
+            <button className="btn primary" onClick={() => run({ op: 'approve', seen, ...(changed ? { items } : {}) }, changed ? '고쳐서 승인했습니다' : '승인했습니다')}>{changed ? '고쳐서 승인' : '승인'}</button>
+          </>}
+          {st === '검토 대기' && returning && <button className="btn primary" onClick={() => run({ op: 'return', note }, '돌려보냈습니다')}>돌려보내기</button>}
+          {(!k || st === '작성 중' || st === '돌려받음') && <button className="btn primary" onClick={() => run({ op: 'draft', items }, '초안을 넣었습니다. 학생이 고쳐서 보냅니다', false)}>초안 넣기</button>}
+          {/* 대신 마감: 쿼터 끝 14일 전부터만, 한 번 묻는다(학생은 더 적을 수 없음) */}
+          {st === '승인' && finalOpen && <button className="btn" onClick={() => { if (window.confirm(`${s.name} 학생의 ${periodLabel(period).replace(/^\d+학년도 /, '')} KPI를 대신 마감할까요? 학생은 더 적을 수 없습니다.`)) run({ op: 'closeFor' }, '대신 마감했습니다', false); }}>대신 마감</button>}
+          {st === '마감 제출' && <button className="btn primary" disabled={!grade} onClick={() => grade && run({ op: 'evaluate', grade, note }, '확정했습니다')}>확인 · 확정</button>}
+          {st === '확정' && !returning && <button className="btn" onClick={() => setReturning(true)}>확정 풀기</button>}
+          {st === '확정' && returning && <button className="btn primary" onClick={() => run({ op: 'reopen', reason: note }, '확정을 풀었습니다', false)}>사유 적고 확정 풀기</button>}
+        </div>
+      </div>
+    </div>
+  );
+}

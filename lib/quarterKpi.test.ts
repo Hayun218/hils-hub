@@ -1,0 +1,272 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  achievement, currentOf, quarterRate, validateItems, sameStartTarget, canAcceptDraft, weekInQuarter,
+  kpiWindow, shownStatus, studentKpi, staffKpi, kpiId, KPI_EXAMPLES, PRESENT_GRADES, dropStudents,
+} from './quarterKpi.ts';
+import type { CalendarEvent, KpiItem, QuarterKpi } from './types';
+
+const it = (o: Partial<KpiItem>): KpiItem => ({ id: 'a', kind: '학업 결과', name: '수학 단원', measure: '지금까지 통과한 단원 수', unit: '단원', start: 2, target: 6, log: {}, ...o });
+const range = { start: '2027-01-07', end: '2027-04-14' };
+const sctx = (o: Record<string, unknown> = {}) => ({ sid: 's1', period: '2027-Q1', calling: false, now: 't', week: '2027-01-11', finalOpen: false, range, ...o });
+const tctx = (o: Record<string, unknown> = {}) => ({ sid: 's1', period: '2027-Q1', by: 't1', byName: '담임', now: 't', calling: false, ...o });
+const one = (l: QuarterKpi[] | { error: string }) => { assert.ok(Array.isArray(l), JSON.stringify(l)); return (l as QuarterKpi[])[0]; };
+const ok = (s: QuarterKpi | { error: string }) => { assert.ok(!('error' in s), JSON.stringify(s)); return s as QuarterKpi; };
+
+test('달성률: 출발점부터', () => {
+  assert.equal(achievement(it({ log: { '2027-01-11': 4 } })), 0.5);
+  assert.equal(achievement(it({ start: 0, target: 10, log: { '2027-01-11': 13 } })), 1.3);
+  assert.equal(achievement(it({ start: 40, target: 20, log: { '2027-01-11': 30 } })), 0.5);
+  assert.equal(achievement(it({ log: { '2027-01-11': 1 } })), 0);
+  assert.equal(achievement(it({ start: 5, target: 5, log: { '2027-01-11': 5 } })), 1);
+  assert.equal(achievement(it({ start: 5, target: 5, log: { '2027-01-11': 4 } })), 0);
+  assert.equal(achievement(it({})), null);
+  assert.equal(currentOf(it({ log: { '2027-01-18': 5, '2027-01-11': 3 } })), 5);
+});
+
+test('쿼터 달성률은 항목마다 100%에서 자른 평균', () => {
+  const s = { items: [it({ start: 0, target: 10, log: { w: 13 } }), it({ id: 'b', kind: '학업 과정', log: { w: 4 } }), it({ id: 'c', kind: '성장·진로' })] } as unknown as QuarterKpi;
+  assert.equal(quarterRate(s), 0.75);
+  assert.equal(quarterRate({ items: [it({})] } as unknown as QuarterKpi), null);
+});
+
+test('예시 틀 그대로는 못 보낸다 · 출발 = 목표면 학생 보내기는 막고 담임 승인은 통과', () => {
+  assert.equal(validateItems([it({ name: '예시 · 독서 권수' })], false), '예시를 내 목표로 고쳐 주세요');
+  assert.deepEqual(sameStartTarget([it({ start: 0, target: 0 })]), ['수학 단원']);
+  const items = [it({ start: 3, target: 3 })];
+  const r = studentKpi([], { op: 'send', items }, sctx());
+  assert.deepEqual(r, { error: '출발과 목표가 같아요' });
+  const sheet: QuarterKpi = { id: kpiId('s1', '2027-Q1'), studentId: 's1', period: '2027-Q1', status: '검토 대기', items, history: [], updatedAt: 't' };
+  assert.equal(ok(staffKpi(sheet, { op: 'approve' }, tctx())).status, '승인');
+});
+
+test('canAcceptDraft: 담임이 숫자까지 넣은 개별 초안만', () => {
+  const base: QuarterKpi = { id: 'x', studentId: 's1', period: '2027-Q1', status: '작성 중', items: [it({})], history: [], updatedAt: 't' };
+  assert.equal(canAcceptDraft({ ...base, draftedBy: 't1' }), true);
+  assert.equal(canAcceptDraft(base), false);
+  assert.equal(canAcceptDraft({ ...base, draftedBy: 't1', items: [it({ name: '예시 · 독서 권수' })] }), false);
+  assert.equal(canAcceptDraft({ ...base, draftedBy: 't1', items: [it({ start: 0, target: 0 })] }), false);
+});
+
+test('주 경계: 개학 주 월요일(1/4)은 허용, 12/28 거절, 방학 주 거절', () => {
+  assert.equal(weekInQuarter('2027-01-04', range), true);
+  assert.equal(weekInQuarter('2026-12-28', range), false);
+  assert.equal(weekInQuarter('2027-04-12', range), true);
+  assert.equal(weekInQuarter('2027-04-19', range), false);
+});
+
+test('검사: 1~3개 · 종류 중복 · 필수 칸 · 콜링 ③', () => {
+  assert.equal(validateItems([], false), 'KPI를 하나 이상 적어 주세요');
+  assert.equal(validateItems([it({}), it({ id: 'b', kind: '학업 과정' }), it({ id: 'c', kind: '성장·진로' }), it({ id: 'd' })], false), 'KPI는 3개까지예요');
+  assert.equal(validateItems([it({}), it({ id: 'b' })], false), '종류마다 하나씩 적어요');
+  assert.equal(validateItems([it({ name: '' })], false), '이름 · 측정 방법 · 단위를 적어 주세요');
+  assert.equal(validateItems([it({ target: Number.NaN })], false), '출발 · 목표는 숫자로 적어요');
+  assert.equal(validateItems([it({})], true), '콜링반은 성장·진로 KPI가 꼭 있어야 해요');
+  assert.equal(validateItems([it({}), it({ id: 'c', kind: '성장·진로' })], true), null);
+});
+
+test('학생 전이: 보내기 → 회수 → 다시 보내기, 승인 뒤엔 log만', () => {
+  let l = studentKpi([], { op: 'save', items: [it({})] }, sctx()) as QuarterKpi[];
+  assert.equal(one(l).status, '작성 중');
+  assert.equal(one(l).id, 'kpi-s1-2027-Q1');
+  l = studentKpi(l, { op: 'send' }, sctx()) as QuarterKpi[];
+  assert.equal(one(l).status, '검토 대기');
+  assert.deepEqual(studentKpi(l, { op: 'save', items: [it({ target: 9 })] }, sctx()), { error: '지금은 고칠 수 없어요' });
+  l = studentKpi(l, { op: 'recall' }, sctx()) as QuarterKpi[];
+  assert.equal(one(l).status, '작성 중');
+  l = studentKpi(l, { op: 'send' }, sctx()) as QuarterKpi[];
+  const approved = ok(staffKpi(one(l), { op: 'approve' }, tctx()));
+  l = [approved];
+  assert.deepEqual(studentKpi(l, { op: 'save', items: [it({ target: 9 })] }, sctx()), { error: '지금은 고칠 수 없어요' });
+  l = studentKpi(l, { op: 'log', itemId: 'a', week: '2027-01-11', value: 3 }, sctx()) as QuarterKpi[];
+  assert.equal(one(l).items[0].log['2027-01-11'], 3);
+  assert.equal(one(l).items[0].target, 6);
+});
+
+test('학생이 보낸 status · presentation · history · period는 버린다', () => {
+  const dirty = [{ ...it({}), status: '확정', presentation: { grade: '우수' }, history: [{ text: 'x' }], period: '2020-Q1', log: { '2027-01-11': 99 } }] as unknown as KpiItem[];
+  const s = one(studentKpi([], { op: 'save', items: dirty }, sctx()));
+  assert.equal(s.status, '작성 중');
+  assert.equal(s.period, '2027-Q1');
+  assert.equal(s.presentation, undefined);
+  assert.deepEqual(Object.keys(s.items[0]).sort(), ['id', 'kind', 'log', 'measure', 'name', 'start', 'target', 'unit']);
+  assert.deepEqual(s.items[0].log, {});
+  const other: QuarterKpi = { id: 'kpi-s2-2027-Q1', studentId: 's2', period: '2027-Q1', status: '승인', items: [], history: [], updatedAt: 't' };
+  const l = studentKpi([other], { op: 'save', items: [it({})] }, sctx()) as QuarterKpi[];
+  assert.equal(l.length, 2);
+  assert.equal(l.find(x => x.studentId === 's2'), other);
+});
+
+test('log: 미래 주 · 쿼터 밖 · 같은 주 덮어씀', () => {
+  const s: QuarterKpi = { id: kpiId('s1', '2027-Q1'), studentId: 's1', period: '2027-Q1', status: '승인', items: [it({})], history: [], updatedAt: 't' };
+  assert.deepEqual(studentKpi([s], { op: 'log', itemId: 'a', week: '2027-01-18', value: 3 }, sctx()), { error: '아직 오지 않은 주예요' });
+  assert.deepEqual(studentKpi([s], { op: 'log', itemId: 'a', week: '2026-12-28', value: 3 }, sctx()), { error: '이번 쿼터의 주가 아니에요' });
+  assert.deepEqual(studentKpi([s], { op: 'log', itemId: 'a', week: '2027-01-11', value: Number.NaN }, sctx()), { error: '숫자로 적어 주세요' });
+  let l = studentKpi([s], { op: 'log', itemId: 'a', week: '2027-01-11', value: 3 }, sctx()) as QuarterKpi[];
+  l = studentKpi(l, { op: 'log', itemId: 'a', week: '2027-01-11', value: 4 }, sctx()) as QuarterKpi[];
+  assert.deepEqual(one(l).items[0].log, { '2027-01-11': 4 });
+});
+
+test('마감 제출은 finalOpen일 때만, 그 뒤엔 아무것도 못 고침', () => {
+  const s: QuarterKpi = { id: kpiId('s1', '2027-Q1'), studentId: 's1', period: '2027-Q1', status: '승인', items: [it({})], history: [], updatedAt: 't' };
+  assert.deepEqual(studentKpi([s], { op: 'close' }, sctx()), { error: '마감 제출은 쿼터 끝 2주 전부터예요' });
+  const l = studentKpi([s], { op: 'close' }, sctx({ finalOpen: true, week: '2027-04-05' })) as QuarterKpi[];
+  assert.equal(one(l).status, '마감 제출');
+  assert.deepEqual(studentKpi(l, { op: 'log', itemId: 'a', week: '2027-04-05', value: 5 }, sctx({ week: '2027-04-05' })), { error: '지금은 고칠 수 없어요' });
+});
+
+test('담임: 고쳐서 승인은 이력 한 줄(toStudent), 돌려보내기는 한마디 필수, 콜링 ③ 없으면 승인 불가', () => {
+  const s: QuarterKpi = { id: 'x', studentId: 's1', period: '2027-Q1', status: '검토 대기', items: [it({ target: 8 })], history: [], updatedAt: 't' };
+  const a = ok(staffKpi(s, { op: 'approve', items: [it({ target: 6 })] }, tctx()));
+  assert.equal(a.items[0].target, 6);
+  assert.equal(a.approvedBy, 't1');
+  assert.deepEqual(a.history.at(-1), { at: 't', by: '담임', text: '담임이 수학 단원 목표 8 → 6 단원으로 고쳐 승인', toStudent: true });
+  assert.deepEqual(staffKpi(s, { op: 'return', note: ' ' }, tctx()), { error: '돌려보낼 때는 한마디를 적어 주세요' });
+  const r = ok(staffKpi(s, { op: 'return', note: '숫자로 세어 봐요' }, tctx()));
+  assert.equal(r.status, '돌려받음');
+  assert.equal(r.returnNote, '숫자로 세어 봐요');
+  assert.deepEqual(staffKpi(s, { op: 'approve' }, tctx({ calling: true })), { error: '콜링반은 성장·진로 KPI가 꼭 있어야 해요' });
+  const e = ok(staffKpi(a, { op: 'editTarget', itemId: 'a', target: 5, reason: '교재 변경' }, tctx()));
+  assert.equal(e.items[0].target, 5);
+  assert.equal(e.history.at(-1)!.toStudent, true);
+  assert.deepEqual(staffKpi(a, { op: 'editTarget', itemId: 'a', target: 5, reason: '' }, tctx()), { error: '목표를 고친 까닭을 적어 주세요' });
+});
+
+test('담임: 대신 마감 · 발표 평가 → 확정, 확정 뒤 reopen 외 모든 op 거절', () => {
+  const s: QuarterKpi = { id: 'x', studentId: 's1', period: '2027-Q1', status: '승인', items: [it({})], history: [], updatedAt: 't' };
+  assert.deepEqual(staffKpi(s, { op: 'closeFor' }, tctx()), { error: '대신 마감은 쿼터 끝 2주 전부터예요' });
+  const c = ok(staffKpi(s, { op: 'closeFor' }, tctx({ finalOpen: true })));
+  assert.equal(c.status, '마감 제출');
+  assert.equal(c.closedBy, 't1');
+  const f = ok(staffKpi(c, { op: 'evaluate', grade: '충족', note: '잘했어요' }, tctx()));
+  assert.equal(f.status, '확정');
+  assert.deepEqual(f.presentation, { grade: '충족', note: '잘했어요', by: 't1', at: 't' });
+  assert.deepEqual(staffKpi(f, { op: 'evaluate', grade: '우수' }, tctx()), { error: '지금은 고칠 수 없어요' });
+  assert.deepEqual(staffKpi(f, { op: 'closeFor' }, tctx()), { error: '지금은 고칠 수 없어요' });
+  assert.deepEqual(staffKpi(c, { op: 'evaluate', grade: '최고' as never }, tctx()), { error: '발표 평가를 골라 주세요' });
+  assert.deepEqual([...PRESENT_GRADES], ['우수', '충족', '보완']);
+});
+
+test('확정 풀기: 사유 필수, 확정 → 마감 제출, 발표 평가 지움, 이력 한 줄', () => {
+  const f: QuarterKpi = { id: 'x', studentId: 's1', period: '2027-Q1', status: '확정', items: [it({})], presentation: { grade: '보완', by: 't1', at: 't' }, history: [], updatedAt: 't' };
+  assert.deepEqual(staffKpi(f, { op: 'reopen', reason: '' }, tctx()), { error: '확정을 풀 때는 사유를 적어 주세요' });
+  const r = ok(staffKpi(f, { op: 'reopen', reason: '평가를 잘못 누름' }, tctx()));
+  assert.equal(r.status, '마감 제출');
+  assert.equal(r.presentation, undefined);
+  assert.equal(r.history.at(-1)!.text, '확정 풀기: 평가를 잘못 누름');
+});
+
+test('담임 초안: 없음 · 작성 중 · 돌려받음에만, draftedBy', () => {
+  const d = ok(staffKpi(undefined, { op: 'draft', items: [it({})] }, tctx()));
+  assert.equal(d.status, '작성 중');
+  assert.equal(d.draftedBy, 't1');
+  assert.equal(d.id, 'kpi-s1-2027-Q1');
+  const w = { ...d, status: '검토 대기' as const };
+  assert.deepEqual(staffKpi(w, { op: 'draft', items: [it({})] }, tctx()), { error: '지금은 고칠 수 없어요' });
+  assert.equal(ok(staffKpi({ ...d, status: '돌려받음' }, { op: 'draft', items: [it({ target: 7 })] }, tctx())).status, '작성 중');
+});
+
+test('예시 틀은 학교급마다 이름이 "예시 · "로 시작하고 숫자는 0', () => {
+  for (const t of ['초등', '중등', '고등'] as const) {
+    assert.ok(KPI_EXAMPLES[t].length >= 1);
+    for (const x of KPI_EXAMPLES[t]) assert.ok(x.name.startsWith('예시 · '));
+  }
+});
+
+test('shownStatus: 저장하지 않는 계산 값', () => {
+  const s = (status: QuarterKpi['status']) => ({ status } as QuarterKpi);
+  assert.equal(shownStatus(undefined, false), '미작성');
+  assert.equal(shownStatus(undefined, true), '작성 안 함');
+  for (const st of ['작성 중', '돌려받음', '검토 대기'] as const) assert.equal(shownStatus(s(st), true), '작성 안 함');
+  for (const st of ['승인', '마감 제출', '확정'] as const) assert.equal(shownStatus(s(st), true), st);
+  assert.equal(shownStatus(s('검토 대기'), false), '검토 대기');
+});
+
+test('kpiWindow: 2027 1쿼터 첫 주는 1/7~1/13, 마감 창은 3/31부터 (개학 1/7, 방학 4/15 → 끝 4/14)', () => {
+  const cal = [{ start: '2027-01-07', title: '1쿼터 개학' }, { start: '2027-04-15', title: '1쿼터 방학' }] as CalendarEvent[];
+  assert.deepEqual({ ...kpiWindow(cal, '2027-Q1', '2027-01-07'), firstWeek: undefined, lastWeek: undefined, finalOpen: undefined, ended: undefined }, { start: '2027-01-07', end: '2027-04-14', firstWeek: undefined, lastWeek: undefined, finalOpen: undefined, ended: undefined });
+  assert.equal(kpiWindow(cal, '2027-Q1', '2027-01-13').firstWeek, true);
+  assert.equal(kpiWindow(cal, '2027-Q1', '2027-01-14').firstWeek, false);
+  assert.equal(kpiWindow(cal, '2027-Q1', '2027-01-06').firstWeek, false);
+  assert.equal(kpiWindow(cal, '2027-Q1', '2027-03-31').finalOpen, true);
+  assert.equal(kpiWindow(cal, '2027-Q1', '2027-03-30').finalOpen, false);
+  assert.equal(kpiWindow(cal, '2027-Q1', '2027-04-08').lastWeek, true);  // 끝에서 수업일 5일: 4/8 · 4/9 · 4/12 · 4/13 · 4/14
+  assert.equal(kpiWindow(cal, '2027-Q1', '2027-04-07').lastWeek, false);
+  assert.equal(kpiWindow(cal, '2027-Q1', '2027-04-15').ended, true);
+  assert.equal(kpiWindow(cal, '2027-Q1', '2027-04-14').ended, false);
+  const none = kpiWindow([], '2027-Q1', '2027-03-31');
+  assert.equal(none.start, '2027-01-01');
+  assert.equal(none.end, '2027-03-31');
+});
+
+test('동시 쓰기(merge3): 학생 log ‖ 담임 승인 · 목표 수정은 둘 다 남고, 같은 주는 내 값', async () => {
+  const { merge3 } = await import('./kv.ts');
+  const base: QuarterKpi = { id: 'kpi-s1-2027-Q1', studentId: 's1', period: '2027-Q1', status: '승인', items: [it({ target: 8 })], history: [], updatedAt: 't0' };
+  const student = { ...base, items: [{ ...base.items[0], log: { '2027-01-11': 3 } }], updatedAt: 't1' };
+  const teacher = { ...base, items: [{ ...base.items[0], target: 6 }], history: [{ at: 't2', by: '담임', text: '고침', toStudent: true }], updatedAt: 't2' };
+  const m = (merge3([base], [teacher], [student]) as QuarterKpi[])[0];
+  assert.equal(m.items[0].target, 6);
+  assert.deepEqual(m.items[0].log, { '2027-01-11': 3 });
+  assert.equal(m.history.length, 1);
+  const pending = { ...base, status: '검토 대기' as const };
+  const approved = { ...pending, status: '승인' as const, approvedBy: 't1' };
+  const logged = { ...pending, items: [{ ...pending.items[0], log: { '2027-01-04': 1 } }] };
+  const m2 = (merge3([pending], [approved], [logged]) as QuarterKpi[])[0];
+  assert.equal(m2.status, '승인');
+  assert.deepEqual(m2.items[0].log, { '2027-01-04': 1 });
+  const mine = { ...base, items: [{ ...base.items[0], log: { '2027-01-11': 5 } }] };
+  const theirs = { ...base, items: [{ ...base.items[0], log: { '2027-01-11': 4 } }] };
+  assert.equal((merge3([base], [mine], [theirs]) as QuarterKpi[])[0].items[0].log['2027-01-11'], 5);
+});
+
+test('명단에서 지운 학생의 KPI 장은 빠진다', () => {
+  const a = { id: 'kpi-r1-2027-Q1', studentId: 'r1' } as QuarterKpi;
+  const b = { id: 'kpi-r2-2027-Q1', studentId: 'r2' } as QuarterKpi;
+  assert.deepEqual(dropStudents([a, b], new Set(['r1'])), [b]);
+  assert.equal(dropStudents(undefined, new Set(['r1'])), undefined);
+});
+
+test('새지 않음: 진도 보고서 · 월간 일지 · AI 코드는 quarterKpis를 읽지 않고, 월간 일지 결과에 KPI가 없다', async () => {
+  const fs = await import('node:fs');
+  for (const f of ['components/ReportSheet.tsx', 'components/Roadmap.tsx', 'lib/reports.ts', 'lib/monthlyLog.ts', 'lib/ai.ts'])
+    assert.ok(!fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').includes('quarterKpis'), f);
+  const { buildMonthly } = await import('./monthlyLog.ts');
+  const x = { student: { id: 's1', name: '가상' }, month: '2027-03', attendance: {}, records: [], grades: [], studyPlans: [], calendar: [], quarterKpis: [{ studentId: 's1', items: [{ name: 'KPI표식XYZ' }] }] };
+  assert.ok(!JSON.stringify(buildMonthly(x as never)).includes('KPI표식XYZ'));
+});
+
+test('kpiTodos: 미작성은 첫 주에만, 검토 대기는 늘, 발표 평가 대기는 지난 쿼터 장도, 마감 안 함은 마지막 주에만', async () => {
+  const { kpiTodos } = await import('./kpiTodos.ts');
+  const cal = [{ start: '2027-01-07', title: '1쿼터 개학' }, { start: '2027-04-15', title: '1쿼터 방학' }, { start: '2027-04-27', title: '2쿼터 개학' }, { start: '2027-07-10', title: '2쿼터 방학' }] as CalendarEvent[];
+  const stu = (id: string) => ({ id, name: id, status: '재학', birthYear: 2012 }) as never;
+  const students = [stu('a'), stu('b'), stu('c')];
+  const sheet = (sid: string, period: string, status: QuarterKpi['status']) => ({ id: kpiId(sid, period), studentId: sid, period, status, items: [], history: [], updatedAt: 't' }) as QuarterKpi;
+  const list = [sheet('a', '2027-Q1', '검토 대기')];
+  assert.deepEqual(kpiTodos(list, students, cal, '2027-01-12'), { review: 1, missing: 2, evaluate: 0, notClosed: 0 });
+  assert.equal(kpiTodos(list, students, cal, '2027-01-14').missing, 0);
+  // 기본 틀을 넣어도(작성 중) · 돌려받아도 아직 안 낸 학생으로 센다
+  assert.equal(kpiTodos([...list, sheet('b', '2027-Q1', '작성 중'), sheet('c', '2027-Q1', '돌려받음')], students, cal, '2027-01-12').missing, 2);
+  const later = [sheet('a', '2027-Q1', '마감 제출'), sheet('b', '2027-Q2', '승인')];
+  assert.equal(kpiTodos(later, students, cal, '2027-05-03').evaluate, 1); // 지난 쿼터 장도 센다
+  assert.equal(kpiTodos(later, students, cal, '2027-07-09').notClosed, 1); // 2쿼터 마지막 주
+  assert.equal(kpiTodos(later, students, cal, '2027-06-01').notClosed, 0);
+  assert.equal(kpiTodos([sheet('z', '2027-Q1', '검토 대기')], students, cal, '2027-01-12').review, 0); // 범위 밖 학생
+});
+
+test('새지 않음: 월간 일지 결과에 KPI가 없고, 진도 보고서 · 월간 일지 · AI 소스는 quarterKpis를 읽지 않는다', async () => {
+  const fs = await import('node:fs');
+  const { buildMonthly, monthlyText } = await import('./monthlyLog.ts');
+  const d = buildMonthly({ student: { id: 's1', name: '가상' }, month: '2027-02', attendance: {}, records: [], grades: [], studyPlans: [], calendar: [],
+    quarterKpis: [{ id: 'kpi-s1-2027-Q1', studentId: 's1', period: '2027-Q1', status: '승인', items: [it({ name: 'KPI표식XYZ' })], history: [], updatedAt: 't' }] } as never);
+  assert.ok(!JSON.stringify(d).includes('KPI표식XYZ'));
+  assert.ok(!monthlyText('가상', '2027-02', d, '').includes('KPI표식XYZ'));
+  for (const f of ['components/ReportSheet.tsx', 'components/Roadmap.tsx', 'lib/reports.ts', 'lib/monthlyLog.ts', 'lib/ai.ts']) {
+    assert.ok(!fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').includes('quarterKpis'), f);
+  }
+});
+
+test('승인: 창을 연 뒤 학생이 회수 · 다시 보냈으면 막는다 (seen = 연 때의 updatedAt)', () => {
+  const s = { id: kpiId('s1', '2027-Q1'), studentId: 's1', period: '2027-Q1', status: '검토 대기', items: [it({})], history: [], updatedAt: 't2' } as QuarterKpi;
+  assert.deepEqual(staffKpi(s, { op: 'approve', seen: 't1' }, tctx()), { error: '학생이 그 사이 고쳐 보냈어요. 다시 열어 보세요' });
+  assert.equal(ok(staffKpi(s, { op: 'approve', seen: 't2' }, tctx())).status, '승인');
+});
