@@ -1,12 +1,14 @@
 // 증명서: 교직원(재직·경력)과 학생(재학·졸업·수료·성적). 모두 학교 원본 양식(HILS 경력증명서, 2026-12)의 모양을 따른다:
 // 발급번호 · 기관명 · 제목 · 항목 표 · 증명 문장 · 날짜 · 기관명 직인 · 아래 기관 정보(기관명·주소·연혁).
 import type { CertKind, CertificateIssue, HubState, SchoolInfo } from './types';
-import { gradeLabel, today as kstToday } from './rules';
-import { trackOf } from './graduation';
-import { toast } from '@/lib/toast';
+import { gradeLabel, today as kstToday } from './rules.ts';
+import { trackOf } from './graduation.ts';
+import { toast } from './toast.ts';
 
 export const STAFF_KINDS: CertKind[] = ['재직증명서', '경력증명서'];
-export const STUDENT_KINDS: CertKind[] = ['재학증명서', '졸업증명서', '수료증명서', '성적증명서'];
+export const STUDENT_KINDS: CertKind[] = ['재학증명서', '졸업예정증명서', '졸업증명서', '수료증명서', '성적증명서'];
+/** 졸업 예정일 기본값: 그 학년도(달력 해) 말 */
+export const defaultExpectedGrad = (today = kstToday()) => `${today.slice(0, 4)}-12-31`;
 export const isStaffKind = (k: CertKind) => STAFF_KINDS.includes(k);
 
 export const koDate = (d?: string) => (d ? `${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일` : '');
@@ -29,7 +31,8 @@ export function kindsFor(hub: HubState, who: { teacherId?: string; studentId?: s
   const s = hub.students.find(x => x.id === who.studentId);
   if (!s) return [];
   if (s.status === '졸업') return ['졸업증명서', '성적증명서'];
-  if (s.status === '재학') return ['재학증명서', '수료증명서', '성적증명서'];
+  // 졸업예정증명서: 재학생만 (대상 반 제한 — 콜링반만인지 — 은 결정 대기, 지금은 재학생 전체)
+  if (s.status === '재학') return ['재학증명서', '졸업예정증명서', '수료증명서', '성적증명서'];
   return ['성적증명서'];
 }
 
@@ -37,7 +40,7 @@ type Row = [string, string] | [string, string, string, string];
 export interface CertBody { title: CertKind; rows: Row[]; sentence: string; table?: { head: string[]; body: string[][] }; missing: string[] }
 
 /** 증명서 내용 (미리보기와 인쇄가 같이 쓴다) */
-export function certBody(hub: HubState, c: { kind: CertKind; teacherId?: string; studentId?: string; purpose: string; year?: number }, today = kstToday()): CertBody {
+export function certBody(hub: HubState, c: { kind: CertKind; teacherId?: string; studentId?: string; purpose: string; year?: number; expectedGradDate?: string }, today = kstToday()): CertBody {
   const school = hub.schoolInfo || { name: '대안교육기관 HILS', address: '', phone: '', principal: '' };
   const missing: string[] = [];
   if (!school.address) missing.push('학교 주소');
@@ -73,6 +76,16 @@ export function certBody(hub: HubState, c: { kind: CertKind; teacherId?: string;
       rows: [...base, ['학년도', `${y}학년도 (${gradeLabel(s.birthYear, Number(y))})`], ['용도', c.purpose]],
       table: { head: ['과목', '평가', '날짜', '결과'], body: grades.map(g => [g.subject, `${g.kind} · ${g.title}`, g.date, g.columns.map(k => `${k} ${g.scores[s.id][k] || '-'}`).join(' / ')]) },
       sentence: '위 학생의 성적이 위와 같음을 증명합니다.',
+    };
+  }
+  if (c.kind === '졸업예정증명서') {
+    if (s.status !== '재학') missing.push(`재학생만 발급 (지금 ${s.status})`);
+    if (!c.expectedGradDate) missing.push('졸업 예정일');
+    return {
+      title: c.kind, missing,
+      rows: [...base, ['재학기간', period], ['졸업예정일', koDate(c.expectedGradDate)], ['용도', c.purpose]],
+      // 문장(안): 원본 졸업예정증명서(2021 · 2024)의 "본교 전 과정 졸업예정자"를 이 기관 이름 · 다른 증명서 문장 틀에 맞춘 것 — manager 확인 대기
+      sentence: '위 학생은 본 기관 전 과정의 졸업예정자임을 증명합니다.',
     };
   }
   if (c.kind === '졸업증명서' && !end) missing.push('졸업일 (학생 상태를 졸업으로)');
