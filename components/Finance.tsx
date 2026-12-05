@@ -47,8 +47,9 @@ export default function Finance() {
           <h1>수납</h1>
           <p>비용표대로 청구를 만들고, 은행 거래내역 파일을 올리면 입금은 청구에, 출금은 항목에 자동으로 맞춰집니다. 못 맞춘 것만 확인하고, 예산 · 월 결산은 그 결과로 계산됩니다.</p>
         </div>
-        {tab !== '예산' && tab !== '설정' && <div className="row"><Select label="달" value={month} onChange={setMonth} options={months.map(m => ({ value: m, label: monthLabel(m) }))} /></div>}
       </div>
+      {/* 기간(달)은 머리 아래 첫 줄 왼쪽 (D1 행정 R1 반드시 4) */}
+      {tab !== '예산' && tab !== '설정' && <div className="period-bar"><Select label="달" value={month} onChange={setMonth} options={months.map(m => ({ value: m, label: monthLabel(m) }))} /></div>}
       <ListTabs<Tab> value={tab} onChange={setTab} items={[
         { key: '이번 달' },
         { key: '거래 내역', count: monthTx.length },
@@ -57,7 +58,7 @@ export default function Finance() {
         { key: '결산' },
         { key: '설정' },
       ]} />
-      {tab === '이번 달' && <MonthTab month={month} today={today} toCheck={toCheck} unpaid={unpaid} name={name} me={auth.me?.name || ''} />}
+      {tab === '이번 달' && <MonthTab month={month} today={today} toCheck={toCheck} unpaid={unpaid} name={name} me={auth.me?.name || ''} onSetup={() => setTab('설정')} />}
       {tab === '거래 내역' && <TxTab month={month} name={name} />}
       {tab === '청구' && <InvoiceTab month={month} today={today} name={name} />}
       {tab === '예산' && <BudgetTab today={today} />}
@@ -67,7 +68,7 @@ export default function Finance() {
   );
 }
 
-function MonthTab({ month, today, toCheck, unpaid, name, me }: { month: string; today: string; toCheck: BankTx[]; unpaid: Invoice[]; name: (id?: string) => string; me: string }) {
+function MonthTab({ month, today, toCheck, unpaid, name, me, onSetup }: { month: string; today: string; toCheck: BankTx[]; unpaid: Invoice[]; name: (id?: string) => string; me: string; onSetup: () => void }) {
   const hub = useHub();
   const f = financeOf(hub);
   const fresh = generateInvoices({ students: hub.students, feeItems: f.feeItems, discounts: f.discounts, invoices: f.invoices }, month);
@@ -81,6 +82,15 @@ function MonthTab({ month, today, toCheck, unpaid, name, me }: { month: string; 
     setMsg(`${monthLabel(month)} 청구 ${fresh.length}건을 만들었습니다.`);
   };
   const waive = (id: string) => hub.updateFinance(x => ({ invoices: x.invoices.map(i => (i.id === id ? { ...i, status: '면제' } : i)) }));
+
+  // 아직 아무것도 없으면(비용표 · 청구 · 거래 내역 0) 안내 하나와 설정으로 가기만 (D1 행정 R1 권장 7)
+  if (!f.feeItems.length && !f.invoices.length && !f.bankTx.length) return (
+    <div className="empty-cta">
+      <h3>아직 비용표가 없습니다</h3>
+      <p className="small muted">등록금 · 입학금 같은 비용을 먼저 정하면 학생별 청구가 자동으로 만들어집니다.</p>
+      <button className="btn primary" onClick={onSetup}>설정으로 가기</button>
+    </div>
+  );
 
   return (
     <div className="stack">

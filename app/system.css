@@ -1377,6 +1377,24 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
    인쇄(@media print)와 반 · 개인 보기는 그대로. 시간 칸은 밀어도 왼쪽에 붙어 있다 */
 @media screen {
   .tt-card.tt-wide:not(.printing) .tt-head, .tt-card.tt-wide:not(.printing) .tt-grid { min-width: var(--tt-wide-min); grid-template-columns: var(--tt-wide-cols) !important; } /* 인라인 같은 폭 칸(인쇄용)을 화면에서만 덮음 */
-  .tt-card.tt-wide:not(.printing) .tt-axis { position: sticky; left: 0; z-index: 3; background: #fff; }
-  .tt-card.tt-wide:not(.printing) .tt-head > div:first-child { position: sticky; left: 0; z-index: 3; background: #fff; }
+  .tt-card.tt-wide:not(.printing) .tt-axis { position: sticky; left: 0; z-index: 3; background: #fff; box-shadow: -24px 0 0 #fff; } /* 카드 왼쪽 안쪽 여백까지 덮어 밀린 블록이 비치지 않게 */
+  .tt-card.tt-wide:not(.printing) .tt-head > div:first-child { position: sticky; left: 0; z-index: 3; background: #fff; box-shadow: -24px 0 0 #fff; }
 }
+/* D1 · 기간 고르기 자리(학년도 · 쿼터 · 달): 화면 머리 아래 첫 줄 왼쪽, 탭 위. 머리 오른쪽에는 동작 버튼만 (/reports .report-bar와 같은 모양) */
+.period-bar { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; margin-bottom: 16px; }
+.period-bar .summary-line { margin: 0; }
+/* D1 · 증명서 발급 창의 항목-값 표: 휴대폰에서 머리 칸 110 · 90px 고정이 창보다 넓었다(390에서 17px 넘침) → 고정 배치 · 머리 72px · 값 줄바꿈 */
+@media screen and (max-width: 760px) {
+  .cert-kv { table-layout: fixed; width: 100%; }
+  .cert-kv th { width: 88px !important; white-space: normal !important; padding-right: 8px !important; word-break: keep-all; } /* 머리 글자가 넘으면 두 줄, 값과 8px 띄움 */
+  .cert-kv td { overflow-wrap: anywhere; word-break: keep-all; }
+}
+/* D1 · 회계 장부 표: 본문이 좁으면(≤1100) 물품 칸이 3줄 넘게 쪼개지지 않게 표 최소 폭 860, 카드 안에서 옆으로 민다 */
+@media screen and (max-width: 1100px) { .page.flat table.t.ledger-t { min-width: 860px; } }
+/* D1 · 당번표: 설정은 포스터 위 한 묶음(한두 줄), 포스터는 본문 전체 폭. 좁은 화면에서는 포스터만 자기 상자 안에서 옆으로 민다(화면 전용) */
+.duty-settings { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; min-width: 0; }
+.duty-settings-row { display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; }
+.duty-inline { display: inline-flex; align-items: center; gap: 8px; font: 500 var(--t-label2); color: var(--fg-secondary); }
+.duty-inline .input { width: 72px; }
+.duty-zones { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+@media screen { .duty-sheet-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; } .duty-sheet-wrap .duty-sheet { min-width: 820px; } } /* 포스터 모양 그대로 두고 좁으면 상자 안에서 민다 */

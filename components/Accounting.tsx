@@ -60,7 +60,7 @@ export function RequestTab({ me }: { me: string }) {
           <tr><th>신청자</th><td><select value={f.requester} onChange={e => set({ requester: e.target.value })} aria-label="신청자"><option value="">선택</option>{hub.teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></td></tr>
           <tr><th>신청 물품</th><td><CellInput value={f.item} onChange={e => set({ item: e.target.value })} placeholder="예: 빨간 볼펜 1.0" aria-label="신청 물품" /></td></tr>
           <tr><th>수량</th><td><CellInput value={f.quantity} onChange={e => set({ quantity: e.target.value })} placeholder="예: 3set (1 set = 4개)" aria-label="수량" /></td></tr>
-          <tr><th>예상 금액</th><td><div className="row" style={{ flexWrap: 'nowrap' }}><input inputMode="numeric" value={f.min} onChange={e => set({ min: e.target.value })} placeholder="3,000" aria-label="예상 금액 최소" /><span>–</span><input inputMode="numeric" value={f.max} onChange={e => set({ max: e.target.value })} placeholder="6,000 (한 값이면 비워 둠)" aria-label="예상 금액 최대" /><span>원</span></div></td></tr>
+          <tr><th>예상 금액</th><td><div className="row" style={{ flexWrap: 'nowrap' }}><input inputMode="numeric" value={f.min} onChange={e => set({ min: e.target.value })} placeholder="3,000" aria-label="예상 금액 최소" /><span>–</span><input inputMode="numeric" value={f.max} onChange={e => set({ max: e.target.value })} placeholder="6,000" aria-label="예상 금액 최대" /><span>원</span></div><div className="tiny muted" style={{ marginTop: 4 }}>값이 하나면 왼쪽만 적어요</div></td></tr>
           <tr><th>구입처</th><td><CellInput value={f.vendor} onChange={e => set({ vendor: e.target.value })} placeholder="예: 다이소" aria-label="구입처" /></td></tr>
           <tr><th>구입 목적</th><td><CellInput value={f.reason} onChange={e => set({ reason: e.target.value })} placeholder="예: 채점" aria-label="구입 목적" /></td></tr>
           <tr><th>예산 항목</th><td><select value={f.category} onChange={e => set({ category: e.target.value })} aria-label="예산 항목">{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></td></tr>
@@ -186,6 +186,9 @@ export function BuyTab({ me }: { me: string }) {
   );
 }
 
+/** 장부 날짜: 올해는 "3/14", 다른 해는 "26.3/14" (결재 화면과 같은 짧은 표기, 전체 날짜는 title) */
+const shortDate = (d: string) => `${d.slice(0, 4) === today().slice(0, 4) ? '' : `${d.slice(2, 4)}.`}${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+
 export function LedgerTab() {
   const hub = useHub();
   const [month, setMonth] = useState('전체');
@@ -200,7 +203,6 @@ export function LedgerTab() {
     .sort((a, b) => b.date.localeCompare(a.date));
   const spentOf = (ps: PurchaseRequest[]) => ps.filter(p => p.status === '구매완료' || p.status === '전표등록').reduce((a, p) => a + (p.actualAmount ?? p.amount), 0);
   const byCat = CATEGORIES.map(c => ({ c, v: spentOf(list.filter(p => p.category === c)) })).filter(x => x.v);
-  const max = Math.max(1, ...byCat.map(x => x.v));
   const exportCsv = () => {
     const rows = [['신청일', '신청자', '물품', '수량', '예상 금액', '실제 금액', '구입처', '목적', '항목', '상태', '구입일', '전표 번호'],
       ...list.map(p => [p.date, hub.teacherName(p.requester), p.item, p.quantity || '', priceText(p), p.actualAmount ?? '', p.vendor || '', p.reason, p.category, LABEL[p.status], p.purchasedAt || '', p.voucher?.no || ''])];
@@ -213,20 +215,23 @@ export function LedgerTab() {
         <select className="input" value={month} onChange={e => setMonth(e.target.value)} aria-label="월"><option value="전체">전체 기간</option>{months.map(m => <option key={m} value={m}>{m}</option>)}</select>
         <select className="input" value={status} onChange={e => setStatus(e.target.value as PurchaseStatus | '전체')} aria-label="상태"><option value="전체">전체 상태</option>{(Object.keys(LABEL) as PurchaseStatus[]).map(s => <option key={s} value={s}>{LABEL[s]}</option>)}</select>
         <select className="input" value={cat} onChange={e => setCat(e.target.value)} aria-label="항목"><option value="전체">전체 항목</option>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select>
-        <span className="small" style={{ marginLeft: 'auto' }}>{list.length}건 · 지출 <b>{won(spentOf(list))}</b></span>
-        <button className="btn" onClick={exportCsv}>CSV 내려받기</button>
+        <button className="btn" style={{ marginLeft: 'auto' }} onClick={exportCsv}>CSV 내려받기</button>
       </div>
-      <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1fr) 260px', alignItems: 'start' }}>
+      {/* 항목별 지출: 옆 칸(260px)이 표 폭을 가져가 날짜 · 물품이 쪼개졌다 → 표 위 요약 한 줄, 표는 본문 전체 폭 */}
+      <p className="summary-line">
+        <span>{list.length}건 · 지출 <b>{won(spentOf(list))}</b></span>
+        {byCat.length > 0 && <span><span className="summary-label">항목별</span> {byCat.map(x => `${x.c} ${won(x.v)}`).join(' · ')}</span>}
+      </p>
         <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
-          <table className="t small">
+          <table className="t small ledger-t">
             <thead><tr><th>신청일</th><th>신청자</th><th>물품</th><th>예상</th><th>실제</th><th>항목</th><th>상태</th><th /></tr></thead>
             <tbody>
               {list.map(p => (
                 <tr key={p.id}>
-                  <td className="date">{p.date}</td><td>{hub.teacherName(p.requester)}</td>
-                  <td><b>{p.item}</b>{p.quantity && <span className="muted"> · {p.quantity}</span>}{p.vendor && <div className="tiny muted">{p.vendor}</div>}</td>
+                  <td className="date" title={p.date}>{shortDate(p.date)}</td><td className="nowrap">{hub.teacherName(p.requester)}</td>
+                  <td><b>{p.item}</b>{(p.quantity || p.vendor) && <div className="tiny muted">{[p.quantity, p.vendor].filter(Boolean).join(' · ')}</div>}</td>
                   <td>{priceText(p)}</td><td>{p.actualAmount != null ? won(p.actualAmount) : ''}</td>
-                  <td>{p.category}</td><td><Badge tone={p.status === '반려' ? 'red' : p.status === '신청' ? 'gold' : p.status === '승인' ? 'line' : 'green'}>{LABEL[p.status]}</Badge></td>
+                  <td className="nowrap">{p.category}</td><td className="nowrap"><Badge tone={p.status === '반려' ? 'red' : p.status === '신청' ? 'gold' : p.status === '승인' ? 'line' : 'green'}>{LABEL[p.status]}</Badge></td>
                   <td>{p.status === '구매완료' && <button className="btn sm" onClick={() => setVoucher(p)}>전표</button>}{p.voucher && <span className="tiny muted">{p.voucher.no}</span>}</td>
                 </tr>
               ))}
@@ -234,17 +239,6 @@ export function LedgerTab() {
             </tbody>
           </table>
         </div>
-        <div className="card">
-          <h3>항목별 지출</h3>
-          {byCat.length === 0 && <p className="small muted">지출 없음</p>}
-          {byCat.map(x => (
-            <div key={x.c} style={{ marginBottom: 8 }}>
-              <div className="spread small"><span>{x.c}</span><span>{won(x.v)}</span></div>
-              <div className="bar"><span style={{ width: `${(x.v / max) * 100}%` }} /></div>
-            </div>
-          ))}
-        </div>
-      </div>
       {voucher && <VoucherModal p={voucher} onClose={() => setVoucher(null)} />}
     </div>
   );
