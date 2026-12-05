@@ -52,6 +52,7 @@ manager 오더(묶음 1개) → dev 개발 → check 피드백 ⇄ dev 수정   
    - **읽기 전용 조회**는 허용(값·이름·키는 출력하지 않는다).
    - **바꾸는 SQL**(스키마·RLS·데이터)은 기능에 필요할 때만, 변경마다 `supabase/changes/YYYY-MM-DD-이름.sql`(무엇·왜·오더 번호, 적용 SQL, **되돌리는 SQL**) → 데이터를 고치면 먼저 백업(DB 안 `backup_YYYYMMDD_이름` 또는 `reference/private/backups/`, 위치를 변경 파일에 적음) → **실행 전 check 검수** → 실행 → `docs/log`에 한 줄(시각 · 변경 파일 · 영향 줄 수 · 백업 위치 · 커밋 해시). 되돌리는 SQL이 없는 변경은 실행하지 않는다. 기존 `supabase/hub_phase1*.sql`은 고치지 않는다.
    - **DROP · TRUNCATE · 조건 없는 DELETE/UPDATE · 계정 삭제 · 저장 키 변경**은 하윤 확인(멈추고 manager에 올림).
-2. **작업대 분리 (git worktree)**: dev = `~/GitHub/hils-hub` (작업 브랜치, 이 폴더에서 main을 checkout하지 않는다), check = `~/GitHub/hils-hub-check` 워크트리에서 **검수 대상 커밋을 고정**(라운드마다 `git checkout <새 커밋>`), manager = `~/GitHub/hils-hub-main` 워크트리(main)에서 merge·push. 같은 폴더에서 두 세션이 동시에 작업하지 않는다.
-3. **되돌리기 어려운 명령은 하윤 확인 후에만**: `git push --force`, `git reset --hard`, 브랜치·워크트리 삭제, 히스토리 수정, 운영 DB SQL(위 1번 절차 밖), `.env*` 수정. 비밀 값(.env 키)은 출력·커밋·메시지에 넣지 않는다.
-4. **멈춤 감지**: 세 세션 권한 모드를 같게 맞춘다(다르면 메시지가 하윤 승인 대기로 멈춤). manager는 오더 보낼 때 응답이 오래 없으면 상태를 확인한다. 상태는 파일(`docs/log`, `docs/superpowers/plans`의 체크박스)에 남겨 세션이 재시작돼도 이어받게 한다.
+2. **미리보기**: dev가 `localhost:3100`(로컬 모드)을 항상 띄우고 보고마다 볼 곳 링크(경로 + 무엇을 볼지 한 줄)를 넣는다. 3000은 쓰지 않는다(하윤 Chrome의 이관 원본 저장소). check는 자기 워크트리에서 3200.
+3. **작업대 분리 (git worktree)**: dev = `~/GitHub/hils-hub` (작업 브랜치, 이 폴더에서 main을 checkout하지 않는다), check = `~/GitHub/hils-hub-check` 워크트리에서 **검수 대상 커밋을 고정**(라운드마다 `git checkout <새 커밋>`), manager = `~/GitHub/hils-hub-main` 워크트리(main)에서 merge·push. 같은 폴더에서 두 세션이 동시에 작업하지 않는다.
+4. **되돌리기 어려운 명령은 하윤 확인 후에만**: `git push --force`, `git reset --hard`, 브랜치·워크트리 삭제, 히스토리 수정, 운영 DB SQL(위 1번 절차 밖), `.env.local` 등 실제 설정 파일 수정(값 없는 `.env.example`은 제외). 비밀 값(.env 키)은 출력·커밋·메시지에 넣지 않는다.
+5. **멈춤 감지**: 세 세션 권한 모드를 같게 맞춘다(다르면 메시지가 하윤 승인 대기로 멈춤). manager는 오더 보낼 때 응답이 오래 없으면 상태를 확인한다. 상태는 파일(`docs/log`, `docs/superpowers/plans`의 체크박스)에 남겨 세션이 재시작돼도 이어받게 한다.
