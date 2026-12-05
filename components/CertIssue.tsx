@@ -7,7 +7,7 @@ import { backdropClose } from './ui';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { getFile } from '@/lib/fileStore';
-import { certBody, isStaffKind, kindsFor, printCert } from '@/lib/certificates';
+import { certBody, defaultExpectedGrad, isStaffKind, kindsFor, printCert } from '@/lib/certificates';
 import type { CertKind, CertRequest } from '@/lib/types';
 import { toast } from '@/lib/toast';
 
@@ -24,16 +24,22 @@ export default function CertIssue({ init, onClose }: { init?: Partial<CertReques
   const [kind, setKind] = useState<CertKind>(init?.kind || kinds[0] || '재직증명서');
   const [purpose, setPurpose] = useState(init?.purpose || '');
   const [year, setYear] = useState(init?.year || schoolYear());
+  const [gradDate, setGradDate] = useState(() => defaultExpectedGrad(undefined, hub.calendar));
   const [seal, setSeal] = useState('');
   useEffect(() => { const id = hub.schoolInfo?.sealFileId; if (id) getFile(id).then(b => b && dataUrl(b).then(setSeal)).catch(() => {}); }, [hub.schoolInfo?.sealFileId]);
   useEffect(() => { if (!kinds.includes(kind) && kinds[0]) setKind(kinds[0]); }, [kinds, kind]);
   const ready = target === '교직원' ? !!teacherId : !!studentId;
-  const body = useMemo(() => (ready && kinds.includes(kind) ? certBody(hub, { kind, ...who, purpose, year }) : null), [hub, kind, ready, purpose, year, teacherId, studentId, target]);
+  const body = useMemo(() => (ready && kinds.includes(kind) ? certBody(hub, { kind, ...who, purpose, year, expectedGradDate: kind === '졸업예정증명서' ? gradDate : undefined }) : null), [hub, kind, ready, purpose, year, gradDate, teacherId, studentId, target]);
   const students = hub.students.filter(s => s.status !== '문의').sort((a, b) => a.name.localeCompare(b.name));
 
   const issue = () => {
     if (!purpose.trim()) { toast('용도를 적어 주세요 (예: 대학원 입학 전형 제출용)', 'error'); return; }
-    const c = hub.addCertificate({ kind, ...who, purpose: purpose.trim(), submitTo: init?.submitTo, year: kind === '성적증명서' ? year : undefined, issuedBy: auth.me?.name, requestId: init?.id });
+    if (kind === '졸업예정증명서') {
+      const st = hub.students.find(x => x.id === studentId)?.status;
+      if (st !== '재학') { toast(`졸업예정증명서는 재학생만 발급합니다 (지금 ${st || '알 수 없음'})`, 'error'); return; }
+      if (body?.missing.some(m => /졸업 예정일|고등 과정/.test(m))) { toast(`발급할 수 없습니다: ${body.missing.filter(m => /졸업 예정일|고등 과정/.test(m)).join(', ')}`, 'error'); return; }
+    }
+    const c = hub.addCertificate({ kind, ...who, purpose: purpose.trim(), submitTo: init?.submitTo, year: kind === '성적증명서' ? year : undefined, expectedGradDate: kind === '졸업예정증명서' ? gradDate : undefined, issuedBy: auth.me?.name, requestId: init?.id });
     printCert({ ...hub, certificates: [...(hub.certificates || []), c] }, c, seal);
     onClose();
   };
@@ -53,6 +59,7 @@ export default function CertIssue({ init, onClose }: { init?: Partial<CertReques
           {kind === '성적증명서'
             ? <label className="field">학년도<select value={year} onChange={e => setYear(Number(e.target.value))}>{[0, 1, 2, 3].map(d => schoolYear() - d).map(y => <option key={y} value={y}>{y}학년도</option>)}</select></label>
             : <label className="field">용도<input value={purpose} onChange={e => setPurpose(e.target.value)} placeholder="예: 대학원 입학 전형 제출용" /></label>}
+          {kind === '졸업예정증명서' && <label className="field">졸업 예정일<input type="date" value={gradDate} onChange={e => setGradDate(e.target.value)} /><span className="tiny muted">기본은 학사일정의 그해 4쿼터 끝(없으면 12월 말). 표와 증명 문장에 들어갑니다</span></label>}
           {kind === '성적증명서' && <label className="field" style={{ gridColumn: '1 / -1' }}>용도<input value={purpose} onChange={e => setPurpose(e.target.value)} placeholder="예: 편입학 서류 제출용" /></label>}
         </div>
         {body && <>

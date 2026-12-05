@@ -459,11 +459,12 @@ create table if not exists school_info (
 create table if not exists certificates (
   id uuid primary key default gen_random_uuid(),
   no text not null unique,                      -- 발급 번호 (예: HILS-2026-0001, 해마다 0001부터)
-  kind text not null check (kind in ('재직증명서', '경력증명서', '재학증명서', '졸업증명서', '수료증명서', '성적증명서')),
+  kind text not null check (kind in ('재직증명서', '경력증명서', '재학증명서', '졸업예정증명서', '졸업증명서', '수료증명서', '성적증명서')),
   staff_id uuid references staff (id),          -- 교직원 증명서
   student_id uuid references students (id),    -- 학생 증명서
   purpose text not null, submit_to text,
   year int,                                     -- 성적증명서 학년도
+  expected_grad_date date,                      -- 졸업예정증명서 졸업 예정일 (발급할 때)
   issued_at timestamptz not null default now(),
   issued_by uuid references staff (id),
   request_id uuid
