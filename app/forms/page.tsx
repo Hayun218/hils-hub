@@ -27,7 +27,7 @@ export default function FormsPage() {
                   {f.privateForm && <> <Badge tone="line">비공개</Badge></>}
                 </td>
                 <td><div className="row" style={{ gap: 4 }}>{f.articles.map(a => <ArtLink key={a} no={a} />)}</div></td>
-                <td className="small">{f.when}</td>
+                <td className="small form-when">{f.when}</td>
                 <td className="small">{f.writer}</td>
                 <td className="num">{count(f.no) || ''}</td>
                 <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>

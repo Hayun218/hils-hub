@@ -1406,3 +1406,5 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 @media screen { .duty-name > .tiny { white-space: nowrap; } }
 /* D1 · 계정 · 권한: 교사 연결 Select와 "새 교사로 등록"을 한 줄에 */
 .page.flat .nowrap-row { flex-wrap: nowrap; gap: 6px; white-space: nowrap; }
+/* D1 · 별지 서식 목록 휴대폰: "작성 시점" 칸이 다섯 줄로 쪼개지던 것 → 최소 160px, 표는 카드 안에서 옆으로 민다 */
+@media screen and (max-width: 760px) { .page.flat td.form-when { min-width: 160px; } }
