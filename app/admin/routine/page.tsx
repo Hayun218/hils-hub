@@ -134,7 +134,8 @@ function TaskModal({ t, onClose }: { t: RecurringTask | null; onClose: () => voi
             ) : f.cadence === '매년' ? (
               <label className="field">날짜<input type="date" value={`2027-${f.dueMonthDay || '03-02'}`} onChange={e => set({ dueMonthDay: e.target.value.slice(5) })} /></label>
             ) : f.cadence === '쿼터' ? (
-              <div className="field">기한<span className="small muted">쿼터 기한(학사일정의 쿼터 방학 전날)</span></div>
+              // 쿼터 기한은 학사일정에서 정해진다: 고칠 수 없는 칸에 실제 다음 기한을 보인다
+              <label className="field">기한<input readOnly value={`다음 기한 ${md(nextDue({ ...f, cadence: '쿼터', lastDone: t?.lastDone }, kstToday(), hub.calendar))}`} title="학사일정의 쿼터 방학 전날 (그해 일정이 없으면 3 · 6 · 9 · 12월 말)" /></label>
             ) : (
               <label className="field">날짜 (비우면 말일)<input inputMode="numeric" value={f.dueDay ?? ''} onChange={e => { const v = Number(e.target.value.replace(/[^\d]/g, '')); set({ dueDay: v ? Math.min(31, v) : undefined }); }} placeholder="말일" /></label>
             )}

@@ -4,6 +4,7 @@
 import Link from 'next/link';
 import { useHub } from '@/lib/store';
 import { quarterDeadline, quarterOf } from '@/lib/rules';
+import { isNoClassDay } from '@/lib/weeks';
 import { periodOf } from '@/lib/reports';
 import { reviewedThisSemester, semesterEnd, semesterOf } from '@/lib/graduation';
 import type { Student } from '@/lib/types';
@@ -27,7 +28,8 @@ export default function CadenceTodos({ students, today, scope }: { students: Stu
   const count = (f: (s: Student) => boolean) => students.filter(f).length;
   const period = periodOf(today);
 
-  const daily: Item[] = [
+  const off = isNoClassDay(hub.calendar, today); // 주말 · 휴일 · 방학에는 출석 할 일이 없다
+  const daily: Item[] = off ? [] : [
     { label: '출석 체크', total: n, left: count(s => !hub.attendance[today]?.[s.id]), href: '/records/attendance' },
   ];
   const quarterly: Item[] = [
@@ -49,7 +51,7 @@ export default function CadenceTodos({ students, today, scope }: { students: Stu
     <div className="card dash-line cadence">
       <div className="spread"><h2 style={{ margin: 0 }}>주기별 할 일</h2><span className="tiny muted">{scope} {n}명 기준</span></div>
       <div className="cadence-grid">
-        <Col title="매일" due="오늘" items={daily} />
+        <Col title="매일" due={off ? '수업 없는 날' : '오늘'} items={daily} />
         <Col title={`${q}쿼터`} due={`${qEnd.slice(5).replace('-', '/')}까지 · ${dday(today, qEnd)}`} items={quarterly} />
         <Col title={`${sem.endsWith('1') ? '1' : '2'}학기 (${sem.endsWith('1') ? '6월' : '12월'} 말)`} due={`${sEnd.slice(5).replace('-', '/')}까지 · ${dday(today, sEnd)}`} items={semesterly} />
       </div>
@@ -61,6 +63,7 @@ function Col({ title, due, items }: { title: string; due: string; items: Item[] 
   return (
     <div className="cadence-col">
       <div className="cadence-head"><b>{title}</b><span className="tiny muted">{due}</span></div>
+      {!items.length && <span className="tiny muted">오늘은 출석 체크가 없습니다</span>}
       {items.map(i => (
         <Link key={i.label} href={i.href} className="cadence-item" title={i.note}>
           <span>{i.label}</span>

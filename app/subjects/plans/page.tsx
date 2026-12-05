@@ -57,7 +57,8 @@ export default function PlansPage() {
   const auth = useAuth();
   const [openId, setOpenId] = useState<string | null>(null);
   const plan = hub.syllabi.find(p => p.id === openId);
-  const years = [...new Set([schoolYear() + 1, schoolYear(), ...hub.syllabi.map(p => p.year)])] // 다음 해 운영안을 12월에 미리 만든다.sort((a, b) => b - a);
+  // 다음 해 운영안을 12월에 미리 만든다
+  const years = [...new Set([schoolYear() + 1, schoolYear(), ...hub.syllabi.map(p => p.year)])].sort((a, b) => b - a);
   const [yf, setYf] = useState(schoolYear());
   const copyNext = (p: SyllabusPlan) => {
     const c: SyllabusPlan = { ...JSON.parse(JSON.stringify(p)), id: hub.newId('sy'), year: p.year + 1, status: '작성중', weekly: autoWeekly(hub.calendar, {}, p.year + 1) };
