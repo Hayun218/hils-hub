@@ -8,7 +8,7 @@ import { CLASSES, blockOf } from '@/lib/curriculum';
 import { quarterKind, subjectKey } from '@/lib/rules';
 import { DAY_NAMES, checkRules, dur, fromGenerated, fromMin, groupPresets, layoutDay, newBlock, toMin, type Issue } from '@/lib/timetable';
 import type { TimetableBlock } from '@/lib/types';
-import { backdropClose, PageHead, ArtLink, Badge, Select } from '@/components/ui';
+import { backdropClose, PageHead, ArtLink, Badge, CountStrip, Select } from '@/components/ui';
 import PosterHeader from '@/components/PosterHeader';
 import ArchiveBar from '@/components/ArchiveBar';
 import { targetQuarters } from '@/lib/rules';
@@ -169,13 +169,16 @@ export default function TimetablePage() {
         desc={<>학칙 기준(75분 블록, 휴식 15분, 별표 5 시간)으로 자동 생성한 뒤 직접 고칩니다. 학칙과 다르게 고칠 수 있지만 권장하지 않으며, 다른 곳은 오른쪽 검사에 표시됩니다 <ArtLink no={26} /> <Link className="chip" href="/hakchik#bp5">별표 5</Link></>}
         right={<>
           <Select value={ti} onChange={setTi} title="대상 쿼터" options={targets.map((t, i) => ({ value: i, label: `${t.year}학년도 ${t.q}쿼터` }))} />
-          <ArchiveBar kind="timetable" year={target.year} label={`${target.year}학년도 ${target.q}쿼터 시간표`} current={blocks} onRestore={d => commit(d as TimetableBlock[])} />
-          <button className="btn" onClick={() => window.print()}>인쇄</button>
-          <button className="btn primary" onClick={() => setGen(true)}>학칙 기준으로 자동 생성</button>
+          {/* 시간표가 있을 때만 보관 · 인쇄 · 다시 만들기 (없을 때 주요 동작은 아래 빈 상태의 "자동 생성" 하나) */}
+          {blocks.length > 0 && <>
+            <ArchiveBar kind="timetable" size="md" year={target.year} label={`${target.year}학년도 ${target.q}쿼터 시간표`} current={blocks} onRestore={d => commit(d as TimetableBlock[])} />
+            <button className="btn" onClick={() => window.print()}>인쇄</button>
+            <button className="btn" onClick={() => setGen(true)}>다시 만들기</button>
+          </>}
         </>}
       />
 
-      <div className="card tt-bar no-print">
+      {blocks.length > 0 && <div className="card tt-bar no-print">
         <label className="field" style={{ minWidth: 200 }}>보기
           <select value={view} onChange={e => { setView(e.target.value); setSel(null); }}>
             <option value="전체">전체</option>
@@ -196,11 +199,10 @@ export default function TimetablePage() {
         <div className="seg">{[5, 6, 7].map(n => <button key={n} className={days === n ? 'on' : ''} onClick={() => setDays(n)}>월–{DAY_NAMES[n - 1]}</button>)}</div>
         <label className="check small"><input type="checkbox" checked={evening} onChange={e => setEvening(e.target.checked)} /> 저녁 시간까지 (야간 자율학습)</label>
         <span className="xl-tools" style={{ marginLeft: 'auto' }}>
-          <button onClick={undo} disabled={!past.length} title="되돌리기 (⌘/Ctrl+Z)">↶</button>
-          <button onClick={redo} disabled={!future.length} title="다시 실행 (⌘/Ctrl+Shift+Z)">↷</button>
+          <button onClick={undo} disabled={!past.length} title="되돌리기 (⌘/Ctrl+Z)" aria-label="되돌리기">↶</button>
+          <button onClick={redo} disabled={!future.length} title="다시 실행 (⌘/Ctrl+Shift+Z)" aria-label="다시 실행">↷</button>
         </span>
-        <span className="tiny muted">{note || '더블클릭: 새 블록 · 끌기: 옮기기 · 아래 끝: 시간 · ⌘C·⌘V 복사·붙여넣기 · Delete 삭제'}</span>
-      </div>
+      </div>}
 
       {blocks.length === 0 ? (
         <div className="card empty-cta">
@@ -212,7 +214,11 @@ export default function TimetablePage() {
           </div>
         </div>
       ) : (
-        <div className="tt-layout print-target">
+        <>
+        {/* 학칙 검사: 포스터 옆 칸 대신 포스터 위 요약 한 줄, 다른 곳이 있을 때만 목록 */}
+        <Checks issues={issues} blocks={blocks} onPick={setSel} />
+        <p className="tt-help no-print">{note || '더블클릭: 새 블록 · 끌기: 옮기기 · 아래 끝: 시간 · ⌘C·⌘V 복사·붙여넣기 · Delete 삭제'}</p>
+        <div className={`tt-layout print-target${cur ? ' with-side' : ''}`}>
           <div ref={sheetRef} className={`card tt-card poster print-sheet${printing ? ' printing' : ''}`}>
             <PosterHeader name={`${view === '전체' ? '전체' : viewTeacher ? `${hub.teacherName(viewTeacher)} 선생님` : student ? student.name : view} 일과 스케줄표`} sub="HILS DAILY TIMETABLE" year={target.year} quarter={target.q} />
             <div className="tt-head" style={{ gridTemplateColumns: `56px repeat(${days}, minmax(0, 1fr))` }}>
@@ -259,13 +265,13 @@ export default function TimetablePage() {
             </div>
           </div>
 
-          <aside className="tt-side no-print">
-            {cur && locked ? <div className="card stack"><h3 style={{ margin: 0 }}>{cur.subject}</h3><p className="small muted" style={{ margin: 0 }}>{DAY_NAMES[cur.day]} {cur.start}–{cur.end} · {cur.group}</p><p className="small" style={{ margin: 0 }}>고정한 개인 시간표입니다. 고치려면 위에서 '수정'을 누르세요.</p></div>
-              : cur ? <BlockEditor b={cur} presets={presets} issues={issueOf(cur.id)} onChange={p => update(cur.id, p)} onRemove={() => remove(cur.id)}
-              onCopy={() => { const c = { ...cur, id: newBlock(0, '09:00', presets[0]).id }; commit([...blocks, c]); setSel(c.id); }} onClose={() => setSel(null)} />
-              : <Checks issues={issues} blocks={blocks} onPick={setSel} />}
-          </aside>
+          {cur && <aside className="tt-side no-print">
+            {locked ? <div className="card stack"><h3 style={{ margin: 0 }}>{cur.subject}</h3><p className="small muted" style={{ margin: 0 }}>{DAY_NAMES[cur.day]} {cur.start}–{cur.end} · {cur.group}</p><p className="small" style={{ margin: 0 }}>고정한 개인 시간표입니다. 고치려면 위에서 '수정'을 누르세요.</p></div>
+              : <BlockEditor b={cur} presets={presets} issues={issueOf(cur.id)} onChange={p => update(cur.id, p)} onRemove={() => remove(cur.id)}
+              onCopy={() => { const c = { ...cur, id: newBlock(0, '09:00', presets[0]).id }; commit([...blocks, c]); setSel(c.id); }} onClose={() => setSel(null)} />}
+          </aside>}
         </div>
+        </>
       )}
 
       {gen && <Generate onClose={() => setGen(false)} hasBlocks={blocks.length > 0} onApply={commit} quarter={target.q} />}
@@ -321,20 +327,23 @@ function Checks({ issues, blocks, onPick }: { issues: Issue[]; blocks: Timetable
   const rules = issues.filter(i => i.level === '학칙');
   const lessons = blocks.filter(b => !b.fixed);
   return (
-    <div className="card stack">
-      <h3 style={{ margin: 0 }}>학칙 검사</h3>
-      <div className="row">
-        <Badge tone={conflicts.length ? 'red' : 'green'}>겹침 {conflicts.length}</Badge>
-        <Badge tone={rules.length ? 'gold' : 'green'}>학칙과 다름 {rules.length}</Badge>
-        <Badge tone="line">수업 {lessons.length}블록</Badge>
+    <div className="tt-checks no-print">
+      <div className="tt-checks-line">
+        <b>학칙 검사</b>
+        <CountStrip items={[{ label: '겹침', n: conflicts.length, tone: 'danger' }, { label: '학칙과 다름', n: rules.length, tone: 'caution' }, { label: '수업 블록', n: lessons.length, tone: 'neutral' }]} />
+        {issues.length === 0 && <span className="small muted">학칙 기준에 맞습니다</span>}
       </div>
-      {issues.length === 0 && <p className="small muted">학칙 기준에 맞습니다.</p>}
-      <ul className="issue-list">
-        {[...conflicts, ...rules].slice(0, 40).map((i, k) => (
-          <li key={k}><button className={i.level === '겹침' ? 'red' : ''} onClick={() => onPick(i.id)}>{i.text}</button></li>
-        ))}
-      </ul>
-      <p className="tiny muted" style={{ margin: 0 }}>학칙: 블록 75분, 블록 사이 휴식 15분, 오전 09:00–12:00, 오후 13:30–18:00 (초등 15:00). 블록을 누르면 편집합니다.</p>
+      {issues.length > 0 && (
+        <details className="tt-checks-list">
+          <summary>다른 곳 {issues.length}건 보기</summary>
+          <ul className="issue-list">
+            {[...conflicts, ...rules].slice(0, 40).map((i, k) => (
+              <li key={k}><button className={i.level === '겹침' ? 'red' : ''} onClick={() => onPick(i.id)}>{i.text}</button></li>
+            ))}
+          </ul>
+          <p className="tiny muted" style={{ margin: 0 }}>학칙: 블록 75분, 블록 사이 휴식 15분, 오전 09:00–12:00, 오후 13:30–18:00 (초등 15:00). 누르면 그 블록을 편집합니다.</p>
+        </details>
+      )}
     </div>
   );
 }

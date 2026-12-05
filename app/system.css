@@ -1344,3 +1344,16 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
    반대(탭 메뉴가 열릴 때)는 프로필 메뉴가 그 자리에서 빠지고 탭 메뉴는 .15초 뒤에 뜨므로 겹치지 않는다. */
 .topnav-tabs.prof-open .tab-menu { transition: none !important; visibility: hidden; opacity: 0; }
 .sd-main-more { margin-top: var(--section-gap, 48px); } /* D1 · 학생 상세 왼쪽 칸 아래 검정고시 */
+
+/* D1 · 시간표: 포스터는 본문 전체 폭, 학칙 검사는 포스터 위 한 줄(다른 곳이 있을 때만 목록). 블록을 고르면 편집 칸만 옆에 */
+.page.flat .tt-layout { grid-template-columns: minmax(0, 1fr); }
+.page.flat .tt-layout.with-side { grid-template-columns: minmax(0, 1fr) 300px; }
+@media screen and (max-width: 1000px) { .page.flat .tt-layout.with-side { grid-template-columns: 1fr; } }
+.tt-checks { margin: 0 0 8px; }
+.tt-checks-line { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; min-height: 32px; }
+.tt-checks-line > b { font: 700 var(--t-label1); color: var(--fg-primary); }
+.tt-checks-list > summary { cursor: pointer; font: 600 var(--t-label2); color: var(--fg-secondary); padding: 6px 0; }
+.tt-checks-list .issue-list { margin: 4px 0 8px; }
+.tt-help { margin: 0 0 12px; font: 400 var(--t-label2); color: var(--fg-tertiary); }
+/* D1 · 되돌리기 ↶ ↷ (시간표 · 학사일정 · 로드맵 표 편집 공통): 아이콘 버튼 32 */
+.xl-tools button { min-width: 32px; height: 32px; padding: 0 8px; font-size: 16px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
