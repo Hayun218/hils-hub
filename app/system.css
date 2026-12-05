@@ -1412,3 +1412,5 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
   .page.flat table.t.rows-m td.empty-cell { flex: 1 1 100%; }
   .page.flat .table-wrap:has(> table.t.rows-m) { overflow-x: visible; }
 }
+/* D1 재무 · 결산의 들어온 돈 · 나간 돈(두 칸 표)은 휴대폰에서도 최소 폭 없이 상자 폭 100% (금액이 옆으로 밀려 안 보이던 것). 인쇄 모양 그대로 */
+@media screen { .page.flat table.t.close-t { width: 100%; min-width: 0; } .page.flat table.t.close-t td.num { white-space: nowrap; } }

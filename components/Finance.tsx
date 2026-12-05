@@ -462,12 +462,12 @@ function CloseTab({ month, today }: { month: string; today: string }) {
         <div className="close-grid">
           <section>
             <h2>들어온 돈</h2>
-            <table className="t"><tbody>{c.income.map(x => <tr key={x.label}><td>{x.label}</td><td className="num">{won(x.amount)}</td></tr>)}</tbody>
+            <table className="t fit close-t"><tbody>{c.income.map(x => <tr key={x.label}><td>{x.label}</td><td className="num">{won(x.amount)}</td></tr>)}</tbody>
               <tfoot><tr><td><b>합계</b></td><td className="num"><b>{won(c.totalIn)}</b></td></tr></tfoot></table>
           </section>
           <section>
             <h2>나간 돈</h2>
-            <table className="t"><tbody>{c.expense.map(x => <tr key={x.label}><td>{x.label}</td><td className="num">{won(x.amount)}</td></tr>)}</tbody>
+            <table className="t fit close-t"><tbody>{c.expense.map(x => <tr key={x.label}><td>{x.label}</td><td className="num">{won(x.amount)}</td></tr>)}</tbody>
               <tfoot><tr><td><b>합계</b></td><td className="num"><b>{won(c.totalOut)}</b></td></tr></tfoot></table>
           </section>
         </div>
