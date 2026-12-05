@@ -1442,3 +1442,5 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .page.flat table.t th.perm-th { width: 72px; min-width: 64px; white-space: normal !important; word-break: keep-all; line-height: 16px; }
 .page.flat table.t th.perm-th.long { width: 88px; } /* "비공개 기록 열람"은 두 줄 */
 .page.flat select.link-select { max-width: 160px; } /* 계정 · 권한 교사 연결: 권한 칸이 본문 안에 들어오게 */
+/* 만점을 넘은 점수: 칸은 빨갛게(저장은 됨) + 칸 아래 한 줄 */
+.page.flat .score-over { color: var(--tone-danger-fg); margin-top: 2px; white-space: nowrap; }
