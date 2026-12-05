@@ -92,7 +92,7 @@ npm test           # 규칙 검사 (node --test, lib/*.test.ts)
 | (관리자) | `/admin/users` | 교직원 · 학생 계정 만들기, 권한 | |
 | 프로필 | `/me` | 마이페이지: 비밀번호 · 로그아웃 · 증명서 신청 | |
 
-**학생 화면** (`components/StudentHome.tsx`, 학생 계정): 홈 · 주간 계획(과목별 할 일과 진도 체크) · 독서 · 자료(포트폴리오 · 발표) · 성적 · 진로 설계 · 신청(쿼터 자기 평가 · 면담 · 증명서). 본인 것만 `/api/me`가 걸러 보내고 비공개 기록은 빠진다(내용은 `lib/studentView.ts` 한 곳). **로컬 모드 미리보기** `/preview/student`: 가상 학생(`lib/seed.ts`)으로 학생 화면을 본다, 저장 · 파일 없음, 운영 모드에서는 404(`lib/preview.ts`).
+**학생 화면** (`components/StudentHome.tsx`, 학생 계정): 홈 · 주간 계획(과목별 할 일과 진도 체크) · 독서 · 자료(포트폴리오 · 발표) · 성적 · 진로 설계 · 신청(쿼터 자기 평가 · 면담 · 증명서). 본인 것만 `/api/me`가 걸러 보내고 비공개 기록은 빠진다(내용은 `lib/studentView.ts` 한 곳). **로컬 모드 미리보기** `/preview/student`: 가상 학생(`lib/seed.ts`)으로 학생 화면을 본다(반마다 한 명은 계획 · 독서록 · 성적 · 자기 평가 · 출결이 채워진 가상 기록, `lib/previewFixtures.ts`), 저장 · 파일 없음, 운영 모드에서는 404(`lib/preview.ts`).
 
 ## 고정 서식
 

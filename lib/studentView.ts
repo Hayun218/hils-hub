@@ -32,6 +32,8 @@ export function studentView(h: Partial<HubState>, sid: string) {
     indicators: itemsOf(t).map(i => ({ key: i.key, area: i.area, label: i.label, target: i.target[t], status: st[i.key].status, detail: st[i.key].detail })),
     reading: { count: readingCount(mini, sid), target: h.gradSettings?.[t]?.readingCount ?? null },
     submissions: subs.map(({ content, ...x }) => ({ ...x, hasContent: !!content })),
+    // 선생님이 적은 독서 기록 (지표 독서 수에 들어가므로 학생 목록에도 보인다)
+    readingRecords: recs.filter(r => r.type === 'reading').map(r => ({ id: r.id, date: r.date, title: r.title })),
     merits: recs.filter(r => r.type === 'merit' || r.type === 'demerit').map(r => ({ id: r.id, date: r.date, type: r.type, title: r.title, points: Number(r.data.points || 0) })),
     grades,
     attendance: { 출석: count('출석'), 지각: count('지각'), 결석: count('결석'), 조퇴: count('조퇴'), 외출: count('외출') },
