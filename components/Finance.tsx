@@ -236,7 +236,7 @@ function TxTab({ month, name }: { month: string; name: (id?: string) => string }
         <h2>은행 거래내역 올리기</h2>
         <p className="small muted">인터넷뱅킹 → 거래내역 조회 → 엑셀(.xlsx) 또는 CSV로 내려받아 그대로 올립니다. 같은 파일을 다시 올려도 겹치지 않습니다. 원본 파일은 저장하지 않고 거래 줄만 남깁니다.</p>
         <div className="row">
-          <label className="pick"><span className="pick-label">계좌</span><input value={account} onChange={e => setAccount(e.target.value)} style={{ width: 160 }} /></label>
+          <label className="acct-field"><span className="pick-label">계좌</span><input className="input" value={account} onChange={e => setAccount(e.target.value)} style={{ width: 160 }} /></label>
           <label className={`btn primary${busy ? ' disabled' : ''}`}>
             {busy ? '읽는 중…' : '파일 올리기'}
             <input type="file" accept=".csv,.xlsx,.xls" hidden disabled={busy} onChange={e => { const x = e.target.files?.[0]; if (x) upload(x); e.target.value = ''; }} />
@@ -321,7 +321,7 @@ function SettingsTab() {
   };
   const num = (v: string) => Math.max(0, Number(v.replace(/[^\d]/g, '')) || 0);
   return (
-    <div className="stack">
+    <div className="stack fin-settings">
       <section>
         <div className="spread"><h2>비용표</h2><button className="btn sm" onClick={addFee}>비용 더하기</button></div>
         <p className="small muted">매월 = 매달 청구, 쿼터 = 3 · 6 · 9 · 12월, 학기 = 3 · 9월, 한 번 = 입학금처럼 청구 탭에서 손으로. 기숙비는 "기숙만"을 켭니다.</p>
@@ -329,10 +329,10 @@ function SettingsTab() {
           <div className="table-wrap"><table className="t"><thead><tr><th>이름</th><th className="num">금액(원)</th><th>주기</th><th className="num">기한(일)</th><th>기숙만</th><th>사용</th></tr></thead>
             <tbody>{f.feeItems.map(x => (
               <tr key={x.id}>
-                <td><input value={x.name} onChange={e => setFee(x.id, { name: e.target.value })} /></td>
-                <td className="num"><input inputMode="numeric" value={x.amount.toLocaleString()} onChange={e => setFee(x.id, { amount: num(e.target.value) })} style={{ textAlign: 'right', width: 120 }} /></td>
-                <td><select value={x.cycle} onChange={e => setFee(x.id, { cycle: e.target.value as FeeCycle })}>{CYCLES.map(c => <option key={c}>{c}</option>)}</select></td>
-                <td className="num"><input inputMode="numeric" value={x.dueDay} onChange={e => setFee(x.id, { dueDay: Math.min(28, num(e.target.value)) || 1 })} style={{ textAlign: 'right', width: 56 }} /></td>
+                <td><input className="input compact" value={x.name} onChange={e => setFee(x.id, { name: e.target.value })} aria-label="이름" /></td>
+                <td className="num"><input className="input compact" aria-label="금액" inputMode="numeric" value={x.amount.toLocaleString()} onChange={e => setFee(x.id, { amount: num(e.target.value) })} style={{ textAlign: 'right', width: 120 }} /></td>
+                <td><select className="input compact" aria-label="주기" value={x.cycle} onChange={e => setFee(x.id, { cycle: e.target.value as FeeCycle })}>{CYCLES.map(c => <option key={c}>{c}</option>)}</select></td>
+                <td className="num"><input className="input compact" aria-label="기한(일)" inputMode="numeric" value={x.dueDay} onChange={e => setFee(x.id, { dueDay: Math.min(28, num(e.target.value)) || 1 })} style={{ textAlign: 'right', width: 56 }} /></td>
                 <td><input type="checkbox" checked={!!x.boardingOnly} onChange={e => setFee(x.id, { boardingOnly: e.target.checked })} aria-label="기숙 학생만" /></td>
                 <td><input type="checkbox" checked={x.active} onChange={e => setFee(x.id, { active: e.target.checked })} aria-label="사용" /></td>
               </tr>
@@ -342,18 +342,19 @@ function SettingsTab() {
 
       <section>
         <h2>감면</h2>
-        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <select value={d.studentId || ''} onChange={e => setD({ ...d, studentId: e.target.value })} aria-label="학생"><option value="">학생</option>{hub.students.filter(s => s.status === '재학').map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
-          <select value={d.feeId || ''} onChange={e => setD({ ...d, feeId: e.target.value })} aria-label="비용"><option value="">모든 비용</option>{f.feeItems.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-          <input placeholder="%" inputMode="numeric" value={d.percent || ''} onChange={e => setD({ ...d, percent: num(e.target.value), amount: undefined })} style={{ width: 64 }} aria-label="감면 %" />
-          <input placeholder="또는 금액" inputMode="numeric" value={d.amount || ''} onChange={e => setD({ ...d, amount: num(e.target.value), percent: undefined })} style={{ width: 110 }} aria-label="감면 금액" />
-          <input type="month" value={d.from || ''} onChange={e => setD({ ...d, from: e.target.value })} aria-label="시작 달" />
-          <input type="month" value={d.to || ''} onChange={e => setD({ ...d, to: e.target.value })} aria-label="끝 달 (비우면 계속)" />
-          <input placeholder="사유" value={d.reason || ''} onChange={e => setD({ ...d, reason: e.target.value })} style={{ width: 100 }} />
+        {/* 칸마다 머리 글 (D1 재무 반드시 3) */}
+        <div className="disc-form">
+          <label className="field">학생<select className="input compact" value={d.studentId || ''} onChange={e => setD({ ...d, studentId: e.target.value })}><option value="">고르기</option>{hub.students.filter(s => s.status === '재학').map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+          <label className="field">비용<select className="input compact" value={d.feeId || ''} onChange={e => setD({ ...d, feeId: e.target.value })}><option value="">모든 비용</option>{f.feeItems.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+          <label className="field">%<input className="input compact" placeholder="50" inputMode="numeric" value={d.percent || ''} onChange={e => setD({ ...d, percent: num(e.target.value), amount: undefined })} style={{ width: 64 }} /></label>
+          <label className="field">또는 금액<input className="input compact" placeholder="원" inputMode="numeric" value={d.amount || ''} onChange={e => setD({ ...d, amount: num(e.target.value), percent: undefined })} style={{ width: 110 }} /></label>
+          <label className="field">시작<input className="input compact" type="month" value={d.from || ''} onChange={e => setD({ ...d, from: e.target.value })} /></label>
+          <label className="field">끝<input className="input compact" type="month" value={d.to || ''} onChange={e => setD({ ...d, to: e.target.value })} title="비우면 계속" /></label>
+          <label className="field">사유<input className="input compact" placeholder="형제" value={d.reason || ''} onChange={e => setD({ ...d, reason: e.target.value })} style={{ width: 100 }} /></label>
           <button className="btn sm" disabled={!d.studentId || !d.from || !(d.percent || d.amount)} onClick={addDiscount}>감면 더하기</button>
         </div>
         {f.discounts.length > 0 && (
-          <div className="table-wrap"><table className="t small"><tbody>{f.discounts.map(x => (
+          <div className="table-wrap"><table className="t small"><thead><tr><th>학생</th><th>비용</th><th className="num">감면</th><th>기간</th><th>사유</th><th /></tr></thead><tbody>{f.discounts.map(x => (
             <tr key={x.id}><td>{hub.students.find(s => s.id === x.studentId)?.name}</td><td>{f.feeItems.find(y => y.id === x.feeId)?.name || '모든 비용'}</td>
               <td className="num">{x.percent ? `${x.percent}%` : won(x.amount || 0)}</td><td>{x.from} – {x.to || '계속'}</td><td>{x.reason}</td>
               <td className="num"><button className="btn sm" onClick={() => hub.updateFinance(y => ({ discounts: y.discounts.filter(z => z.id !== x.id) }))}>지우기</button></td></tr>
