@@ -8,6 +8,7 @@ import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { today, won } from '@/lib/rules';
+import { dayShort } from '@/lib/weeks';
 import type { PurchaseRequest, PurchaseStatus } from '@/lib/types';
 import { downloadBlob } from '@/lib/formDocx';
 import { backdropClose, Badge, StatusBadge } from '@/components/ui';
@@ -187,7 +188,7 @@ export function BuyTab({ me }: { me: string }) {
 }
 
 /** 장부 날짜: 올해는 "3/14", 다른 해는 "26.3/14" (결재 화면과 같은 짧은 표기, 전체 날짜는 title) */
-const shortDate = (d: string) => `${d.slice(0, 4) === today().slice(0, 4) ? '' : `${d.slice(2, 4)}.`}${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+const shortDate = (d: string) => dayShort(d, today());
 
 export function LedgerTab() {
   const hub = useHub();

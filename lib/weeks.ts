@@ -53,3 +53,5 @@ export function weeksOf(cal: CalendarEvent[], q: number, year: number): Week[] {
 }
 
 export const md = (s: string) => `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}`;
+/** 화면 표의 짧은 날짜: "3/10", 해가 다르면 "26.12/20" (CSV · 인쇄 · 증명서 날짜는 이것을 쓰지 않는다) */
+export const dayShort = (s: string, today: string) => `${s.slice(0, 4) === today.slice(0, 4) ? '' : `${s.slice(2, 4)}.`}${md(s)}`;

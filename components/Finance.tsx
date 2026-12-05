@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { financeOf, useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { today as kstToday, won } from '@/lib/rules';
+import { dayShort } from '@/lib/weeks';
 import { applyPayment, autoMatch, generateInvoices, invoiceFor, isOpen, learnRule, remaining, suggestMatch, unpaidInvoices } from '@/lib/finance';
 import { mergeTx, readBankFile, rowsToTx } from '@/lib/bankFile';
 import { EXPENSE_CATEGORIES, FIXED_CATEGORIES, autoCategorize, budgetReport, fiscalMonths, monthClose, projectSummary, schoolYearOf } from '@/lib/budget';
@@ -130,7 +131,7 @@ function MonthTab({ month, today, toCheck, unpaid, name, me, onSetup }: { month:
           <div className="table-wrap"><table className="t rows-m"><thead><tr><th>학생</th><th>비용</th><th>기간</th><th className="num">남은 돈</th><th>기한</th><th /></tr></thead>
             <tbody>{unpaid.sort((a, b) => a.due.localeCompare(b.due)).map(i => (
               <tr key={i.id}><td><b>{name(i.studentId)}</b></td><td>{i.feeName}</td><td>{monthLabel(i.period)}</td>
-                <td className="num">{won(remaining(i))}</td><td>{i.due} <InvoiceBadge i={i} today={today} /></td>
+                <td className="num">{won(remaining(i))}</td><td><span className="nowrap" title={i.due}>{dayShort(i.due, today)}</span> <InvoiceBadge i={i} today={today} /></td>
                 <td className="num act"><button className="btn sm" onClick={() => waive(i.id)}>면제</button></td></tr>
             ))}</tbody></table></div>
         )}
@@ -162,7 +163,7 @@ function CheckRow({ t, me }: { t: BankTx; me: string }) {
   const open = f.invoices.filter(i => i.studentId === pick && isOpen(i));
   return (
     <tr>
-      <td className="date">{t.date.slice(5)}</td>
+      <td className="date" title={t.date}>{dayShort(t.date, kstToday())}</td>
       <td>{t.memo || '–'}<div className="tiny muted">{sug.reason}</div></td>
       <td className="num">{won(t.inAmount)}</td>
       <td className="act">
@@ -262,7 +263,7 @@ function TxTab({ month, name }: { month: string; name: (id?: string) => string }
         {list.length === 0 ? <p className="small muted">{monthLabel(month)} 거래가 없습니다.</p> : (
           <div className="table-wrap"><table className="t"><thead><tr><th>날짜</th><th>내용</th><th className="num">입금</th><th className="num">출금</th><th className="num">잔액</th><th>연결</th><th>지원사업</th></tr></thead>
             <tbody>{list.map(t => (
-              <tr key={t.id}><td className="date">{t.date.slice(5)}</td><td>{t.memo || '–'}<div className="tiny muted">{t.account}</div></td>
+              <tr key={t.id}><td className="date" title={t.date}>{dayShort(t.date, kstToday())}</td><td>{t.memo || '–'}<div className="tiny muted">{t.account}</div></td>
                 <td className="num">{t.inAmount ? won(t.inAmount) : ''}</td><td className="num">{t.outAmount ? won(t.outAmount) : ''}</td>
                 <td className="num">{t.balance !== undefined ? won(t.balance) : '–'}</td><td>{t.outAmount > 0 && t.link?.kind !== 'purchase' ? (
                   <select className={`input sm${t.category ? '' : ' need'}`} value={t.category || ''} onChange={e => setCategory(t, e.target.value)} aria-label="지출 항목">
@@ -307,7 +308,7 @@ function InvoiceTab({ month, today, name }: { month: string; today: string; name
       {byStudent.length === 0 ? <p className="small muted">{monthLabel(month)} 청구가 없습니다. <b>{monthLabel(month)}</b> 탭에서 청구를 만드세요.</p> : (
         <div className="table-wrap"><table className="t"><thead><tr><th>학생</th><th>비용</th><th className="num">금액</th><th className="num">낸 돈</th><th>기한</th><th>상태</th></tr></thead>
           <tbody>{byStudent.flatMap(({ s, list }) => list.map((i, k) => (
-            <tr key={i.id}><td>{k === 0 ? <b>{s.name}</b> : ''}</td><td>{i.feeName}</td><td className="num">{won(i.amount)}</td><td className="num">{i.paid ? won(i.paid) : '–'}</td><td>{i.due}</td><td><InvoiceBadge i={i} today={today} /></td></tr>
+            <tr key={i.id}><td>{k === 0 ? <b>{s.name}</b> : ''}</td><td>{i.feeName}</td><td className="num">{won(i.amount)}</td><td className="num">{i.paid ? won(i.paid) : '–'}</td><td className="date" title={i.due}>{dayShort(i.due, today)}</td><td><InvoiceBadge i={i} today={today} /></td></tr>
           )))}</tbody></table></div>
       )}
       <p className="tiny muted">청구는 비용표 · 감면으로 계산합니다. 금액을 바꾸려면 설정에서 고친 뒤 새 달부터 적용됩니다 (이미 만든 청구는 그대로).</p>
