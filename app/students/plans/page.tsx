@@ -7,7 +7,7 @@ import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { today, gradeLabel } from '@/lib/rules';
 import { mondayOf, planProgress, planState, type PlanState } from '@/lib/studyPlan';
-import { CLASS_OPTIONS, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
+import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
 import { toast } from '@/lib/toast';
 
 const shift = (d: string, n: number) => {
@@ -50,8 +50,8 @@ export default function PlansPage() {
           <span className={count('돌아보기') + count('진행') ? 'over' : ''}>피드백 남음 <b>{count('돌아보기') + count('진행')}</b>명</span>
         </p>
       </div>
-      <FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} />
       <ListTabs value={state} onChange={setState} items={STATES.map(x => ({ key: x, label: x, count: x === '전체' ? rows.length : count(x) }))} />
+      <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} /></FilterBar>
 
       <div className={open ? 'plans-split' : ''}>
         <div className="table-wrap"><table className="t">
@@ -62,9 +62,9 @@ export default function PlansPage() {
               return (
                 <tr key={s.id} className={`row-link${openId === s.id ? ' on' : ''}`} onClick={() => { const next = openId === s.id ? null : s.id; setOpenId(next); if (next && window.innerWidth <= 1100) setTimeout(() => document.querySelector('.plan-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }}>
                   <td><b>{s.name}</b> <span className="tiny muted">{[gradeLabel(s.birthYear), s.classGroup].filter(Boolean).join(' · ')}</span></td>
-                  <td className="small">{p ? ((p.items || []).map(i => i.subject).filter(Boolean).join(' · ') || (p.goals.split('\n')[0] || '-')) : <span className="muted">-</span>}</td>
-                  <td className="num">{pr.total ? `${pr.done}/${pr.total}` : '-'}</td>
-                  <td className="small">{p?.reflection ? '씀' : <span className="muted">-</span>}</td>
+                  <td className="small">{p ? ((p.items || []).map(i => i.subject).filter(Boolean).join(' · ') || (p.goals.split('\n')[0] || '')) : null}</td>
+                  <td className="num">{pr.total ? `${pr.done}/${pr.total}` : ''}</td>
+                  <td className="small">{p?.reflection ? '씀' : null}</td>
                   <td className="small">{st === '미제출' ? <span className="muted">미제출</span> : st}</td>
                   <td className="chev">›</td>
                 </tr>

@@ -69,7 +69,7 @@ export default function StudentsPage() {
           <tbody>
             {list.map(s => (
               <tr key={s.id} className={`row-link${mine && s.homeroom === mine ? ' mine' : ''}`} onClick={() => router.push(`/students/${s.id}`)}>
-                <td>
+                <td className="nowrap">
                   <Link href={`/students/${s.id}`} style={{ fontWeight: 600 }}>{s.name}</Link>
                   {!s.boarding && <span className="tiny muted"> · 통학</span>}
                   {s.gedThisQuarter && <> <Badge tone="gold">검정고시</Badge></>}

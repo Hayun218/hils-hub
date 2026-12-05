@@ -116,7 +116,7 @@ export default function FormWorkspace({ no, md }: { no: number; md: string }) {
                     <td><button className="linklike" onClick={() => { setCur(r); setSaved(true); setMode('edit'); }}>{r.title}</button>{r.private && <> <Badge tone="line">비공개</Badge></>}</td>
                     {f.student && <td>{nameOf(r.studentId) || <span className="muted">-</span>}</td>}
                     <td className="small">{r.author}</td>
-                    <td className="small">{r.date}</td>
+                    <td className="small date">{r.date}</td>
                     <td className="small">{c.done}/{c.total}칸</td>
                     <td><Badge tone={r.status === '완료' ? 'green' : 'gold'}>{r.status}</Badge></td>
                     <td style={{ textAlign: 'right' }}>{!f.original && <button className="btn sm" onClick={() => word(r)}>Word</button>}</td>

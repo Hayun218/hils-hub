@@ -1297,3 +1297,50 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 @media screen and (max-width: 760px) { .routine-t .hide-m { display: none; } .page.flat .table-wrap table.routine-t { min-width: 0; } }
 .tuition-cert { margin-top: var(--section-gap, 48px); } .tuition-cert h2 { margin: 0 0 4px; } .tuition-cert .row { margin-top: 12px; align-items: center; flex-wrap: wrap; } .tuition-cert select.input { width: auto; min-width: 140px; }
 .tx-project { width: 140px; } .fin-projects { margin-top: var(--section-gap, 48px); } .fin-projects h2 { margin: 0 0 8px; }
+
+/* D1 · 화면 머리: 동작 버튼은 늘 오른쪽 아래 끝 (DESIGN.md 1.3). 설명이 길어도 오른쪽 묶음이 다음 줄로 떨어지지 않게
+   왼쪽(제목 · 설명)이 남는 폭을 쓰고 오른쪽은 줄어들지 않는다. 휴대폰(≤760)만 아래 줄. */
+@media screen and (min-width: 761px) {
+  .page-head { flex-wrap: nowrap; }
+  .page-head > div:first-child { flex: 1 1 0; min-width: 280px; }
+  .page-head > .row { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; row-gap: 8px; } /* 버튼이 아주 많으면 오른쪽 안에서 줄을 바꾼다 */
+}
+
+/* D1 · 표의 날짜 칸은 한 줄 (2027-03-10이 "2027-03-" / "10"으로 쪼개지지 않게). 좁은 폭에서는 표가 .table-wrap 안에서 옆으로 밀린다 */
+.page.flat table.t td.date, .page.flat table.t td.small.date { white-space: nowrap; } /* 휴대폰 td.small 줄바꿈 규칙보다 앞서게 */
+/* D1 · 생활 기록: 기록 표 + 쿼터 누적 두 칸, 1280px 이하는 한 칸 */
+.life-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; }
+@media screen and (max-width: 1280px) { .life-grid { grid-template-columns: 1fr; } } /* 두 칸은 넓은 화면에서만: 1210에서 내용 칸이 3~4줄로 눌렸음 */
+/* D1 · 휴대폰(≤760) 표 공통: 어떤 상자에 들어 있든 표 칸이 눌려 쪼개지지 않고 표가 옆으로 밀린다 (학생 명단 · 교직원과 같은 모양).
+   고정 서식 안의 표는 해당 없음. 표의 바로 위 상자가 옆으로 밀리는 틀이 된다. */
+@media screen and (max-width: 760px) {
+  .page.flat table.t:not(.fit):not(:where(.poster *, .paper *, .re-paper *, .form-doc *, .rs *, .modal *, .tt-card *, .duty-sheet *, .cal-poster *)) { min-width: 560px; }
+  .page.flat :has(> table.t):not(:where(.poster, .paper, .re-paper, .form-doc, .rs, .modal, .tt-card, .duty-sheet, .cal-poster, .poster *, .paper *, .re-paper *, .form-doc *, .rs *, .modal *, .tt-card *, .duty-sheet *, .cal-poster *)) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}
+/* D1 · 학생 상세 입학 서류 줄: 제목 한 줄, 설명 · 상태 한 줄 (좁은 칸에서 3~4줄로 쪼개지던 것). .fit 표는 휴대폰에서도 최소 폭 없음 */
+.sd-docs .doc-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sd-docs .doc-sub { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.sd-docs td.num { width: 1%; white-space: nowrap; vertical-align: middle; }
+/* D1 · 홈 내 담임 학생: 할 일은 회색 글자 링크, 급한 것만 위험 색 글자 (노란 알약 벽이었음) */
+.my-todo-line { color: var(--fg-tertiary); }
+.my-todo-line .todo-link { color: var(--fg-secondary); text-decoration: none; }
+.my-todo-line .todo-link:hover { color: var(--fg-primary); text-decoration: underline; }
+.my-todo-line .todo-link.urgent { color: var(--tone-danger-fg); font-weight: 600; }
+/* D1 · 창 아래 버튼 줄(.modal-btns): 휴대폰에서는 주요 버튼이 맨 위 한 줄을 꽉 채우고 나머지는 그 아래 한 줄에 나눠 앉는다 */
+@media screen and (max-width: 760px) {
+  .modal-btns { flex-wrap: wrap; }
+  .modal-btns > .btn { flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; }
+  .modal-btns > .btn.primary { order: -1; flex-basis: 100%; }
+}
+.page.flat td.nowrap { white-space: nowrap; } /* D1 · 학생 명단 이름 칸 "이름 · 통학" 한 줄 */
+/* D1 · 졸업 요건 교사 기입 줄: 1100px 이하(학생 기록이 반쪽 폭)에서는 메모 칸을 아랫줄로 내려 기준 글이 한 줄에 */
+@media screen and (min-width: 761px) and (max-width: 1100px) {
+  .rec-checks li { grid-template-columns: 96px minmax(0, 1fr) auto; }
+  .rec-checks .rec-check-note { grid-column: 2 / -1; }
+}
+/* D1 · 홈 다가오는 학사일정 종류 표시: 다른 배지와 같은 크기(12px · 높이 22) */
+.page.flat .events .kind { font: 600 var(--badge-font); letter-spacing: var(--badge-ls); min-height: 22px; display: inline-flex; align-items: center; justify-content: center; }
+/* D1 · 프로필 메뉴가 열리면 탭 세부 메뉴는 흐려지는 전환 없이 바로 닫힌다 (두 메뉴가 한 프레임도 같이 보이지 않게).
+   반대(탭 메뉴가 열릴 때)는 프로필 메뉴가 그 자리에서 빠지고 탭 메뉴는 .15초 뒤에 뜨므로 겹치지 않는다. */
+.topnav-tabs.prof-open .tab-menu { transition: none !important; visibility: hidden; opacity: 0; }
+.sd-main-more { margin-top: var(--section-gap, 48px); } /* D1 · 학생 상세 왼쪽 칸 아래 검정고시 */

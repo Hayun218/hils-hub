@@ -112,7 +112,7 @@ function Interviews() {
             <tbody>
               {all.map(r => (
                 <tr key={r.id} className="row-link" onClick={() => { setOpenId(r.id); setFlash(''); setWriting(true); }}>
-                  <td className="small">{r.date}</td>
+                  <td className="small date">{r.date}</td>
                   <td><b>{hub.students.find(x => x.id === r.studentId)?.name}</b></td>
                   <td><Badge tone={r.data.kind === '지도' ? 'red' : r.data.kind === '학습' ? 'gold' : 'line'}>{String(r.data.kind || '')}</Badge>{r.private && <> <Badge tone="line">비공개</Badge></>}</td>
                   <td className="small">{r.title}</td>

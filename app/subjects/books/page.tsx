@@ -174,7 +174,7 @@ function BookForm({ subjects, initial, onClose }: { subjects: string[]; initial:
           <table className="t small">
             <thead><tr><th>판</th><th>교재</th><th>출판사</th><th>가격</th><th /></tr></thead>
             <tbody>{found.editions.map((e, i) => (
-              <tr key={i}><td>{e.date}</td><td>{e.title}<div className="tiny muted">{e.author}</div></td><td>{e.publisher}</td><td>{e.price || '-'}</td>
+              <tr key={i}><td className="date">{e.date}</td><td>{e.title}<div className="tiny muted">{e.author}</div></td><td>{e.publisher}</td><td>{e.price || '-'}</td>
                 <td><button className="btn sm" onClick={() => { set(fromEdition(e)); setFound(null); }}>이 판 쓰기</button></td></tr>
             ))}</tbody>
           </table>

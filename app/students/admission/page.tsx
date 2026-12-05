@@ -47,7 +47,7 @@ export default function AdmissionPage() {
             <tr key={s.id}>
               <td><Link href={`/students/${s.id}`}><b>{s.name}</b></Link> <span className="tiny muted">{gradeLabel(s.birthYear)}{s.admission?.source ? ` · ${s.admission.source}` : ''}</span></td>
               <td className="small">{[s.guardian, s.guardianPhone].filter(Boolean).join(' ') || <span className="muted">-</span>}</td>
-              <td className="small">{md(dateOf(s, st)) || <span className="muted">-</span>}</td>
+              <td className="small date">{md(dateOf(s, st)) || <span className="muted">-</span>}</td>
               <td className="small">{s.admission?.note || s.note || <span className="muted">-</span>}</td>
               <td className="adm-act">
                 {st !== '보류' && st !== '합격' && <button className="btn sm ghost" onClick={() => { hub.updateStudent(s.id, hold(s, today())); toast(`${s.name}: 보류`, 'ok'); }}>보류</button>}
