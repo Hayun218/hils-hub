@@ -197,7 +197,6 @@ export default function TimetablePage() {
         title="시간표"
         desc={<>학칙 기준(75분 블록, 휴식 15분, 별표 5 시간)으로 자동 생성한 뒤 직접 고칩니다. 학칙과 다르게 고칠 수 있지만 권장하지 않으며, 다른 곳은 아래 학칙 검사에 표시됩니다 <ArtLink no={26} /> <Link className="chip" href="/hakchik#bp5">별표 5</Link></>}
         right={<>
-          <Select value={ti} onChange={setTi} title="대상 쿼터" options={targets.map((t, i) => ({ value: i, label: `${t.year}학년도 ${t.q}쿼터` }))} />
           {/* 시간표가 있을 때만 보관 · 인쇄 · 다시 만들기 (없을 때 주요 동작은 아래 빈 상태의 "자동 생성" 하나) */}
           {blocks.length > 0 && <>
             <ArchiveBar kind="timetable" size="md" year={target.year} label={`${target.year}학년도 ${target.q}쿼터 시간표`} current={blocks} onRestore={d => commit(d as TimetableBlock[])} />
@@ -206,6 +205,10 @@ export default function TimetablePage() {
           </>}
         </>}
       />
+      {/* 기간(대상 쿼터)은 머리 아래 첫 줄 왼쪽 (D1 행정 R1 반드시 4) */}
+      <div className="period-bar no-print">
+        <Select value={ti} onChange={setTi} title="대상 쿼터" options={targets.map((t, i) => ({ value: i, label: `${t.year}학년도 ${t.q}쿼터` }))} />
+      </div>
 
       {blocks.length > 0 && <div className="card tt-bar no-print">
         <label className="field" style={{ minWidth: 200 }}>보기

@@ -41,17 +41,18 @@ export default function DutyPage() {
       <PageHead
         title="당번표 생성"
         desc={<>나이 · 성별로 섞어 설거지 · 청소 당번표를 만듭니다. 쿼터 첫 주에 정하고 쿼터 동안 유지합니다. <ArtLink no={31} label="제31조 제10항" /></>}
-        right={<>
-          <Select value={ti} onChange={setTi} title="대상 쿼터" options={targets.map((t, i) => ({ value: i, label: `${t.year}학년도 ${t.q}쿼터` }))} />
-          <button className="btn primary" onClick={() => window.print()}>인쇄</button>
-        </>}
+        right={<button className="btn primary" onClick={() => window.print()}>인쇄</button>}
       />
+      {/* 기간 고르기는 머리 아래 첫 줄 왼쪽, 그 아래 설거지 · 청소 탭 (D1 행정 R1 반드시 2 · 4) */}
+      <div className="period-bar no-print">
+        <Select value={ti} onChange={setTi} title="대상 쿼터" options={targets.map((t, i) => ({ value: i, label: `${t.year}학년도 ${t.q}쿼터` }))} />
+      </div>
+      <div className="tabs no-print">
+        {(['설거지', '청소'] as Kind[]).map(k => <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{k} 당번</button>)}
+      </div>
 
       <div className="grid duty-layout print-target">
         <div className="card stack no-print">
-          <div className="seg">
-            {(['설거지', '청소'] as Kind[]).map(k => <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{k} 당번</button>)}
-          </div>
           <div className="seg">
             <button className={o.mix === '혼합' ? 'on' : ''} onClick={() => setO({ ...o, mix: '혼합' })}>혼합 연령 · 선배 조장</button>
             <button className={o.mix === '학교급별' ? 'on' : ''} onClick={() => setO({ ...o, mix: '학교급별' })}>학교급별</button>
