@@ -11,7 +11,7 @@ export default function FormsPage() {
     <div className="page flat">
       <PageHead
         title="별지 서식"
-        desc="학칙이 정한 서식 8종. 웹에서 바로 작성해 기록으로 남기거나, Word로 내려받아 씁니다."
+        desc={`학칙이 정한 서식 ${FORMS.length}종. 웹에서 바로 작성해 기록으로 남기거나, Word로 내려받아 씁니다.`}
       />
       <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
         <table className="t">
