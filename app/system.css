@@ -1386,7 +1386,7 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 /* D1 · 증명서 발급 창의 항목-값 표: 휴대폰에서 머리 칸 110 · 90px 고정이 창보다 넓었다(390에서 17px 넘침) → 고정 배치 · 머리 72px · 값 줄바꿈 */
 @media screen and (max-width: 760px) {
   .cert-kv { table-layout: fixed; width: 100%; }
-  .cert-kv th { width: 72px !important; white-space: normal; }
+  .cert-kv th { width: 88px !important; white-space: normal !important; padding-right: 8px !important; word-break: keep-all; } /* 머리 글자가 넘으면 두 줄, 값과 8px 띄움 */
   .cert-kv td { overflow-wrap: anywhere; word-break: keep-all; }
 }
 /* D1 · 회계 장부 표: 본문이 좁으면(≤1100) 물품 칸이 3줄 넘게 쪼개지지 않게 표 최소 폭 860, 카드 안에서 옆으로 민다 */
