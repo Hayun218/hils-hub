@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
@@ -82,7 +82,17 @@ export default function Shell({ children }: { children: ReactNode }) {
   }, []);
   // 모바일: 메뉴는 왼쪽에서 열리는 서랍. 다른 화면으로 가면 닫는다
   const [drawer, setDrawer] = useState(false);
+  // 위쪽 탭의 펼친 세부 메뉴는 늘 하나: 마우스 · 키보드가 같은 값을 쓴다 (전에는 :hover와 :focus-within이 따로라 눌렀던 탭 메뉴가 남았다)
+  const [tabOpen, setTabOpen] = useState<string | null>(null);
+  const escTab = useRef(false); // Esc로 닫고 탭 링크로 포커스를 돌릴 때 그 포커스로 다시 열지 않게
   const [profileOpen, setProfileOpen] = useState(false);
+  // 위쪽 막대에 떠 있는 메뉴는 하나만: 프로필을 열면 탭 메뉴를 닫고, 탭에 들어가면 프로필을 닫는다. Esc로 프로필도 닫힌다
+  useEffect(() => {
+    if (!profileOpen) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setProfileOpen(false); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [profileOpen]);
   const [pwOpen, setPwOpen] = useState(false);
   const favKey = `hils-hub-favs-${auth.me?.id || 'anon'}`;
   const [favs, setFavs] = useState<string[] | null>(null);
@@ -110,7 +120,7 @@ export default function Shell({ children }: { children: ReactNode }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
-  useEffect(() => { setDrawer(false); }, [path]);
+  useEffect(() => { setDrawer(false); setTabOpen(null); }, [path]);
   useEffect(() => {
     if (!drawer) return;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawer(false); };
@@ -203,9 +213,10 @@ export default function Shell({ children }: { children: ReactNode }) {
   };
 
   // 오른쪽 위 프로필: 내 계정만(비밀번호 · 로그아웃). 교직원 · 학생 계정과 권한은 상단 "계정 관리" 탭 (사용자 결정 2026-12-02). 데이터 내보내기 · 초기화는 시안 모드에만
-  const Profile = () => (
+  // 컴포넌트(<Profile />)가 아니라 함수 호출: Shell 렌더마다 새 컴포넌트가 되면 버튼이 다시 만들어져 탭 메뉴가 닫히며 렌더될 때 첫 클릭이 사라졌다 (check F1 R2)
+  const profile = () => (
     <div className="profile">
-      <button type="button" className="profile-btn" aria-haspopup="menu" aria-expanded={profileOpen} onClick={() => setProfileOpen(o => !o)}>
+      <button type="button" className="profile-btn" aria-haspopup="menu" aria-expanded={profileOpen} onClick={() => { setTabOpen(null); setProfileOpen(o => !o); }}>
         <span className="avatar" aria-hidden>{(auth.me!.name || '?').slice(0, 1)}</span>
         <span className="profile-name">{auth.me!.name}</span>
       </button>
@@ -232,7 +243,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       <header className="mobile-bar no-print">
         <button type="button" className="mobile-menu" aria-label="메뉴 열기" aria-expanded={drawer} onClick={() => setDrawer(true)}><span /><span /><span /></button>
         <Link href="/" className="mobile-brand" aria-label="HILS Hub 홈"><img src="/hils-emblem.svg" alt="" /><b>HILS Hub</b></Link>
-        <Profile />
+        {profile()}
       </header>
         {/* 데스크톱 틀 (사용자 결정 2026-12-03): 위쪽 막대 = 로고 · 1단계 묶음 탭 · 프로필, 왼쪽 = 2단계 세부 메뉴(접기 · 펼치기) */}
         <header className="topnav no-print">
@@ -247,18 +258,27 @@ export default function Shell({ children }: { children: ReactNode }) {
               const collectLeaves = (ns: Node[]) => ns.forEach(x => (isGroup(x) ? collectLeaves(allowed(x.items)) : leaves.push(x)));
               if (isGroup(n)) collectLeaves(allowed(n.items));
               return (
-                <div key={key} className={`tab-wrap${topOn(n) ? ' on' : ''}`}>
+                <div key={key} className={`tab-wrap${topOn(n) ? ' on' : ''}${tabOpen === key ? ' open' : ''}`}
+                  onMouseEnter={() => { setTabOpen(key); setProfileOpen(false); }} onMouseLeave={() => setTabOpen(o => (o === key ? null : o))}
+                  onFocus={() => { if (escTab.current) { escTab.current = false; return; } setTabOpen(key); setProfileOpen(false); }} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setTabOpen(o => (o === key ? null : o)); }}
+                  onKeyDown={e => {
+                    if (e.key !== 'Escape') return;
+                    setTabOpen(null);
+                    // 숨은 세부 메뉴 항목에 포커스가 남지 않게 그 탭 링크로 돌려준다
+                    const tab = e.currentTarget.querySelector<HTMLElement>(':scope > a');
+                    if (tab && document.activeElement !== tab) { escTab.current = true; tab.focus(); }
+                  }}>
                   <Link href={firstHref(n)} className={topOn(n) ? 'on' : ''} aria-current={topOn(n) ? 'true' : undefined}>{label}{isGroup(n) && n.id === 'accounts' && pending ? <span className="n">{pending}</span> : null}</Link>
                   {/* 마우스를 올리면 그 묶음의 세부 메뉴가 작게 펼쳐진다 (왼쪽 메뉴를 접어도 바로 이동) */}
                   {leaves.length > 1 && <div className="tab-menu" role="menu">
-                    {leaves.map(l => <Link key={l.href} role="menuitem" href={l.href} className={on(l.href) ? 'on' : ''} onClick={e => (e.currentTarget as HTMLElement).blur()}>{l.label}</Link>)}
+                    {leaves.map(l => <Link key={l.href} role="menuitem" href={l.href} className={on(l.href) ? 'on' : ''} onClick={e => { (e.currentTarget as HTMLElement).blur(); setTabOpen(null); }}>{l.label}</Link>)}
                   </div>}
                 </div>
               );
             })}
           </nav>
           {!CLOUD && <span className="mode-badge" title="데이터베이스 연결 전 시안입니다. 입력한 기록은 이 브라우저에만 저장되고, 학생 이름은 가상입니다.">시안 · 이 브라우저에만 저장</span>}
-          <Profile />
+          {profile()}
         </header>
       {/* 왼쪽 메뉴 접기 · 펼치기: 메뉴 경계선 위 둥근 손잡이 (Atlassian 방식). 접으면 가는 띠 끝에 그대로 남는다 */}
       <button type="button" className="side-handle no-print" onClick={toggleSide} aria-expanded={!collapsed} aria-label={collapsed ? '메뉴 펼치기' : '메뉴 접기'} title={collapsed ? '메뉴 펼치기 ( [ )' : '메뉴 접기 ( [ )'}>
@@ -287,7 +307,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       </aside>
       <div className="main">
         {pwOpen && <div className="pw-overlay"><ChangePasswordScreen onClose={() => setPwOpen(false)} /></div>}
-        {CLOUD ? <CloudBanner /> : <div className="demo-banner demo-only no-print">2027학년도부터 사용할 HILS 학교 운영 시스템 <b>시안</b>입니다. 데이터베이스 연결 전이라 입력한 기록은 이 브라우저에만 저장되고, 학생 이름은 가상입니다.</div>}
+        {CLOUD ? <CloudBanner /> : <div className="demo-banner demo-only no-print"><span className="banner-long">2027학년도부터 사용할 HILS 학교 운영 시스템 <b>시안</b>입니다. 데이터베이스 연결 전이라 입력한 기록은 이 브라우저에만 저장되고, 학생 이름은 가상입니다.</span><span className="banner-short"><b>시안</b> · 입력한 기록은 이 브라우저에만 저장되고, 학생 이름은 가상입니다.</span></div>}
         {children}
       </div>
       <nav className="tabbar no-print" aria-label="자주 쓰는 메뉴">
