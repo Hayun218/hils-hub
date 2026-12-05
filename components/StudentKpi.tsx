@@ -233,7 +233,12 @@ function Progress({ k, kpi, week, final, selfEval, post, goPlan, goApply }: {
         {final ? <>
           <span className="stu-sub">제출하면 고칠 수 없어요. 선생님이 발표 평가를 해요</span>
           {dirty.length > 0 && <button className="stu-ghost" onClick={saveAll}>최종 값 저장</button>}
-          <button className="stu-cta" onClick={async () => { if (!window.confirm('마감 제출할까요? 제출하면 고칠 수 없어요.')) return; if (await saveAll()) await post({ op: 'close' }); }}>마감 제출</button>
+          <button className="stu-cta" onClick={async () => {
+            // 최종 값이 빈 KPI(이번 칸도 비었고 적은 적도 없음)는 0%로 계산된다: 한 번 알린다
+            const empty = k.items.filter(x => vals[x.id] === '' && currentOf(x) === null);
+            if (!window.confirm(empty.length ? '최종 값을 안 적은 KPI가 있어요. 0%로 계산돼요. 그래도 제출할까요?' : '마감 제출할까요? 제출하면 고칠 수 없어요.')) return;
+            if (await saveAll()) await post({ op: 'close' });
+          }}>마감 제출</button>
         </> : <button className="stu-cta" disabled={!dirty.length} onClick={saveAll}>이번 주 실적 저장</button>}
       </div>
       <button type="button" className="stu-kpi-plan" onClick={goPlan}>이번 주 계획으로 가기</button>
