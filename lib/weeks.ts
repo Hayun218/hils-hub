@@ -20,8 +20,8 @@ export interface Week { no: number; mon: string; fri: string; classDays: number;
 const covers = (e: CalendarEvent, day: string) => e.start <= day && (e.end || e.start) >= day;
 const noClass = (e: CalendarEvent) => e.kind === '휴일' || e.kind === '방학' || /전교생/.test(e.note || '') || /전교생/.test(e.title);
 
-/** 토요일 수업 여부 (결정 대기 — manager에 물음). true면 토요일도 출석 할 일이 뜬다 */
-export const SATURDAY_CLASS = true;
+/** 토요일 수업 여부: 없음 (하윤 결정 2026-12-05). 토요일에는 출석 할 일이 뜨지 않는다 */
+export const SATURDAY_CLASS = false;
 
 /** 수업 없는 날: 일요일, (SATURDAY_CLASS가 아니면) 토요일, 그날을 덮는 학사일정 휴일 · 방학.
  *  홈 "오늘 출석 미기록"과 주기별 "매일"이 같이 쓴다 (주말 · 방학마다 거짓 할 일이 뜨지 않게) */
