@@ -1380,3 +1380,5 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
   .tt-card.tt-wide:not(.printing) .tt-axis { position: sticky; left: 0; z-index: 3; background: #fff; }
   .tt-card.tt-wide:not(.printing) .tt-head > div:first-child { position: sticky; left: 0; z-index: 3; background: #fff; }
 }
+/* D1 · 회계 장부 표: 본문이 좁으면(≤1100) 물품 칸이 3줄 넘게 쪼개지지 않게 표 최소 폭 860, 카드 안에서 옆으로 민다 */
+@media screen and (max-width: 1100px) { .page.flat table.t.ledger-t { min-width: 860px; } }
