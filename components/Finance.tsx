@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { financeOf, useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { today as kstToday, won } from '@/lib/rules';
+import { dayShort } from '@/lib/weeks';
 import { applyPayment, autoMatch, generateInvoices, invoiceFor, isOpen, learnRule, remaining, suggestMatch, unpaidInvoices } from '@/lib/finance';
 import { mergeTx, readBankFile, rowsToTx } from '@/lib/bankFile';
 import { EXPENSE_CATEGORIES, FIXED_CATEGORIES, autoCategorize, budgetReport, fiscalMonths, monthClose, projectSummary, schoolYearOf } from '@/lib/budget';
@@ -32,6 +33,8 @@ export default function Finance() {
   const months = fiscalMonths(today, hub.schoolInfo?.fiscalStartMonth ?? 1); // 회계 연도 열두 달 (기본 1–12월)
   const [tab, setTab] = useState<Tab>('이번 달');
   const [month, setMonth] = useState(today.slice(0, 7));
+  const thisYear = schoolYearOf(today, hub.schoolInfo?.fiscalStartMonth ?? 1);
+  const [year, setYear] = useState(thisYear); // 예산 탭의 학년도 (기간 자리에)
   const f = financeOf(hub);
   const name = (id?: string) => hub.students.find(s => s.id === id)?.name || '–';
 
@@ -48,20 +51,26 @@ export default function Finance() {
           <p>비용표대로 청구를 만들고, 은행 거래내역 파일을 올리면 입금은 청구에, 출금은 항목에 자동으로 맞춰집니다. 못 맞춘 것만 확인하고, 예산 · 월 결산은 그 결과로 계산됩니다.</p>
         </div>
       </div>
-      {/* 기간(달)은 머리 아래 첫 줄 왼쪽 (D1 행정 R1 반드시 4) */}
-      {tab !== '예산' && tab !== '설정' && <div className="period-bar"><Select label="달" value={month} onChange={setMonth} options={months.map(m => ({ value: m, label: monthLabel(m) }))} /></div>}
-      <ListTabs<Tab> value={tab} onChange={setTab} items={[
+      {/* 기간은 머리 아래 첫 줄 왼쪽, 탭을 바꿔도 이 자리는 늘 있다(탭 줄이 움직이지 않게, D1 재무 반드시 4): 예산은 학년도, 설정은 달과 상관없다는 안내 */}
+      <div className="period-bar fin-period">
+        {tab === '예산'
+          ? <Select label="학년도" value={String(year)} onChange={v => setYear(Number(v))} options={[thisYear + 1, thisYear, thisYear - 1, thisYear - 2].map(y => ({ value: String(y), label: `${y}학년도` }))} />
+          : tab === '설정'
+            ? <span className="small muted">설정은 모든 달에 적용됩니다</span>
+            : <Select label="달" value={month} onChange={setMonth} options={months.map(m => ({ value: m, label: monthLabel(m) }))} />}
+      </div>
+      <div className="fin-tabs"><ListTabs<Tab> value={tab} onChange={setTab} items={[
         { key: '이번 달' },
         { key: '거래 내역', count: monthTx.length },
         { key: '청구', count: monthInv.length },
         { key: '예산' },
         { key: '결산' },
         { key: '설정' },
-      ]} />
+      ]} /></div>
       {tab === '이번 달' && <MonthTab month={month} today={today} toCheck={toCheck} unpaid={unpaid} name={name} me={auth.me?.name || ''} onSetup={() => setTab('설정')} />}
       {tab === '거래 내역' && <TxTab month={month} name={name} />}
       {tab === '청구' && <InvoiceTab month={month} today={today} name={name} />}
-      {tab === '예산' && <BudgetTab today={today} />}
+      {tab === '예산' && <BudgetTab year={year} />}
       {tab === '결산' && <CloseTab month={month} today={today} />}
       {tab === '설정' && <SettingsTab />}
     </>
@@ -112,18 +121,18 @@ function MonthTab({ month, today, toCheck, unpaid, name, me, onSetup }: { month:
         <h2>확인할 입금 <span className="muted">{toCheck.length}</span></h2>
         {toCheck.length === 0
           ? <p className="small muted">모든 입금이 청구에 맞춰졌습니다. 은행 파일은 <b>거래 내역</b> 탭에서 올립니다.</p>
-          : <div className="table-wrap"><table className="t"><thead><tr><th>날짜</th><th>입금자 · 내용</th><th className="num">금액</th><th>누구의 돈인가요</th></tr></thead>
+          : <div className="table-wrap"><table className="t rows-m"><thead><tr><th>날짜</th><th>입금자 · 내용</th><th className="num">금액</th><th>누구의 돈인가요</th></tr></thead>
             <tbody>{toCheck.map(t => <CheckRow key={t.id} t={t} me={me} />)}</tbody></table></div>}
       </section>
 
       <section>
         <h2>미납 <span className="muted">{unpaid.length}</span></h2>
         {unpaid.length === 0 ? <p className="small muted">기한 지난 미납이 없습니다.</p> : (
-          <div className="table-wrap"><table className="t"><thead><tr><th>학생</th><th>비용</th><th>기간</th><th className="num">남은 돈</th><th>기한</th><th /></tr></thead>
+          <div className="table-wrap"><table className="t rows-m"><thead><tr><th>학생</th><th>비용</th><th>기간</th><th className="num">남은 돈</th><th>기한</th><th /></tr></thead>
             <tbody>{unpaid.sort((a, b) => a.due.localeCompare(b.due)).map(i => (
               <tr key={i.id}><td><b>{name(i.studentId)}</b></td><td>{i.feeName}</td><td>{monthLabel(i.period)}</td>
-                <td className="num">{won(remaining(i))}</td><td>{i.due} <InvoiceBadge i={i} today={today} /></td>
-                <td className="num"><button className="btn sm" onClick={() => waive(i.id)}>면제</button></td></tr>
+                <td className="num">{won(remaining(i))}</td><td><span className="nowrap" title={i.due}>{dayShort(i.due, today)}</span> <InvoiceBadge i={i} today={today} /></td>
+                <td className="num act"><button className="btn sm" onClick={() => waive(i.id)}>면제</button></td></tr>
             ))}</tbody></table></div>
         )}
       </section>
@@ -154,10 +163,10 @@ function CheckRow({ t, me }: { t: BankTx; me: string }) {
   const open = f.invoices.filter(i => i.studentId === pick && isOpen(i));
   return (
     <tr>
-      <td className="date">{t.date.slice(5)}</td>
+      <td className="date" title={t.date}>{dayShort(t.date, kstToday())}</td>
       <td>{t.memo || '–'}<div className="tiny muted">{sug.reason}</div></td>
       <td className="num">{won(t.inAmount)}</td>
-      <td>
+      <td className="act">
         <div className="row" style={{ gap: 6 }}>
           <select value={pick} onChange={e => setPick(e.target.value)} aria-label="학생">
             <option value="">학생 고르기</option>
@@ -236,7 +245,7 @@ function TxTab({ month, name }: { month: string; name: (id?: string) => string }
         <h2>은행 거래내역 올리기</h2>
         <p className="small muted">인터넷뱅킹 → 거래내역 조회 → 엑셀(.xlsx) 또는 CSV로 내려받아 그대로 올립니다. 같은 파일을 다시 올려도 겹치지 않습니다. 원본 파일은 저장하지 않고 거래 줄만 남깁니다.</p>
         <div className="row">
-          <label className="pick"><span className="pick-label">계좌</span><input value={account} onChange={e => setAccount(e.target.value)} style={{ width: 160 }} /></label>
+          <label className="acct-field"><span className="pick-label">계좌</span><input className="input" value={account} onChange={e => setAccount(e.target.value)} style={{ width: 160 }} /></label>
           <label className={`btn primary${busy ? ' disabled' : ''}`}>
             {busy ? '읽는 중…' : '파일 올리기'}
             <input type="file" accept=".csv,.xlsx,.xls" hidden disabled={busy} onChange={e => { const x = e.target.files?.[0]; if (x) upload(x); e.target.value = ''; }} />
@@ -254,7 +263,7 @@ function TxTab({ month, name }: { month: string; name: (id?: string) => string }
         {list.length === 0 ? <p className="small muted">{monthLabel(month)} 거래가 없습니다.</p> : (
           <div className="table-wrap"><table className="t"><thead><tr><th>날짜</th><th>내용</th><th className="num">입금</th><th className="num">출금</th><th className="num">잔액</th><th>연결</th><th>지원사업</th></tr></thead>
             <tbody>{list.map(t => (
-              <tr key={t.id}><td className="date">{t.date.slice(5)}</td><td>{t.memo || '–'}<div className="tiny muted">{t.account}</div></td>
+              <tr key={t.id}><td className="date" title={t.date}>{dayShort(t.date, kstToday())}</td><td className="tx-memo">{t.memo || '–'}<div className="tiny muted">{t.account}</div></td>
                 <td className="num">{t.inAmount ? won(t.inAmount) : ''}</td><td className="num">{t.outAmount ? won(t.outAmount) : ''}</td>
                 <td className="num">{t.balance !== undefined ? won(t.balance) : '–'}</td><td>{t.outAmount > 0 && t.link?.kind !== 'purchase' ? (
                   <select className={`input sm${t.category ? '' : ' need'}`} value={t.category || ''} onChange={e => setCategory(t, e.target.value)} aria-label="지출 항목">
@@ -299,7 +308,7 @@ function InvoiceTab({ month, today, name }: { month: string; today: string; name
       {byStudent.length === 0 ? <p className="small muted">{monthLabel(month)} 청구가 없습니다. <b>{monthLabel(month)}</b> 탭에서 청구를 만드세요.</p> : (
         <div className="table-wrap"><table className="t"><thead><tr><th>학생</th><th>비용</th><th className="num">금액</th><th className="num">낸 돈</th><th>기한</th><th>상태</th></tr></thead>
           <tbody>{byStudent.flatMap(({ s, list }) => list.map((i, k) => (
-            <tr key={i.id}><td>{k === 0 ? <b>{s.name}</b> : ''}</td><td>{i.feeName}</td><td className="num">{won(i.amount)}</td><td className="num">{i.paid ? won(i.paid) : '–'}</td><td>{i.due}</td><td><InvoiceBadge i={i} today={today} /></td></tr>
+            <tr key={i.id}><td>{k === 0 ? <b>{s.name}</b> : ''}</td><td>{i.feeName}</td><td className="num">{won(i.amount)}</td><td className="num">{i.paid ? won(i.paid) : '–'}</td><td className="date" title={i.due}>{dayShort(i.due, today)}</td><td><InvoiceBadge i={i} today={today} /></td></tr>
           )))}</tbody></table></div>
       )}
       <p className="tiny muted">청구는 비용표 · 감면으로 계산합니다. 금액을 바꾸려면 설정에서 고친 뒤 새 달부터 적용됩니다 (이미 만든 청구는 그대로).</p>
@@ -321,20 +330,20 @@ function SettingsTab() {
   };
   const num = (v: string) => Math.max(0, Number(v.replace(/[^\d]/g, '')) || 0);
   return (
-    <div className="stack">
+    <div className="stack fin-settings">
       <section>
         <div className="spread"><h2>비용표</h2><button className="btn sm" onClick={addFee}>비용 더하기</button></div>
         <p className="small muted">매월 = 매달 청구, 쿼터 = 3 · 6 · 9 · 12월, 학기 = 3 · 9월, 한 번 = 입학금처럼 청구 탭에서 손으로. 기숙비는 "기숙만"을 켭니다.</p>
         {f.feeItems.length === 0 ? <p className="small muted">비용이 없습니다. "비용 더하기"로 시작하세요.</p> : (
-          <div className="table-wrap"><table className="t"><thead><tr><th>이름</th><th className="num">금액(원)</th><th>주기</th><th className="num">기한(일)</th><th>기숙만</th><th>사용</th></tr></thead>
+          <div className="table-wrap"><table className="t rows-m"><thead><tr><th>이름</th><th className="num">금액(원)</th><th>주기</th><th className="num">기한(일)</th><th>기숙만</th><th>사용</th></tr></thead>
             <tbody>{f.feeItems.map(x => (
               <tr key={x.id}>
-                <td><input value={x.name} onChange={e => setFee(x.id, { name: e.target.value })} /></td>
-                <td className="num"><input inputMode="numeric" value={x.amount.toLocaleString()} onChange={e => setFee(x.id, { amount: num(e.target.value) })} style={{ textAlign: 'right', width: 120 }} /></td>
-                <td><select value={x.cycle} onChange={e => setFee(x.id, { cycle: e.target.value as FeeCycle })}>{CYCLES.map(c => <option key={c}>{c}</option>)}</select></td>
-                <td className="num"><input inputMode="numeric" value={x.dueDay} onChange={e => setFee(x.id, { dueDay: Math.min(28, num(e.target.value)) || 1 })} style={{ textAlign: 'right', width: 56 }} /></td>
-                <td><input type="checkbox" checked={!!x.boardingOnly} onChange={e => setFee(x.id, { boardingOnly: e.target.checked })} aria-label="기숙 학생만" /></td>
-                <td><input type="checkbox" checked={x.active} onChange={e => setFee(x.id, { active: e.target.checked })} aria-label="사용" /></td>
+                <td data-label="이름"><input className="input compact" value={x.name} onChange={e => setFee(x.id, { name: e.target.value })} aria-label="이름" /></td>
+                <td className="num" data-label="금액(원)"><input className="input compact" aria-label="금액" inputMode="numeric" value={x.amount.toLocaleString()} onChange={e => setFee(x.id, { amount: num(e.target.value) })} style={{ textAlign: 'right', width: 120 }} /></td>
+                <td data-label="주기"><select className="input compact" aria-label="주기" value={x.cycle} onChange={e => setFee(x.id, { cycle: e.target.value as FeeCycle })}>{CYCLES.map(c => <option key={c}>{c}</option>)}</select></td>
+                <td className="num" data-label="기한(일)"><input className="input compact" aria-label="기한(일)" inputMode="numeric" value={x.dueDay} onChange={e => setFee(x.id, { dueDay: Math.min(28, num(e.target.value)) || 1 })} style={{ textAlign: 'right', width: 56 }} /></td>
+                <td data-label="기숙만"><input type="checkbox" checked={!!x.boardingOnly} onChange={e => setFee(x.id, { boardingOnly: e.target.checked })} aria-label="기숙 학생만" /></td>
+                <td data-label="사용"><input type="checkbox" checked={x.active} onChange={e => setFee(x.id, { active: e.target.checked })} aria-label="사용" /></td>
               </tr>
             ))}</tbody></table></div>
         )}
@@ -342,18 +351,19 @@ function SettingsTab() {
 
       <section>
         <h2>감면</h2>
-        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <select value={d.studentId || ''} onChange={e => setD({ ...d, studentId: e.target.value })} aria-label="학생"><option value="">학생</option>{hub.students.filter(s => s.status === '재학').map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
-          <select value={d.feeId || ''} onChange={e => setD({ ...d, feeId: e.target.value })} aria-label="비용"><option value="">모든 비용</option>{f.feeItems.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-          <input placeholder="%" inputMode="numeric" value={d.percent || ''} onChange={e => setD({ ...d, percent: num(e.target.value), amount: undefined })} style={{ width: 64 }} aria-label="감면 %" />
-          <input placeholder="또는 금액" inputMode="numeric" value={d.amount || ''} onChange={e => setD({ ...d, amount: num(e.target.value), percent: undefined })} style={{ width: 110 }} aria-label="감면 금액" />
-          <input type="month" value={d.from || ''} onChange={e => setD({ ...d, from: e.target.value })} aria-label="시작 달" />
-          <input type="month" value={d.to || ''} onChange={e => setD({ ...d, to: e.target.value })} aria-label="끝 달 (비우면 계속)" />
-          <input placeholder="사유" value={d.reason || ''} onChange={e => setD({ ...d, reason: e.target.value })} style={{ width: 100 }} />
+        {/* 칸마다 머리 글 (D1 재무 반드시 3) */}
+        <div className="disc-form">
+          <label className="field">학생<select className="input compact" value={d.studentId || ''} onChange={e => setD({ ...d, studentId: e.target.value })}><option value="">고르기</option>{hub.students.filter(s => s.status === '재학').map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+          <label className="field">비용<select className="input compact" value={d.feeId || ''} onChange={e => setD({ ...d, feeId: e.target.value })}><option value="">모든 비용</option>{f.feeItems.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+          <label className="field">%<input className="input compact" placeholder="50" inputMode="numeric" value={d.percent || ''} onChange={e => setD({ ...d, percent: num(e.target.value), amount: undefined })} style={{ width: 64 }} /></label>
+          <label className="field">또는 금액<input className="input compact" placeholder="원" inputMode="numeric" value={d.amount || ''} onChange={e => setD({ ...d, amount: num(e.target.value), percent: undefined })} style={{ width: 110 }} /></label>
+          <label className="field">시작<input className="input compact" type="month" value={d.from || ''} onChange={e => setD({ ...d, from: e.target.value })} /></label>
+          <label className="field">끝<input className="input compact" type="month" value={d.to || ''} onChange={e => setD({ ...d, to: e.target.value })} title="비우면 계속" /></label>
+          <label className="field">사유<input className="input compact" placeholder="형제" value={d.reason || ''} onChange={e => setD({ ...d, reason: e.target.value })} style={{ width: 100 }} /></label>
           <button className="btn sm" disabled={!d.studentId || !d.from || !(d.percent || d.amount)} onClick={addDiscount}>감면 더하기</button>
         </div>
         {f.discounts.length > 0 && (
-          <div className="table-wrap"><table className="t small"><tbody>{f.discounts.map(x => (
+          <div className="table-wrap"><table className="t small"><thead><tr><th>학생</th><th>비용</th><th className="num">감면</th><th>기간</th><th>사유</th><th /></tr></thead><tbody>{f.discounts.map(x => (
             <tr key={x.id}><td>{hub.students.find(s => s.id === x.studentId)?.name}</td><td>{f.feeItems.find(y => y.id === x.feeId)?.name || '모든 비용'}</td>
               <td className="num">{x.percent ? `${x.percent}%` : won(x.amount || 0)}</td><td>{x.from} – {x.to || '계속'}</td><td>{x.reason}</td>
               <td className="num"><button className="btn sm" onClick={() => hub.updateFinance(y => ({ discounts: y.discounts.filter(z => z.id !== x.id) }))}>지우기</button></td></tr>
@@ -376,12 +386,10 @@ function SettingsTab() {
 }
 
 /** 예산 (틀): 학년도 × 항목 예산과 실제 쓴 돈. 값은 지난 내역을 올려 분석한 뒤 채운다 (사용자 2026-12-03). */
-function BudgetTab({ today }: { today: string }) {
+function BudgetTab({ year }: { year: number }) {
   const hub = useHub();
   const f = financeOf(hub);
   const start = hub.schoolInfo?.fiscalStartMonth ?? 1; // 회계 연도 시작 달 (결정 대기, 기본 1월)
-  const thisYear = schoolYearOf(today, start);
-  const [year, setYear] = useState(thisYear);
   const r = budgetReport(f.budgetLines, f.bankTx, year, start);
   const projects = projectSummary(f.bankTx, year, start);
   const lineOf = (c: string) => f.budgetLines.find(l => l.year === year && l.category === c);
@@ -395,7 +403,6 @@ function BudgetTab({ today }: { today: string }) {
   return (
     <div className="stack">
       <div className="report-bar">
-        <Select label="학년도" value={String(year)} onChange={v => setYear(Number(v))} options={[thisYear + 1, thisYear, thisYear - 1, thisYear - 2].map(y => ({ value: String(y), label: `${y}학년도` }))} />
         <p className="summary-line">
           <span>예산 <b>{won(r.totalBudget)}</b></span>
           <span>쓴 돈 <b>{won(r.totalActual)}</b>{r.totalBudget ? ` (${Math.round((r.totalActual / r.totalBudget) * 100)}%)` : ''}</span>
@@ -462,12 +469,12 @@ function CloseTab({ month, today }: { month: string; today: string }) {
         <div className="close-grid">
           <section>
             <h2>들어온 돈</h2>
-            <table className="t"><tbody>{c.income.map(x => <tr key={x.label}><td>{x.label}</td><td className="num">{won(x.amount)}</td></tr>)}</tbody>
+            <table className="t fit close-t"><tbody>{c.income.map(x => <tr key={x.label}><td>{x.label}</td><td className="num">{won(x.amount)}</td></tr>)}</tbody>
               <tfoot><tr><td><b>합계</b></td><td className="num"><b>{won(c.totalIn)}</b></td></tr></tfoot></table>
           </section>
           <section>
             <h2>나간 돈</h2>
-            <table className="t"><tbody>{c.expense.map(x => <tr key={x.label}><td>{x.label}</td><td className="num">{won(x.amount)}</td></tr>)}</tbody>
+            <table className="t fit close-t"><tbody>{c.expense.map(x => <tr key={x.label}><td>{x.label}</td><td className="num">{won(x.amount)}</td></tr>)}</tbody>
               <tfoot><tr><td><b>합계</b></td><td className="num"><b>{won(c.totalOut)}</b></td></tr></tfoot></table>
           </section>
         </div>

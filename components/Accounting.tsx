@@ -8,6 +8,7 @@ import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { today, won } from '@/lib/rules';
+import { dayShort } from '@/lib/weeks';
 import type { PurchaseRequest, PurchaseStatus } from '@/lib/types';
 import { downloadBlob } from '@/lib/formDocx';
 import { backdropClose, Badge, StatusBadge } from '@/components/ui';
@@ -107,18 +108,18 @@ export function ApproveTab() {
   };
   return (
     <div className="card" style={{ padding: 0 }}>
-      <table className="t">
+      <table className="t rows-m">
         <thead><tr><th>신청일</th><th>신청자</th><th>물품 · 수량</th><th>예상 금액</th><th>구입처</th><th>목적</th><th /></tr></thead>
         <tbody>
           {list.map(p => (
             <tr key={p.id}>
               <td className="small date">{dayLabel(p.date)}</td>
               <td className="small">{hub.teacherName(p.requester)}</td>
-              <td><b>{p.item}</b>{p.quantity && <div className="tiny muted">{p.quantity}</div>}</td>
+              <td className="grow"><b>{p.item}</b>{p.quantity && <div className="tiny muted">{p.quantity}</div>}</td>
               <td className="small">{priceText(p)}</td>
               <td className="small">{p.vendor || '-'}</td>
               <td className="small">{p.reason}</td>
-              <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
+              <td className="act" style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
                 <button className="btn sm" onClick={() => decide(p, true)}>승인</button>{' '}
                 <button className="btn sm warn" onClick={() => decide(p, false)}>반려</button>
               </td>
@@ -155,24 +156,24 @@ export function BuyTab({ me }: { me: string }) {
   return (
     <div className="stack">
       <div className="card" style={{ padding: 0 }}>
-        <table className="t">
+        <table className="t rows-m">
           <thead><tr><th style={{ width: 36 }} /><th>물품 · 수량</th><th>신청자</th><th>예상</th><th>실제 금액</th><th>메모 (대체 구입 등)</th></tr></thead>
           <tbody>
             {list.map(p => (
               <tr key={p.id}>
                 <td><input type="checkbox" checked={!!pick[p.id]} onChange={e => setPick({ ...pick, [p.id]: e.target.checked })} aria-label={`${p.item} 선택`} /></td>
-                <td><b>{p.item}</b>{p.quantity && <span className="muted small"> · {p.quantity}</span>}<div className="tiny muted">{p.vendor || ''} {p.reason ? `· ${p.reason}` : ''}</div></td>
+                <td className="fill"><b>{p.item}</b>{p.quantity && <span className="muted small"> · {p.quantity}</span>}<div className="tiny muted">{p.vendor || ''} {p.reason ? `· ${p.reason}` : ''}</div></td>
                 <td className="small">{hub.teacherName(p.requester)}</td>
                 <td className="small">{priceText(p)}</td>
-                <td><input className="input" style={{ width: 110 }} inputMode="numeric" value={actual[p.id] || ''} onChange={e => setActual({ ...actual, [p.id]: e.target.value })} placeholder={String(p.amount)} aria-label="실제 금액" /></td>
-                <td><CellInput className="input" style={{ width: '100%' }} value={note[p.id] || ''} onChange={e => setNote({ ...note, [p.id]: e.target.value })} aria-label="메모" /></td>
+                <td className="half"><input className="input" style={{ width: 110 }} inputMode="numeric" value={actual[p.id] || ''} onChange={e => setActual({ ...actual, [p.id]: e.target.value })} placeholder={String(p.amount)} aria-label="실제 금액" /></td>
+                <td className="half"><CellInput className="input" style={{ width: '100%' }} placeholder="메모 (대체 구입 등)" value={note[p.id] || ''} onChange={e => setNote({ ...note, [p.id]: e.target.value })} aria-label="메모" /></td>
               </tr>
             ))}
             {list.length === 0 && <tr><td colSpan={6} className="empty-cell">구입할 항목이 없습니다. 결재가 끝난 신청이 여기에 모입니다.</td></tr>}
           </tbody>
         </table>
         <div className="row" style={{ justifyContent: 'flex-end', padding: 12 }}>
-          <button className="btn primary" onClick={done} disabled={!Object.values(pick).some(Boolean)}>선택한 항목 구입 완료 ✅</button>
+          <button className="btn primary" onClick={done} disabled={!Object.values(pick).some(Boolean)}>선택한 항목 구입 완료</button>
         </div>
       </div>
       {report && (
@@ -187,7 +188,7 @@ export function BuyTab({ me }: { me: string }) {
 }
 
 /** 장부 날짜: 올해는 "3/14", 다른 해는 "26.3/14" (결재 화면과 같은 짧은 표기, 전체 날짜는 title) */
-const shortDate = (d: string) => `${d.slice(0, 4) === today().slice(0, 4) ? '' : `${d.slice(2, 4)}.`}${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+const shortDate = (d: string) => dayShort(d, today());
 
 export function LedgerTab() {
   const hub = useHub();
