@@ -13,9 +13,9 @@ export function reflectionCheckPeriods(cal: CalendarEvent[], today: string): Set
   setQuarterStarts(cal);
   const period = `${today.slice(0, 4)}-Q${quarterOf(today)}`;
   const w = kpiWindow(cal, period, today);
-  const prevDay = new Date(`${w.start}T00:00:00`); prevDay.setDate(prevDay.getDate() - 1);
-  const pd = `${prevDay.getFullYear()}-${String(prevDay.getMonth() + 1).padStart(2, '0')}-${String(prevDay.getDate()).padStart(2, '0')}`;
-  const prevPeriod = `${pd.slice(0, 4)}-Q${quarterOf(pd)}`;
+  // 지난 쿼터는 쿼터 이름에서 바로 (날짜로 구하면 1월 개학 전날이 그해 1쿼터로 읽혀 지난해 4쿼터를 놓쳤다 — check Q 반드시 2)
+  const [y, q] = [Number(period.slice(0, 4)), Number(period.slice(6))];
+  const prevPeriod = q === 1 ? `${y - 1}-Q4` : `${y}-Q${q - 1}`;
   return new Set([...(w.finalOpen ? [period] : []), ...(w.firstWeek ? [prevPeriod] : [])]);
 }
 

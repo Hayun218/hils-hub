@@ -326,3 +326,13 @@ test('reflectionCheckPeriods: 홈 할 일 · KPI 목록 탭이 같이 쓰는 돌
   assert.deepEqual([...reflectionCheckPeriods(cal, '2027-04-14')], ['2027-Q1']); // 끝 2주 전부터
   assert.deepEqual([...reflectionCheckPeriods(cal, '2027-04-28')], ['2027-Q1']); // 다음 쿼터 첫 주: 지난 쿼터
 });
+
+test('reflectionCheckPeriods · kpiNow: 1쿼터 첫 주에는 지난해 4쿼터 돌아보기를 센다 (해가 바뀌는 때)', async () => {
+  const { kpiNow, reflectionCheckPeriods } = await import('./kpiTodos.ts');
+  const cal = [{ start: '2026-10-05', title: '4쿼터 개학' }, { start: '2026-12-19', title: '4쿼터 방학' }, { start: '2027-01-07', title: '1쿼터 개학' }, { start: '2027-04-15', title: '1쿼터 방학' }] as CalendarEvent[];
+  assert.deepEqual([...reflectionCheckPeriods(cal, '2027-01-11')], ['2026-Q4']);
+  const stu = [{ id: 'a', name: 'a', status: '재학', birthYear: 2012 }] as never;
+  const rf = (period: string) => ({ id: `r-${period}`, studentId: 'a', kind: '자기 평가', period, good: '가상', hard: '', ask: '', createdAt: 't', status: '신청', submittedAt: 't' }) as never;
+  assert.equal(kpiNow([], stu, cal, '2027-01-11', [rf('2026-Q4')]).length, 1); // 지난해 4쿼터 → 셈
+  assert.equal(kpiNow([], stu, cal, '2027-01-11', [rf('2027-Q1')]).length, 0); // 이번 쿼터 것은 첫 주에 세지 않음
+});
