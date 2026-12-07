@@ -949,6 +949,8 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .toast-icon { flex: none; width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font: 700 13px/1 var(--font, sans-serif); background: rgba(255, 255, 255, 0.16); }
 .toast.ok .toast-icon { background: var(--brand-icon, #1E8D8B); }
 .toast.error .toast-icon { background: var(--danger, #E5484D); }
+.att-status-line { display: flex; align-items: center; gap: 8px; }
+.att-status .att-clear { color: var(--fg-tertiary); }
 .toast-action { margin-left: 8px; padding: 6px 10px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.16); color: #fff; font: 700 var(--t-label1); cursor: pointer; }
 .toast-action:hover, .toast-action:focus-visible { background: rgba(255, 255, 255, 0.28); outline: none; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
