@@ -388,8 +388,8 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
   // 신청 내역: 내가 낸 것 전부, 최근 것부터
   type Row = { id: string; kind: string; text: string; at: string; status: string; note?: string; tone: 'ok' | 'wait' | 'bad'; edit?: 'ask' | 'diag' };
   const rows: Row[] = [
-    ...reqs.filter(r => r.kind === '자기 평가' && r.ask).map(r => ({ id: `${r.id}-a`, kind: '면담 신청(정기)', text: r.ask, at: r.createdAt, status: r.status === '면담 완료' ? '완료' : '대기', tone: (r.status === '면담 완료' ? 'ok' : 'wait') as Row['tone'], edit: r.period === me.period && r.status !== '면담 완료' ? 'ask' as const : undefined })),
-    ...reqs.filter(r => r.kind === '자기 평가' && r.wantDiagnosis).map(r => ({ id: `${r.id}-d`, kind: '추가 진단평가 신청', text: r.wantDiagnosis!, at: r.createdAt, status: r.status === '면담 완료' ? '완료' : '대기', tone: (r.status === '면담 완료' ? 'ok' : 'wait') as Row['tone'], edit: r.period === me.period && r.status !== '면담 완료' ? 'diag' as const : undefined })),
+    ...reqs.filter(r => r.kind === '자기 평가' && r.ask).map(r => ({ id: `${r.id}-a`, kind: '면담 신청(정기)', text: r.ask, at: r.createdAt, status: r.status === '면담 완료' ? '면담 완료' : '대기', tone: (r.status === '면담 완료' ? 'ok' : 'wait') as Row['tone'], edit: r.period === me.period && r.status !== '면담 완료' ? 'ask' as const : undefined })),
+    ...reqs.filter(r => r.kind === '자기 평가' && r.wantDiagnosis).map(r => ({ id: `${r.id}-d`, kind: '추가 진단평가 신청', text: r.wantDiagnosis!, at: r.createdAt, status: r.status === '면담 완료' ? '면담 완료' : '대기', tone: (r.status === '면담 완료' ? 'ok' : 'wait') as Row['tone'], edit: r.period === me.period && r.status !== '면담 완료' ? 'diag' as const : undefined })),
     ...reqs.filter(r => r.kind === '면담 신청').map(r => ({ id: r.id, kind: '면담 신청(별도)', text: r.ask, at: r.createdAt, status: r.status === '면담 완료' ? '완료' : '대기', tone: (r.status === '면담 완료' ? 'ok' : 'wait') as Row['tone'] })),
     ...(me.certRequests || []).map(r => ({ id: r.id, kind: '증명서 발급 신청', text: [r.kind, r.purpose].filter(Boolean).join(' · '), at: r.requestedAt, status: r.status === '신청' ? '대기' : r.status === '발급' ? '완료' : '반려', note: r.status === '반려' ? r.note : r.status === '발급' && r.certNo ? r.certNo : undefined, tone: (r.status === '발급' ? 'ok' : r.status === '반려' ? 'bad' : 'wait') as Row['tone'] })),
   ].sort((a, b) => b.at.localeCompare(a.at));
@@ -397,7 +397,7 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
   const lines: { key: string; name: string; desc: string; open: () => void; off?: string }[] = [
     { key: 'talk', name: '면담 신청', desc: '담임과 상담', open: () => setWin({ kind: '면담', mode: '정기' }) },
     { key: 'diag', name: '추가 진단평가 신청', desc: '학기당 1회', open: () => setWin({ kind: '진단' }),
-      off: semDiag ? `${semDiag.wantDiagnosis} · ${semDiag.status === '면담 완료' ? '완료' : '대기'} (${mdOf(semDiag.createdAt)})` : undefined },
+      off: semDiag ? `${semDiag.wantDiagnosis} · ${semDiag.status === '면담 완료' ? '면담 완료' : '대기'} (${mdOf(semDiag.createdAt)})` : undefined },
     ...(kinds.length ? [{ key: 'cert', name: '증명서 발급 신청', desc: '재학 · 성적 등', open: () => setWin({ kind: '증명서' }) }] : []),
   ];
 
@@ -422,11 +422,11 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
             <thead><tr><th>종류</th><th>내용</th><th>신청일</th><th>상태</th><th /></tr></thead>
             <tbody>{rows.map(r => (
               <tr key={r.id}>
-                <td className="kind">{r.kind}</td>
-                <td className="txt">{r.text}{r.note && <small>{r.status === '반려' ? `반려 사유: ${r.note}` : r.note}</small>}</td>
-                <td className="num">{mdOf(r.at)}</td>
-                <td className="st"><em className={r.tone === 'ok' ? 's-충족' : r.tone === 'bad' ? 's-미충족' : 's-진행'}>{r.status}</em></td>
-                <td className="acts">{r.edit && <>
+                <td className="req-kind">{r.kind}</td>
+                <td className="req-txt">{r.text}{r.note && <small>{r.status === '반려' ? `반려 사유: ${r.note}` : r.note}</small>}</td>
+                <td className="req-date">{mdOf(r.at)}</td>
+                <td className="req-st"><span className={`stu-req-status tone-${r.tone}`}>{r.status}</span></td>
+                <td className="req-acts">{r.edit && <>
                   <button type="button" className="linklike" onClick={() => setWin(r.edit === 'ask' ? { kind: '면담', mode: '정기' } : { kind: '진단' })}>수정</button>
                   <button type="button" className="linklike" onClick={() => setAskCancel(r.edit!)}>취소</button>
                 </>}</td>
@@ -477,12 +477,12 @@ function TalkWin({ q, mine, locked, openTalks, initial, saveAsk, post, onClose }
           <button key={m} type="button" role="radio" aria-checked={mode === m} className={mode === m ? 'on' : ''} onClick={() => switchTo(m)}>{m} 면담</button>
         ))}</div>
         <p className={full ? 'stu-err stu-err-line' : 'stu-meta'} role={full ? 'alert' : undefined}>{mode === '정기' ? (locked ? `${q}쿼터 정기 면담이 끝났어요. 별도 면담으로 신청해요.` : `${q}쿼터 정기 면담 때 담임이 봐요.`) : full ? '기다리는 면담 신청이 3개 있어요. 담임 선생님과 먼저 이야기해요.' : '정기 면담과 따로 담임과 이야기해요.'}</p>
-        <Field label="상담 내용"><textarea rows={4} value={text} autoFocus disabled={mode === '정기' && locked} onChange={e => { setText(e.target.value); setErr(''); }} placeholder="예: 영어 레벨이 너무 어려워요" /></Field>
+        <Field label="상담 내용"><textarea rows={4} value={text} autoFocus disabled={(mode === '정기' && locked) || full} onChange={e => { setText(e.target.value); setErr(''); }} placeholder="예: 영어 레벨이 너무 어려워요" /></Field>
         {err && <p className="stu-err stu-err-line" role="alert">{err}</p>}
         <div className="row modal-actions">
           {mode === '별도' && <span className="stu-meta stu-req-note">신청 뒤에는 고칠 수 없어요.</span>}
           <button type="button" className="btn" onClick={onClose}>닫기</button>
-          <button type="button" className="btn primary" onClick={send}>{editing ? '수정' : '신청'}</button>
+          <button type="button" className="btn primary" onClick={send} disabled={full || (mode === '정기' && locked)}>{editing ? '수정' : '신청'}</button>
         </div>
       </div>
     </div>

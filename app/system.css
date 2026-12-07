@@ -477,25 +477,33 @@ button.stu-req-line:hover { background: var(--surface-secondary); }
 .stu-req-line.off { cursor: default; }
 .stu-req-line.off b { color: var(--fg-tertiary); }
 .stu-req-table { width: 100%; border-collapse: collapse; }
-.stu-req-table th { height: 40px; text-align: left; font: 600 var(--t-label2); color: var(--fg-tertiary); border-bottom: 1px solid var(--line-secondary); }
-.stu-req-table td { min-height: 52px; padding: 12px 12px 12px 0; vertical-align: top; border-bottom: 1px solid var(--line-secondary); font: 400 var(--t-label1); white-space: nowrap; }
-.stu-req-table td.txt { white-space: normal; width: 100%; word-break: keep-all; }
-.stu-req-table td.txt small { display: block; color: var(--fg-tertiary); }
-.stu-req-table td.acts { padding-right: 0; text-align: right; }
-.stu-req-table td.acts button + button { margin-left: 12px; }
+.stu-req-table th { height: 40px; padding: 0 16px 0 0; text-align: left; font: 600 var(--t-label2); color: var(--fg-tertiary); border-bottom: 1px solid var(--line-secondary); white-space: nowrap; }
+.stu-req-table td { height: 52px; padding: 12px 16px 12px 0; vertical-align: top; border: 0; border-bottom: 1px solid var(--line-secondary); font: 400 var(--t-label1); white-space: nowrap; }
+.stu-req-table :is(th, td):last-child { padding-right: 0; }
+.stu-req-table td.req-txt { white-space: normal; width: 100%; word-break: keep-all; }
+.stu-req-table td.req-txt small { display: block; color: var(--fg-tertiary); }
+.stu-req-table td.req-acts { text-align: right; }
+.stu-req-table td.req-acts button + button { margin-left: 12px; }
+/* 상태는 글자 + 점 (CountStrip과 같은 --tone-*, 기울임 · 상자 없음) */
+.stu-req-status { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.stu-req-status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.stu-req-status.tone-wait { color: var(--tone-caution-fg); }
+.stu-req-status.tone-ok { color: var(--tone-ok-fg); }
+.stu-req-status.tone-bad { color: var(--tone-danger-fg); }
 .stu-req-win { max-width: 520px; }
+.stu-req-win .stu-seg { margin-bottom: 12px; } /* 학생 화면 구역용 음수 여백을 창에서는 쓰지 않음 (check: 안내 글이 탭 선과 겹침) */
 .stu-req-win .modal-actions { justify-content: flex-end; align-items: center; margin-top: 24px; }
 .stu-req-note { margin-right: auto; white-space: normal; }
 @media screen and (max-width: 760px) {
   .stu-req-table thead { display: none; }
   /* 휴대폰: 한 신청 = 세 줄 (종류 · 상태 / 내용 / 신청일 · 수정 · 취소) */
   .stu-req-table tr { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "kind st" "txt txt" "date acts"; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--line-secondary); }
-  .stu-req-table td { height: auto; min-height: 0; padding: 0; border: 0; }
-  .stu-req-table td.kind { grid-area: kind; color: var(--fg-tertiary); }
-  .stu-req-table td.st { grid-area: st; text-align: right; }
-  .stu-req-table td.txt { grid-area: txt; width: auto; }
-  .stu-req-table td.num { grid-area: date; color: var(--fg-tertiary); }
-  .stu-req-table td.acts { grid-area: acts; }
+  .stu-req-table td { height: auto; padding: 0; border: 0; }
+  .stu-req-table td.req-kind { grid-area: kind; color: var(--fg-tertiary); }
+  .stu-req-table td.req-st { grid-area: st; text-align: right; }
+  .stu-req-table td.req-txt { grid-area: txt; width: auto; }
+  .stu-req-table td.req-date { grid-area: date; color: var(--fg-tertiary); }
+  .stu-req-table td.req-acts { grid-area: acts; }
 }
 .stu-rows li { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding: 8px 0; border-top: 1px solid var(--line-secondary); }
 .stu-rows li:first-child { border-top: 0; }
