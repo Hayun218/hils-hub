@@ -32,6 +32,19 @@ export function checkStudentRequest(reqs: CertRequest[] | undefined, sid: string
   if (!submitTo?.trim()) return '제출처를 적어 주세요';
   return studentRequestBlock(reqs, sid, kind);
 }
+/** 학생 신청 때 빠진 칸 전부 (한 번에 알려 주기, manager 10:55) */
+export function missingFields(c: { kind?: string; purpose?: string; submitTo?: string }): { field: 'kind' | 'purpose' | 'submitTo'; msg: string }[] {
+  const out: { field: 'kind' | 'purpose' | 'submitTo'; msg: string }[] = [];
+  if (!c.kind) out.push({ field: 'kind', msg: '종류를 골라 주세요' });
+  if (!c.purpose?.trim()) out.push({ field: 'purpose', msg: '용도를 적어 주세요' });
+  if (!c.submitTo?.trim()) out.push({ field: 'submitTo', msg: '제출처를 적어 주세요' });
+  return out;
+}
+/** 성적이 0건인 학년도의 성적증명서는 신청 단계에서 막는다 (교사가 반려만 할 수 있는 신청을 받지 않는다). grades = 이 학생 점수가 있는 성적 */
+export function studentGradeBlock(kind: string, grades: { date: string }[], year: number): string | null {
+  if (kind !== '성적증명서') return null;
+  return grades.some(g => g.date.startsWith(String(year))) ? null : `아직 ${year}학년도 성적이 없어 성적증명서를 신청할 수 없어요`;
+}
 /** 이 신청을 승인(발급) · 반려할 수 있는 사람: 학생 신청은 교직원 누구나, 교직원 본인 증명서 신청은 관리자만 */
 export const canDecide = (r: Pick<CertRequest, 'studentId' | 'teacherId'>, me: { role?: string; admin: boolean }) =>
   r.studentId ? me.role !== 'student' : me.admin;

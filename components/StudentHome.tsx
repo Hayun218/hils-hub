@@ -8,7 +8,7 @@ import { useAuth } from '@/lib/auth';
 import type { CareerPlan, CareerTerm, CertKind, CertRequest, InterviewRequest, PlanItem, PresentType, StudyPlan, Submission, SubmissionKind } from '@/lib/types';
 import { mondayOf, planProgress } from '@/lib/studyPlan';
 import { toast } from '@/lib/toast';
-import { checkStudentRequest } from '@/lib/certificates';
+import { checkStudentRequest, missingFields, studentGradeBlock } from '@/lib/certificates';
 import StudentKpi, { rateWord, type MeKpi } from './StudentKpi';
 import { achievement, quarterRate } from '@/lib/quarterKpi';
 
@@ -49,7 +49,7 @@ export default function StudentHome({ preview }: { preview?: { me: unknown; exit
       if (init?.method !== 'POST') return new Response(JSON.stringify(pm), { status: 200 });
       const b = typeof init.body === 'string' ? JSON.parse(init.body) : null;
       if (b?.action !== 'certRequest') return new Response(JSON.stringify({ error: '미리보기에서는 저장하지 않습니다' }), { status: 400 });
-      const why = checkStudentRequest(pm.certRequests, pm.student.id, b.kind, b.purpose, b.submitTo);
+      const why = checkStudentRequest(pm.certRequests, pm.student.id, b.kind, b.purpose, b.submitTo) || studentGradeBlock(b.kind, pm.grades || [], Number(today().slice(0, 4)));
       if (why) return new Response(JSON.stringify({ error: why }), { status: 400 });
       pm.certRequests = [{ id: `pv-${uid()}`, kind: b.kind, studentId: pm.student.id, purpose: b.purpose.trim(), submitTo: b.submitTo.trim(), requestedBy: pm.student.name, requestedAt: new Date().toISOString(), status: '신청' } as CertRequest, ...(pm.certRequests || [])];
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
@@ -279,19 +279,26 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
   const mine = reqs.find(r => r.kind === '자기 평가' && r.period === me.period);
   const [ev, setEv] = useState({ good: mine?.good || '', hard: mine?.hard || '', ask: mine?.ask || '', wantDiagnosis: mine?.wantDiagnosis || '' });
   const [talk, setTalk] = useState('');
+  const [talkErr, setTalkErr] = useState('');
   const kinds = me.certKinds || [];
   const [cert, setCert] = useState<{ kind: CertKind | ''; purpose: string; submitTo: string }>({ kind: kinds[0] || '', purpose: '', submitTo: '' });
   // "발급 신청"은 늘 누를 수 있다(하윤: 눌리지 않으면 고장처럼 보인다). 누른 뒤 빠진 칸은 그 칸 아래, 대기 중이라 못 내면 버튼 아래 한 줄. 서버도 같은 규칙으로 다시 본다
-  const [certErr, setCertErr] = useState<{ field: 'kind' | 'purpose' | 'submitTo' | 'block'; msg: string } | null>(null);
+  // 빠진 칸은 한 번에 전부, 그 칸 바로 아래에 (manager 10:55). 대기 중 · 성적 없음은 버튼 아래 한 줄
+  type CertField = 'kind' | 'purpose' | 'submitTo' | 'block';
+  const [certErr, setCertErr] = useState<{ field: CertField; msg: string }[]>([]);
   const [certDone, setCertDone] = useState(false);
   const sendCert = async () => {
     setCertDone(false);
-    const why = !cert.kind ? '종류를 골라 주세요' : checkStudentRequest(me.certRequests, me.student.id, cert.kind, cert.purpose, cert.submitTo);
-    if (why) { setCertErr({ field: !cert.kind ? 'kind' : !cert.purpose.trim() ? 'purpose' : !cert.submitTo.trim() ? 'submitTo' : 'block', msg: why }); return; }
-    setCertErr(null);
+    const miss = missingFields(cert);
+    if (miss.length) { setCertErr(miss); return; }
+    const why = checkStudentRequest(me.certRequests, me.student.id, cert.kind as CertKind, cert.purpose, cert.submitTo)
+      || studentGradeBlock(cert.kind, me.grades || [], Number(today().slice(0, 4)));
+    if (why) { setCertErr([{ field: 'block', msg: why }]); return; }
+    setCertErr([]);
     if (await post({ action: 'certRequest', kind: cert.kind, purpose: cert.purpose, submitTo: cert.submitTo })) { setCert({ ...cert, purpose: '', submitTo: '' }); setCertDone(true); toast('신청되었습니다. 선생님이 승인하면 발급됩니다', 'ok'); }
   };
-  const errFor = (f: 'kind' | 'purpose' | 'submitTo' | 'block') => certErr?.field === f && <p className="stu-err" role="alert">{certErr.msg}</p>;
+  const clearErr = (f: CertField) => setCertErr(e => e.filter(x => x.field !== f && x.field !== 'block'));
+  const errFor = (f: CertField) => certErr.filter(x => x.field === f).map(x => <p key={f} className="stu-err stu-err-line" role="alert">{x.msg}</p>);
   const locked = mine?.status === '면담 완료';
   const talks = reqs.filter(r => r.kind === '면담 신청');
   return (
@@ -313,8 +320,9 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
 
       <section className="stu-block">
         <div className="stu-row-head"><h2>면담 신청</h2><span className="stu-meta">정기 면담 말고 따로 이야기하고 싶을 때</span></div>
-        <Field label="이야기하고 싶은 것"><textarea rows={2} value={talk} onChange={e => setTalk(e.target.value)} placeholder="예: 영어 레벨이 너무 어려워요" /></Field>
-        <button className="stu-ghost" disabled={!talk.trim()} onClick={async () => { if (await post({ action: 'interviewRequest', request: { kind: '면담 신청', ask: talk } })) { setTalk(''); toast('면담을 신청했어요', 'ok'); } }}>신청하기</button>
+        <Field label="이야기하고 싶은 것"><textarea rows={2} value={talk} onChange={e => { setTalk(e.target.value); setTalkErr(''); }} placeholder="예: 영어 레벨이 너무 어려워요" /></Field>
+        {talkErr && <p className="stu-err stu-err-line" role="alert">{talkErr}</p>}
+        <button className="stu-cta" onClick={async () => { if (!talk.trim()) { setTalkErr('이야기하고 싶은 것을 적어 주세요'); return; } if (await post({ action: 'interviewRequest', request: { kind: '면담 신청', ask: talk } })) { setTalk(''); toast('면담을 신청했어요', 'ok'); } }}>면담 신청</button>
         {talks.length > 0 && <ul className="stu-rows">{talks.map(r => (
           <li key={r.id}><div><b>{r.ask}</b><small>{r.createdAt.slice(5, 10).replace('-', '/')}</small></div><em className={r.status === '면담 완료' ? 's-충족' : 's-진행'}>{r.status}</em></li>
         ))}</ul>}
@@ -322,13 +330,13 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
 
       {kinds.length > 0 && <section className="stu-block">
         <div className="stu-row-head"><h2>증명서 신청</h2><span className="stu-meta">선생님이 승인하면 학교에서 받아요</span></div>
-        <Field label="종류"><select value={cert.kind} onChange={e => { setCert({ ...cert, kind: e.target.value as CertKind }); setCertErr(null); }}>{kinds.map(k => <option key={k}>{k}</option>)}</select></Field>
+        <Field label="종류"><select value={cert.kind} onChange={e => { setCert({ ...cert, kind: e.target.value as CertKind }); clearErr('kind'); }}>{kinds.map(k => <option key={k}>{k}</option>)}</select></Field>
         {errFor('kind')}
-        <Field label="용도" help="예: 장학금 신청"><input value={cert.purpose} onChange={e => { setCert({ ...cert, purpose: e.target.value }); if (certErr?.field === 'purpose') setCertErr(null); }} /></Field>
+        <Field label="용도" help="예: 장학금 신청"><input value={cert.purpose} onChange={e => { setCert({ ...cert, purpose: e.target.value }); clearErr('purpose'); }} /></Field>
         {errFor('purpose')}
-        <Field label="제출처" help="예: ○○재단"><input value={cert.submitTo} onChange={e => { setCert({ ...cert, submitTo: e.target.value }); if (certErr?.field === 'submitTo') setCertErr(null); }} /></Field>
+        <Field label="제출처" help="예: ○○재단"><input value={cert.submitTo} onChange={e => { setCert({ ...cert, submitTo: e.target.value }); clearErr('submitTo'); }} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); sendCert(); } }} /></Field>
         {errFor('submitTo')}
-        <button className="stu-ghost" onClick={sendCert}>발급 신청</button>
+        <button className="stu-cta" onClick={sendCert}>발급 신청</button>
         {errFor('block')}
         {certDone && <p className="stu-meta" role="status">신청되었습니다. 선생님이 승인하면 발급됩니다.</p>}
         {(me.certRequests || []).length > 0 && <ul className="stu-rows">{[...(me.certRequests || [])].sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)).map(r => (
