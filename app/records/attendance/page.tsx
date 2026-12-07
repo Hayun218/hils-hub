@@ -1,11 +1,12 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { today, gradeLabel } from '@/lib/rules';
 import type { AttendanceStatus, Student } from '@/lib/types';
 import { PageHead, Badge, CLASS_OPTIONS, FilterBar, FilterChips, CountStrip, type Tone } from '@/components/ui';
 import { defaultTeacher } from '@/lib/staff';
+import { undoToast } from '@/lib/toast';
 
 const STATUSES: AttendanceStatus[] = ['출석', '지각', '결석', '조퇴', '외출'];
 const MARK: Record<AttendanceStatus, string> = { 출석: '○', 지각: '지', 결석: '결', 조퇴: '조', 외출: '외' };
@@ -19,6 +20,7 @@ const shift = (d: string, n: number) => {
 
 export default function AttendancePage() {
   const hub = useHub();
+  const hubRef = useRef(hub); hubRef.current = hub; // 되돌리기 때 그 순간의 출결을 읽는다
   const [date, setDate] = useState(today());
   const [tab, setTab] = useState<'일별' | '월별'>('일별');
   const auth = useAuth();
@@ -51,7 +53,13 @@ export default function AttendancePage() {
         <input type="date" className="input" value={date} onChange={e => setDate(e.target.value)} aria-label="날짜" />
         <button className="btn sm" onClick={() => setDate(shift(date, 1))} aria-label="다음날">→</button>
         <span className="small muted">{DOW[dow]}요일{date === today() ? ' · 오늘' : ''}</span>
-        {tab === '일별' && students.some(s => !day[s.id]) && <button className="btn primary" style={{ marginLeft: 'auto' }} onClick={() => students.forEach(s => { if (!day[s.id]) hub.setAttendance(date, s.id, { status: '출석' }); })}>미기록 모두 출석</button>}
+        {tab === '일별' && students.some(s => !day[s.id]) && <button className="btn primary" style={{ marginLeft: 'auto' }} onClick={() => {
+          // 여러 줄 한꺼번에 바꾸기 → 알림에 되돌리기 (오더 U 패턴 5, check 1차 (6))
+          const ids = students.filter(s => !day[s.id]).map(s => s.id);
+          ids.forEach(id => hub.setAttendance(date, id, { status: '출석' }));
+          // 되돌릴 때는 아직 이 단추가 넣은 그대로(출석 · 메모 없음)인 줄만 미기록으로 — 그 뒤 손댄 줄은 건너뜀 (check U1 권장 3)
+          undoToast(`${ids.length}명을 출석으로 기록했습니다`, () => ids.forEach(id => { const now = hubRef.current.attendance[date]?.[id]; if (now?.status === '출석' && !now.note) hub.setAttendance(date, id, null); }));
+        }}>미기록 모두 출석</button>}
       </div>
       <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={v => { setPicked(true); setCls(v); }} /></FilterBar>
 
@@ -82,22 +90,38 @@ function AttRow({ s, date }: { s: Student; date: string }) {
   const auth = useAuth();
   const e = hub.attendance[date]?.[s.id];
   const demerit = hub.records.some(r => r.studentId === s.id && r.type === 'demerit' && r.date === date && r.title === '지각');
+  // 그날 지각 벌점(과 그로 생긴 지도 사유)을 지우고 되돌리기 알림. prev = 되돌릴 때 함께 돌려놓을 출결
+  const dropLate = (text: string, prev: typeof e) => {
+    const late = hub.records.find(r => r.studentId === s.id && r.type === 'demerit' && r.date === date && r.title === '지각');
+    if (!late) return false;
+    const removed = hub.records.filter(r => r.id === late.id || r.data?.fromRecord === late.id);
+    hub.removeRecord(late.id);
+    undoToast(text, () => { hub.restoreRecords(removed); hub.setAttendance(date, s.id, prev || null); });
+    return true;
+  };
+  // 잘못 누른 출결을 미기록으로 (check 1차 (5)): 줄 끝 "지우기", 알림에 되돌리기
+  const clear = () => {
+    if (!e) return;
+    hub.setAttendance(date, s.id, null);
+    if (!dropLate(`${s.name} 출결과 지각 벌점을 지웠습니다`, e)) undoToast(`${s.name} 출결을 지웠습니다`, () => hub.setAttendance(date, s.id, e));
+  };
   return (
     <tr>
       <td className="att-name"><b>{s.name}</b> <span className="tiny muted">{gradeLabel(s.birthYear)} · {s.classGroup || s.schoolLevel}</span></td>
       <td className="att-status">
+        <div className="att-status-line">
         <div className="seg att">
           {STATUSES.map(st => (
             <button key={st} className={e?.status === st ? `on s-${st}` : ''} onClick={() => {
-              // 지각을 다른 것으로 바꾸면 그날 지각 벌점(설거지)도 지울지 묻는다
-              if (e?.status === '지각' && st !== '지각') {
-                const late = hub.records.find(r => r.studentId === s.id && r.type === 'demerit' && r.date === date && r.title === '지각');
-                if (late && confirm(`${s.name}의 오늘 지각 벌점 1점과 저녁 설거지도 지울까요?`)) hub.removeRecord(late.id);
-              }
-              if (e?.status === st) return; // 같은 칸을 다시 눌러도 지우지 않는다 (휴대폰에서 두 번 눌러 사라지는 일 방지)
+              if (e?.status === st) return; // 같은 칸을 다시 눌러도 지우지 않는다 (휴대폰에서 두 번 눌러 사라지는 일 방지). 지우기는 줄 끝 "지우기"
+              // 지각을 다른 것으로 바꾸면 그날 지각 벌점(설거지)도 지우고 알림에 되돌리기 (전: 브라우저 confirm, 오더 U 패턴 5)
+              if (e?.status === '지각') dropLate(`${s.name} 출결을 ${st}으로 바꾸고 지각 벌점 1점 · 저녁 설거지를 지웠습니다`, { status: '지각', note: e.note });
               hub.setAttendance(date, s.id, { status: st, note: e?.note });
             }}>{st}</button>
           ))}
+        </div>
+        {/* 출결이 없어도 자리를 비워 둔다: 생길 때 사유 칸이 오른쪽으로 밀리지 않게 (check U1 권장 7) */}
+        <button type="button" className="btn sm ghost att-clear" onClick={clear} aria-label={`${s.name} 출결 지우기`} style={e ? undefined : { visibility: 'hidden' }} tabIndex={e ? undefined : -1} aria-hidden={e ? undefined : true}>지우기</button>
         </div>
       </td>
       <td className={`att-note${e && e.status !== '출석' ? '' : ' empty'}`}>
@@ -107,7 +131,12 @@ function AttRow({ s, date }: { s: Student; date: string }) {
             onChange={ev => hub.setAttendance(date, s.id, { status: e!.status, note: ev.target.value })} aria-label={`${s.name} 사유`} />
           {e?.status === '지각' && (demerit
             ? <Badge tone="orange">벌점 1 · 저녁 설거지</Badge>
-            : <button className="btn sm" title="별표 8: 지각 벌점 1점, 즉시 조치 당일 저녁 설거지" onClick={() => hub.addRecord({ studentId: s.id, type: 'demerit', date, title: '지각', author: defaultTeacher(hub.teachers, today(), auth.me?.teacherId, s.homeroom), private: false, data: { points: 1, area: '생활', action: '당일 저녁 설거지' } })}>벌점 1 + 저녁 설거지</button>)}
+            : <button className="btn sm" title="별표 8: 지각 벌점 1점, 즉시 조치 당일 저녁 설거지" onClick={() => {
+              const created = hub.addRecord({ studentId: s.id, type: 'demerit', date, title: '지각', author: defaultTeacher(hub.teachers, today(), auth.me?.teacherId, s.homeroom), private: false, data: { points: 1, area: '생활', action: '당일 저녁 설거지' } });
+              // 기록 뒤 알림 + 되돌리기 (check 1차 (7)). 이 벌점으로 지도 사유가 생겼으면 그것도 같이 되돌림(removeRecord가 fromRecord도 지움)
+              const inc = created.filter(r => r.type === 'incident').length;
+              undoToast(`${s.name} 지각 벌점 1점 · 저녁 설거지를 기록했습니다${inc ? ` · 지도 사유 ${inc}건이 생겼습니다` : ''}`, () => hub.removeRecord(created[0].id));
+            }}>벌점 1 + 저녁 설거지</button>)}
         </div>}
       </td>
     </tr>

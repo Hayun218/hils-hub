@@ -9,7 +9,7 @@ import { can } from '@/lib/permissions';
 import { today as kstToday, gradeLabel } from '@/lib/rules';
 import { buildMonthly, monthlyText } from '@/lib/monthlyLog';
 import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
-import { toast } from '@/lib/toast';
+import { toast, undoToast } from '@/lib/toast';
 import type { MonthlyLog } from '@/lib/types';
 
 type St = MonthlyLog['status'];
@@ -117,14 +117,19 @@ function LogPanel({ sid, month, withBilling, onClose }: { sid: string; month: st
       </div>
       {!sent && <label className="field">
         <span>담임 한마디 <span className="tiny muted">학부모에게 그대로 갑니다</span></span>
-        <textarea className="input" rows={3} value={note} onChange={e => setNote(e.target.value)} placeholder="이번 달 아이의 좋은 변화 한 가지, 집에서 함께 봐 주실 것 한 가지" />
+        <textarea className="input" rows={3} value={note} autoFocus onChange={e => setNote(e.target.value)} placeholder="이번 달 아이의 좋은 변화 한 가지, 집에서 함께 봐 주실 것 한 가지" />
       </label>}
       <div className="row">
         {sent ? (
           <>
             <button className="btn" onClick={copy}>다시 복사</button>
             <button className="btn" onClick={print}>인쇄</button>
-            <button className="btn" onClick={() => { if (confirm('발송 표시를 풀고 다시 고칠까요?')) save('확인', { sentAt: undefined, sentText: undefined }); }}>발송 취소</button>
+            <button className="btn" onClick={() => {
+              // 묻지 않고 풀고 알림에 되돌리기 (오더 U 패턴 5). 되돌리면 보낸 날짜 · 보낸 글까지 그대로
+              const prev = saved!;
+              save('확인', { sentAt: undefined, sentText: undefined });
+              undoToast('발송 표시를 풀었습니다', () => hub.saveMonthlyLog(prev));
+            }}>발송 취소</button>
           </>
         ) : (
           <>

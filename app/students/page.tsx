@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useHub } from '@/lib/store';
 import type { SchoolLevel, Student, StudentStatus } from '@/lib/types';
@@ -133,8 +133,11 @@ function AddStudent({ onClose }: { onClose: () => void }) {
   const schoolLevel: SchoolLevel = schoolYear() - birthYear - 6 <= 6 ? '초등' : '중고등';
   const teachers = homeroomCandidates(hub.teachers);
 
+  // 빠진 칸이면 단추는 늘 눌리고 칸 아래 한 줄 + 그 칸 포커스 (오더 U 패턴 4-1, check 1차 (11))
+  const [nameErr, setNameErr] = useState('');
+  const nameRef = useRef<HTMLInputElement>(null);
   const save = () => {
-    if (!name.trim()) return;
+    if (!name.trim()) { setNameErr('이름을 적으세요'); nameRef.current?.focus(); return; }
     const s = hub.addStudent({ name: name.trim(), birthYear, schoolLevel, boarding, status, homeroom, guardian, guardianPhone: phone, consent: false, devicesSubmitted: false });
     onClose();
     router.push(`/students/${s.id}`);
@@ -146,7 +149,7 @@ function AddStudent({ onClose }: { onClose: () => void }) {
         <h2>학생 추가</h2>
         <p className="small muted" style={{ marginTop: 0 }}>체험 입학으로 등록하면 3주 동안 별지 2 진단을 기록하고, 교사회 심사 후 재학으로 바꿉니다. <ArtLink no={28} /></p>
         <div className="grid g2">
-          <label className="field">이름<input value={name} onChange={e => setName(e.target.value)}  autoFocus /></label>
+          <label className="field">이름<input ref={nameRef} value={name} onChange={e => { setName(e.target.value); setNameErr(''); }} aria-invalid={!!nameErr} autoFocus />{nameErr && <span className="field-err" role="alert">{nameErr}</span>}</label>
           <label className="field">출생 연도
             <select value={birthYear} onChange={e => setBirthYear(Number(e.target.value))}>
               {Array.from({ length: 13 }, (_, i) => 2008 + i).map(y => <option key={y} value={y}>{y} ({gradeLabel(y)})</option>)}
@@ -170,7 +173,7 @@ function AddStudent({ onClose }: { onClose: () => void }) {
         </div>
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 18 }}>
           <button className="btn" onClick={onClose}>취소</button>
-          <button className="btn primary" onClick={save} disabled={!name.trim()}>등록하고 학생 기록 열기</button>
+          <button className="btn primary" onClick={save}>등록하고 학생 기록 열기</button>
         </div>
       </div>
     </div>

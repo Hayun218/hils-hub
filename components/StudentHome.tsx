@@ -375,7 +375,11 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
   const mine = reqs.find(r => r.kind === '자기 평가' && r.period === me.period);
   const locked = mine?.status === '면담 완료';
   const kinds = me.certKinds || [];
-  const [win, setWin] = useState<ReqWin>(null);
+  const [win, setWinRaw] = useState<ReqWin>(null);
+  // 창을 닫으면(닫기 · 바깥 · Esc · 버리고 닫기 · 신청 뒤) 연 줄 · 단추로 포커스를 돌린다 (check 권장, 오더 U 패턴 3-2)
+  const opener = useRef<HTMLElement | null>(null);
+  const setWin = (w: ReqWin) => { if (w) opener.current = document.activeElement as HTMLElement | null; setWinRaw(w); };
+  useEffect(() => { if (!win && opener.current?.isConnected) { opener.current.focus(); opener.current = null; } }, [win]);
   const [askCancel, setAskCancel] = useState<null | 'ask' | 'diag'>(null);
   const q = Number((me.period || '').slice(6)) || 0;
   // 추가 진단평가: 학기당 1회 — 그 학기(1 · 2쿼터 / 3 · 4쿼터)에 낸 신청이 있으면 줄에 상태만 보이고 창을 열지 않는다
@@ -386,10 +390,13 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
     post({ action: 'selfEval', req: { part: 'ask', ask: v.ask ?? mine?.ask ?? '', wantDiagnosis: (v.wantDiagnosis ?? mine?.wantDiagnosis) || undefined } });
 
   // 신청 내역: 내가 낸 것 전부, 최근 것부터
-  type Row = { id: string; kind: string; text: string; at: string; status: string; note?: string; tone: 'ok' | 'wait' | 'bad'; edit?: 'ask' | 'diag' };
+  type Row = { id: string; kind: string; text: string; at: string; status: string; note?: string; tone: 'ok' | 'wait' | 'bad' | 'none'; edit?: 'ask' | 'diag' };
+  // 정기 면담 질문 · 진단은 쿼터마다 하나 → 종류에 쿼터 이름. 쿼터가 지나도 담임이 면담을 쓰기 전까지는 "대기"(교사 목록에도 남아 있다, manager 13:45 — "종료"는 철회)
+  const qOf = (p: string) => `${Number(p.slice(6))}쿼터`;
+  const evalState = (r: InterviewRequest): Pick<Row, 'status' | 'tone'> => r.status === '면담 완료' ? { status: '면담 완료', tone: 'ok' } : { status: '대기', tone: 'wait' };
   const rows: Row[] = [
-    ...reqs.filter(r => r.kind === '자기 평가' && r.ask).map(r => ({ id: `${r.id}-a`, kind: '면담 신청(정기)', text: r.ask, at: r.createdAt, status: r.status === '면담 완료' ? '면담 완료' : '대기', tone: (r.status === '면담 완료' ? 'ok' : 'wait') as Row['tone'], edit: r.period === me.period && r.status !== '면담 완료' ? 'ask' as const : undefined })),
-    ...reqs.filter(r => r.kind === '자기 평가' && r.wantDiagnosis).map(r => ({ id: `${r.id}-d`, kind: '추가 진단평가 신청', text: r.wantDiagnosis!, at: r.createdAt, status: r.status === '면담 완료' ? '면담 완료' : '대기', tone: (r.status === '면담 완료' ? 'ok' : 'wait') as Row['tone'], edit: r.period === me.period && r.status !== '면담 완료' ? 'diag' as const : undefined })),
+    ...reqs.filter(r => r.kind === '자기 평가' && r.ask).map(r => ({ id: `${r.id}-a`, kind: `면담 신청(정기 · ${qOf(r.period)})`, text: r.ask, at: r.createdAt, ...evalState(r), edit: r.period === me.period && r.status !== '면담 완료' ? 'ask' as const : undefined })),
+    ...reqs.filter(r => r.kind === '자기 평가' && r.wantDiagnosis).map(r => ({ id: `${r.id}-d`, kind: `추가 진단평가 신청(${qOf(r.period)})`, text: r.wantDiagnosis!, at: r.createdAt, ...evalState(r), edit: r.period === me.period && r.status !== '면담 완료' ? 'diag' as const : undefined })),
     ...reqs.filter(r => r.kind === '면담 신청').map(r => ({ id: r.id, kind: '면담 신청(별도)', text: r.ask, at: r.createdAt, status: r.status === '면담 완료' ? '면담 완료' : '대기', tone: (r.status === '면담 완료' ? 'ok' : 'wait') as Row['tone'] })),
     ...(me.certRequests || []).map(r => ({ id: r.id, kind: '증명서 발급 신청', text: [r.kind, r.purpose].filter(Boolean).join(' · '), at: r.requestedAt, status: r.status === '신청' ? '대기' : r.status === '발급' ? '발급' : '반려', note: r.status === '반려' ? r.note : r.status === '발급' && r.certNo ? r.certNo : undefined, tone: (r.status === '발급' ? 'ok' : r.status === '반려' ? 'bad' : 'wait') as Row['tone'] })),
   ].sort((a, b) => b.at.localeCompare(a.at));
@@ -397,7 +404,7 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
   const lines: { key: string; name: string; desc: string; open: () => void; off?: string }[] = [
     { key: 'talk', name: '면담 신청', desc: '담임과 상담', open: () => setWin({ kind: '면담', mode: '정기' }) },
     { key: 'diag', name: '추가 진단평가 신청', desc: '학기당 1회', open: () => setWin({ kind: '진단' }),
-      off: semDiag ? `${semDiag.wantDiagnosis} · ${semDiag.status === '면담 완료' ? '면담 완료' : '대기'} (${mdOf(semDiag.createdAt)})` : undefined },
+      off: semDiag ? `${semDiag.wantDiagnosis} · ${evalState(semDiag).status} (${qOf(semDiag.period)})` : undefined },
     ...(kinds.length ? [{ key: 'cert', name: '증명서 발급 신청', desc: '재학 · 성적 등', open: () => setWin({ kind: '증명서' }) }] : []),
   ];
 
@@ -520,9 +527,11 @@ function CertWin({ me, kinds, post, onClose }: { me: Me; kinds: CertKind[]; post
   const [cert, setCert] = useState<{ kind: CertKind | ''; purpose: string; submitTo: string }>({ kind: kinds[0] || '', purpose: '', submitTo: '' });
   type CertField = 'kind' | 'purpose' | 'submitTo' | 'block';
   const [certErr, setCertErr] = useState<{ field: CertField; msg: string }[]>([]);
+  const winRef = useRef<HTMLDivElement>(null);
   const send = async () => {
     const miss = missingFields(cert);
-    if (miss.length) { setCertErr(miss); return; }
+    // 빈 칸이 있으면 첫 빈 칸으로 포커스, 이유는 칸 아래 (check 권장, 패턴 3-4)
+    if (miss.length) { setCertErr(miss); (winRef.current?.querySelector(`[name="${miss[0].field}"]`) as HTMLElement | null)?.focus(); return; }
     const why = checkStudentRequest(me.certRequests, me.student.id, cert.kind as CertKind, cert.purpose, cert.submitTo)
       || studentGradeBlock(cert.kind, me.grades || [], Number(today().slice(0, 4)));
     if (why) { setCertErr([{ field: 'block', msg: why }]); return; }
@@ -533,13 +542,13 @@ function CertWin({ me, kinds, post, onClose }: { me: Me; kinds: CertKind[]; post
   const errFor = (f: CertField) => certErr.filter(x => x.field === f).map(x => <p key={f} className="stu-err stu-err-line" role="alert">{x.msg}</p>);
   return (
     <div className="modal-bg" onClick={backdropClose(onClose)}>
-      <div className="modal stu-req-win" role="dialog" aria-label="증명서 발급 신청">
+      <div ref={winRef} className="modal stu-req-win" role="dialog" aria-label="증명서 발급 신청">
         <h2>증명서 발급 신청</h2>
-        <Field label="종류"><select value={cert.kind} autoFocus onChange={e => { setCert({ ...cert, kind: e.target.value as CertKind }); clearErr('kind'); }}>{kinds.map(k => <option key={k}>{k}</option>)}</select></Field>
+        <Field label="종류"><select name="kind" value={cert.kind} autoFocus onChange={e => { setCert({ ...cert, kind: e.target.value as CertKind }); clearErr('kind'); }}>{kinds.map(k => <option key={k}>{k}</option>)}</select></Field>
         {errFor('kind')}
-        <Field label="용도" help="예: 장학금 신청"><input value={cert.purpose} onChange={e => { setCert({ ...cert, purpose: e.target.value }); clearErr('purpose'); }} /></Field>
+        <Field label="용도" help="예: 장학금 신청"><input name="purpose" value={cert.purpose} onChange={e => { setCert({ ...cert, purpose: e.target.value }); clearErr('purpose'); }} /></Field>
         {errFor('purpose')}
-        <Field label="제출처" help="예: ○○재단"><input value={cert.submitTo} onChange={e => { setCert({ ...cert, submitTo: e.target.value }); clearErr('submitTo'); }} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} /></Field>
+        <Field label="제출처" help="예: ○○재단"><input name="submitTo" value={cert.submitTo} onChange={e => { setCert({ ...cert, submitTo: e.target.value }); clearErr('submitTo'); }} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} /></Field>
         {errFor('submitTo')}
         {errFor('block')}
         <div className="row modal-actions">
@@ -583,6 +592,7 @@ function Files({ me, kinds, hint, upload, remove, open }: FileProps & { kinds: S
   const [file, setFile] = useState<File | null>(null);
   const [key, setKey] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [askDel, setAskDel] = useState<Submission | null>(null); // 파일도 지워져 되돌릴 수 없다 → 화면 안 확인 창 (오더 U 패턴 5)
   const list = me.submissions.filter(x => kinds.includes(x.kind)).sort((a, b) => b.date.localeCompare(a.date));
   const teacherReads = [...(me.readingRecords || [])].sort((a, b) => b.date.localeCompare(a.date)); // 홈 독서 수와 맞게
   const reading = kinds[0] === '독서록';
@@ -618,13 +628,16 @@ function Files({ me, kinds, hint, upload, remove, open }: FileProps & { kinds: S
             <span className="stu-acts">
               {x.fileId && <button onClick={() => open(x)}>파일</button>}
               {x.url && <a href={x.url} target="_blank" rel="noreferrer">링크</a>}
-              {x.by === 'student' && <button className="del" onClick={() => { if (confirm(`'${x.title}'을 지울까요?`)) remove(x.id); }}>지우기</button>}
+              {x.by === 'student' && <button className="del" onClick={() => setAskDel(x)}>지우기</button>}
             </span>
           </li>
         ))}{reading && teacherReads.map(r => (
           <li key={r.id}><div><b>{r.title}</b><small>{r.date.slice(5).replace('-', '/')} · 선생님 기록</small></div></li>
         ))}</ul> : <p className="stu-empty">{reading ? '첫 독서록을 올려 보세요.' : '아직 올린 자료가 없어요.'}</p>}
       </section>
+      {askDel && <ConfirmDialog title={`'${askDel.title}' 삭제`} ok="삭제" cancel="닫기" danger onClose={() => setAskDel(null)} onOk={() => { const x = askDel; setAskDel(null); void remove(x.id); }}>
+        <p>{askDel.fileId ? '올린 파일도 함께 지워져서 되돌릴 수 없어요.' : '지우면 되돌릴 수 없어요.'}</p>
+      </ConfirmDialog>}
     </>
   );
 }

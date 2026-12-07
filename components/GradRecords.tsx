@@ -9,7 +9,7 @@ import { today, gradeLabel } from '@/lib/rules';
 import { TRACK_LABEL, gradStatus, gradSummary, itemsOf, readingCount, trackOf, volunteerHours, type GradStatus } from '@/lib/graduation';
 import { deleteFile, openFile, putFile } from '@/lib/fileStore';
 import type { GradTrack, PresentType, Student, Submission, SubmissionKind } from '@/lib/types';
-import { Badge } from './ui';
+import { Badge, ConfirmDialog } from './ui';
 import ReadingLogPaper from './ReadingLogPaper';
 import { quarterRate } from '@/lib/quarterKpi';
 import type { QuarterKpi } from '@/lib/types';
@@ -151,8 +151,9 @@ function RecSection({ title, sub, add, children }: { title: string; sub?: string
 function RecList({ items, onOpen }: { items: Submission[]; onOpen?: (x: Submission) => void }) {
   const hub = useHub();
   if (!items.length) return null;
+  // 파일도 지워져 되돌릴 수 없다 → 화면 안 확인 창 (오더 U 패턴 5, 브라우저 confirm 대신)
+  const [ask, setAsk] = useState<Submission | null>(null);
   const remove = async (x: Submission) => {
-    if (!confirm(`'${x.title}'을(를) 지울까요?`)) return;
     if (x.fileId) await deleteFile(x.fileId);
     hub.removeSubmission(x.id);
   };
@@ -171,9 +172,12 @@ function RecList({ items, onOpen }: { items: Submission[]; onOpen?: (x: Submissi
             {x.fileId && <button className="linklike small" onClick={() => openFile(x.fileId!, x.fileName || x.title)}>{x.fileName || '파일'}</button>}
             {x.url && <a className="small" href={x.url} target="_blank" rel="noreferrer">링크</a>}
           </span>
-          <button className="rec-del" onClick={() => remove(x)} aria-label={`${x.title} 삭제`} title="삭제">×</button>
+          <button className="rec-del" onClick={() => setAsk(x)} aria-label={`${x.title} 삭제`} title="삭제">×</button>
         </li>
       ))}
+      {ask && <ConfirmDialog title={`'${ask.title}' 삭제`} ok="삭제" cancel="닫기" danger onClose={() => setAsk(null)} onOk={() => { const x = ask; setAsk(null); void remove(x); }}>
+        <p>{ask.fileId ? '올린 파일도 함께 지워져 되돌릴 수 없습니다.' : '되돌릴 수 없습니다.'}</p>
+      </ConfirmDialog>}
     </ul>
   );
 }

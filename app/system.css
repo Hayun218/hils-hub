@@ -396,6 +396,22 @@ table.t tr:hover td { background: var(--surface-tertiary); }
 .page.flat :is(.paper, .re-paper, .form-doc, .rs, .poster, .tt-card, .duty-sheet) { --g10: #e8f4f3; --g20: #d2e8e8; --g40: #a5d1d1; }
 /* 입력 줄(상점·벌점 빠른 기록)은 상자 없이 한 줄 */
 .quick-merit { background: none; padding: 4px 0 12px; border-radius: 0; }
+/* 표 안 입력 줄 (오더 U 패턴 1-2): 표의 열에 맞춰 칸을 놓고, 옅은 바탕으로 "쓰는 줄"을 구분. 방금 기록한 줄은 2초 강조 */
+table.t tr.t-add-open td { padding-top: 0; padding-bottom: 0; }
+.row-add { width: 100%; height: 48px; padding: 0; border: 0; background: none; color: var(--brand); font: 600 var(--t-body2); text-align: left; cursor: pointer; }
+.row-add:hover, .row-add:focus-visible { background: var(--surface-tertiary); }
+table.t tr.t-add .field-err { white-space: nowrap; }
+table.t tr.t-add td { vertical-align: middle; background: var(--surface-secondary); }
+table.t tr.t-add .input { width: 100%; min-width: 0; }
+table.t tr.t-add td.date .input { width: 140px; }
+table.t tr.t-add td.num .btn + .btn { margin-left: 8px; }
+.quick-merit-item { display: flex; align-items: center; gap: 8px; }
+.quick-merit-item .grow { flex: 1; min-width: 220px; }
+.cell-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.cell-badges > :not(.badge) { margin-left: 4px; }
+.field-err { margin: 4px 0 0; font: 400 var(--t-label2); color: var(--danger); }
+table.t tr.row-gone td { background: var(--surface-secondary); }
+table.t tr.row-new td { background: var(--brand-weak); transition: background .6s; }
 .flat tr.clickable:hover td { background: var(--surface-tertiary); }
 /* green 채움 버튼은 쓰지 않는다 (green은 큰 글자·아이콘에만): accent도 브랜드 채움 */
 .btn.accent { background: var(--brand); border-color: var(--brand); color: #fff; }
@@ -939,6 +955,10 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .toast-icon { flex: none; width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font: 700 13px/1 var(--font, sans-serif); background: rgba(255, 255, 255, 0.16); }
 .toast.ok .toast-icon { background: var(--brand-icon, #1E8D8B); }
 .toast.error .toast-icon { background: var(--danger, #E5484D); }
+.att-status-line { display: flex; align-items: center; gap: 8px; }
+.att-status .att-clear { color: var(--fg-tertiary); }
+.toast-action { margin-left: 8px; padding: 6px 10px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.16); color: #fff; font: 700 var(--t-label1); cursor: pointer; }
+.toast-action:hover, .toast-action:focus-visible { background: rgba(255, 255, 255, 0.28); outline: none; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 @media screen and (max-width: 760px) { .toaster { bottom: calc(64px + 16px + env(safe-area-inset-bottom, 0px)); } }

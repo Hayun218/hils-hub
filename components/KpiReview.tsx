@@ -92,7 +92,8 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
     toast(done);
     const after = queue[pos + 1];
     // KPI는 저장됐다. 적어 둔 피드백을 함께 저장하지 않는 일이면 공통 묻는 창을 거쳐 넘어간다
-    if (stay) return; // 끝난 쿼터 대신 마감: 창을 연 채 발표 평가 칸으로 (manager 13:30)
+    // 끝난 쿼터 대신 마감: 창을 연 채 발표 평가 칸으로 (manager 13:30), 포커스는 발표 평가 첫 단추 (check 권장, 패턴 3-4)
+    if (stay) { window.setTimeout(() => boxRef.current?.querySelector<HTMLElement>('[aria-label="발표 평가"] button')?.focus(), 50); return; }
     const go = () => (next && after ? onNext(after) : onClose());
     if (fbDirty && !also) askDiscard(go, next && after ? '다음 학생으로 넘어가면 방금 적은 글이 저장되지 않습니다.' : undefined); else go();
   };

@@ -1,14 +1,15 @@
 'use client';
 import Link from 'next/link';
-import { Suspense, useState } from 'react';
+import { Suspense, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { toast } from '@/lib/toast';
+import { toast, undoToast } from '@/lib/toast';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { today, QUARTER_LABEL, accumulation, demeritsInQuarter, guidanceCount, lateDishes, meritsInQuarter, quarterOf, stageFor } from '@/lib/rules';
 import LifePaper, { type Sheet } from '@/components/LifePaper';
 import QuickMerit from '@/components/QuickMerit';
+import type { StudentRecord } from '@/lib/types';
 import { PageHead, ArtLink, Badge, FormLink, ListTabs } from '@/components/ui';
 
 export default function LifePage() {
@@ -25,14 +26,38 @@ function Life() {
   // 탭 셋 (check 목록 3 G-3): 기록(날짜순) · 학생별 누적 · 생활 · 훈육 기록지. 두 표를 나란히 두지 않는다
   const [byStudent, setByStudent] = useState(false);
   // 상점 · 벌점 입력 줄은 주요 버튼을 눌렀을 때만 (G-1). 학생 상세에서 오면 열려 있다
-  const [adding, setAdding] = useState(!!params.get('student') && params.get('sheet') !== 'incident');
+  const [adding] = useState(!!params.get('student') && params.get('sheet') !== 'incident');
+  // 표 안 입력 줄(오더 U 묶음 3): 방금 기록한 줄을 잠깐 강조, 지도 사유가 생긴 학생은 면담 링크 한 줄
+  const [fresh, setFresh] = useState('');
+  const [incFor, setIncFor] = useState('');
+  // 지운 줄은 그 자리에 "지웠습니다 · 되돌리기" 한 줄로 남긴다 (check U1 권장 1: 아래 줄 ×가 커서 밑으로 올라오지 않게, 키보드 포커스도 그 줄로)
+  type Gone = { rec: StudentRecord; removed: StudentRecord[]; beforeId?: string };
+  const [gone, setGone] = useState<Gone[]>([]);
+  const undoBtn = useRef<HTMLButtonElement>(null);
+  const restore = (g: Gone) => { hub.restoreRecords(g.removed, g.beforeId); setGone(xs => xs.filter(x => x.rec.id !== g.rec.id)); };
+  const del = (r: StudentRecord) => {
+    const removed = hub.records.filter(x => x.id === r.id || x.data?.fromRecord === r.id);
+    const ids = new Set(removed.map(x => x.id));
+    const at = hub.records.findIndex(x => x.id === r.id);
+    const beforeId = hub.records.slice(at + 1).find(x => !ids.has(x.id))?.id; // 원래 자리(다음 기록 앞)로 되돌리기 (권장 2)
+    const g: Gone = { rec: r, removed, beforeId };
+    hub.removeRecord(r.id);
+    setGone(xs => [...xs, g]);
+    const linked = removed.length - 1;
+    undoToast(`${name(r.studentId)} · ${r.title} 기록을 지웠습니다${linked ? ` (지도 사유 ${linked}건 포함)` : ''}`, () => restore(g));
+    requestAnimationFrame(() => undoBtn.current?.focus());
+  };
+
   const q = quarterOf(today());
   const lastIncident = hub.records.filter(r => r.type === 'incident').at(-1); // 방금 쓴 지도 사유 (기록 순서상 마지막)
   const active = hub.students.filter(s => s.status === '재학');
   const seePrivate = can(auth.me, 'private');
   const mine = auth.me?.teacherId;
   const types = sheet === '상점·벌점' ? ['merit', 'demerit'] : ['incident'];
-  const recent = hub.records.filter(r => types.includes(r.type))
+  const goneIds = new Set(gone.map(g => g.rec.id));
+  // 지운 줄은 원래 자리(다음 기록 앞)에 끼워 넣어 같은 날짜 안 순서도 그대로
+  const withGone = gone.reduce((list, g) => { const at = g.beforeId ? list.findIndex(r => r.id === g.beforeId) : -1; return at < 0 ? [...list, g.rec] : [...list.slice(0, at), g.rec, ...list.slice(at)]; }, hub.records.filter(r => !goneIds.has(r.id)));
+  const recent = withGone.filter(r => types.includes(r.type))
     .filter(r => !r.private || seePrivate || (mine && r.author === mine))
     .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40);
   const summary = active.map(s => ({ s, m: meritsInQuarter(hub.records, s.id, q), d: demeritsInQuarter(hub.records, s.id, q), g: guidanceCount(hub.records, s.id) }))
@@ -45,10 +70,8 @@ function Life() {
       <PageHead
         title="생활 기록"
         desc={<>상점 · 벌점을 남깁니다. 벌점이 쿼터에 5점 쌓이면 지도 사유가 자동으로 생깁니다 <ArtLink no={33} /></>}
-        right={writing ? undefined : sheet === '상점·벌점'
-          // 열려 있으면 줄 끝 "기록"이 주요라 머리는 보조 "닫기" (check 권장). 학생별 누적 탭에서도 남고, 누르면 기록 탭에서 열린다
-          ? <button className={`btn${adding && !byStudent ? '' : ' primary'}`} onClick={() => { setFlash(''); if (byStudent) { setByStudent(false); setAdding(true); } else setAdding(!adding); }} aria-expanded={adding && !byStudent}>{adding && !byStudent ? '닫기' : '+ 상점 · 벌점'}</button>
-          : <button className="btn primary" onClick={() => { setFlash(''); setWriting(true); }}>+ 생활·훈육 기록지</button>}
+        // 상점 · 벌점은 머리 단추 없이 표 맨 위 "+ 상점 · 벌점" 줄에서 (check U1 반드시 1). 기록지는 종이 서식이라 머리 단추 그대로
+        right={writing || sheet === '상점·벌점' ? undefined : <button className="btn primary" onClick={() => { setFlash(''); setWriting(true); }}>+ 생활·훈육 기록지</button>}
       />
 
       {!writing && <ListTabs
@@ -78,25 +101,29 @@ function Life() {
         <>
           {!byStudent && <div className="table-wrap">
             {sheet !== '상점·벌점' && <div className="toolbar"><FormLink no={4} label="빈 양식 (별지 4)" /></div>}
-            {sheet === '상점·벌점' && (adding || flash) && <div style={{ padding: '0 0 12px' }}>{adding && <QuickMerit onSaved={setFlash} studentId={params.get('student') || undefined} />}{flash && <div className="callout gold small" style={{ marginTop: 8 }}>{flash}{/지도 사유 \d+건이 생겼습니다/.test(flash) && (() => { const sid = hub.records.filter(r => r.type === 'incident').slice(-1)[0]?.studentId; return sid ? <> <Link href={`/records/interviews?student=${sid}&kind=지도`}>지도 면담 쓰기 ›</Link></> : null; })()}</div>}</div>}
+            {sheet === '상점·벌점' && incFor && <div className="callout gold small" style={{ marginBottom: 12 }}>{name(incFor)} 지도 사유가 생겼습니다. <Link href={`/records/interviews?student=${incFor}&kind=지도`}>지도 면담 쓰기 ›</Link></div>}
             <table className="t">
               <thead><tr><th>날짜</th><th>학생</th><th>구분</th><th>내용</th><th>교사</th><th /></tr></thead>
               <tbody>
-                {recent.map(r => (
-                  <tr key={r.id}>
+                {sheet === '상점·벌점' && <QuickMerit studentId={params.get('student') || undefined} initialOpen={adding}
+                  onSaved={(id, inc) => { setFresh(id); setIncFor(inc || ''); window.setTimeout(() => setFresh(f => (f === id ? '' : f)), 2000); }} />}
+                {recent.map(r => goneIds.has(r.id) ? (
+                  <tr key={r.id} className="row-gone">
+                    <td colSpan={5} className="small muted">{name(r.studentId)} · {r.title} 기록을 지웠습니다</td>
+                    <td className="num"><button ref={gone.at(-1)?.rec.id === r.id ? undoBtn : undefined} type="button" className="btn sm ghost" onClick={() => { const g = gone.find(x => x.rec.id === r.id); if (g) { restore(g); toast('되돌렸습니다', 'ok'); } }}>되돌리기</button></td>
+                  </tr>
+                ) : (
+                  <tr key={r.id} className={r.id === fresh ? 'row-new' : undefined}>
                     <td className="small date">{r.date}</td>
                     <td><Link href={`/students/${r.studentId}`}><b>{name(r.studentId)}</b></Link></td>
                     <td><Badge tone={r.type === 'merit' ? 'green' : r.type === 'demerit' ? 'orange' : 'red'}>{r.type === 'merit' ? `상점 +${r.data.points}` : r.type === 'demerit' ? `벌점 ${r.data.points}` : '지도 사유'}</Badge>{r.private && <> <Badge tone="line">비공개</Badge></>}</td>
                     <td className="small">{r.title}{r.data.action ? ` · ${r.data.action}` : ''}</td>
                     <td className="small">{hub.teacherName(r.author)}</td>
-                    <td className="num"><button className="rec-del" title="지우기" aria-label={`${name(r.studentId)} ${r.title} 지우기`} onClick={() => {
-                      const linked = hub.records.filter(x => x.data?.fromRecord === r.id).length;
-                      if (!confirm(`${name(r.studentId)} · ${r.title} 기록을 지울까요?${linked ? `\n이 벌점으로 생긴 지도 사유 ${linked}건도 같이 지웁니다.` : ''}`)) return;
-                      hub.removeRecord(r.id); toast('기록을 지웠습니다', 'ok');
-                    }}>×</button></td>
+                    {/* 묻지 않고 지우고 되돌리기 (오더 U 패턴 5, check 1차 (4)). 이 벌점으로 생긴 지도 사유도 같이 지우고 같이 되돌린다 */}
+                    <td className="num"><button className="rec-del" title="지우기" aria-label={`${name(r.studentId)} ${r.title} 지우기`} onClick={() => del(r)}>×</button></td>
                   </tr>
                 ))}
-                {recent.length === 0 && <tr><td colSpan={6} className="empty-cell">{sheet === '상점·벌점' ? '아직 상점 · 벌점 기록이 없습니다. 위 오른쪽 “+ 상점 · 벌점”으로 남기세요.' : '아직 생활 · 훈육 기록지가 없습니다.'}</td></tr>}
+                {recent.length === 0 && <tr><td colSpan={6} className="empty-cell">{sheet === '상점·벌점' ? '아직 상점 · 벌점 기록이 없습니다.' : '아직 생활 · 훈육 기록지가 없습니다.'}</td></tr>}
               </tbody>
             </table>
           </div>}
