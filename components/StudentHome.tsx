@@ -375,7 +375,11 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
   const mine = reqs.find(r => r.kind === '자기 평가' && r.period === me.period);
   const locked = mine?.status === '면담 완료';
   const kinds = me.certKinds || [];
-  const [win, setWin] = useState<ReqWin>(null);
+  const [win, setWinRaw] = useState<ReqWin>(null);
+  // 창을 닫으면(닫기 · 바깥 · Esc · 버리고 닫기 · 신청 뒤) 연 줄 · 단추로 포커스를 돌린다 (check 권장, 오더 U 패턴 3-2)
+  const opener = useRef<HTMLElement | null>(null);
+  const setWin = (w: ReqWin) => { if (w) opener.current = document.activeElement as HTMLElement | null; setWinRaw(w); };
+  useEffect(() => { if (!win && opener.current?.isConnected) { opener.current.focus(); opener.current = null; } }, [win]);
   const [askCancel, setAskCancel] = useState<null | 'ask' | 'diag'>(null);
   const q = Number((me.period || '').slice(6)) || 0;
   // 추가 진단평가: 학기당 1회 — 그 학기(1 · 2쿼터 / 3 · 4쿼터)에 낸 신청이 있으면 줄에 상태만 보이고 창을 열지 않는다
@@ -520,9 +524,11 @@ function CertWin({ me, kinds, post, onClose }: { me: Me; kinds: CertKind[]; post
   const [cert, setCert] = useState<{ kind: CertKind | ''; purpose: string; submitTo: string }>({ kind: kinds[0] || '', purpose: '', submitTo: '' });
   type CertField = 'kind' | 'purpose' | 'submitTo' | 'block';
   const [certErr, setCertErr] = useState<{ field: CertField; msg: string }[]>([]);
+  const winRef = useRef<HTMLDivElement>(null);
   const send = async () => {
     const miss = missingFields(cert);
-    if (miss.length) { setCertErr(miss); return; }
+    // 빈 칸이 있으면 첫 빈 칸으로 포커스, 이유는 칸 아래 (check 권장, 패턴 3-4)
+    if (miss.length) { setCertErr(miss); (winRef.current?.querySelector(`[name="${miss[0].field}"]`) as HTMLElement | null)?.focus(); return; }
     const why = checkStudentRequest(me.certRequests, me.student.id, cert.kind as CertKind, cert.purpose, cert.submitTo)
       || studentGradeBlock(cert.kind, me.grades || [], Number(today().slice(0, 4)));
     if (why) { setCertErr([{ field: 'block', msg: why }]); return; }
@@ -533,13 +539,13 @@ function CertWin({ me, kinds, post, onClose }: { me: Me; kinds: CertKind[]; post
   const errFor = (f: CertField) => certErr.filter(x => x.field === f).map(x => <p key={f} className="stu-err stu-err-line" role="alert">{x.msg}</p>);
   return (
     <div className="modal-bg" onClick={backdropClose(onClose)}>
-      <div className="modal stu-req-win" role="dialog" aria-label="증명서 발급 신청">
+      <div ref={winRef} className="modal stu-req-win" role="dialog" aria-label="증명서 발급 신청">
         <h2>증명서 발급 신청</h2>
-        <Field label="종류"><select value={cert.kind} autoFocus onChange={e => { setCert({ ...cert, kind: e.target.value as CertKind }); clearErr('kind'); }}>{kinds.map(k => <option key={k}>{k}</option>)}</select></Field>
+        <Field label="종류"><select name="kind" value={cert.kind} autoFocus onChange={e => { setCert({ ...cert, kind: e.target.value as CertKind }); clearErr('kind'); }}>{kinds.map(k => <option key={k}>{k}</option>)}</select></Field>
         {errFor('kind')}
-        <Field label="용도" help="예: 장학금 신청"><input value={cert.purpose} onChange={e => { setCert({ ...cert, purpose: e.target.value }); clearErr('purpose'); }} /></Field>
+        <Field label="용도" help="예: 장학금 신청"><input name="purpose" value={cert.purpose} onChange={e => { setCert({ ...cert, purpose: e.target.value }); clearErr('purpose'); }} /></Field>
         {errFor('purpose')}
-        <Field label="제출처" help="예: ○○재단"><input value={cert.submitTo} onChange={e => { setCert({ ...cert, submitTo: e.target.value }); clearErr('submitTo'); }} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} /></Field>
+        <Field label="제출처" help="예: ○○재단"><input name="submitTo" value={cert.submitTo} onChange={e => { setCert({ ...cert, submitTo: e.target.value }); clearErr('submitTo'); }} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} /></Field>
         {errFor('submitTo')}
         {errFor('block')}
         <div className="row modal-actions">
