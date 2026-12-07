@@ -39,7 +39,9 @@ const monday = () => mondayOf(today()); // 내 컴퓨터 날짜 기준 (UTC로 �
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 /** preview: 로컬 모드 미리보기(/preview/student)에서 가상 학생 데이터로 그린다. 저장 · 파일은 하지 않는다 */
-export default function StudentHome({ preview }: { preview?: { me: unknown; exit: React.ReactNode } } = {}) {
+/** preview.live: 로컬 검수 저장소(가상 명단만)일 때 — 읽기는 저장소에서 studentView로, 쓰기는 lib/studentWrite.ts(서버와 같은 함수)로 저장소에 */
+export type PreviewLive = { read: () => unknown; write: (body: unknown) => { error?: string } };
+export default function StudentHome({ preview }: { preview?: { me: unknown; exit: React.ReactNode; live?: PreviewLive } } = {}) {
   const auth = useAuth();
   const [me, setMe] = useState<Me | null>(null);
   const [err, setErr] = useState('');
@@ -47,6 +49,12 @@ export default function StudentHome({ preview }: { preview?: { me: unknown; exit
   // 미리보기: 증명서 신청만 이 창 안에서 가짜로 저장한다(새로 고치면 사라짐) — 신청 → "승인 대기" 흐름을 눌러 볼 수 있게. 다른 저장은 하지 않는다
   const previewMe = useRef<Me | null>(null);
   const call = useCallback(async (init?: RequestInit) => {
+    if (preview?.live) {
+      if (init?.method !== 'POST') return new Response(JSON.stringify(preview.live.read()), { status: 200 });
+      if (typeof init.body !== 'string') return new Response(JSON.stringify({ error: '미리보기에서는 파일을 올리지 않습니다' }), { status: 400 });
+      const r = preview.live.write(JSON.parse(init.body));
+      return new Response(JSON.stringify(r.error ? { error: r.error } : { ok: true }), { status: r.error ? 400 : 200 });
+    }
     if (preview) {
       const pm = (previewMe.current ||= JSON.parse(JSON.stringify(preview.me)) as Me);
       if (init?.method !== 'POST') return new Response(JSON.stringify(pm), { status: 200 });
