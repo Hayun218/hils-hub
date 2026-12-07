@@ -144,14 +144,17 @@ export function rebaseOpenValues(el: Element | null | undefined) {
   const root = el?.closest('.modal-bg');
   if (root) rebase([...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('textarea, input')]);
 }
+/** 창을 떠나는 다른 길(예: 저장 뒤 다음 학생으로)에서 같은 묻는 창을 띄운다. 받는 부품이 없을 때만 기본 confirm */
+export function askDiscard(go: () => void) {
+  const ev = new CustomEvent<DiscardAsk>(DISCARD_EVENT, { detail: { go }, cancelable: true });
+  if (window.dispatchEvent(ev) && confirm('적어 둔 내용이 사라집니다. 닫을까요?')) go();
+}
 /** 창 바깥 누르기(Esc도 Shell이 이것으로 보낸다): 고친 글이 있으면 화면 안 창으로 묻고 닫는다 */
 export function backdropClose(onClose: () => void) {
   return (e: React.MouseEvent<HTMLElement>) => {
     if (e.target !== e.currentTarget) return;
     if (!typedSinceOpen(e.currentTarget)) { onClose(); return; }
-    // DiscardAskHost(app/layout)가 받아 묻는다. 받는 부품이 없을 때만 기본 confirm
-    const ev = new CustomEvent<DiscardAsk>(DISCARD_EVENT, { detail: { go: onClose }, cancelable: true });
-    if (window.dispatchEvent(ev) && confirm('적어 둔 내용이 사라집니다. 닫을까요?')) onClose();
+    askDiscard(onClose); // DiscardAskHost(app/layout)가 받아 묻는다
   };
 }
 
