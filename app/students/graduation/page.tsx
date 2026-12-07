@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import { today, gradeLabel } from '@/lib/rules';
-import { TRACK_CLASS, TRACK_LABEL, gradStatus, gradSummary, itemsOf, reviewedThisSemester, semesterOf, trackOf, type GradStatus } from '@/lib/graduation';
+import { TRACK_CLASS, TRACK_LABEL, checkChanges, gradStatus, gradSummary, itemsOf, reviewedThisSemester, semesterOf, trackOf, type GradStatus } from '@/lib/graduation';
 import { putFile } from '@/lib/fileStore';
 import type { GradTrack, Student, SubmissionKind } from '@/lib/types';
 import { PageHead, ArtLink, Badge, ClassFilter, FilterBar } from '@/components/ui';
@@ -73,9 +73,12 @@ function StatusTab({ students }: { students: Student[] }) {
 function TrackTable({ track, students }: { track: GradTrack; students: Student[] }) {
   const hub = useHub();
   const items = itemsOf(track);
-  const toggle = (sid: string, key: string) => {
-    const cur = hub.gradChecks[sid]?.[key];
+  // 누를 때마다 알림 되돌리기 (check 학적 R1 반드시: 저장돼도 화면이 안 바뀌던 것)
+  const toggle = (sid: string, key: string, label: string) => {
+    const cur = hub.gradChecks[sid]?.[key] || null;
     hub.setGradCheck(sid, key, cur?.done ? null : { done: true, date: today() });
+    const name = hub.students.find(x => x.id === sid)?.name || '';
+    undoToast(cur?.done ? `${name} ${label} 확인을 풀었습니다` : `${name} ${label} 확인했습니다`, () => hub.setGradCheck(sid, key, cur));
   };
   // 단추는 "점검", 누른 뒤 그 칸은 상태 글 "점검 완료 (4/21)" + 작은 "풀기" (manager 14:05 반드시 6). 누르면 알림 되돌리기
   const review = (sid: string) => {
@@ -108,10 +111,13 @@ function TrackTable({ track, students }: { track: GradTrack; students: Student[]
                 <td className="nowrap"><Link href={`/students/${s.id}`}><b>{s.name}</b></Link> <span className="tiny muted">{gradeLabel(s.birthYear)}</span></td>
                 {items.map(i => (
                   <td key={i.key} className={`g-${st[i.key].status}`} title={`${i.label}: ${st[i.key].detail} (기준 ${i.target[track]})`}>
-                    {i.confirm
-                      ? <button className="grad-cell" onClick={() => toggle(s.id, i.key)} title={`${st[i.key].detail} · 눌러서 확인/취소`}><GradMark status={st[i.key].status} /></button>
-                      : i.key === 'ged' && st.ged.status !== '충족'
-                        ? <button className="grad-cell" onClick={() => toggle(s.id, 'ged_exempt')} title="입학 전에 이 학력이 있으면 눌러서 '이전 학력 있음'으로 표시"><GradMark status={st[i.key].status} /></button>
+                    {/* 누르면 그 칸이 바뀌는 때만 단추. 기록에서 자동으로 정해진 칸은 점 + 까닭(title) (lib/graduation.ts checkChanges, check 학적 R1 반드시) */}
+                    {i.confirm && checkChanges(hub, s, i.key)
+                      ? <button className="grad-cell" onClick={() => toggle(s.id, i.key, i.label)} title={`${st[i.key].detail} · 눌러서 확인/취소`}><GradMark status={st[i.key].status} /></button>
+                      : i.confirm
+                        ? <span className="grad-cell" title={`기록에서 자동: ${st[i.key].detail}`}><GradMark status={st[i.key].status} /></span>
+                      : i.key === 'ged' && st.ged.status !== '충족' && checkChanges(hub, s, 'ged_exempt', 'ged')
+                        ? <button className="grad-cell" onClick={() => toggle(s.id, 'ged_exempt', '이전 학력')} title="입학 전에 이 학력이 있으면 눌러서 '이전 학력 있음'으로 표시"><GradMark status={st[i.key].status} /></button>
                         : <span className="grad-cell"><GradMark status={st[i.key].status} /></span>}
                     {short(i.key, i.confirm, st[i.key].detail) && <div className="tiny muted nowrap">{short(i.key, i.confirm, st[i.key].detail)}</div>}
                   </td>
