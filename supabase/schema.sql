@@ -533,7 +533,15 @@ create table if not exists interview_requests (  -- 학생 자기 평가 · 면�
   want_diagnosis text check (want_diagnosis in ('영어', '수학', '문해력')),
   created_at timestamptz not null default now(),
   status text not null default '신청' check (status in ('신청', '면담 완료')),
-  interview_id uuid
+  interview_id uuid,
+  -- 쿼터 돌아보기 (오더 Q, lib/quarterReflection.ts): 자기 평가 한 줄을 넓힌다. 돌아보기 칸은 교사 확정으로만, ask · want_diagnosis는 면담 완료로 잠김
+  kpi_notes jsonb,                              -- {KPI 항목 id: 까닭 · 내가 한 것}
+  next text,                                    -- 다음 쿼터에 바꿀 것
+  draft boolean,                                -- 돌아보기 쓰는 중(제출 전)
+  submitted_at timestamptz,
+  written_by uuid references staff (id),        -- 담임이 대신 적음 (초1 · 2)
+  feedback text, feedback_by uuid references staff (id), feedback_at timestamptz,  -- 저장 ≠ 확정
+  confirmed_at timestamptz, confirmed_by uuid references staff (id)
 );
 create table if not exists quarter_kpis (  -- 쿼터 KPI (학생 × 쿼터 한 장, lib/quarterKpi.ts)
   id text primary key,                          -- 'kpi-학생-YYYY-Qn'

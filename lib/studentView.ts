@@ -8,6 +8,7 @@ import { bookOptions } from './studyPlan';
 import { periodOf } from './reports';
 import { gradeLabel, schoolYear, today } from './rules';
 import { kpiId, kpiWindow, shownStatus } from './quarterKpi';
+import { metricsFor, pastQuarters } from './quarterReflection';
 
 export type StudentView = NonNullable<ReturnType<typeof studentView>>;
 
@@ -42,12 +43,22 @@ export function studentView(h: Partial<HubState>, sid: string) {
     // 계획 줄을 고를 때 쓰는 교재: 교과 로드맵(현행)의 내 학년 열
     books: bookOptions(h.roadmaps, gradeLabel(s.birthYear)),
     // 내 자기 평가 · 면담 신청 (교사 메모는 없다: 면담 일지는 교사용이라 보내지 않는다)
-    interviewRequests: (h.interviewRequests || []).filter(r => r.studentId === sid).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(({ interviewId, ...r }) => r),
+    // 교사 id(피드백 · 확정 · 대신 적기)는 보내지 않고 "선생님이 받아 적음" 여부만
+    interviewRequests: (h.interviewRequests || []).filter(r => r.studentId === sid).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(({ interviewId, feedbackBy, confirmedBy, writtenBy, ...r }) => ({ ...r, writtenByTeacher: !!writtenBy })),
     period: periodOf(today()),
     careerPlan: (h.careerPlans || {})[sid] || null,
     certKinds: kindsFor({ ...mini, teachers: [] } as unknown as HubState, { studentId: sid }),
     certRequests: (h.certRequests || []).filter(r => r.studentId === sid).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)),
     kpi: kpiOf(h, sid, t === '고등', ['초1', '초2'].includes(gradeLabel(s.birthYear))),
+    // 쿼터 돌아보기 (오더 Q): 자동 지표(본인 · 공개 기록만) + 지난 쿼터의 달성 · 발표 평가 · 돌아보기 · 피드백
+    reflection: (() => {
+      const period = periodOf(today());
+      const reqs = (h.interviewRequests || []).filter(r => r.studentId === sid).map(({ interviewId, feedbackBy, confirmedBy, writtenBy, ...r }) => ({ ...r, writtenByTeacher: !!writtenBy }));
+      return {
+        metrics: metricsFor(h, sid, period, today()),
+        past: pastQuarters(h.quarterKpis || [], reqs as never, sid, period).map(p => ({ ...p, reflection: p.reflection as (typeof reqs)[number] | undefined })),
+      };
+    })(),
   };
 }
 

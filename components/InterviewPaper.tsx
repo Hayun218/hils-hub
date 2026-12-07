@@ -89,7 +89,7 @@ export default function InterviewPaper({ record, studentId, initialKind, initial
             <th>구분</th>
             <td>
               <div className="paper-choices">
-                {lockedGuidance ? <span className="small">지도 <span className="muted">· 지도 면담은 종류를 바꿀 수 없습니다. 잘못 적었으면 지우고 다시 적어 주세요.</span></span> : INTERVIEW_KINDS.map(k => (
+                {lockedGuidance ? <span className="small">지도 <span className="muted no-print">· 지도 면담은 종류를 바꿀 수 없습니다. 잘못 적었으면 지우고 다시 적어 주세요.</span></span> : INTERVIEW_KINDS.map(k => (
                   <button key={k} type="button" className={d.kind === k ? 'on' : ''} onClick={() => pickKind(k)} title={k === '지도' ? '지도 사유(별지 4)가 있을 때 그 단계에 맞춰 하는 면담 (제33조)' : k === '신청' ? '학생이나 교사가 따로 청한 면담' : '쿼터마다 하는 담임 개별 면담 (제35조)'}>{k}</button>
                 ))}
                 {d.kind === '신청' && <select value={d.requester} onChange={e => set({ requester: e.target.value as Requester })} aria-label="신청한 사람">

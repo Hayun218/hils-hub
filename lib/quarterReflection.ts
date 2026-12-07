@@ -1,0 +1,139 @@
+// 오더 Q 쿼터 돌아보기 (설계 docs/superpowers/specs/2026-12-07-quarter-reflection-design.md).
+// 데이터는 지금 자기 평가(InterviewRequest kind '자기 평가')를 넓혀 쓴다(A안): 옛 자기 평가가 그대로 그 쿼터의 돌아보기.
+// - 돌아보기 칸(good · hard · next · kpiNotes): 계획 탭, 쿼터 끝 14일 전부터, 교사 확정으로만 잠김
+// - 정기 면담 전 칸(ask · wantDiagnosis): 신청 탭, 쿼터 내내, 그 쿼터 정기 면담을 마치면 잠김
+// 지표는 순수 함수 하나(학생 · 교사 · Word가 같은 값). 부르는 쪽이 "이 학생 것 · 비공개 아님"으로 먼저 거르고, 여기서도 한 번 더 거른다.
+import type { AttendanceEntry, CalendarEvent, HubState, InterviewRequest, QuarterKpi, StudentRecord, StudyPlan, Submission } from './types';
+import { achievement, currentOf, kpiWindow, quarterRate } from './quarterKpi.ts';
+import { isNoClassDay } from './weeks.ts';
+
+const addDays = (d: string, n: number) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const mondayOf = (d: string) => { const x = new Date(`${d}T00:00:00Z`); return addDays(d, -((x.getUTCDay() + 6) % 7)); };
+const cut = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n);
+const DIAG = ['영어', '수학', '문해력'] as const;
+
+export interface MetricsInput {
+  studyPlans: StudyPlan[];
+  attendance: Record<string, Record<string, AttendanceEntry>>;
+  records: StudentRecord[];
+  submissions: Submission[];
+}
+export interface QuarterMetrics {
+  weeks: string[]; // 지난 수업 주(월요일)
+  kpis: { id: string; name: string; unit: string; start: number; target: number; now: number | null; rate: number; byWeek: (number | null)[] }[];
+  planWeeks: number; reflectWeeks: number;
+  tasks: { done: number; total: number }; tasksByWeek: { week: string; done: number; total: number }[];
+  attendance: { absent: number; late: number; early: number };
+  merit: number; demerit: number; reading: number;
+}
+
+/** 지난 수업 주: 쿼터 범위 ∩ 오늘까지에서 수업일(isNoClassDay가 아닌 평일)이 하루라도 있는 주의 월요일 */
+export function classWeeks(range: { start: string; end: string }, today: string, cal: CalendarEvent[]): string[] {
+  const end = today < range.end ? today : range.end;
+  const out: string[] = [];
+  for (let m = mondayOf(range.start); m <= end; m = addDays(m, 7)) {
+    const days = [0, 1, 2, 3, 4].map(i => addDays(m, i)).filter(d => d >= range.start && d <= end);
+    if (days.some(d => !isNoClassDay(cal, d))) out.push(m);
+  }
+  return out;
+}
+
+export function quarterMetrics(input: MetricsInput, sid: string, range: { start: string; end: string }, today: string, cal: CalendarEvent[], kpi?: QuarterKpi): QuarterMetrics {
+  const end = today < range.end ? today : range.end;
+  const inQ = (d: string) => d >= range.start && d <= end;
+  const weeks = classWeeks(range, today, cal);
+  const plans = input.studyPlans.filter(p => p.studentId === sid && weeks.includes(p.week));
+  const planOf = (w: string) => plans.find(p => p.week === w);
+  const tasksByWeek = weeks.map(w => { const it = planOf(w)?.items || []; return { week: w, done: it.filter(x => x.done).length, total: it.length }; });
+  const att = Object.entries(input.attendance).filter(([d]) => inQ(d)).map(([, v]) => v[sid]?.status).filter(Boolean);
+  const recs = input.records.filter(r => r.studentId === sid && !r.private && inQ(r.date));
+  const pts = (t: 'merit' | 'demerit') => recs.filter(r => r.type === t).reduce((a, r) => a + Number(r.data.points || 0), 0);
+  return {
+    weeks,
+    kpis: (kpi?.studentId === sid ? kpi.items : []).map(x => ({
+      id: x.id, name: x.name, unit: x.unit, start: x.start, target: x.target, now: currentOf(x), rate: achievement(x) ?? 0,
+      byWeek: weeks.map(w => (x.log && w in x.log ? x.log[w] : null)),
+    })),
+    planWeeks: plans.filter(p => (p.items || []).length > 0 || p.goals.trim()).length,
+    reflectWeeks: plans.filter(p => p.reflection.trim()).length,
+    tasks: tasksByWeek.reduce((a, w) => ({ done: a.done + w.done, total: a.total + w.total }), { done: 0, total: 0 }),
+    tasksByWeek,
+    attendance: { absent: att.filter(s => s === '결석').length, late: att.filter(s => s === '지각').length, early: att.filter(s => s === '조퇴').length },
+    merit: pts('merit'), demerit: pts('demerit'),
+    reading: input.submissions.filter(x => x.studentId === sid && x.kind === '독서록' && inQ(x.date)).length + recs.filter(r => r.type === 'reading').length,
+  };
+}
+
+/** 돌아보기가 제출됐는가: 제출 표시, 또는 옛 자기 평가(쓰는 중 표시 없이 잘한 것 · 어려운 것이 있음) */
+export const reflectionSubmitted = (r: Pick<InterviewRequest, 'submittedAt' | 'draft' | 'good' | 'hard'>) => !!r.submittedAt || (!r.draft && !!(r.good || r.hard));
+
+export interface SelfEvalCtx { sid: string; period: string; now: string; newId: string; finalOpen: boolean; kpiItemIds: string[]; young: boolean }
+export type SelfEvalReq =
+  | { part: 'reflection'; good?: string; hard?: string; next?: string; kpiNotes?: Record<string, string>; submit?: boolean }
+  | { part: 'ask'; ask?: string; wantDiagnosis?: string };
+
+/** 학생 쓰기 (서버 /api/me와 미리보기가 같이 쓴다). 보낸 무리만 바꾸고 나머지 칸은 그대로. 피드백 · 확정 · 대신 적기 표시는 학생이 못 바꾼다 */
+export function upsertSelfEval(list: InterviewRequest[], req: SelfEvalReq, c: SelfEvalCtx): InterviewRequest[] | { error: string } {
+  const old = list.find(r => r.studentId === c.sid && r.kind === '자기 평가' && r.period === c.period);
+  const base: InterviewRequest = old || { id: c.newId, studentId: c.sid, kind: '자기 평가', period: c.period, good: '', hard: '', ask: '', createdAt: c.now, status: '신청' };
+  let next: InterviewRequest;
+  if (req.part === 'ask') {
+    if (old?.status === '면담 완료') return { error: '이번 쿼터 정기 면담이 끝나 고칠 수 없어요. 더 이야기하고 싶으면 면담 신청을 해 주세요' };
+    const ask = cut(req.ask, 1000);
+    const wantDiagnosis = DIAG.find(d => d === req.wantDiagnosis);
+    if (!ask && !wantDiagnosis) return { error: '묻고 싶은 것을 적거나 추가 진단평가를 골라 주세요' };
+    next = { ...base, ask, wantDiagnosis };
+  } else {
+    if (!c.finalOpen) return { error: '쿼터 돌아보기는 쿼터 끝 2주 전부터 써요' };
+    if (old?.confirmedAt) return { error: '선생님이 확정한 돌아보기는 고칠 수 없어요' };
+    const good = cut(req.good, 1000), hard = cut(req.hard, 1000);
+    if (req.submit && !good && !hard) return { error: '잘한 것이나 어려웠던 것을 적어 주세요' };
+    const notes = c.young ? undefined : Object.fromEntries(Object.entries(req.kpiNotes || {}).filter(([k]) => c.kpiItemIds.includes(k)).map(([k, v]) => [k, cut(v, 500)]).filter(([, v]) => v));
+    next = {
+      ...base, good, hard,
+      next: c.young ? undefined : cut(req.next, 1000) || undefined,
+      kpiNotes: notes && Object.keys(notes).length ? notes : undefined,
+      draft: !req.submit && !(old && reflectionSubmitted(old)) ? true : false,
+      submittedAt: req.submit ? c.now : old?.submittedAt,
+    };
+  }
+  return old ? list.map(r => (r.id === old.id ? next : r)) : [...list, next];
+}
+
+/** 교사: 피드백만 저장(확정 아님, 학생에게 보인다) */
+export const saveFeedback = (r: InterviewRequest, text: string, by: string, now: string): InterviewRequest => ({ ...r, feedback: text.trim() || undefined, feedbackBy: by, feedbackAt: now });
+/** 교사: 확정(돌아보기 칸 잠김). 적은 피드백이 있으면 함께 */
+export const confirmReflection = (r: InterviewRequest, by: string, now: string, feedback?: string): InterviewRequest =>
+  ({ ...(feedback !== undefined ? saveFeedback(r, feedback, by, now) : r), confirmedAt: now, confirmedBy: by });
+export const unconfirmReflection = (r: InterviewRequest): InterviewRequest => { const { confirmedAt: _a, confirmedBy: _b, ...rest } = r; return rest; };
+
+/** 교사가 대신 적기 (초1 · 2): 잘한 것 · 어려웠던 것, 바로 제출된 것으로 */
+export function writeFor(list: InterviewRequest[], v: { good: string; hard: string }, c: { sid: string; period: string; by: string; now: string; newId: string }): InterviewRequest[] {
+  const old = list.find(r => r.studentId === c.sid && r.kind === '자기 평가' && r.period === c.period);
+  const base: InterviewRequest = old || { id: c.newId, studentId: c.sid, kind: '자기 평가', period: c.period, good: '', hard: '', ask: '', createdAt: c.now, status: '신청' };
+  const next = { ...base, good: cut(v.good, 1000), hard: cut(v.hard, 1000), draft: false, submittedAt: c.now, writtenBy: c.by };
+  return old ? list.map(r => (r.id === old.id ? next : r)) : [...list, next];
+}
+
+/** 지난 쿼터들: 이번 쿼터 전의 KPI 달성 · 발표 평가 · 돌아보기(제출된 것) · 피드백, 최근 것부터 */
+export function pastQuarters(kpis: QuarterKpi[], reqs: InterviewRequest[], sid: string, period: string) {
+  const ks = kpis.filter(k => k.studentId === sid && k.period < period);
+  const rs = reqs.filter(r => r.studentId === sid && r.kind === '자기 평가' && r.period < period && reflectionSubmitted(r));
+  const periods = [...new Set([...ks.map(k => k.period), ...rs.map(r => r.period)])].sort().reverse();
+  return periods.map(p => {
+    const k = ks.find(x => x.period === p);
+    return { period: p, rate: k ? quarterRate(k) : null, grade: k?.presentation?.grade, reflection: rs.find(x => x.period === p) };
+  });
+}
+
+/** 화면에서 부르는 길: 이 학생 것 · 비공개 아님으로 **먼저** 거른 입력으로 지표를 만든다 (학생 /api/me · 미리보기 · 교사 점검 창 · Word) */
+export function metricsFor(h: Partial<HubState>, sid: string, period: string, today: string): QuarterMetrics {
+  const w = kpiWindow(h.calendar || [], period, today);
+  const input: MetricsInput = {
+    studyPlans: (h.studyPlans || []).filter(p => p.studentId === sid),
+    attendance: Object.fromEntries(Object.entries(h.attendance || {}).map(([d, v]) => [d, v[sid] ? { [sid]: v[sid] } : {}])),
+    records: (h.records || []).filter(r => r.studentId === sid && !r.private),
+    submissions: (h.submissions || []).filter(x => x.studentId === sid),
+  };
+  return quarterMetrics(input, sid, { start: w.start, end: w.end }, today, h.calendar || [], (h.quarterKpis || []).find(k => k.studentId === sid && k.period === period));
+}

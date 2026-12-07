@@ -1,0 +1,137 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { confirmReflection, pastQuarters, quarterMetrics, reflectionSubmitted, saveFeedback, unconfirmReflection, upsertSelfEval, writeFor, type SelfEvalCtx } from './quarterReflection.ts';
+import type { InterviewRequest, QuarterKpi } from './types';
+
+// 손 계산 픽스처 (가상 학생 s1, 쿼터 2027-03-02 ~ 05-31, 오늘 03-19 금 → 지난 수업 주 3: 03-01 · 03-08 · 03-15)
+const range = { start: '2027-03-02', end: '2027-05-31' };
+const kpi: QuarterKpi = {
+  id: 'kpi-s1-2027-Q1', studentId: 's1', period: '2027-Q1', status: '승인', history: [], updatedAt: '',
+  items: [
+    { id: 'k1', kind: '학업 결과', name: '가상 KPI 1', measure: '', unit: '쪽', start: 0, target: 20, log: { '2027-03-01': 2, '2027-03-15': 9 } },
+    { id: 'k2', kind: '학업 과정', name: '가상 KPI 2', measure: '', unit: '회', start: 10, target: 4, log: {} },
+  ],
+};
+const input = {
+  studyPlans: [
+    { id: 'p1', studentId: 's1', week: '2027-03-01', items: [{ id: 'a', subject: '가상', book: '', amount: '', done: true }, { id: 'b', subject: '가상', book: '', amount: '', done: true }, { id: 'c', subject: '가상', book: '', amount: '', done: false }], goals: '', reading: '', reflection: '가상 돌아보기', updatedAt: '' },
+    { id: 'p2', studentId: 's1', week: '2027-03-15', items: [{ id: 'd', subject: '가상', book: '', amount: '', done: true }, { id: 'e', subject: '가상', book: '', amount: '', done: false }], goals: '', reading: '', reflection: '', updatedAt: '' },
+    { id: 'p3', studentId: 's2', week: '2027-03-08', items: [{ id: 'f', subject: '가상', book: '', amount: '', done: true }], goals: '', reading: '', reflection: '남의 것', updatedAt: '' },
+  ],
+  attendance: {
+    '2027-02-20': { s1: { status: '결석' as const } },
+    '2027-03-03': { s1: { status: '지각' as const } },
+    '2027-03-04': { s2: { status: '결석' as const } },
+    '2027-03-10': { s1: { status: '출석' as const } },
+  },
+  records: [
+    { id: 'r1', studentId: 's1', type: 'merit' as const, date: '2027-03-05', title: '', author: '', private: false, data: { points: 2 } },
+    { id: 'r2', studentId: 's1', type: 'demerit' as const, date: '2027-03-06', title: '', author: '', private: false, data: { points: 1 } },
+    { id: 'r3', studentId: 's1', type: 'merit' as const, date: '2027-03-07', title: '', author: '', private: true, data: { points: 5 } }, // 비공개: 세지 않는다
+    { id: 'r4', studentId: 's1', type: 'incident' as const, date: '2027-03-08', title: '', author: '', private: true, data: {} },
+    { id: 'r5', studentId: 's2', type: 'merit' as const, date: '2027-03-05', title: '', author: '', private: false, data: { points: 3 } },
+    { id: 'r6', studentId: 's1', type: 'reading' as const, date: '2027-03-12', title: '', author: '', private: false, data: {} },
+  ],
+  submissions: [
+    { id: 'b1', studentId: 's1', kind: '독서록' as const, title: '가상 책', date: '2027-03-10' },
+    { id: 'b2', studentId: 's1', kind: '독서록' as const, title: '가상 책', date: '2027-02-01' },
+    { id: 'b3', studentId: 's1', kind: '포트폴리오' as const, title: '가상', date: '2027-03-11' },
+  ],
+};
+
+test('지표: 손 계산과 같다 (수업 주 3, 계획 2 · 돌아보기 1, 할 일 3 / 5, 지각 1, 상점 2 · 벌점 1, 독서 2)', () => {
+  const m = quarterMetrics(input as never, 's1', range, '2027-03-19', [], kpi);
+  assert.deepEqual(m.weeks, ['2027-03-01', '2027-03-08', '2027-03-15']);
+  assert.equal(m.planWeeks, 2);
+  assert.equal(m.reflectWeeks, 1);
+  assert.deepEqual(m.tasks, { done: 3, total: 5 });
+  assert.deepEqual(m.tasksByWeek, [{ week: '2027-03-01', done: 2, total: 3 }, { week: '2027-03-08', done: 0, total: 0 }, { week: '2027-03-15', done: 1, total: 2 }]);
+  assert.deepEqual(m.attendance, { absent: 0, late: 1, early: 0 });
+  assert.deepEqual({ merit: m.merit, demerit: m.demerit }, { merit: 2, demerit: 1 });
+  assert.equal(m.reading, 2);
+  assert.deepEqual(m.kpis.map(k => [k.id, k.now, k.rate, k.byWeek]), [['k1', 9, 0.45, [2, null, 9]], ['k2', null, 0, [null, null, null]]]); // 기록 없는 KPI는 0
+});
+
+test('지표: 남의 기록 · 비공개 기록을 빼도(먼저 거른 입력) 값이 같다', () => {
+  const mine = {
+    studyPlans: input.studyPlans.filter(p => p.studentId === 's1'),
+    attendance: Object.fromEntries(Object.entries(input.attendance).map(([d, v]) => [d, Object.fromEntries(Object.entries(v).filter(([k]) => k === 's1'))])),
+    records: input.records.filter(r => r.studentId === 's1' && !r.private),
+    submissions: input.submissions,
+  };
+  assert.deepEqual(quarterMetrics(mine as never, 's1', range, '2027-03-19', [], kpi), quarterMetrics(input as never, 's1', range, '2027-03-19', [], kpi));
+});
+
+test('지표: 방학 주는 수업 주에서 빠진다', () => {
+  const cal = [{ id: 'v', start: '2027-03-08', end: '2027-03-12', title: '가상 방학', kind: '방학' }] as never;
+  assert.deepEqual(quarterMetrics(input as never, 's1', range, '2027-03-19', cal, kpi).weeks, ['2027-03-01', '2027-03-15']);
+});
+
+// ───────── 쓰기 규칙 ─────────
+const ctx = (p: Partial<SelfEvalCtx> = {}): SelfEvalCtx => ({ sid: 's1', period: '2027-Q1', now: 't', newId: 'n1', finalOpen: true, kpiItemIds: ['k1', 'k2'], young: false, ...p });
+
+test('돌아보기: 끝 2주 전부터, 저장 = 쓰는 중, 제출 = submittedAt, 남의 KPI id는 버림', () => {
+  assert.ok('error' in (upsertSelfEval([], { part: 'reflection', good: '가상' }, ctx({ finalOpen: false })) as object));
+  let l = upsertSelfEval([], { part: 'reflection', good: '가상 잘한 것', kpiNotes: { k1: '가상 까닭', zz: '남의 것' } }, ctx()) as InterviewRequest[];
+  assert.equal(l[0].draft, true);
+  assert.equal(reflectionSubmitted(l[0]), false);
+  assert.deepEqual(l[0].kpiNotes, { k1: '가상 까닭' });
+  assert.ok('error' in (upsertSelfEval(l, { part: 'reflection', next: '가상', submit: true }, ctx()) as object)); // 잘한 것 · 어려웠던 것 둘 다 비면 제출 안 됨
+  l = upsertSelfEval(l, { part: 'reflection', good: '가상 잘한 것', next: '가상 다음', submit: true }, ctx({ now: 't2' })) as InterviewRequest[];
+  assert.equal(l.length, 1);
+  assert.equal(l[0].draft, false);
+  assert.equal(l[0].submittedAt, 't2');
+  assert.ok(reflectionSubmitted(l[0]));
+});
+
+test('잠김: 돌아보기는 확정만, 묻고 싶은 것은 면담 완료만', () => {
+  let l = upsertSelfEval([], { part: 'ask', ask: '가상 질문', wantDiagnosis: '영어' }, ctx({ finalOpen: false })) as InterviewRequest[]; // 묻고 싶은 것은 쿼터 내내
+  assert.equal(l[0].ask, '가상 질문');
+  l = l.map(r => ({ ...r, status: '면담 완료' as const }));
+  assert.ok('error' in (upsertSelfEval(l, { part: 'ask', ask: '가상 더' }, ctx()) as object));
+  l = upsertSelfEval(l, { part: 'reflection', good: '가상', submit: true }, ctx()) as InterviewRequest[]; // 면담 뒤에도 돌아보기는 된다
+  assert.equal(l[0].good, '가상');
+  assert.equal(l[0].ask, '가상 질문'); // 다른 무리는 그대로
+  l = l.map(r => confirmReflection(r, '가상 교사', 't9'));
+  assert.ok('error' in (upsertSelfEval(l, { part: 'reflection', good: '가상 고침' }, ctx()) as object));
+  l = l.map(r => unconfirmReflection(r));
+  assert.ok(!('error' in (upsertSelfEval(l, { part: 'reflection', good: '가상 고침' }, ctx()) as object)));
+});
+
+test('학생이 보낸 피드백 · 확정 · 대신 적기 표시는 버리고, 저학년은 다음 쿼터 · KPI별 칸을 무시', () => {
+  const l = upsertSelfEval([], { part: 'reflection', good: '가상', next: '가상 다음', kpiNotes: { k1: '가상' }, feedback: '가짜', confirmedAt: 'x', writtenBy: 'x' } as never, ctx({ young: true })) as InterviewRequest[];
+  assert.equal(l[0].feedback, undefined);
+  assert.equal(l[0].confirmedAt, undefined);
+  assert.equal(l[0].writtenBy, undefined);
+  assert.equal(l[0].next, undefined);
+  assert.equal(l[0].kpiNotes, undefined);
+});
+
+test('옛 자기 평가(draft · submittedAt 없음)는 제출된 돌아보기', () => {
+  assert.ok(reflectionSubmitted({ good: '가상' } as InterviewRequest));
+  assert.ok(!reflectionSubmitted({ ask: '가상' } as InterviewRequest));
+});
+
+test('교사: 피드백 저장 ≠ 확정, 대신 적기는 writtenBy · 제출됨', () => {
+  const base = upsertSelfEval([], { part: 'reflection', good: '가상' }, ctx()) as InterviewRequest[];
+  const f = saveFeedback(base[0], ' 가상 피드백 ', 't1', 't3');
+  assert.equal(f.feedback, '가상 피드백');
+  assert.equal(f.confirmedAt, undefined);
+  const w = writeFor([], { good: '가상 받아 적음', hard: '' }, { sid: 's1', period: '2027-Q1', by: 't1', now: 't4', newId: 'w1' }) as InterviewRequest[];
+  assert.equal(w[0].writtenBy, 't1');
+  assert.ok(reflectionSubmitted(w[0]));
+});
+
+test('지난 쿼터: 이번 쿼터 전의 KPI 달성 · 발표 평가 · 돌아보기 · 피드백을 최근 것부터, KPI 없는 옛 자기 평가도', () => {
+  const kpis = [
+    { ...kpi, id: 'a', period: '2026-Q4', status: '확정', presentation: { grade: '충족', by: 't', at: '' }, items: [{ ...kpi.items[0], log: { '2026-12-01': 20 } }] },
+    { ...kpi, id: 'b', period: '2027-Q1' },
+  ] as QuarterKpi[];
+  const reqs = [
+    { id: 'q1', studentId: 's1', kind: '자기 평가', period: '2026-Q3', good: '가상 옛', hard: '', ask: '', createdAt: '', status: '면담 완료' },
+    { id: 'q2', studentId: 's1', kind: '자기 평가', period: '2026-Q4', good: '가상', hard: '', ask: '', createdAt: '', status: '신청', feedback: '가상 피드백' },
+    { id: 'q3', studentId: 's2', kind: '자기 평가', period: '2026-Q2', good: '남의 것', hard: '', ask: '', createdAt: '', status: '신청' },
+  ] as InterviewRequest[];
+  const p = pastQuarters(kpis, reqs, 's1', '2027-Q1');
+  assert.deepEqual(p.map(x => [x.period, x.rate, x.grade, x.reflection?.good, x.reflection?.feedback]), [['2026-Q4', 1, '충족', '가상', '가상 피드백'], ['2026-Q3', null, undefined, '가상 옛', undefined]]);
+});

@@ -11,9 +11,10 @@ import { trackOf } from '@/lib/graduation';
 import { checkStudentRequest, kindsFor, studentGradeBlock } from '@/lib/certificates';
 import { cleanItems } from '@/lib/studyPlan';
 import { upsertRequest } from '@/lib/interviewRequest';
+import { upsertSelfEval, type SelfEvalReq } from '@/lib/quarterReflection';
 import { periodOf } from '@/lib/reports';
 import { studentView } from '@/lib/studentView';
-import { setQuarterStarts, today } from '@/lib/rules';
+import { gradeLabel, setQuarterStarts, today } from '@/lib/rules';
 
 const STUDENT_KINDS: SubmissionKind[] = ['독서록', '독서 보고서', '포트폴리오', '발표', '실적', '진로 탐색 보고서', '진로 계획서', '말씀·기도 노트', '프로젝트 결과물', '기타'];
 
@@ -73,13 +74,32 @@ export async function POST(req: Request) {
       await mutateKey<Submission[]>('submissions', cur => [...(cur || []), sub]);
       return NextResponse.json({ ok: true });
     }
-    const b = await req.json() as { action: 'interviewRequest'; request: Partial<InterviewRequest> } | { action: 'study'; plan: StudyPlan } | { action: 'career'; plan: CareerPlan } | { action: 'removeSubmission'; id: string } | { action: 'certRequest'; kind: CertKind; purpose: string; submitTo?: string; year?: number } | { action: 'kpi'; req: StudentKpiOp };
+    const b = await req.json() as { action: 'interviewRequest'; request: Partial<InterviewRequest> } | { action: 'study'; plan: StudyPlan } | { action: 'career'; plan: CareerPlan } | { action: 'removeSubmission'; id: string } | { action: 'certRequest'; kind: CertKind; purpose: string; submitTo?: string; year?: number } | { action: 'kpi'; req: StudentKpiOp } | { action: 'selfEval'; req: SelfEvalReq };
     if (b.action === 'interviewRequest') {
       setQuarterStarts((await readKeys(['calendar'])).calendar || []);
       const period = periodOf(today());
       const newId = `ir${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
       await mutateKey<InterviewRequest[]>('interviewRequests', cur => {
         const out = upsertRequest(cur || [], b.request || {}, sid, period, now, newId);
+        if ('error' in out) throw new Refuse(out.error);
+        return out;
+      });
+      return NextResponse.json({ ok: true });
+    }
+    if (b.action === 'selfEval') {
+      // 쿼터 돌아보기 · 정기 면담 전 칸 (오더 Q): 학생 · 쿼터 · 열림 · KPI 항목 · 저학년은 서버가 정한다
+      const h = await readKeys(['calendar', 'students', 'quarterKpis']);
+      setQuarterStarts(h.calendar || []);
+      const s = (h.students || []).find(x => x.id === sid);
+      if (!s) return NextResponse.json({ error: '학생 정보를 찾을 수 없습니다' }, { status: 404 });
+      const t = today();
+      const period = periodOf(t);
+      const w = kpiWindow(h.calendar || [], period, t);
+      const k = (h.quarterKpis || []).find(x => x.studentId === sid && x.period === period);
+      const req = (b.req?.part === 'ask' ? { part: 'ask', ask: b.req.ask, wantDiagnosis: b.req.wantDiagnosis } : { part: 'reflection', good: b.req?.good, hard: b.req?.hard, next: b.req?.next, kpiNotes: b.req?.kpiNotes, submit: !!b.req?.submit }) as SelfEvalReq;
+      const ctx = { sid, period, now, newId: `ir${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, finalOpen: w.finalOpen && !w.ended, kpiItemIds: (k?.items || []).map(x => x.id), young: ['초1', '초2'].includes(gradeLabel(s.birthYear)) };
+      await mutateKey<InterviewRequest[]>('interviewRequests', cur => {
+        const out = upsertSelfEval(cur || [], req, ctx);
         if ('error' in out) throw new Refuse(out.error);
         return out;
       });
