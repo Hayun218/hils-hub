@@ -1,7 +1,7 @@
 // 학생 쓰기 규칙(app/api/me POST JSON)의 거절 · 허용 — 서버와 로컬 검수 미리보기가 같은 함수(studentWrite)를 쓴다 (manager 12:16: 옮기기만, 테스트 먼저)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyStudentWrite, type StudentWriteBody } from './studentWrite.ts';
+import { applyStudentWrite, WRITE_CONTEXT_KEYS_FOR, type StudentWriteBody } from './studentWrite.ts';
 import type { HubState, QuarterKpi } from './types';
 
 const st = (id: string, birthYear: number, classGroup: string) => ({ id, name: `가상${id}`, birthYear, classGroup, schoolLevel: classGroup === '콜링반' ? '고등' : '초등', status: '재학' });
@@ -11,7 +11,12 @@ const base = (): Partial<HubState> => ({
 });
 let n = 0;
 const ctx = (sid = 's1', today = '2027-03-22') => ({ sid, name: '가상 학생', now: `${today}T09:00:00.000Z`, today, newId: (p: string) => `${p}-${++n}` });
-const run = (h: Partial<HubState>, b: StudentWriteBody, c = ctx()) => applyStudentWrite(h, b, c);
+// 서버처럼 그 요청이 읽는 키(WRITE_CONTEXT_KEYS_FOR)와 고치는 키만 남긴 저장소로 돌린다 → 규칙이 그 키만으로 충분한지도 함께 본다
+const TARGET: Record<string, keyof HubState> = { interviewRequest: 'interviewRequests', selfEval: 'interviewRequests', kpi: 'quarterKpis', certRequest: 'certRequests', study: 'studyPlans', career: 'careerPlans' };
+const run = (h: Partial<HubState>, b: StudentWriteBody, c = ctx()) => {
+  const keys = [...(WRITE_CONTEXT_KEYS_FOR[b.action] || []), TARGET[b.action]].filter(Boolean) as (keyof HubState)[];
+  return applyStudentWrite(Object.fromEntries(keys.map(k => [k, h[k]])) as Partial<HubState>, b, c);
+};
 const ok = (r: ReturnType<typeof run>) => { assert.ok(!('error' in r), 'error' in r ? r.error : ''); return (r as unknown as { value: never }).value; };
 const kpi = (sid: string, status: string): QuarterKpi => ({ id: `kpi-${sid}-2027-Q1`, studentId: sid, period: '2027-Q1', status, history: [], updatedAt: 't',
   items: [{ id: 'k1', kind: '학업 결과', name: '가상 KPI', measure: 'm', unit: '쪽', start: 0, target: 10, log: {} }] } as never);

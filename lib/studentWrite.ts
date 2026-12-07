@@ -22,6 +22,10 @@ export type StudentWriteBody =
 
 /** 규칙에 쓰는 저장소 키 (서버가 먼저 읽어 넘긴다) */
 export const WRITE_CONTEXT_KEYS = ['calendar', 'students', 'quarterKpis', 'grades'] as const;
+/** 요청마다 서버가 읽는 키: 옮기기 전 라우트와 같다 (manager 12:22, 옮기기만). 고치는 키는 mutateKey가 따로 읽는다 */
+export const WRITE_CONTEXT_KEYS_FOR: Record<StudentWriteBody['action'], (typeof WRITE_CONTEXT_KEYS)[number][]> = {
+  interviewRequest: ['calendar'], selfEval: ['calendar', 'students', 'quarterKpis'], kpi: ['calendar', 'students'], certRequest: ['students', 'grades'], study: [], career: [],
+};
 export interface StudentWriteCtx {
   sid: string; name: string; now: string; today: string;
   h: Pick<Partial<HubState>, (typeof WRITE_CONTEXT_KEYS)[number]>;
@@ -39,7 +43,7 @@ export type StudentWritePlan =
 /** 요청 하나 → 고칠 키와 고치는 함수 (또는 바로 거절). 저장 자체는 부르는 쪽이 한다 */
 export function studentWrite(b: StudentWriteBody, c: StudentWriteCtx): StudentWritePlan {
   const { sid, now, h } = c;
-  setQuarterStarts(h.calendar || []); // 쿼터는 학사일정 개학 날짜로 (교사 화면과 같게)
+  if (h.calendar) setQuarterStarts(h.calendar); // 쿼터는 학사일정 개학 날짜로 (교사 화면과 같게). 학사일정을 읽는 요청만 (옮기기 전과 같게)
   const s = (h.students || []).find(x => x.id === sid);
   const period = periodOf(c.today);
   const refuse = (out: { error: string } | unknown) => { if (out && typeof out === 'object' && 'error' in out) throw new StudentRefuse((out as { error: string }).error); };

@@ -60,7 +60,7 @@ export default function Dashboard() {
   // 할 일 범위: 담임이면 내 담임 학생만 (월간 일지 · 쿼터 KPI · 자기 평가 신청)
   // 주간 계획 피드백은 할 일로 세지 않는다: 학생이 쓰는 계획이고 교사는 필요할 때 점검만 (오더 M, 하윤 2026-12-07)
   const planStudents = active.filter(s => !auth.me?.teacherId || !active.some(x => x.homeroom === auth.me?.teacherId) || s.homeroom === auth.me?.teacherId);
-  const kpi = kpiTodos(hub.quarterKpis || [], planStudents, hub.calendar || [], today);
+  const kpi = kpiTodos(hub.quarterKpis || [], planStudents, hub.calendar || [], today, hub.interviewRequests || []);
   const todos: { label: string; href: string; n: number; tone?: 'red' | 'gold' }[] = [
     // 월간 일지: 매달 1~10일에 지난달 일지를 아직 보내지 않은 학생 (담임이면 내 담임만)
     ...(Number(today.slice(8, 10)) <= 10 ? [{ label: '지난달 월간 일지 보내기', href: '/students/monthly', n: planStudents.filter(s => (hub.monthlyLogs || []).find(l => l.studentId === s.id && l.month === prevMonth(today))?.status !== '발송').length }] : []),
@@ -68,7 +68,8 @@ export default function Dashboard() {
     { label: '쿼터 KPI 검토', href: '/students/kpi?tab=review', n: kpi.review, tone: 'gold' },
     // 안 쓴 학생: 마감 창 전까지 센다. 첫 주가 지나면 빨강 "아직 없는" (KPI는 쿼터 초 필수, 오더 Q)
     { label: kpi.late ? '쿼터 KPI 아직 없는 학생' : '쿼터 KPI 안 쓴 학생', href: '/students/kpi?tab=missing', n: kpi.missing, ...(kpi.late ? { tone: 'red' as const } : {}) },
-    { label: '쿼터 KPI 발표 평가', href: '/students/kpi?tab=evaluate', n: kpi.evaluate, tone: 'gold' },
+    // 발표 평가 대기 + 쿼터 돌아보기 확인을 한 줄로 (manager 12:22): 학생 수, 돌아보기는 쿼터 끝 2주 전 ~ 다음 쿼터 첫 주만
+    { label: '쿼터 KPI · 돌아보기 확인', href: '/students/kpi?tab=evaluate', n: kpi.confirm, tone: 'gold' },
     { label: '쿼터 KPI 마감 안 한 학생', href: '/students/kpi?tab=notClosed', n: kpi.notClosed },
     // 입학: 상담 잡을 문의 · 입학 처리할 합격 (체험 중인 학생은 기다리는 중이라 세지 않는다)
     // 정기 업무 · 문서 만료 (지난 것 + 곧 다가오는 것)

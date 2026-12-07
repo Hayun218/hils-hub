@@ -258,7 +258,7 @@ test('kpiTodos: 미작성은 마감 창 전까지(첫 주가 지나면 late), �
   const students = [stu('a'), stu('b'), stu('c')];
   const sheet = (sid: string, period: string, status: QuarterKpi['status']) => ({ id: kpiId(sid, period), studentId: sid, period, status, items: [], history: [], updatedAt: 't' }) as QuarterKpi;
   const list = [sheet('a', '2027-Q1', '검토 대기')];
-  assert.deepEqual(kpiTodos(list, students, cal, '2027-01-12'), { review: 1, missing: 2, late: false, evaluate: 0, notClosed: 0 });
+  assert.deepEqual(kpiTodos(list, students, cal, '2027-01-12'), { confirm: 0, review: 1, missing: 2, late: false, evaluate: 0, notClosed: 0 });
   assert.deepEqual([kpiTodos(list, students, cal, '2027-01-20').missing, kpiTodos(list, students, cal, '2027-01-20').late], [2, true]); // 첫 주가 지나도 사라지지 않고 빨강
   assert.equal(kpiTodos(list, students, cal, '2027-04-05').missing, 0); // 마감 창(끝 14일 전)부터는 세지 않는다
   // 기본 틀을 넣어도(작성 중) · 돌려받아도 아직 안 낸 학생으로 센다
@@ -293,4 +293,21 @@ test('editedSinceReturn: 돌려받은 뒤 저장된 장이면 true (화면 상�
   assert.equal(editedSinceReturn({ ...base, status: '돌려받음', updatedAt: '2027-03-02T09:00' }), false);
   assert.equal(editedSinceReturn({ ...base, status: '돌려받음', updatedAt: '2027-03-02T10:00' }), true);
   assert.equal(editedSinceReturn({ ...base, status: '작성 중', updatedAt: '2027-03-02T10:00' }), false);
+});
+
+test('kpiTodos confirm: 발표 평가 대기 ∪ 확정 전 제출 돌아보기(쿼터 끝 2주 전 ~ 다음 쿼터 첫 주), 학생 수 · 담임 범위', async () => {
+  const { kpiTodos } = await import('./kpiTodos.ts');
+  const cal = [{ start: '2027-01-07', title: '1쿼터 개학' }, { start: '2027-04-15', title: '1쿼터 방학' }, { start: '2027-04-27', title: '2쿼터 개학' }, { start: '2027-07-10', title: '2쿼터 방학' }] as CalendarEvent[];
+  const stu = (id: string) => ({ id, name: id, status: '재학', birthYear: 2012 }) as never;
+  const students = [stu('a'), stu('b'), stu('c')];
+  const sheet = (sid: string, period: string, status: QuarterKpi['status']) => ({ id: kpiId(sid, period), studentId: sid, period, status, items: [], history: [], updatedAt: 't' }) as QuarterKpi;
+  const rf = (sid: string, period: string, extra: Record<string, unknown> = {}) => ({ id: `r-${sid}-${period}`, studentId: sid, kind: '자기 평가', period, good: '가상', hard: '', ask: '', createdAt: 't', status: '신청', submittedAt: 't', ...extra }) as never;
+  const list = [sheet('a', '2027-Q1', '마감 제출')];
+  const reqs = [rf('a', '2027-Q1'), rf('b', '2027-Q1'), rf('c', '2027-Q1', { submittedAt: undefined, draft: true }), rf('z', '2027-Q1')];
+  assert.equal(kpiTodos(list, students, cal, '2027-03-02', reqs).confirm, 1);   // 쿼터 중간: 돌아보기는 세지 않음, 발표 평가 대기 a만
+  assert.equal(kpiTodos(list, students, cal, '2027-04-14', reqs).confirm, 2);   // 끝 2주 전부터: a(겹쳐도 한 번) + b, 쓰는 중 c · 범위 밖 z는 빼고
+  assert.equal(kpiTodos(list, students, cal, '2027-04-28', reqs).confirm, 2);   // 다음 쿼터 첫 주: 지난 쿼터 돌아보기
+  assert.equal(kpiTodos([], students, cal, '2027-05-12', reqs).confirm, 0);     // 그 뒤에는 줄을 만들지 않는다(0)
+  assert.equal(kpiTodos([], students, cal, '2027-04-14', [rf('b', '2027-Q1', { confirmedAt: 't' })]).confirm, 0); // 확정된 것은 빼고
+  assert.equal(kpiTodos([], [stu('a')], cal, '2027-04-14', reqs).confirm, 1);   // 담임 범위(넘긴 학생만)
 });

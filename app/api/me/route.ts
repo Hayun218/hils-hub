@@ -7,7 +7,7 @@ import { FILE_BUCKET } from '@/lib/supabase';
 import type { HubState, PresentType, Submission, SubmissionKind } from '@/lib/types';
 import { studentView } from '@/lib/studentView';
 import { setQuarterStarts, today } from '@/lib/rules';
-import { StudentRefuse, studentWrite, WRITE_CONTEXT_KEYS, type StudentWriteBody } from '@/lib/studentWrite';
+import { StudentRefuse, studentWrite, WRITE_CONTEXT_KEYS_FOR, type StudentWriteBody } from '@/lib/studentWrite';
 
 const STUDENT_KINDS: SubmissionKind[] = ['독서록', '독서 보고서', '포트폴리오', '발표', '실적', '진로 탐색 보고서', '진로 계획서', '말씀·기도 노트', '프로젝트 결과물', '기타'];
 
@@ -70,8 +70,12 @@ export async function POST(req: Request) {
     const b = await req.json() as StudentWriteBody | { action: 'removeSubmission'; id: string };
     if (b.action !== 'removeSubmission') {
       // 쓰기 규칙은 lib/studentWrite.ts 한 곳 (로컬 검수 미리보기와 같은 함수). 여기서는 읽고 · 한 키를 고쳐 저장만 한다
-      const h = await readKeys([...WRITE_CONTEXT_KEYS]);
-      const plan = studentWrite(b, { sid, name: p.name, now, today: today(), h, newId: pre => `${pre}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}` });
+      // 읽는 키 · id 모양은 옮기기 전과 같다 (요청마다 필요한 키만, 증명서 신청 id는 cr + 시각)
+      const keys = WRITE_CONTEXT_KEYS_FOR[b.action] || [];
+      const h: Partial<HubState> = keys.length ? await readKeys(keys) : {};
+      if (keys.includes('calendar')) h.calendar ||= [];
+      const newId = (pre: string) => (pre === 'cr' ? `cr${Date.now().toString(36)}` : `${pre}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`);
+      const plan = studentWrite(b, { sid, name: p.name, now, today: today(), h, newId });
       if ('error' in plan) return NextResponse.json({ error: plan.error }, { status: plan.status });
       await mutateKey(plan.key, plan.apply as (cur: unknown) => unknown);
       return NextResponse.json({ ok: true });
