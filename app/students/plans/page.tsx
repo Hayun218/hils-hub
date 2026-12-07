@@ -16,6 +16,8 @@ const shift = (d: string, n: number) => {
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
 };
 const STATES: (PlanState | '전체')[] = ['전체', '미제출', '진행', '돌아보기', '피드백 완료'];
+/** 화면 이름: 피드백은 선택이라 "피드백 완료"(해야 할 일처럼 읽힘) 대신 "확인함" (저장 값은 그대로) */
+const SHOWN: Partial<Record<PlanState | '전체', string>> = { '피드백 완료': '확인함' };
 
 export default function Page() {
   return <Suspense><PlansPage /></Suspense>;
@@ -57,7 +59,7 @@ function PlansPage() {
           <span>낸 학생 <b>{rows.length - count('미제출')}</b> / {rows.length}</span>
         </p>
       </div>
-      <ListTabs value={state} onChange={setState} items={STATES.map(x => ({ key: x, label: x, count: x === '전체' ? rows.length : count(x) }))} />
+      <ListTabs value={state} onChange={setState} items={STATES.map(x => ({ key: x, label: SHOWN[x] || x, count: x === '전체' ? rows.length : count(x) }))} />
       <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} /></FilterBar>
 
       <div className={open ? 'plans-split' : ''}>
@@ -72,7 +74,7 @@ function PlansPage() {
                   <td className="small">{p ? ((p.items || []).map(i => i.subject).filter(Boolean).join(' · ') || (p.goals.split('\n')[0] || '')) : null}</td>
                   <td className="num">{pr.total ? `${pr.done}/${pr.total}` : ''}</td>
                   <td className="small">{p?.reflection ? '씀' : null}</td>
-                  <td className="small">{st === '미제출' ? <span className="muted">미제출</span> : st}</td>
+                  <td className="small">{st === '미제출' ? <span className="muted">미제출</span> : SHOWN[st] || st}</td>
                   <td className="chev">›</td>
                 </tr>
               );

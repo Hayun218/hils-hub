@@ -4,14 +4,14 @@
 import type { Permission } from './types';
 
 export interface Leaf { href: string; label: string; badge?: string; perm?: Permission; more?: boolean }
-export interface Group { id: string; label: string; items: (Leaf | Group)[]; keep?: boolean } // keep: 보이는 항목이 하나여도 묶음 제목을 남긴다
+export interface Group { id: string; label: string; items: (Leaf | Group)[]; keep?: boolean; home?: string } // keep: 보이는 항목이 하나여도 묶음 제목을 남긴다. home: 위쪽 탭을 눌렀을 때 열 화면(없으면 첫 항목)
 export type Node = Leaf | Group;
 export const isGroup = (n: Node): n is Group => 'items' in n;
 
 export const MENU: Node[] = [
   // 홈(대시보드)은 메뉴에 두지 않고 로고를 누르면 간다 (사용자 결정 2026-12-02)
   {
-    id: 'students', label: '학생', items: [
+    id: 'students', label: '학생', home: '/students', items: [ // 탭을 누르면 학생 명단(메뉴 순서는 입학부터)
       // 핵심은 학생의 입학부터 졸업까지 한 줄로 (들어온다 → 다닌다 → 기록한다 → 졸업한다, 하윤 2026-12-07)
       { href: '/students/admission', label: '입학' },
       { href: '/students', label: '학생 명단' },

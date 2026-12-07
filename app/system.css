@@ -1539,3 +1539,15 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .routine-empty { padding: 24px 0; border-top: 1px solid var(--table-line); }
 .routine-empty p { margin: 0 0 8px; }
 .routine-empty .row { flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* 오더 M R1: 더보기 탭은 이동하지 않는 버튼(메뉴만 엶) — 다른 탭 링크와 같은 모양 */
+@media screen and (min-width: 1001px) {
+  .topnav .tab-btn { position: relative; display: flex; align-items: center; gap: 6px; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; color: var(--fg-tertiary); font: 600 var(--t-body1); white-space: nowrap; }
+  .topnav .tab-btn:hover { color: var(--fg-primary); }
+  .topnav .tab-btn.on { color: var(--brand); font-weight: 700; }
+  .topnav .tab-btn.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--brand); }
+}
+/* 승인 대기 배지는 어디서나 한 가지(붉은 옅은 바탕): 위쪽 탭 · 더보기 메뉴 · 왼쪽 메뉴 · 서랍 · 아래 탭 */
+.nav .n, .tab-menu a .n, .tabbar .n { min-height: 20px; padding: 0 6px; border-radius: 6px; background: var(--danger-weak); color: var(--danger); font: 600 var(--t-caption1); display: inline-flex; align-items: center; }
+.nav .nav-toggle .n { margin-left: auto; }
+.tabbar button { position: relative; }
+.tabbar button .n { position: absolute; top: 4px; left: calc(50% + 6px); min-height: 16px; padding: 0 4px; font-size: 11px; }

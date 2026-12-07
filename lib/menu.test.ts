@@ -12,6 +12,7 @@ test('핵심 메뉴: 학생 8(입학 → 졸업) · 교과 4 · 행정 3 · 학�
   assert.deepEqual(labels(g('admin')!.items), ['학사일정', '당번표', '증명서']);
   assert.deepEqual(labels(g('rules')!.items), ['학칙', '별지 서식']);
   assert.equal(g('finance'), undefined);
+  assert.equal(g('students')!.home, '/students'); // 탭을 누르면 학생 명단 (메뉴 첫 항목은 입학)
 });
 
 test('더보기는 맨 끝, 원래 묶음 제목별로 (관리자면 계정까지)', () => {

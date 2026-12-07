@@ -125,7 +125,7 @@ export default function Shell({ children }: { children: ReactNode }) {
     return (
       <div key={n.id} className={`nav-group-wrap d${depth}`}>
         <button type="button" className={`nav-toggle d${depth}${contains(n) ? ' has-on' : ''}`} aria-expanded={isOpen} onClick={() => toggle(n.id)}>
-          <span className={`caret${isOpen ? ' open' : ''}`} aria-hidden>▸</span>{n.label}
+          <span className={`caret${isOpen ? ' open' : ''}`} aria-hidden>▸</span>{n.label}{!isOpen && hasUsers(n) && pendingBadge}
         </button>
         {isOpen && <div className="nav-children">{render(n.items, depth + 1)}</div>}
       </div>
@@ -134,7 +134,15 @@ export default function Shell({ children }: { children: ReactNode }) {
 
   // 상단 탭(1단계) = 묶음, 왼쪽 메뉴(2단계) = 고른 묶음의 세부 메뉴 (사용자 결정 2026-12-02). 휴대폰 · 태블릿 서랍은 전체 메뉴.
   const tops = allowed(menu);
-  const firstHref = (n: Node): string => (isGroup(n) ? firstHref(n.items[0]) : n.href);
+  // 탭을 눌렀을 때 열 화면: 묶음의 home(보이는 항목일 때) → 첫 항목
+  const firstHref = (n: Node): string => {
+    if (!isGroup(n)) return n.href;
+    const vis: string[] = []; const w = (ns: Node[]) => ns.forEach(x => (isGroup(x) ? w(x.items) : vis.push(x.href))); w(n.items);
+    return n.home && vis.includes(n.home) ? n.home : firstHref(n.items[0]);
+  };
+  // 승인 대기 수는 계정 · 권한이 든 묶음 어디서든 같은 배지 (위쪽 탭 · 서랍의 접힌 묶음 · 아래 탭 더보기)
+  const hasUsers = (n: Node): boolean => (isGroup(n) ? n.items.some(hasUsers) : n.href === '/admin/users');
+  const pendingBadge = isAdmin && pending ? <span className="n">{pending}</span> : null;
   const topOn = (n: Node) => (isGroup(n) ? contains(n) : on(n.href));
   // 보이는 세부 메뉴가 하나뿐이라 상단 탭이 그 메뉴 하나로 접힌 묶음(예: 교사 계정의 재무 → 구입 신청)도
   // 왼쪽에는 즐겨찾기가 아니라 그 묶음의 메뉴 한 줄을 보인다
@@ -216,10 +224,13 @@ export default function Shell({ children }: { children: ReactNode }) {
                     if (e.key !== 'Escape') return;
                     setTabOpen(null);
                     // 숨은 세부 메뉴 항목에 포커스가 남지 않게 그 탭 링크로 돌려준다
-                    const tab = e.currentTarget.querySelector<HTMLElement>(':scope > a');
+                    const tab = e.currentTarget.querySelector<HTMLElement>(':scope > a, :scope > button');
                     if (tab && document.activeElement !== tab) { escTab.current = true; tab.focus(); }
                   }}>
-                  <Link href={firstHref(n)} className={topOn(n) ? 'on' : ''} aria-current={topOn(n) ? 'true' : undefined}>{label}{isGroup(n) && pending && leaves.some(l => l.href === '/admin/users') ? <span className="n">{pending}</span> : null}</Link>
+                  {/* 더보기는 여러 묶음의 모음이라 누르면 이동하지 않고 메뉴만 연다. 나머지 탭은 그 묶음의 첫 화면(home)으로 */}
+                  {isGroup(n) && n.id === MORE_ID
+                    ? <button type="button" className={`tab-btn${topOn(n) ? ' on' : ''}`} aria-haspopup="menu" aria-expanded={tabOpen === key} aria-current={topOn(n) ? 'true' : undefined} onClick={() => setTabOpen(key)}>{label}{hasUsers(n) && pendingBadge}</button>
+                    : <Link href={firstHref(n)} className={topOn(n) ? 'on' : ''} aria-current={topOn(n) ? 'true' : undefined}>{label}{hasUsers(n) && pendingBadge}</Link>}
                   {/* 마우스를 올리면 그 묶음의 세부 메뉴가 작게 펼쳐진다 (왼쪽 메뉴를 접어도 바로 이동) */}
                   {leaves.length > 1 && <div className={`tab-menu${isGroup(n) && n.id === MORE_ID ? ' tab-menu-more' : ''}`} role="menu">
                     {/* 더보기는 원래 묶음 제목(학생 · 교과 · 행정 · 재무 · 계정)별로 */}
@@ -270,7 +281,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           const on = t.href === '/' ? path === '/' : path.startsWith(t.href);
           return <Link key={t.href} href={t.href} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={t.icon} /></svg><span>{t.label}</span></Link>;
         })}
-        <button type="button" aria-expanded={drawer} onClick={() => setDrawer(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg><span>더보기</span></button>
+        <button type="button" aria-expanded={drawer} onClick={() => setDrawer(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg><span>더보기</span>{pendingBadge}</button>
       </nav>
     </div>
   );
