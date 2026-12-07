@@ -84,7 +84,8 @@ function Interviews() {
 
   return (
     <div className="page flat">
-      <PageHead
+      {/* 양식을 쓰는 동안은 화면 제목 없이 "← 목록" 줄이 머리 (오더 Y #29, 생기부 한 부와 같은 머리) */}
+      {!writing && <PageHead
         title="면담 일지"
         right={<>
           {!writing && <button className="btn primary" onClick={() => { setOpenId(null); setFlash(''); setWriting(true); }}>+ 새 면담 일지</button>}
@@ -94,7 +95,7 @@ function Interviews() {
             {more && <div className="more-menu" onMouseLeave={() => setMore(false)} onClick={() => setMore(false)}><Link href="/forms/8">빈 양식 (별지 8) · Word</Link></div>}
           </div>
         </>}
-      />
+      />}
 
       {/* 4차 검수: 큰 숫자 칸 3개 → 요약 한 줄 (목록이 첫 화면 안에 보이게) */}
       {/* 요약과 할 일을 한 줄로 (check 목록 3 H-2 · 3): 수를 누르면 남은 학생, 학생을 누르면 바로 쓰기. 기록 건수는 표가 바로 아래라 뺌 */}

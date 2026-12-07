@@ -1708,7 +1708,7 @@ table.grad td button.grad-cell:hover { background: var(--surface-secondary); }
 button.rec-ind.teach { position: relative; padding-right: 18px; }
 button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); color: var(--fg-tertiary); font-size: 16px; }
 /* 생기부 위 줄은 종이(900)와 같은 폭 · 같은 가운데 (manager 권장: 오른쪽 묶음이 종이 오른쪽 끝에) */
-.page.flat .paper-wrap > .paper-top.sr-top { align-self: center; width: 100%; max-width: 900px; }
+
 /* 학생 상세 (오더 M 2단계): 재학 한 줄, 이번 쿼터 줄 누르기, 입학 서류 접기 */
 .journey-line { margin: 0; }
 .journey-mini { border: 0; background: none; padding: 0; font: 400 var(--t-label1); color: var(--fg-secondary); cursor: pointer; text-align: left; }
@@ -1845,3 +1845,7 @@ table.t.t-2line td { height: var(--table-row-h-2); }
 .stu-seg[role=tablist] button:hover:not(.on) { background: var(--surface-tertiary); color: var(--fg-primary); }
 .stu-seg[role=tablist] button.on { background: var(--brand-weak-nav, rgba(18,64,70,.12)); color: var(--brand); font-weight: 700; }
 .stu-seg[role=tablist] button.on::after { display: none; }
+/* #28 · #29 화면 전환 양식의 머리(면담 일지 · 생기부 한 부): 화면 제목 없이 "← 목록" 줄이 제목 자리(높이 --page-title-h, x 본문 시작선)에,
+   그 줄 오른쪽에 상태 · 동작, 아래 내용까지 --page-head-gap. 항목 바로가기 줄도 본문 시작선. 종이(.paper · .sr-paper)의 위치 · 폭은 그대로 */
+.page.flat .paper-wrap > .paper-top { align-self: stretch; width: auto; max-width: none; min-height: var(--page-title-h); margin: 0 0 var(--page-head-gap); }
+.page.flat .paper-wrap > .sr-jump { align-self: stretch; max-width: none; margin: calc(var(--control-gap) - var(--page-head-gap)) 0 var(--control-gap); }
