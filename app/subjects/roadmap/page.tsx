@@ -8,7 +8,7 @@ import { DEFAULT_ROADMAPS, overlaps } from '@/lib/roadmaps';
 import type { RoadmapDef, RoadmapItem } from '@/lib/types';
 import RoadmapView from '@/components/Roadmap';
 import RoadmapEditor from '@/components/RoadmapEditor';
-import CurriculumMap, { type Open, type Entry } from '@/components/CurriculumMap';
+import CurriculumMap, { CurriculumPrint, type Open, type Entry } from '@/components/CurriculumMap';
 import ArchiveBar from '@/components/ArchiveBar';
 import { schoolYear } from '@/lib/rules';
 import type { RoadmapDef as RD } from '@/lib/types';
@@ -117,6 +117,7 @@ export default function TemplatePage() {
                   <button className="danger" onClick={() => { if (confirm('제안을 지울까요?')) { hub.setRoadmapProposal(undefined); setVer('현행'); setMore(false); } }}>제안 지우기</button>
                   <hr />
                 </>}
+                <button onClick={() => { setMore(false); setOpen(null); setEditing(false); setTimeout(() => window.print(), 50); }}>인쇄 <span className="tiny muted">· 지도 + 과목별 수업 카드</span></button>
                 <Link href="/subjects/plans">과목 운영안</Link>
                 <Link href="/subjects/books">교재</Link>
                 <hr />
@@ -148,7 +149,8 @@ export default function TemplatePage() {
           addStandard={addStandard} newId={() => hub.newId('tr')}
           onEditGrid={x => { setRid(x.id); setEditing(true); }}
           onRemove={list.length > 1 ? x => { if (confirm(`${x.subject} 로드맵을 지울까요? 보고서에서도 사라집니다.`)) { setList(list.filter(y => y.id !== x.id)); setOpen(null); } } : undefined} />}
-        {editable && !editing && <button className="linklike small cur-add-subj" onClick={addRoadmap} title="목록에 없는 과목을 새 이름으로 만듭니다">+ 다른 과목 추가</button>}
+        {!editing && <CurriculumPrint groups={groups} ver={ver} />}
+        {editable && !editing && <button className="linklike small cur-add-subj no-print" onClick={addRoadmap} title="목록에 없는 과목을 새 이름으로 만듭니다">+ 다른 과목 추가</button>}
 
         {editing && rm && (
           <section className="cur-main">

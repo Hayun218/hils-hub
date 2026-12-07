@@ -115,3 +115,37 @@ export default function CurriculumMap({ groups, editable, open, setOpen, saveRm,
     </div></div>
   );
 }
+
+/** 인쇄 (⋯ "인쇄", 목사님 확인용 A4 세로): 1쪽 지도(화면의 지도를 그대로), 이어서 과목별 수업 카드 목록(방식 · 교재 · 평가 · 기준). 화면에는 보이지 않는다.
+ *  빈 칸은 찍지 않는다(빈 목표가 예시 글로 찍히지 않게, check R3-4). */
+export function CurriculumPrint({ groups, ver }: { groups: { k: string; items: Entry[] }[]; ver: string }) {
+  const subjects = groups.flatMap(g => g.items).filter(e => e.rm && (visibleTracks(e.rm).length || BANDS.some(b => e.rm!.guides?.[b]?.goal?.trim())));
+  return (
+    <div className="only-print cm-print">
+      {subjects.map(({ rm }) => {
+        const r = rm!;
+        const goals = BANDS.map(b => ({ b, g: r.guides?.[b]?.goal?.trim() || '' })).filter(x => x.g);
+        return (
+          <section key={r.id} className="cm-print-subj">
+            <h2>{subjectKey(r.subject)} <small>{ver === '제안' ? '제안' : '현행'}</small></h2>
+            {goals.length > 0 && <dl className="cm-print-goals">{goals.map(x => <div key={x.b}><dt>{BAND_CLASS[x.b]} 목표</dt><dd>{x.g}</dd></div>)}</dl>}
+            {visibleTracks(r).map(t => {
+              const lb = lessonLabel(r, t);
+              const rows: [string, string][] = [
+                ['대상', t.target.join(' · ')], ['시간 · 횟수', t.time?.trim() || ''], ['수업 방식', t.method.trim()],
+                ['교재', t.levels ? t.levels.filter(l => l.books.trim()).map(l => (l.name.trim() ? `${l.name.trim()}: ${l.books.trim()}` : l.books.trim())).join('\n') : t.books.trim()],
+                ['평가 방법', t.evaluation.trim()], ['통과 기준', t.pass.trim()],
+              ];
+              return (
+                <div key={t.id} className="cm-print-lesson">
+                  <h3>{lb.name}</h3>
+                  <table><tbody>{rows.filter(([, v]) => v).map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}</tbody></table>
+                </div>
+              );
+            })}
+          </section>
+        );
+      })}
+    </div>
+  );
+}

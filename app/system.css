@@ -1645,3 +1645,22 @@ button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; to
 }
 /* 보이지 않지만 키보드 · 화면 읽기로는 닿는 입력 (대상 칩 체크 상자) */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* 교육과정 지도 인쇄 (A4 세로): 1쪽 지도, 다음 쪽부터 과목별 수업 카드 */
+.cm-print h2 { font-size: 16px; margin: 0 0 6px; color: var(--deep); border-bottom: 2px solid var(--deep); padding-bottom: 4px; }
+.cm-print h2 small { font-size: 11px; font-weight: 400; color: var(--muted); margin-left: 6px; }
+.cm-print h3 { font-size: 13px; margin: 10px 0 4px; }
+.cm-print table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+.cm-print th { width: 76px; text-align: left; vertical-align: top; font-weight: 600; padding: 3px 8px 3px 0; color: #333; }
+.cm-print td { padding: 3px 0; white-space: pre-wrap; border-bottom: 1px solid #eee; }
+.cm-print-goals { margin: 0 0 6px; font-size: 11.5px; } .cm-print-goals div { display: flex; gap: 8px; } .cm-print-goals dt { width: 76px; font-weight: 600; } .cm-print-goals dd { margin: 0; }
+.cm-print-subj { break-inside: avoid-page; margin-bottom: 14px; }
+.cm-print-lesson { break-inside: avoid; }
+@media print {
+  .cur-page .cur-head-tools, .cur-page .lc, .cur-page .cm-add, .cur-page .cur-prop-note .btn { display: none !important; }
+  .cur-page .cm-wrap { break-after: page; overflow: visible; }
+  .cur-page .cm { min-width: 0; --cm-subj: 120px; }
+  .cur-page .cm-lesson { background: #fff; border: 1px solid #9bb; color: #124046; font-size: 11px; padding: 3px 6px; margin-right: 0; }
+  .cur-page .cm-lesson .nm { white-space: normal; }
+  .cur-page .cm-cell:hover { background: none; }
+  .cur-page .cm-row { padding: 3px 0; }
+}
