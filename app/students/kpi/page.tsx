@@ -2,7 +2,7 @@
 // 쿼터 KPI (교사, 묶음 K): 학생이 쓴 KPI(항목 · 출발 · 목표)를 담임이 검토해 승인 · 돌려보내고, 쿼터 끝에 발표 평가로 확정한다.
 // 규칙은 전부 lib/quarterKpi.ts(staffKpi · shownStatus · quarterRate)를 부르고, 이 화면은 상태를 직접 바꾸지 않는다.
 // 승인은 학생 권한(students)이 있는 교직원 모두. 담임 계정은 기본 목록이 내 담임 학생일 뿐이다.
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
@@ -10,6 +10,7 @@ import { today, gradeLabel } from '@/lib/rules';
 import { periodOf, periodLabel } from '@/lib/reports';
 import { trackOf } from '@/lib/graduation';
 import { exampleItems, kpiId, kpiWindow, quarterRate, shownStatus, staffKpi } from '@/lib/quarterKpi';
+import { kpiNow } from '@/lib/kpiTodos';
 import type { QuarterKpi, ShownStatus } from '@/lib/types';
 import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
 import KpiReview from '@/components/KpiReview';
@@ -55,12 +56,23 @@ function KpiPage() {
     .filter(s => s.status === '재학' && (cls === '전체' || (cls === '내 담임' ? s.homeroom === myId : s.classGroup === cls)))
     .sort((a, b) => b.birthYear - a.birthYear || a.name.localeCompare(b.name));
   const sheet = (sid: string) => (hub.quarterKpis || []).find(x => x.id === kpiId(sid, period));
-  const rows = students.map(s => { const k = sheet(s.id); return { s, k, st: shownStatus(k, win.ended) }; });
-  const shown = rows.filter(r => inTab(tab, r.st));
+  // "지금 할 일" = 홈 할 일 배지와 같은 목록 한 곳(lib/kpiTodos kpiNow, manager 12:40): 검토 대기 ∪ 마감 제출 ∪ 돌아보기 확인(KPI 상태와 무관)
+  const nowRows = kpiNow(hub.quarterKpis || [], students, hub.calendar || [], now, hub.interviewRequests || []);
+  // 지난 쿼터를 고르면 첫 주가 지나도 확정 안 된 돌아보기가 지금 할 일에 남는다 (manager 13:00, 홈 수에는 없음)
+  const hereRows = period < thisPeriod ? kpiNow(hub.quarterKpis || [], students, hub.calendar || [], now, hub.interviewRequests || [], period) : nowRows;
+  const nowHere = new Map(hereRows.filter(x => x.period === period).map(x => [x.sid, x]));
+  const rows = students.map(s => { const k = sheet(s.id); const n = nowHere.get(s.id); return { s, k, st: shownStatus(k, win.ended), rf: !!n?.reflection, now: !!n }; });
+  const inTabRow = (t: Tab, r: { st: ShownStatus; now: boolean }) => (t === '지금 할 일' ? r.now : inTab(t, r.st));
+  const shown = rows.filter(r => inTabRow(tab, r));
+  // 쿼터 첫 주: 주소로 탭을 고르지 않았고 "지금 할 일"이 비어 있으면 "안 씀 · 쓰는 중"으로 연다 (오더 Q, KPI는 쿼터 초 필수)
+  const firstOpen = useRef(true);
+  useEffect(() => {
+    if (!firstOpen.current) return; firstOpen.current = false;
+    if (!params.get('tab') && win.firstWeek && period === thisPeriod && !rows.some(r => inTabRow('지금 할 일', r)) && rows.some(r => inTab('안 씀 · 쓰는 중', r.st))) setTab('안 씀 · 쓰는 중');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const isCurrent = period === thisPeriod;
-  // 지난 쿼터에 발표 평가를 기다리는 장 (홈 할 일 "발표 평가"에 같이 세는 것): 이번 쿼터를 볼 때 요약 아래 한 줄로 알린다
-  const ids = new Set(students.map(s => s.id));
-  const pastWaiting = (hub.quarterKpis || []).filter(x => x.period < thisPeriod && x.status === '마감 제출' && ids.has(x.studentId));
+  // 지난 쿼터의 지금 할 일(발표 평가 대기 · 다음 쿼터 첫 주의 돌아보기 확인): 같은 목록에서. 이번 쿼터를 볼 때 한 줄로 알린다 (홈 배지 = 탭 + 이 줄)
+  const pastWaiting = nowRows.filter(x => x.period < thisPeriod);
   const pastFirst = [...new Set(pastWaiting.map(x => x.period))].sort().reverse()[0];
 
   // 반 전체에 기본 틀 넣기: 고른 반에서 장이 없는(미작성) 학생에게만 예시 초안. 이미 쓴 학생은 건너뛴다
@@ -101,20 +113,20 @@ function KpiPage() {
         <Select label="쿼터" value={period} onChange={v => { setPeriod(v); setOpenId(null); }} options={periods.map(p => ({ value: p, label: `${periodLabel(p)}${p === thisPeriod ? ' (이번)' : ''}` }))} />
       </div>
       {isCurrent && pastFirst && (
-        <p className="summary-line kpi-past">지난 쿼터 발표 평가 대기 {pastWaiting.length} · <button className="linklike" onClick={() => { setPeriod(pastFirst); setTab('지금 할 일'); setOpenId(null); }}>{periodLabel(pastFirst)} 보기</button></p>
+        <p className="summary-line kpi-past">지난 쿼터 {pastWaiting.some(x => x.evaluate) ? '발표 평가' : ''}{pastWaiting.some(x => x.evaluate) && pastWaiting.some(x => x.reflection) ? ' · ' : ''}{pastWaiting.some(x => x.reflection) ? '돌아보기 확인' : ''} 대기 {pastWaiting.length} · <button className="linklike" onClick={() => { setPeriod(pastFirst); setTab('지금 할 일'); setOpenId(null); }}>{periodLabel(pastFirst)} 보기</button></p>
       )}
-      <ListTabs value={tab} onChange={setTab} items={TABS.map(t => ({ key: t, count: rows.filter(r => inTab(t, r.st)).length }))} />
+      <ListTabs value={tab} onChange={setTab} items={TABS.map(t => ({ key: t, count: rows.filter(r => inTabRow(t, r)).length }))} />
       <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} /></FilterBar>
 
       <div className="table-wrap"><table className="t">
         <thead><tr><th>이름</th><th>상태</th><th>KPI</th><th className="num">달성률</th><th /></tr></thead>
         <tbody>
-          {shown.map(({ s, k, st }) => {
+          {shown.map(({ s, k, st, rf }) => {
             const rate = k && ['승인', '마감 제출', '확정'].includes(k.status) ? quarterRate(k) : null;
             return (
               <tr key={s.id} className="row-link" onClick={() => setOpenId(s.id)}>
                 <td><b>{s.name}</b> <span className="tiny muted">{[gradeLabel(s.birthYear), s.classGroup].filter(Boolean).join(' · ')}</span></td>
-                <td className="small" style={{ whiteSpace: 'nowrap' }}>{st === '미작성' || st === '작성 안 함' ? <span className="muted">{STATUS_TEXT[st] || st}</span> : STATUS_TEXT[st] || st}</td>
+                <td className="small" style={{ whiteSpace: 'nowrap' }}>{rf ? <>돌아보기 확인 <span className="muted">· KPI {STATUS_TEXT[st] || st}</span></> : st === '미작성' || st === '작성 안 함' ? <span className="muted">{STATUS_TEXT[st] || st}</span> : STATUS_TEXT[st] || st}</td>
                 <td className="small kpi-names">{k?.items.map(x => x.name).join(' · ')}</td>
                 <td className="num">{rate === null ? '' : `${Math.round(rate * 100)}%`}</td>
                 <td className="chev">›</td>

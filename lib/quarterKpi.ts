@@ -133,11 +133,18 @@ export type StudentKpiOp =
   | { op: 'save'; items: KpiItem[] }
   | { op: 'send'; items?: KpiItem[] }
   | { op: 'recall' }
-  | { op: 'log'; itemId: string; week: string; value: number }
+  | { op: 'log'; itemId: string; week: string; value: number | null } // null = 그 주 값 지움 (없는 것과 0은 다르다)
   | { op: 'close' };
 export interface StudentCtx { sid: string; period: string; calling: boolean; now: string; week: string; finalOpen: boolean; range: { start: string; end: string } }
 
 /** 학생 쓰기: 학생 자신의 이번 쿼터 장 하나만 바꾼 전체 목록 */
+/** 돌려받은 뒤 학생이 고쳐 저장했는가: 저장된 장으로 판단한다(화면 상태가 아니라). 쓰는 중 저장은 상태를 돌려받음으로 둔 채 updatedAt만 바꾼다 (check Q 반드시 2) */
+export function editedSinceReturn(k: QuarterKpi | null | undefined): boolean {
+  if (!k || k.status !== '돌려받음') return false;
+  const back = [...k.history].reverse().find(h => h.text.startsWith('돌려보냄'));
+  return !!back && k.updatedAt > back.at;
+}
+
 export function studentKpi(list: QuarterKpi[], req: StudentKpiOp, ctx: StudentCtx): QuarterKpi[] | { error: string } {
   const id = kpiId(ctx.sid, ctx.period);
   const cur = list.find(x => x.id === id);
@@ -172,8 +179,14 @@ export function studentKpi(list: QuarterKpi[], req: StudentKpiOp, ctx: StudentCt
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(req.week))) return { error: '주를 알 수 없어요' };
     if (req.week > ctx.week) return { error: '아직 오지 않은 주예요' };
     if (!weekInQuarter(req.week, ctx.range)) return { error: '이번 쿼터의 주가 아니에요' };
+    if (req.value === null) { // 칸을 비우면 그 주에 적은 값을 지운다 (오더 Q R4)
+      const { [req.week]: _gone, ...rest } = item.log || {};
+      return put({ ...cur, items: cur.items.map(x => (x.id === item.id ? { ...x, log: rest } : x)), updatedAt: ctx.now });
+    }
     const value = Number(req.value);
     if (typeof req.value !== 'number' || !Number.isFinite(value)) return { error: '숫자로 적어 주세요' };
+    // "지금까지" 값(센 수 · 비율)은 줄이는 목표여도 0 아래로 내려가지 않는다
+    if (value < 0) return { error: '0 이상인 숫자로 적어 주세요' };
     return put({ ...cur, items: cur.items.map(x => (x.id === item.id ? { ...x, log: { ...x.log, [req.week]: value } } : x)), updatedAt: ctx.now });
   }
   if (req.op === 'close') {

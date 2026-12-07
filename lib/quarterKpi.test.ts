@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   achievement, currentOf, quarterRate, validateItems, sameStartTarget, canAcceptDraft, weekInQuarter,
-  kpiWindow, shownStatus, studentKpi, staffKpi, kpiId, KPI_EXAMPLES, PRESENT_GRADES, dropStudents, missingFinal,
+  kpiWindow, editedSinceReturn, shownStatus, studentKpi, staffKpi, kpiId, KPI_EXAMPLES, PRESENT_GRADES, dropStudents, missingFinal,
 } from './quarterKpi.ts';
 import type { CalendarEvent, KpiItem, QuarterKpi } from './types';
 
@@ -113,6 +113,14 @@ test('log: 미래 주 · 쿼터 밖 · 같은 주 덮어씀', () => {
   let l = studentKpi([s], { op: 'log', itemId: 'a', week: '2027-01-11', value: 3 }, sctx()) as QuarterKpi[];
   l = studentKpi(l, { op: 'log', itemId: 'a', week: '2027-01-11', value: 4 }, sctx()) as QuarterKpi[];
   assert.deepEqual(one(l).items[0].log, { '2027-01-11': 4 });
+});
+
+test('log: 칸을 비우면(null) 그 주 값을 지운다 · 음수는 거절 (오더 Q R4)', () => {
+  const s: QuarterKpi = { id: kpiId('s1', '2027-Q1'), studentId: 's1', period: '2027-Q1', status: '승인', items: [it({ log: { '2027-01-04': 2, '2027-01-11': 3 } })], history: [], updatedAt: 't' };
+  const l = studentKpi([s], { op: 'log', itemId: 'a', week: '2027-01-11', value: null }, sctx()) as QuarterKpi[];
+  assert.deepEqual(one(l).items[0].log, { '2027-01-04': 2 });
+  assert.deepEqual(studentKpi([s], { op: 'log', itemId: 'a', week: '2027-01-11', value: -5 }, sctx()), { error: '0 이상인 숫자로 적어 주세요' });
+  assert.ok(!('error' in (studentKpi([s], { op: 'log', itemId: 'a', week: '2027-01-11', value: 0 }, sctx()) as object))); // 0은 값이다
 });
 
 test('마감 제출은 finalOpen일 때만, 그 뒤엔 아무것도 못 고침', () => {
@@ -243,15 +251,16 @@ test('새지 않음: 진도 보고서 · 월간 일지 · AI 코드는 quarterKp
   assert.ok(!JSON.stringify(buildMonthly(x as never)).includes('KPI표식XYZ'));
 });
 
-test('kpiTodos: 미작성은 첫 주에만, 검토 대기는 늘, 발표 평가 대기는 지난 쿼터 장도, 마감 안 함은 마지막 주에만', async () => {
+test('kpiTodos: 미작성은 마감 창 전까지(첫 주가 지나면 late), 검토 대기는 늘, 발표 평가 대기는 지난 쿼터 장도, 마감 안 함은 마지막 주에만', async () => {
   const { kpiTodos } = await import('./kpiTodos.ts');
   const cal = [{ start: '2027-01-07', title: '1쿼터 개학' }, { start: '2027-04-15', title: '1쿼터 방학' }, { start: '2027-04-27', title: '2쿼터 개학' }, { start: '2027-07-10', title: '2쿼터 방학' }] as CalendarEvent[];
   const stu = (id: string) => ({ id, name: id, status: '재학', birthYear: 2012 }) as never;
   const students = [stu('a'), stu('b'), stu('c')];
   const sheet = (sid: string, period: string, status: QuarterKpi['status']) => ({ id: kpiId(sid, period), studentId: sid, period, status, items: [], history: [], updatedAt: 't' }) as QuarterKpi;
   const list = [sheet('a', '2027-Q1', '검토 대기')];
-  assert.deepEqual(kpiTodos(list, students, cal, '2027-01-12'), { review: 1, missing: 2, evaluate: 0, notClosed: 0 });
-  assert.equal(kpiTodos(list, students, cal, '2027-01-14').missing, 0);
+  assert.deepEqual(kpiTodos(list, students, cal, '2027-01-12'), { confirm: 1, review: 1, missing: 2, late: false, evaluate: 0, notClosed: 0 }); // confirm = 지금 할 일(검토 대기 포함)
+  assert.deepEqual([kpiTodos(list, students, cal, '2027-01-20').missing, kpiTodos(list, students, cal, '2027-01-20').late], [2, true]); // 첫 주가 지나도 사라지지 않고 빨강
+  assert.equal(kpiTodos(list, students, cal, '2027-04-05').missing, 0); // 마감 창(끝 14일 전)부터는 세지 않는다
   // 기본 틀을 넣어도(작성 중) · 돌려받아도 아직 안 낸 학생으로 센다
   assert.equal(kpiTodos([...list, sheet('b', '2027-Q1', '작성 중'), sheet('c', '2027-Q1', '돌려받음')], students, cal, '2027-01-12').missing, 2);
   const later = [sheet('a', '2027-Q1', '마감 제출'), sheet('b', '2027-Q2', '승인')];
@@ -277,4 +286,58 @@ test('승인: 창을 연 뒤 학생이 회수 · 다시 보냈으면 막는다 (
   const s = { id: kpiId('s1', '2027-Q1'), studentId: 's1', period: '2027-Q1', status: '검토 대기', items: [it({})], history: [], updatedAt: 't2' } as QuarterKpi;
   assert.deepEqual(staffKpi(s, { op: 'approve', seen: 't1' }, tctx()), { error: '학생이 그 사이 고쳐 보냈어요. 다시 열어 보세요' });
   assert.equal(ok(staffKpi(s, { op: 'approve', seen: 't2' }, tctx())).status, '승인');
+});
+
+test('editedSinceReturn: 돌려받은 뒤 저장된 장이면 true (화면 상태가 아니라 저장된 장으로)', () => {
+  const base = { id: 'x', studentId: 's1', period: '2027-Q1', items: [], history: [{ at: '2027-03-02T09:00', by: '담임', text: '돌려보냄: 가상 사유', toStudent: true }] } as unknown as QuarterKpi;
+  assert.equal(editedSinceReturn({ ...base, status: '돌려받음', updatedAt: '2027-03-02T09:00' }), false);
+  assert.equal(editedSinceReturn({ ...base, status: '돌려받음', updatedAt: '2027-03-02T10:00' }), true);
+  assert.equal(editedSinceReturn({ ...base, status: '작성 중', updatedAt: '2027-03-02T10:00' }), false);
+});
+
+test('kpiNow: 홈 배지 = KPI 화면 지금 할 일(이번 쿼터) + 지난 쿼터 줄, 돌아보기는 KPI 상태와 무관 · 피드백 남기면 빠짐 · 기간 · 담임 범위', async () => {
+  const { kpiTodos, kpiNow } = await import('./kpiTodos.ts');
+  const cal = [{ start: '2027-01-07', title: '1쿼터 개학' }, { start: '2027-04-15', title: '1쿼터 방학' }, { start: '2027-04-27', title: '2쿼터 개학' }, { start: '2027-07-10', title: '2쿼터 방학' }] as CalendarEvent[];
+  const stu = (id: string) => ({ id, name: id, status: '재학', birthYear: 2012 }) as never;
+  const students = [stu('a'), stu('b'), stu('c'), stu('d')];
+  const sheet = (sid: string, period: string, status: QuarterKpi['status']) => ({ id: kpiId(sid, period), studentId: sid, period, status, items: [], history: [], updatedAt: 't' }) as QuarterKpi;
+  const rf = (sid: string, period: string, extra: Record<string, unknown> = {}) => ({ id: `r-${sid}-${period}`, studentId: sid, kind: '자기 평가', period, good: '가상', hard: '', ask: '', createdAt: 't', status: '신청', submittedAt: 't', ...extra }) as never;
+  // a 마감 제출 · b 진행 중(승인) + 돌아보기 · c 쓰는 중 + 돌아보기 · d 돌아보기 썼지만 제출 전
+  const list = [sheet('a', '2027-Q1', '마감 제출'), sheet('b', '2027-Q1', '승인'), sheet('c', '2027-Q1', '작성 중')];
+  const reqs = [rf('a', '2027-Q1'), rf('b', '2027-Q1'), rf('c', '2027-Q1'), rf('d', '2027-Q1', { submittedAt: undefined, draft: true }), rf('z', '2027-Q1')];
+  const same = (d: string, l = list, r = reqs, st = students) => { const rows = kpiNow(l, st, cal, d, r); assert.equal(kpiTodos(l, st, cal, d, r).confirm, rows.length); return rows; };
+  const ids = (rows: { sid: string; period: string }[]) => rows.map(x => `${x.sid}@${x.period}`).sort().join(',');
+  assert.equal(ids(same('2027-03-16')), 'a@2027-Q1');                         // 평소: 돌아보기는 세지 않음
+  const end = same('2027-04-14');                                               // 끝 2주 전: 진행 중 b도 (manager 12:40), 제출 전 d · 범위 밖 z는 빼고
+  assert.equal(ids(end), 'a@2027-Q1,b@2027-Q1,c@2027-Q1');
+  assert.deepEqual(end.find(x => x.sid === 'a'), { sid: 'a', period: '2027-Q1', review: false, evaluate: true, reflection: true }); // 한 학생 한 줄
+  assert.equal(ids(same('2027-04-28')), 'a@2027-Q1,b@2027-Q1,c@2027-Q1');      // 다음 쿼터 첫 주: 지난 쿼터 줄로
+  assert.equal(ids(same('2027-05-12')), 'a@2027-Q1');                         // 그 뒤: 돌아보기는 빠지고 발표 평가 대기만
+  assert.equal(ids(same('2027-04-14', list, [rf('b', '2027-Q1', { feedback: '가상 피드백' })])), 'a@2027-Q1'); // 피드백을 남기면 빠짐
+  // 다음 쿼터 첫 주: 지난 쿼터 것은 피드백과 무관하게 확정 안 된 것 전부 (manager 13:00) — 피드백 있음 + KPI 쓰는 중인 c
+  const fbC = [rf('c', '2027-Q1', { feedback: '가상 피드백' })];
+  assert.equal(ids(same('2027-04-28', list, fbC)), 'a@2027-Q1,c@2027-Q1');
+  assert.equal(ids(same('2027-05-12', list, fbC)), 'a@2027-Q1');                        // 첫 주 뒤: 홈에서는 빠짐
+  assert.equal(ids(kpiNow(list, students, cal, '2027-05-12', fbC, '2027-Q1')), 'a@2027-Q1,c@2027-Q1'); // KPI 화면에서 그 쿼터를 고르면 남아 보임
+  assert.equal(ids(same('2027-04-14', list, [rf('b', '2027-Q1', { confirmedAt: 't' })])), 'a@2027-Q1');     // 확정되면 빠짐
+  assert.equal(ids(same('2027-04-14', list, reqs, [stu('b')])), 'b@2027-Q1');  // 담임 범위(넘긴 학생만)
+  assert.equal(ids(same('2027-01-12', [sheet('a', '2027-Q1', '검토 대기')], [])), 'a@2027-Q1'); // 검토 대기도 같은 목록
+});
+
+test('reflectionCheckPeriods: 홈 할 일 · KPI 목록 탭이 같이 쓰는 돌아보기 확인 기간', async () => {
+  const { reflectionCheckPeriods } = await import('./kpiTodos.ts');
+  const cal = [{ start: '2027-01-07', title: '1쿼터 개학' }, { start: '2027-04-15', title: '1쿼터 방학' }, { start: '2027-04-27', title: '2쿼터 개학' }, { start: '2027-07-10', title: '2쿼터 방학' }] as CalendarEvent[];
+  assert.deepEqual([...reflectionCheckPeriods(cal, '2027-03-16')], []);          // 평소: 없음
+  assert.deepEqual([...reflectionCheckPeriods(cal, '2027-04-14')], ['2027-Q1']); // 끝 2주 전부터
+  assert.deepEqual([...reflectionCheckPeriods(cal, '2027-04-28')], ['2027-Q1']); // 다음 쿼터 첫 주: 지난 쿼터
+});
+
+test('reflectionCheckPeriods · kpiNow: 1쿼터 첫 주에는 지난해 4쿼터 돌아보기를 센다 (해가 바뀌는 때)', async () => {
+  const { kpiNow, reflectionCheckPeriods } = await import('./kpiTodos.ts');
+  const cal = [{ start: '2026-10-05', title: '4쿼터 개학' }, { start: '2026-12-19', title: '4쿼터 방학' }, { start: '2027-01-07', title: '1쿼터 개학' }, { start: '2027-04-15', title: '1쿼터 방학' }] as CalendarEvent[];
+  assert.deepEqual([...reflectionCheckPeriods(cal, '2027-01-11')], ['2026-Q4']);
+  const stu = [{ id: 'a', name: 'a', status: '재학', birthYear: 2012 }] as never;
+  const rf = (period: string) => ({ id: `r-${period}`, studentId: 'a', kind: '자기 평가', period, good: '가상', hard: '', ask: '', createdAt: 't', status: '신청', submittedAt: 't' }) as never;
+  assert.equal(kpiNow([], stu, cal, '2027-01-11', [rf('2026-Q4')]).length, 1); // 지난해 4쿼터 → 셈
+  assert.equal(kpiNow([], stu, cal, '2027-01-11', [rf('2027-Q1')]).length, 0); // 이번 쿼터 것은 첫 주에 세지 않음
 });

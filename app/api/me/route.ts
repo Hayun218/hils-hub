@@ -4,16 +4,10 @@
 import { NextResponse } from 'next/server';
 import { admin, caller, mutateKey } from '@/lib/supabaseAdmin';
 import { FILE_BUCKET } from '@/lib/supabase';
-import type { CareerPlan, CertKind, CertRequest, HubState, InterviewRequest, PresentType, QuarterKpi, StudyPlan, Submission, SubmissionKind } from '@/lib/types';
-import { kpiWindow, studentKpi, type StudentKpiOp } from '@/lib/quarterKpi';
-import { mondayOf } from '@/lib/studyPlan';
-import { trackOf } from '@/lib/graduation';
-import { checkStudentRequest, kindsFor, studentGradeBlock } from '@/lib/certificates';
-import { cleanItems } from '@/lib/studyPlan';
-import { upsertRequest } from '@/lib/interviewRequest';
-import { periodOf } from '@/lib/reports';
+import type { HubState, PresentType, Submission, SubmissionKind } from '@/lib/types';
 import { studentView } from '@/lib/studentView';
 import { setQuarterStarts, today } from '@/lib/rules';
+import { StudentRefuse, studentWrite, WRITE_CONTEXT_KEYS_FOR, type StudentWriteBody } from '@/lib/studentWrite';
 
 const STUDENT_KINDS: SubmissionKind[] = ['독서록', '독서 보고서', '포트폴리오', '발표', '실적', '진로 탐색 보고서', '진로 계획서', '말씀·기도 노트', '프로젝트 결과물', '기타'];
 
@@ -73,77 +67,17 @@ export async function POST(req: Request) {
       await mutateKey<Submission[]>('submissions', cur => [...(cur || []), sub]);
       return NextResponse.json({ ok: true });
     }
-    const b = await req.json() as { action: 'interviewRequest'; request: Partial<InterviewRequest> } | { action: 'study'; plan: StudyPlan } | { action: 'career'; plan: CareerPlan } | { action: 'removeSubmission'; id: string } | { action: 'certRequest'; kind: CertKind; purpose: string; submitTo?: string; year?: number } | { action: 'kpi'; req: StudentKpiOp };
-    if (b.action === 'interviewRequest') {
-      setQuarterStarts((await readKeys(['calendar'])).calendar || []);
-      const period = periodOf(today());
-      const newId = `ir${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-      await mutateKey<InterviewRequest[]>('interviewRequests', cur => {
-        const out = upsertRequest(cur || [], b.request || {}, sid, period, now, newId);
-        if ('error' in out) throw new Refuse(out.error);
-        return out;
-      });
-      return NextResponse.json({ ok: true });
-    }
-    if (b.action === 'kpi') {
-      // 학생 · 쿼터 · 주 · 반은 서버가 정한다. 학생이 보낸 상태 · 평가 · 이력은 studentKpi가 버린다
-      const h = await readKeys(['calendar', 'students']);
-      setQuarterStarts(h.calendar || []);
-      const s = (h.students || []).find(x => x.id === sid);
-      if (!s) return NextResponse.json({ error: '학생 정보를 찾을 수 없습니다' }, { status: 404 });
-      const t = today();
-      const period = periodOf(t);
-      const w = kpiWindow(h.calendar || [], period, t);
-      const ctx = { sid, period, calling: trackOf(s) === '고등', now, week: mondayOf(t), finalOpen: w.finalOpen, range: { start: w.start, end: w.end } };
-      await mutateKey<QuarterKpi[]>('quarterKpis', cur => {
-        const out = studentKpi(cur || [], b.req, ctx);
-        if ('error' in out) throw new Refuse(out.error);
-        return out;
-      });
-      return NextResponse.json({ ok: true });
-    }
-    if (b.action === 'certRequest') {
-      // 마구 신청 막기 (오더 C): 용도 · 제출처 필수, 같은 종류 대기 중 재신청 금지, 대기 3건까지 — 저장하는 순간 다시 본다
-      const first = checkStudentRequest([], sid, b.kind, b.purpose, b.submitTo);
-      if (first) return NextResponse.json({ error: first }, { status: 400 });
-      const h = await readKeys(['students', 'grades']);
-      const allowed = kindsFor({ students: h.students || [], teachers: [] } as unknown as HubState, { studentId: sid });
-      if (!allowed.includes(b.kind)) return NextResponse.json({ error: '신청할 수 없는 증명서입니다' }, { status: 400 });
-      // 성적 0건인 학년도의 성적증명서는 받지 않는다 (학년도 = 신청한 해, 발급 쪽 certBody와 같은 기준)
-      const mine = (h.grades || []).filter(g => g.scores?.[sid] && Object.values(g.scores[sid]).some(v => String(v).trim()));
-      const noGrade = studentGradeBlock(b.kind, mine, b.year || Number(today().slice(0, 4)));
-      if (noGrade) return NextResponse.json({ error: noGrade }, { status: 400 });
-      const r: CertRequest = { id: `cr${Date.now().toString(36)}`, kind: b.kind, studentId: sid, purpose: b.purpose.trim(), submitTo: b.submitTo?.trim() || undefined, year: b.year, requestedBy: `${p.name} (학생)`, requestedAt: now, status: '신청' };
-      await mutateKey<CertRequest[]>('certRequests', cur => {
-        const why = checkStudentRequest(cur || [], sid, b.kind, b.purpose, b.submitTo);
-        if (why) throw new Refuse(why);
-        return [...(cur || []), r];
-      });
-      return NextResponse.json({ ok: true });
-    }
-    if (b.action === 'study') {
-      const week = String(b.plan?.week || '');
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(week)) return NextResponse.json({ error: '주를 알 수 없습니다' }, { status: 400 });
-      const newId = `sp${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-      await mutateKey<StudyPlan[]>('studyPlans', cur => {
-        const list = cur || [];
-        // 학생이 보낸 id는 믿지 않는다: 본인·그 주 계획을 찾아 고치고, 없으면 서버가 id를 만든다 (다른 학생 계획 덮어쓰기 방지)
-        const old = list.find(x => x.studentId === sid && x.week === week);
-        // 피드백은 교사만 쓴다: 학생이 보낸 값은 버리고 원래 값을 둔다
-        const plan: StudyPlan = {
-          items: cleanItems(b.plan.items), goals: String(b.plan.goals || '').slice(0, 2000), reading: String(b.plan.reading || ''), reflection: String(b.plan.reflection || ''),
-          id: old?.id || newId, studentId: sid, week, feedback: old?.feedback, feedbackBy: old?.feedbackBy, updatedAt: now,
-        };
-        return old ? list.map(x => (x.id === old.id && x.studentId === sid ? plan : x)) : [...list, plan];
-      });
-      return NextResponse.json({ ok: true });
-    }
-    if (b.action === 'career') {
-      await mutateKey<Record<string, CareerPlan>>('careerPlans', cur => {
-        const all = cur || {};
-        const plan: CareerPlan = { ...b.plan, studentId: sid, feedback: all[sid]?.feedback || [], updatedAt: now };
-        return { ...all, [sid]: plan };
-      });
+    const b = await req.json() as StudentWriteBody | { action: 'removeSubmission'; id: string };
+    if (b.action !== 'removeSubmission') {
+      // 쓰기 규칙은 lib/studentWrite.ts 한 곳 (로컬 검수 미리보기와 같은 함수). 여기서는 읽고 · 한 키를 고쳐 저장만 한다
+      // 읽는 키 · id 모양은 옮기기 전과 같다 (요청마다 필요한 키만, 증명서 신청 id는 cr + 시각)
+      const keys = WRITE_CONTEXT_KEYS_FOR[b.action] || [];
+      const h: Partial<HubState> = keys.length ? await readKeys(keys) : {};
+      if (keys.includes('calendar')) h.calendar ||= [];
+      const newId = (pre: string) => (pre === 'cr' ? `cr${Date.now().toString(36)}` : `${pre}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`);
+      const plan = studentWrite(b, { sid, name: p.name, now, today: today(), h, newId });
+      if ('error' in plan) return NextResponse.json({ error: plan.error }, { status: plan.status });
+      await mutateKey(plan.key, plan.apply as (cur: unknown) => unknown);
       return NextResponse.json({ ok: true });
     }
     if (b.action === 'removeSubmission') {
@@ -159,7 +93,7 @@ export async function POST(req: Request) {
     }
     return NextResponse.json({ error: '알 수 없는 요청' }, { status: 400 });
   } catch (e) {
-    if (e instanceof Refuse) return NextResponse.json({ error: e.message }, { status: e.status });
+    if (e instanceof Refuse || e instanceof StudentRefuse) return NextResponse.json({ error: e.message }, { status: e.status });
     return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
   }
 }

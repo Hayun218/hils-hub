@@ -132,7 +132,7 @@ export function YearSelect({ value, onChange, years, suffix }: { value: number; 
 
 /** 창 바깥(어두운 배경)을 눌렀을 때: 창 안에 적어 둔 글이 있으면 한 번 묻고 닫는다 (실수로 눌러 입력이 사라지지 않게, 기능 점검 2026-12-03) */
 export const DISCARD_EVENT = 'hils-discard-ask';
-export type DiscardAsk = { go: () => void };
+export type DiscardAsk = { go: () => void; body?: string };
 /** 창 안 글 칸 중 연 뒤 고친 것이 있는가 (규칙 lib/discard.ts, 처음 포커스 때 값은 components/DiscardAsk.tsx가 data-open-value에 적는다) */
 export function typedSinceOpen(root: HTMLElement) {
   if (root.closest('[data-autosave]') || root.querySelector('[data-autosave]')) return false; // 칸을 고치는 순간 저장하는 창
@@ -144,25 +144,29 @@ export function rebaseOpenValues(el: Element | null | undefined) {
   const root = el?.closest('.modal-bg');
   if (root) rebase([...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('textarea, input')]);
 }
+/** 창을 떠나는 다른 길(예: 저장 뒤 다음 학생으로)에서 같은 묻는 창을 띄운다. 받는 부품이 없을 때만 기본 confirm */
+export function askDiscard(go: () => void, body?: string) {
+  const ev = new CustomEvent<DiscardAsk>(DISCARD_EVENT, { detail: { go, body }, cancelable: true });
+  if (window.dispatchEvent(ev) && confirm('적어 둔 내용이 사라집니다. 닫을까요?')) go();
+}
 /** 창 바깥 누르기(Esc도 Shell이 이것으로 보낸다): 고친 글이 있으면 화면 안 창으로 묻고 닫는다 */
 export function backdropClose(onClose: () => void) {
   return (e: React.MouseEvent<HTMLElement>) => {
     if (e.target !== e.currentTarget) return;
     if (!typedSinceOpen(e.currentTarget)) { onClose(); return; }
-    // DiscardAskHost(app/layout)가 받아 묻는다. 받는 부품이 없을 때만 기본 confirm
-    const ev = new CustomEvent<DiscardAsk>(DISCARD_EVENT, { detail: { go: onClose }, cancelable: true });
-    if (window.dispatchEvent(ev) && confirm('적어 둔 내용이 사라집니다. 닫을까요?')) onClose();
+    askDiscard(onClose); // DiscardAskHost(app/layout)가 받아 묻는다
   };
 }
 
 /** 화면 안 확인 창 (브라우저 기본 confirm 대신). 본문은 긴 미리보기도 담는다. Esc · 바깥 누르기 = 취소, 포커스는 "취소"(Enter로 되돌릴 수 없는 일이 일어나지 않게) */
-export function ConfirmDialog({ title, children, ok, cancel = '취소', danger, onOk, onClose }: { title: string; children?: ReactNode; ok: string; cancel?: string; danger?: boolean; onOk: () => void; onClose: () => void }) {
+export function ConfirmDialog({ title, children, ok, cancel = '취소', danger, onOk, onClose, extra }: { title: string; children?: ReactNode; ok: string; cancel?: string; danger?: boolean; onOk: () => void; onClose: () => void; extra?: ReactNode /* 버튼 줄 왼쪽 끝 글자 링크 (예: 고친 것 버리고 나가기) */ }) {
   return (
     <div className="modal-bg" onClick={e => { if (e.target === e.currentTarget) onClose(); }} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
       <div className="modal confirm-dialog" role="alertdialog" aria-modal="true" aria-label={title}>
         <h2>{title}</h2>
         {children && <div className="confirm-body">{children}</div>}
         <div className="row confirm-acts">
+          {extra && <span className="confirm-extra">{extra}</span>}
           <button className="btn" onClick={onClose} autoFocus>{cancel}</button>
           <button className={`btn ${danger ? 'warn' : 'primary'}`} onClick={() => { onOk(); onClose(); }}>{ok}</button>
         </div>

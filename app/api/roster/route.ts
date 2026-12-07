@@ -3,6 +3,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { StaffRole, Student, Teacher } from '@/lib/types';
+import { rosterOff } from '@/lib/preview';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,6 +45,7 @@ async function readTeachers(): Promise<Teacher[]> {
 }
 
 export async function GET() {
+  if (rosterOff()) return Response.json({ students: [], teachers: [] }); // 검수 서버(HILS_NO_ROSTER=1): 가상 명단만
   const teachers = await readTeachers();
   let text: string;
   try {

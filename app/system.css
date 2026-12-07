@@ -1446,6 +1446,9 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .stu-foot .stu-preview { flex-wrap: nowrap; width: 100%; }
 .stu-foot .stu-preview .tiny { display: none; }
 .stu-foot .stu-preview select { flex: 1 1 auto; min-width: 0; max-width: none; }
+.stu-preview-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.stu-foot .stu-preview-wrap { width: 100%; }
+.stu-preview-fill { white-space: nowrap; }
 /* 묶음 K · 쿼터 KPI 담임 화면 (토큰 변수만) */
 .kpi-fill { display: inline-flex; align-items: center; gap: 8px; }
 .page.flat td.kpi-names { max-width: 420px; }
@@ -1460,6 +1463,12 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .kpi-unit { width: 64px; }
 .kpi-self { margin: 12px 0; }
 .kpi-self p { margin: 2px 0; }
+.kpi-self h3 { margin: 0 0 6px; }
+.kpi-writein { display: grid; gap: 6px; margin-top: 6px; }
+.kpi-writein .row { justify-content: flex-end; gap: 8px; }
+.kpi-past-row { padding: 4px 0; border-top: 1px solid var(--line-tertiary); }
+.kpi-past-body { padding: 4px 0 4px 12px; }
+.kpi-fb { align-items: flex-start; }
 /* 묶음 K4 · 학생 쿼터 KPI 띠 (계획 탭 맨 위). 막대 없이 글자, 상태 색은 tone 네 가지만 */
 .stu-kpi { gap: 8px; }
 .stu-kpi-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
@@ -1488,6 +1497,7 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .stu-kpi-ex { display: inline-block; margin-right: 6px; padding: 0 6px; border: 1px solid var(--line-primary); border-radius: 6px; font: 600 var(--t-caption1); color: var(--fg-tertiary); vertical-align: 2px; }
 .stu-kpi-note { margin: 4px 0 8px; padding: 10px 12px; border-radius: 8px; background: var(--tone-caution-bg); color: var(--tone-caution-fg); font: 400 var(--t-label1); }
 .stu-kpi-hist { list-style: none; margin: 8px 0 0; padding: 0; font: 400 var(--t-label2); color: var(--tone-caution-fg); }
+.stu-kpi-hist li.done { color: var(--fg-tertiary); }
 .stu-kpi-self { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; padding: 12px; border-radius: 8px; background: var(--surface-secondary); }
 .stu-kpi-acts { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .stu-kpi-acts > .stu-sub { margin-right: auto; }
@@ -1495,6 +1505,34 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .stu-kpi-plan { align-self: flex-start; margin-top: 8px; padding: 0; border: 0; background: none; color: var(--fg-secondary); font: 500 var(--t-label1); text-decoration: underline; cursor: pointer; }
 .stu-kpi-fin { margin: 6px 0 0; font: 600 var(--t-label1); }
 .stu-kpi-past { margin-top: 8px; }
+/* 쿼터 돌아보기 (오더 Q, components/StudentReflection.tsx · ReflectionMetrics.tsx): KPI 띠 안 접힌 한 줄 → 그 일만 하는 화면. 상자 없이 가는 선과 글자 위계 */
+.rf-line-btn { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 12px; padding: 12px 0 0; border: 0; border-top: 1px solid var(--line-secondary); background: none; text-align: left; font: 600 var(--t-label1); color: var(--fg-primary); cursor: pointer; }
+.rf-line-btn > span:first-child { margin-right: auto; }
+.rf-back { align-self: flex-start; margin-bottom: 4px; }
+.rf-metrics { margin: 8px 0 4px; display: grid; gap: 16px; }
+.rf-group-h { margin: 0 0 6px; font: 600 var(--t-caption1); color: var(--fg-tertiary); }
+.rf-kpis { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.rf-kpis li { display: grid; gap: 2px; font: 400 var(--t-label1); color: var(--fg-primary); }
+.rf-kpis li b { font-weight: 600; }
+.rf-weeks, .rf-sub, .rf-note { font: 400 var(--t-caption1); color: var(--fg-tertiary); }
+.rf-weeks .has { font-weight: 600; color: var(--fg-primary); }
+.rf-line { margin: 0; font: 400 var(--t-label1); color: var(--fg-primary); }
+.rf-tasks { color: var(--fg-tertiary); font-weight: 400; }
+.rf-sec { margin-top: 16px; }
+.rf textarea { overflow: hidden; resize: none; min-height: 64px; }
+.confirm-extra { margin-right: auto; }
+/* 목록에서 긴 학생 글은 두 줄로 (전체는 "면담 쓰기" 위에, check Q 권장 8) */
+.clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.kpi-lab { color: var(--fg-secondary); margin-right: 8px; }
+.kpi-fb-read { margin: 8px 0 0; }
+.rf-sec-h { margin: 0 0 8px; font: 600 var(--t-label1); color: var(--fg-primary); }
+.stu-fb-h { margin-top: 16px; }
+.stu-saved { margin-left: 8px; font: 500 var(--t-caption1); color: var(--fg-tertiary); }
+.stu-more { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
+.rf-weekly small { color: var(--fg-tertiary); }
+.rf-past { margin-top: 8px; display: grid; gap: 4px; }
+/* 계획 탭 금요일 상태: 한 줄 안내 (노란색은 배경 · 강조선에만) */
+.stu-wrap-note { margin: 0 0 12px; padding: 10px 14px; border-left: 3px solid var(--accent); background: var(--surface-secondary); font: 500 var(--t-label1); color: var(--fg-primary); }
 .stu-kpi-sum { align-self: stretch; text-align: left; padding: 14px 16px; border: 0; border-radius: 12px; background: var(--surface-secondary); font: 400 var(--t-body2); color: var(--fg-primary); cursor: pointer; }
 @media screen and (max-width: 760px) {
   .stu-kpi-item { grid-template-columns: minmax(0, 1fr); }

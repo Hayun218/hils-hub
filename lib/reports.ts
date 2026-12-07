@@ -1,7 +1,7 @@
 // 학습 진도 보고서 기본값과 성적 모으기. 양식: reference/private/2025-1학기-3월-학습진도보고서-원본.docx
 // 보고서에는 학생 기록 중 비공개 기록(지도 사유·지도 면담, 제38조)을 절대 넣지 않는다. 성적과 로드맵, 교사가 쓴 과목 평가만 넣는다.
 import type { GradeSheet, ProgressReport, ReportTemplate, RoadmapDef, Student } from './types';
-import { gradeLabel, quarterEnd, quarterOf } from './rules';
+import { gradeLabel, quarterEnd, quarterOf } from './rules.ts';
 
 export const DEFAULT_TEMPLATE: ReportTemplate = {
   title: 'HILS 학습 진도 보고서',

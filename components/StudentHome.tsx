@@ -5,12 +5,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { today } from '@/lib/rules';
 import type React from 'react';
 import { useAuth } from '@/lib/auth';
-import type { CareerPlan, CareerTerm, CertKind, CertRequest, InterviewRequest, PlanItem, PresentType, StudyPlan, Submission, SubmissionKind } from '@/lib/types';
+import type { CareerPlan, CareerTerm, CertKind, CertRequest, InterviewRequest, PlanItem, PresentType, QuarterKpi, StudyPlan, Submission, SubmissionKind } from '@/lib/types';
 import { mondayOf, planProgress } from '@/lib/studyPlan';
 import { toast } from '@/lib/toast';
 import { checkStudentRequest, missingFields, studentGradeBlock } from '@/lib/certificates';
 import StudentKpi, { rateWord, type MeKpi } from './StudentKpi';
 import { achievement, quarterRate } from '@/lib/quarterKpi';
+import { QuarterReflection, ReflectionLine, type MeSelfEval } from './StudentReflection';
+import { upsertSelfEval, withLiveKpi, type QuarterMetrics, type SelfEvalReq } from '@/lib/quarterReflection';
 
 type Me = {
   student: { id: string; name: string; classGroup: string; enLevel?: string; mathLevel?: string };
@@ -24,19 +26,22 @@ type Me = {
   attendance: Record<string, number>;
   studyPlans: StudyPlan[];
   books?: { subject: string; book: string }[]; // 내 학년 교과 로드맵 교재 (계획 줄 고르기)
-  interviewRequests?: Omit<InterviewRequest, 'interviewId'>[];
+  interviewRequests?: MeSelfEval[];
   period?: string; // 이번 쿼터 'YYYY-Qn'
   certKinds?: CertKind[];
   certRequests?: CertRequest[];
   careerPlan: CareerPlan | null;
   kpi?: MeKpi; // 쿼터 KPI (묶음 K)
+  reflection?: { metrics: QuarterMetrics; past: { period: string; rate: number | null; grade?: string; reflection?: MeSelfEval }[] }; // 쿼터 돌아보기 (오더 Q)
 };
 type Tab = '홈' | '계획' | '기록' | '성장' | '신청';
 const monday = () => mondayOf(today()); // 내 컴퓨터 날짜 기준 (UTC로 바꾸면 한국 월요일 아침이 전 주가 된다)
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 /** preview: 로컬 모드 미리보기(/preview/student)에서 가상 학생 데이터로 그린다. 저장 · 파일은 하지 않는다 */
-export default function StudentHome({ preview }: { preview?: { me: unknown; exit: React.ReactNode } } = {}) {
+/** preview.live: 로컬 검수 저장소(가상 명단만)일 때 — 읽기는 저장소에서 studentView로, 쓰기는 lib/studentWrite.ts(서버와 같은 함수)로 저장소에 */
+export type PreviewLive = { read: () => unknown; write: (body: unknown) => { error?: string } };
+export default function StudentHome({ preview }: { preview?: { me: unknown; exit: React.ReactNode; live?: PreviewLive } } = {}) {
   const auth = useAuth();
   const [me, setMe] = useState<Me | null>(null);
   const [err, setErr] = useState('');
@@ -44,11 +49,38 @@ export default function StudentHome({ preview }: { preview?: { me: unknown; exit
   // 미리보기: 증명서 신청만 이 창 안에서 가짜로 저장한다(새로 고치면 사라짐) — 신청 → "승인 대기" 흐름을 눌러 볼 수 있게. 다른 저장은 하지 않는다
   const previewMe = useRef<Me | null>(null);
   const call = useCallback(async (init?: RequestInit) => {
+    if (preview?.live) {
+      if (init?.method !== 'POST') return new Response(JSON.stringify(preview.live.read()), { status: 200 });
+      if (typeof init.body !== 'string') return new Response(JSON.stringify({ error: '미리보기에서는 파일을 올리지 않습니다' }), { status: 400 });
+      const r = preview.live.write(JSON.parse(init.body));
+      return new Response(JSON.stringify(r.error ? { error: r.error } : { ok: true }), { status: r.error ? 400 : 200 });
+    }
     if (preview) {
       const pm = (previewMe.current ||= JSON.parse(JSON.stringify(preview.me)) as Me);
       if (init?.method !== 'POST') return new Response(JSON.stringify(pm), { status: 200 });
       const b = typeof init.body === 'string' ? JSON.parse(init.body) : null;
-      if (b?.action !== 'certRequest') return new Response(JSON.stringify({ error: '미리보기에서는 저장하지 않습니다' }), { status: 400 });
+      const ok = () => new Response(JSON.stringify({ ok: true }), { status: 200 });
+      const no = (error: string) => new Response(JSON.stringify({ error }), { status: 400 });
+      // 오더 Q 흐름(주간 마무리 · 쿼터 돌아보기 · 정기 면담 전에)도 이 창 안에서만 가짜로 저장한다
+      if (b?.action === 'selfEval' && pm.kpi) {
+        const out = upsertSelfEval((pm.interviewRequests || []) as InterviewRequest[], b.req, { sid: pm.student.id, period: pm.kpi.period, now: new Date().toISOString(), newId: `pv-${uid()}`, finalOpen: pm.kpi.window.finalOpen && !pm.kpi.window.ended, kpiItemIds: (pm.kpi.current?.items || []).map(x => x.id), young: pm.kpi.young });
+        if ('error' in out) return no(out.error);
+        pm.interviewRequests = out; return ok();
+      }
+      if (b?.action === 'study') { pm.studyPlans = [b.plan, ...pm.studyPlans.filter(x => x.week !== b.plan.week)]; return ok(); }
+      if (b?.action === 'kpi' && b.req?.op === 'log' && pm.kpi?.current) {
+        if (b.req.value !== null && b.req.value < 0) return no('0 이상인 숫자로 적어 주세요');
+        pm.kpi.current = { ...pm.kpi.current, items: pm.kpi.current.items.map(x => { if (x.id !== b.req.itemId) return x; const { [b.req.week]: _g, ...rest } = x.log || {}; return { ...x, log: b.req.value === null ? rest : { ...rest, [b.req.week]: b.req.value } }; }) }; return ok();
+      }
+      // 미리보기: KPI 쓰는 중 저장(자동 저장 확인용). 보내기 · 마감 제출은 미리보기에서 하지 않는다
+      if (b?.action === 'kpi' && b.req?.op === 'save' && pm.kpi) {
+        const at = new Date().toISOString();
+        const cur = pm.kpi.current || { id: `pv-kpi-${pm.student.id}`, studentId: pm.student.id, period: pm.kpi.period, status: '작성 중', items: [], history: [], updatedAt: at } as QuarterKpi;
+        pm.kpi.current = { ...cur, items: b.req.items, updatedAt: at };
+        if (pm.kpi.shown === '미작성') pm.kpi.shown = '작성 중';
+        return ok();
+      }
+      if (b?.action !== 'certRequest') return no('미리보기에서는 저장하지 않습니다');
       const why = checkStudentRequest(pm.certRequests, pm.student.id, b.kind, b.purpose, b.submitTo) || studentGradeBlock(b.kind, pm.grades || [], Number(today().slice(0, 4)));
       if (why) return new Response(JSON.stringify({ error: why }), { status: 400 });
       pm.certRequests = [{ id: `pv-${uid()}`, kind: b.kind, studentId: pm.student.id, purpose: b.purpose.trim(), submitTo: b.submitTo.trim(), requestedBy: pm.student.name, requestedAt: new Date().toISOString(), status: '신청' } as CertRequest, ...(pm.certRequests || [])];
@@ -63,6 +95,41 @@ export default function StudentHome({ preview }: { preview?: { me: unknown; exit
     if (!r.ok) setErr(j.error || '불러오지 못했습니다'); else { setMe(j); setErr(''); }
   }, [call]);
   useEffect(() => { load(); }, [load]);
+  const friday = [0, 5, 6].includes(new Date(`${today()}T00:00:00`).getDay()); // 그 주 마지막 수업일(금)부터 "이번 주 마무리" 상태
+  // 쿼터 돌아보기는 그 일만 하는 화면: 주소 #q-reflection이라 뒤로 가기로 닫힌다
+  const [rfView, setRfView] = useState(false);
+  const rfViewRef = useRef(false); rfViewRef.current = rfView;
+  // 돌아보기 화면이 정한다(StudentReflection guard): 나가도 되면 proceed를 부른다. 학생 화면의 나가는 길은 모두 leaveReflection을 거친다 (오더 Q R4)
+  const rfGuard = useRef<((proceed: () => void) => void) | null>(null);
+  const leaveReflection = useCallback((then: () => void) => {
+    const g = rfGuard.current;
+    if (!rfViewRef.current || !g) { then(); return; }
+    g(() => { rfGuard.current = null; then(); });
+  }, []);
+  const dropHash = () => { if (window.location.hash === '#q-reflection') window.history.replaceState(null, '', window.location.pathname + window.location.search); };
+  useEffect(() => {
+    const sync = () => {
+      const on = window.location.hash === '#q-reflection';
+      if (!on && rfViewRef.current && rfGuard.current) {
+        // 뒤로 가기: 주소를 되돌려 두고 돌아보기 화면이 정하게 한다(나가도 되면 다시 뒤로)
+        window.history.pushState(null, '', '#q-reflection');
+        leaveReflection(() => window.history.back());
+        return;
+      }
+      setRfView(on);
+    };
+    sync(); window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, [leaveReflection]);
+  const openReflection = () => { setTab('계획'); window.history.pushState(null, '', '#q-reflection'); setRfView(true); window.scrollTo(0, 0); };
+  const closeReflection = () => leaveReflection(() => { if (window.location.hash === '#q-reflection') window.history.back(); else setRfView(false); });
+  /** 탭 바꾸기 (메뉴 · 아래 탭 · 홈 바로가기 · 신청 탭 이동): 돌아보기 화면이면 먼저 묻고, 주소의 #q-reflection도 지운다 */
+  const goTab = (t: Tab) => leaveReflection(() => { dropHash(); setRfView(false); setTab(t); window.scrollTo(0, 0); });
+  const logout = () => leaveReflection(() => { dropHash(); auth.logout(); });
+  const selfEval = me?.kpi ? (me.interviewRequests || []).find(r => r.kind === '자기 평가' && r.period === me.kpi!.period) : undefined;
+  // KPI 띠에 학생이 할 단계(쓰기 · 다시 보내기 · 마감 제출)가 있으면 그 버튼이 주요, 계획 저장은 보조 — 주요 버튼은 화면에 하나 (manager 11:42)
+  const kpiAction = !!me?.kpi && (['미작성', '작성 중', '돌려받음'].includes(me.kpi.shown) || (me.kpi.shown === '승인' && me.kpi.window.finalOpen && !me.kpi.window.ended));
+  const approvedKpi = me?.kpi?.current && ['승인', '마감 제출', '확정'].includes(me.kpi.current.status) ? me.kpi.current : null;
   const post = async (body: unknown) => {
     const r = await call({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
@@ -89,18 +156,26 @@ export default function StudentHome({ preview }: { preview?: { me: unknown; exit
       <header className="stu-top">
         <div className="stu-brand"><img src="/hils-emblem.svg" alt="" /><b>HILS Hub</b></div>
         {!preview && <span className="stu-who">{me ? `${me.student.name} · ${me.student.classGroup}` : auth.me?.name}</span>}
-        {preview ? preview.exit : <button className="stu-out" onClick={auth.logout}>로그아웃</button>}
+        {preview ? preview.exit : <button className="stu-out" onClick={logout}>로그아웃</button>}
       </header>
       <main className="stu-main">
         {err && <div className="stu-block stu-err">{err}</div>}
         {!me && !err && <p className="stu-loading">불러오는 중…</p>}
         {me && <>
-          {tab === '홈' && <Home me={me} go={setTab} />}
-          {tab === '계획' && <>
-            {me.kpi && <StudentKpi kpi={me.kpi} career={me.careerPlan} selfEval={(me.interviewRequests || []).find(r => r.kind === '자기 평가' && r.period === me.kpi!.period)}
-              post={req => post({ action: 'kpi', req })} goPlan={() => document.getElementById('stu-plan')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} goApply={() => { setTab('신청'); window.scrollTo(0, 0); }} />}
-            <Study me={me} save={p => post({ action: 'study', plan: p })} />
-          </>}
+          {tab === '홈' && <Home me={me} go={goTab} />}
+          {tab === '계획' && (rfView && me.kpi && me.reflection
+            ? <QuarterReflection key={me.kpi.period} period={me.kpi.period} young={me.kpi.young} open={me.kpi.window.finalOpen && !me.kpi.window.ended}
+                mine={selfEval} metrics={withLiveKpi(me.reflection.metrics, me.kpi.current, me.student.id)} back={closeReflection} guard={rfGuard}
+                kpiItems={approvedKpi ? approvedKpi.items.map(x => ({ id: x.id, name: x.name })) : []} plans={me.studyPlans}
+                post={(req: SelfEvalReq, quiet?: boolean) => post({ action: 'selfEval', req }).then(ok => { if (ok && !quiet) toast(req.part === 'reflection' && req.submit ? '돌아보기를 제출했어요' : '저장했어요', 'ok'); return ok; })} />
+            : <>
+              {me.kpi && <StudentKpi kpi={me.kpi} career={me.careerPlan} friday={friday}
+                post={req => post({ action: 'kpi', req })} goPlan={() => document.getElementById('stu-plan')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                pastNote={p => { const r = me.reflection?.past.find(x => x.period === p)?.reflection; return r && <PastReflection r={r} />; }}>
+                {me.reflection && <ReflectionLine period={me.kpi.period} mine={selfEval} open={me.kpi.window.finalOpen && !me.kpi.window.ended} go={openReflection} />}
+              </StudentKpi>}
+              <Study me={me} friday={friday} primary={!kpiAction} kpiNote={!!approvedKpi && !kpiAction} save={p => post({ action: 'study', plan: p })} />
+            </>)}
           {tab === '기록' && <Records me={me} upload={upload} remove={id => post({ action: 'removeSubmission', id })} open={openFile} />}
           {tab === '성장' && <Growth me={me} save={p => post({ action: 'career', plan: p })} />}
           {tab === '신청' && <Requests me={me} post={post} />}
@@ -109,13 +184,13 @@ export default function StudentHome({ preview }: { preview?: { me: unknown; exit
       <nav className="stu-nav" aria-label="학생 메뉴">
         <div className="stu-brand"><img src="/hils-emblem.svg" alt="" /><b>HILS Hub</b></div>
         {TABS.map(t => (
-          <button key={t.key} className={tab === t.key ? 'on' : ''} aria-current={tab === t.key ? 'page' : undefined} onClick={() => { setTab(t.key); window.scrollTo(0, 0); }}>
+          <button key={t.key} className={tab === t.key ? 'on' : ''} aria-current={tab === t.key ? 'page' : undefined} onClick={() => goTab(t.key)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={t.icon} /></svg><span>{t.key}</span>
           </button>
         ))}
         <div className="stu-foot">
           {!preview && <span>{me ? `${me.student.name} · ${me.student.classGroup}` : auth.me?.name}</span>}
-          {preview ? preview.exit : <button onClick={auth.logout}>로그아웃</button>}
+          {preview ? preview.exit : <button onClick={logout}>로그아웃</button>}
         </div>
       </nav>
     </div>
@@ -165,10 +240,11 @@ function Home({ me, go }: { me: Me; go: (t: Tab) => void }) {
         <button className="stu-link" onClick={() => go('성장')}>지표 모두 보기</button>
       </section>
 
-      {!(me.interviewRequests || []).some(r => r.kind === '자기 평가' && r.period === me.period) && <section className="stu-block">
-        <div className="stu-row-head"><h2>{qLabel(me.period)} 자기 평가</h2></div>
-        <p className="stu-lead">정기 면담 전에 잘한 것과 어려운 것을 먼저 보내요</p>
-        <button className="stu-ghost" onClick={() => go('신청')}>자기 평가 쓰기</button>
+      {/* 쿼터 돌아보기 (오더 Q): 쿼터 끝 2주 전부터, 아직 제출하지 않았으면 */}
+      {me.kpi?.window.finalOpen && !me.kpi.window.ended && !(me.interviewRequests || []).some(r => r.kind === '자기 평가' && r.period === me.period && (r.submittedAt || (!r.draft && (r.good || r.hard)))) && <section className="stu-block">
+        <div className="stu-row-head"><h2>{qLabel(me.period)} 돌아보기</h2></div>
+        <p className="stu-lead">이번 쿼터 지표를 보고 잘한 것 · 어려웠던 것을 써서 내요</p>
+        <button className="stu-ghost" onClick={() => go('계획')}>쿼터 돌아보기 쓰기</button>
       </section>}
 
       {lastFb && <section className="stu-block">
@@ -199,16 +275,19 @@ function KpiSummary({ kpi, go }: { kpi: MeKpi; go: () => void }) {
 
 /** 자기주도 학습 주간 계획: 월요일에 과목별 할 일(교재 · 분량)을 적고, 끝낼 때마다 체크(진도 체크) → 금요일에 돌아보기.
  *  담임 피드백은 읽기만. 교재 목록은 교과 로드맵의 내 학년 열에서 온다 */
-function Study({ me, save }: { me: Me; save: (p: StudyPlan) => Promise<boolean> }) {
+function Study({ me, save, friday, primary, kpiNote }: { me: Me; save: (p: StudyPlan) => Promise<boolean>; friday: boolean; primary: boolean; kpiNote: boolean }) {
   const week = monday();
   const cur = me.studyPlans.find(p => p.week === week);
   const blank: StudyPlan = { id: uid(), studentId: me.student.id, week, items: [], goals: '', reading: '', reflection: '', updatedAt: '' };
   const [p, setP] = useState<StudyPlan>(cur ? { ...cur, items: cur.items || [] } : blank);
   const [dirty, setDirty] = useState(false);
+  const [more, setMore] = useState(false); // 읽을 책 · 메모는 접어 두고 적은 글은 한 줄로 (계획 탭 = 할 일 하나 · 돌아보기 하나)
+  const [pastOpen, setPastOpen] = useState(false);
+  const [err, setErr] = useState('');
   const past = me.studyPlans.filter(x => x.week !== week).sort((a, b) => b.week.localeCompare(a.week));
   const books = me.books || [];
   const items = p.items || [];
-  const edit = (next: StudyPlan) => { setP(next); setDirty(true); };
+  const edit = (next: StudyPlan) => { setP(next); setDirty(true); setErr(''); };
   const setItem = (id: string, patch: Partial<PlanItem>) => edit({ ...p, items: items.map(i => (i.id === id ? { ...i, ...patch } : i)) });
   const addItem = (subject = '', book = '') => edit({ ...p, items: [...items, { id: uid(), subject, book, amount: '', done: false }] });
   // 진도 체크는 누르는 즉시 저장한다 (계획을 다 고치지 않아도)
@@ -219,12 +298,18 @@ function Study({ me, save }: { me: Me; save: (p: StudyPlan) => Promise<boolean> 
   };
   const prog = planProgress(p);
   const unused = books.filter(b => !items.some(i => i.subject === b.subject));
+  // 이 버튼은 계획 글(할 일 · 읽을 책 · 메모 · 돌아보기)만 저장한다. KPI 이번 주 값은 KPI 띠에서 그 자리 저장. 금요일부터 글만 "이번 주 마무리"
+  const submit = async () => {
+    if (!items.some(i => i.subject || i.amount) && !p.goals.trim() && !p.reflection.trim() && !p.reading.trim()) { setErr('할 일을 한 줄 이상 적어 주세요'); return; }
+    if (await save(p)) { setDirty(false); toast(friday ? '이번 주를 마무리했어요' : '저장했어요', 'ok'); }
+  };
   return (
     <>
       <h1 className="stu-title" id="stu-plan">이번 주 계획</h1>
       <section className="stu-block">
+        {friday && <p className="stu-wrap-note">{kpiNote ? '이번 주를 마무리해요: KPI 이번 주 값 → 할 일 체크 → 돌아보기' : '이번 주를 마무리해요: 할 일 체크 → 돌아보기'}</p>}
         <div className="stu-row-head"><h2>할 일</h2><span className="stu-meta">{week.slice(5).replace('-', '/')} 주{prog.total ? ` · ${prog.done}/${prog.total}` : ''}</span></div>
-        <p className="stu-sub">과목마다 이번 주에 할 분량을 적고, 끝내면 체크해요. 담임 선생님이 금요일에 함께 봐요.</p>
+        <p className="stu-sub">과목마다 이번 주에 할 분량을 적고, 끝내면 체크해요.</p>
         {items.length > 0 && <ul className="plan-items">{items.map(i => (
           <li key={i.id} className={i.done ? 'done' : ''}>
             <input type="checkbox" checked={i.done} onChange={e => check(i.id, e.target.checked)} aria-label={`${i.subject || '할 일'} 끝냄`} />
@@ -241,30 +326,28 @@ function Study({ me, save }: { me: Me; save: (p: StudyPlan) => Promise<boolean> 
           {unused.map(b => <button key={b.subject} type="button" className="stu-chip" onClick={() => addItem(b.subject, b.book.replace(/ \([^()]*출판사\)$/, ''))}>{b.subject}</button>)}
         </div>}
         <button type="button" className="stu-link" onClick={() => addItem()}>+ 직접 한 줄 넣기</button>
-      </section>
-      <section className="stu-block">
-        <Field label="읽을 책" help="책 제목과 분량">
-          <textarea rows={2} value={p.reading} onChange={e => edit({ ...p, reading: e.target.value })} placeholder="어린 왕자 1–5장" /></Field>
-        <Field label="메모" help="이번 주 목표나 방법 (선택)">
-          <textarea rows={2} value={p.goals} onChange={e => edit({ ...p, goals: e.target.value })} /></Field>
-        <Field label="돌아보기" help="금요일에: 지킨 것, 못 지킨 것과 이유, 다음 주에 바꿀 것">
+        {more ? <>
+          <Field label="읽을 책" help="책 제목과 분량">
+            <textarea rows={2} value={p.reading} onChange={e => edit({ ...p, reading: e.target.value })} placeholder="어린 왕자 1–5장" /></Field>
+          <Field label="메모" help="이번 주 목표나 방법 (선택)">
+            <textarea rows={2} value={p.goals} onChange={e => edit({ ...p, goals: e.target.value })} /></Field>
+        </> : <button type="button" className="stu-link stu-more" onClick={() => setMore(true)}>{p.reading || p.goals ? `읽을 책 · 메모 — ${[p.reading, p.goals].filter(Boolean).join(' · ')}` : '+ 읽을 책 · 메모'}</button>}
+        <Field label="돌아보기" help={friday ? '지킨 것, 못 지킨 것과 이유, 다음 주에 바꿀 것' : '금요일에 써요: 지킨 것, 못 지킨 것과 이유, 다음 주에 바꿀 것'}>
           <textarea rows={3} value={p.reflection} onChange={e => edit({ ...p, reflection: e.target.value })} /></Field>
-        <button className="stu-cta" onClick={async () => { if (await save(p)) { setDirty(false); toast('계획을 저장했어요', 'ok'); } }} disabled={!items.some(i => i.subject || i.amount) && !p.goals.trim()}>{cur ? '저장하기' : '계획 내기'}</button>
+        <button className={primary ? 'stu-cta' : 'stu-ghost'} onClick={submit}>{friday ? '이번 주 마무리' : cur ? '저장' : '계획 내기'}</button>
+        {err && <p className="stu-err stu-err-line" role="alert">{err}</p>}
+        {cur?.feedback && <><p className="rf-sec-h stu-fb-h">담임 선생님 피드백</p><p className="stu-fb">{cur.feedback}</p></>}
       </section>
-      {cur?.feedback && <section className="stu-block">
-        <div className="stu-row-head"><h2>담임 선생님 피드백</h2></div>
-        <p className="stu-body">{cur.feedback}</p>
-      </section>}
       {past.length > 0 && <section className="stu-block">
-        <div className="stu-row-head"><h2>지난 계획</h2><span className="stu-meta">{past.length}주</span></div>
-        <ul className="stu-rows">{past.map(x => { const pr = planProgress(x); return (
+        <button type="button" className="stu-link" aria-expanded={pastOpen} onClick={() => setPastOpen(!pastOpen)}>{pastOpen ? '지난 계획 접기 ▴' : `지난 계획 ${past.length}주 ▾`}</button>
+        {pastOpen && <ul className="stu-rows">{past.map(x => { const pr = planProgress(x); return (
           <li key={x.id} className="stack"><b>{x.week.slice(5).replace('-', '/')} 주{pr.total ? ` · ${pr.done}/${pr.total} 끝냄` : ''}</b>
             {(x.items || []).length > 0
               ? <p className="stu-body">{(x.items || []).map(i => `${i.done ? '✓' : '·'} ${i.subject} ${i.amount}`).join('\n')}</p>
               : <p className="stu-body">{x.goals}</p>}
             {x.reflection && <p className="stu-sub">돌아보기 · {x.reflection}</p>}
             {x.feedback && <p className="stu-fb">{x.feedback}</p>}</li>
-        ); })}</ul>
+        ); })}</ul>}
       </section>}
     </>
   );
@@ -272,12 +355,13 @@ function Study({ me, save }: { me: Me; save: (p: StudyPlan) => Promise<boolean> 
 
 const qLabel = (p?: string) => (p ? `${p.slice(6)}쿼터` : '이번 쿼터');
 
-/** 신청: 쿼터 정기 면담 전 자기 평가(추가 진단평가 신청 포함) · 따로 면담 신청 · 증명서 신청.
+/** 신청: 정기 면담 전에(묻고 싶은 것 · 추가 진단평가 신청, 쿼터 내내) · 따로 면담 신청 · 증명서 신청. 돌아보기는 계획 탭(오더 Q).
  *  면담 일지는 교사용이라 학생에게는 "면담 완료"만 보인다 (제38조 비공개 기록은 아예 없다) */
 function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean> }) {
   const reqs = me.interviewRequests || [];
   const mine = reqs.find(r => r.kind === '자기 평가' && r.period === me.period);
-  const [ev, setEv] = useState({ good: mine?.good || '', hard: mine?.hard || '', ask: mine?.ask || '', wantDiagnosis: mine?.wantDiagnosis || '' });
+  const [ev, setEv] = useState({ ask: mine?.ask || '', wantDiagnosis: mine?.wantDiagnosis || '' });
+  const [evErr, setEvErr] = useState('');
   const [talk, setTalk] = useState('');
   const [talkErr, setTalkErr] = useState('');
   const kinds = me.certKinds || [];
@@ -300,22 +384,24 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
   const clearErr = (f: CertField) => setCertErr(e => e.filter(x => x.field !== f && x.field !== 'block'));
   const errFor = (f: CertField) => certErr.filter(x => x.field === f).map(x => <p key={f} className="stu-err stu-err-line" role="alert">{x.msg}</p>);
   const locked = mine?.status === '면담 완료';
+  const sentAsk = !!(mine?.ask || mine?.wantDiagnosis);
   const talks = reqs.filter(r => r.kind === '면담 신청');
   return (
     <>
       <h1 className="stu-title">신청</h1>
       <section className="stu-block">
-        <div className="stu-row-head"><h2>{qLabel(me.period)} 자기 평가</h2><span className="stu-meta">{mine ? (locked ? '면담 완료' : '보냈어요 · 면담 전까지 고칠 수 있어요') : '정기 면담 전에 써요'}</span></div>
-        <Field label="잘한 것 · 지킨 것"><textarea rows={3} value={ev.good} disabled={locked} onChange={e => setEv({ ...ev, good: e.target.value })} /></Field>
-        <Field label="어려운 것 · 못 지킨 것"><textarea rows={3} value={ev.hard} disabled={locked} onChange={e => setEv({ ...ev, hard: e.target.value })} /></Field>
-        <Field label="선생님께 묻고 싶은 것" help="선택"><textarea rows={2} value={ev.ask} disabled={locked} onChange={e => setEv({ ...ev, ask: e.target.value })} /></Field>
+        {/* 정기 면담 전에 (오더 Q): 묻고 싶은 것 · 추가 진단평가 신청은 쿼터 내내. 잘한 것 · 어려웠던 것은 계획 탭의 쿼터 돌아보기로 옮겼다 */}
+        <div className="stu-row-head"><h2>{qLabel(me.period)} 정기 면담 전에</h2><span className="stu-meta">{locked ? '면담 완료' : sentAsk ? '보냈어요 · 면담 전까지 고칠 수 있어요' : '담임 선생님과 정기 면담 때 이야기해요'}</span></div>
+        <Field label="선생님께 묻고 싶은 것"><textarea rows={2} value={ev.ask} disabled={locked} onChange={e => { setEv({ ...ev, ask: e.target.value }); setEvErr(''); }} /></Field>
         <Field label="추가 진단평가 신청" help="레벨을 다시 보고 싶으면 (학기마다 한 번, 담임이 정해요)">
-          <select value={ev.wantDiagnosis} disabled={locked} onChange={e => setEv({ ...ev, wantDiagnosis: e.target.value })}>
+          <select value={ev.wantDiagnosis} disabled={locked} onChange={e => { setEv({ ...ev, wantDiagnosis: e.target.value }); setEvErr(''); }}>
             <option value="">신청 안 함</option><option>영어</option><option>수학</option><option>문해력</option>
           </select></Field>
-        {!locked && <button className="stu-cta" disabled={!ev.good.trim() && !ev.hard.trim()} onClick={async () => {
-          if (await post({ action: 'interviewRequest', request: { kind: '자기 평가', ...ev, wantDiagnosis: ev.wantDiagnosis || undefined } })) toast(mine ? '자기 평가를 고쳤어요' : '자기 평가를 보냈어요', 'ok');
-        }}>{mine ? '고쳐서 보내기' : '보내기'}</button>}
+        {!locked && <button className="stu-cta" onClick={async () => {
+          if (!ev.ask.trim() && !ev.wantDiagnosis) { setEvErr('묻고 싶은 것을 적거나 추가 진단평가를 골라 주세요'); return; }
+          if (await post({ action: 'selfEval', req: { part: 'ask', ask: ev.ask, wantDiagnosis: ev.wantDiagnosis || undefined } })) toast(sentAsk ? '고쳤어요' : '보냈어요', 'ok');
+        }}>{sentAsk ? '고쳐서 보내기' : '보내기'}</button>}
+        {evErr && <p className="stu-err stu-err-line" role="alert">{evErr}</p>}
       </section>
 
       <section className="stu-block">
@@ -506,5 +592,17 @@ function Career({ me, save }: { me: Me; save: (p: CareerPlan) => Promise<boolean
         ))}</ul> : <p className="stu-empty">저장하면 담임 선생님이 읽고 피드백을 남겨요.</p>}
       </section>
     </>
+  );
+}
+
+/** 지난 쿼터의 돌아보기 · 선생님 피드백 (읽기만) */
+function PastReflection({ r }: { r: MeSelfEval }) {
+  return (
+    <div className="rf-past">
+      {r.good && <p className="stu-sub">잘한 것 · {r.good}</p>}
+      {r.hard && <p className="stu-sub">어려웠던 것 · {r.hard}</p>}
+      {r.next && <p className="stu-sub">다음 쿼터에 바꿀 것 · {r.next}</p>}
+      {r.feedback && <p className="stu-fb">{r.feedback}</p>}
+    </div>
   );
 }

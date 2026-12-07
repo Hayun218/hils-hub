@@ -133,6 +133,8 @@ interface Hub extends HubState {
   saveInterviewRequest: (r: InterviewRequest) => void;
   /** 쿼터 KPI 한 장 저장 (규칙은 lib/quarterKpi.ts staffKpi로 만든 결과만 넣는다) */
   saveQuarterKpi: (s: QuarterKpi) => void;
+  /** 로컬 검수 미리보기 전용 (가상 명단 저장소, lib/preview reviewStoreOpen): lib/studentWrite.ts가 만든 새 값으로 한 키를 바꾸거나 가상 기록을 채운다. 운영 모드에서는 아무것도 하지 않는다 */
+  putPreview: (patch: Partial<Pick<HubState, 'interviewRequests' | 'quarterKpis' | 'certRequests' | 'studyPlans' | 'careerPlans' | 'submissions' | 'records' | 'grades' | 'attendance'>>) => void;
   saveMonthlyLog: (l: MonthlyLog) => void;
   saveDuty: (t: RecurringTask) => void;
   removeDuty: (id: string) => void;
@@ -370,6 +372,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
     saveMonthlyLog: (l) => setState(x => ({ ...x, monthlyLogs: upsert(x.monthlyLogs || [], l) })),
     saveInterviewRequest: (r) => setState(x => ({ ...x, interviewRequests: upsert(x.interviewRequests || [], r) })),
     saveQuarterKpi: (s) => setState(x => ({ ...x, quarterKpis: upsert(x.quarterKpis || [], s) })),
+    putPreview: (patch) => { if (CLOUD) return; setState(x => ({ ...x, ...patch })); },
     saveStudyPlan: (p) => setState(x => ({ ...x, studyPlans: upsert(x.studyPlans || [], { ...p, updatedAt: new Date().toISOString() }) })),
     saveCareerPlan: (p) => setState(x => ({ ...x, careerPlans: { ...(x.careerPlans || {}), [p.studentId]: { ...p, updatedAt: new Date().toISOString() } } })),
     addCertificate: (c) => {

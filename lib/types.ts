@@ -446,6 +446,14 @@ export interface InterviewRequest {
   createdAt: string;
   status: '신청' | '면담 완료';
   interviewId?: string; // 반영한 면담 일지
+  // 쿼터 돌아보기 (오더 Q, lib/quarterReflection.ts): 자기 평가를 넓힌다. 돌아보기 칸은 교사 확정으로만, ask · wantDiagnosis는 면담 완료로 잠김
+  kpiNotes?: Record<string, string>; // KPI 항목 id → 이렇게 된 까닭 · 내가 한 것
+  next?: string; // 다음 쿼터에 바꿀 것
+  draft?: boolean; // 돌아보기 쓰는 중(제출 전)
+  submittedAt?: string;
+  writtenBy?: string; // 담임이 대신 적었으면 교사 id (초1 · 2)
+  feedback?: string; feedbackBy?: string; feedbackAt?: string; // 교사 피드백(학생에게 보임). 저장 ≠ 확정
+  confirmedAt?: string; confirmedBy?: string;
 }
 /** 학부모 월간 일지 (기획 7장 4번): 숫자 · 목록은 기록에서 매번 다시 계산하고, 담임이 쓴 한마디와 상태만 저장한다.
  *  보낼 때(발송) 그때의 글 전체를 sentText로 남긴다 (나중에 기록이 바뀌어도 보낸 것은 그대로). 비공개 기록(제38조)은 절대 들어가지 않는다 */

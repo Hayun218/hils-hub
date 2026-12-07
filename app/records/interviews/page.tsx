@@ -6,7 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { today, guidanceCount, quarterOf, stageFor } from '@/lib/rules';
 import InterviewPaper from '@/components/InterviewPaper';
-import { openRequests } from '@/lib/interviewRequest';
+import { fromRequestData, openRequests, readFromRequest } from '@/lib/interviewRequest';
 import { useSearchParams } from 'next/navigation';
 import { PageHead, Badge, FilterChips, Select, ConfirmDialog } from '@/components/ui';
 import { toast } from '@/lib/toast';
@@ -114,7 +114,7 @@ function Interviews() {
           <ul>{requests.map(r => (
             <li key={r.id}>
               <div><b>{nameOf(r.studentId)}</b> <span className="tiny muted">{r.kind} · {r.createdAt.slice(5, 10).replace('-', '/')}{r.wantDiagnosis ? ` · 추가 진단평가(${r.wantDiagnosis}) 신청` : ''}</span>
-                <p className="small">{r.kind === '면담 신청' ? r.ask : [r.good && `잘한 것: ${r.good}`, r.hard && `어려운 것: ${r.hard}`].filter(Boolean).join(' / ')}</p></div>
+                <p className="small clamp-2">{r.kind === '면담 신청' ? r.ask : [r.good && `잘한 것: ${r.good}`, r.hard && `어려운 것: ${r.hard}`].filter(Boolean).join(' / ')}</p></div>
               <button className="btn sm" onClick={() => { setOpenId(null); setSid(r.studentId); setNewKind(undefined); setFromReq(r.id); setWriting(true); }}>면담 쓰기</button>
             </li>
           ))}</ul>
@@ -130,11 +130,23 @@ function Interviews() {
           </div>
           {req && !openRec && <div className="callout small iv-from-req">
             <b>{nameOf(req.studentId)}의 {req.kind}</b>{req.wantDiagnosis ? ` · 추가 진단평가(${req.wantDiagnosis}) 신청` : ''}
-            {req.good && <p>잘한 것 · 지킨 것: {req.good}</p>}
-            {req.hard && <p>어려운 것 · 못 지킨 것: {req.hard}</p>}
-            {req.ask && <p>{req.kind === '면담 신청' ? '이야기하고 싶은 것' : '묻고 싶은 것'}: {req.ask}</p>}
+            {/* 저장할 때 data.fromRequest로 남는 것과 같은 글만 (쓰는 중 돌아보기는 아직 보낸 것이 아니라 뺀다) */}
+            {(() => { const f = fromRequestData(req); return <>
+              {f.good && <p>잘한 것: {f.good}</p>}
+              {f.hard && <p>어려웠던 것: {f.hard}</p>}
+              {f.next && <p>다음 쿼터에 바꿀 것: {f.next}</p>}
+              {f.ask && <p>{req.kind === '면담 신청' ? '이야기하고 싶은 것' : '묻고 싶은 것'}: {f.ask}</p>}
+            </>; })()}
           </div>}
-          <InterviewPaper record={openRec} studentId={sid || undefined} key={`${sid}-${newKind || ''}-${fromReq || ''}`} initialKind={req ? (req.kind === '면담 신청' ? '신청' : '정기') : newKind} initialRequester={req?.kind === '면담 신청' ? '학생' : undefined} onDirty={v => { dirty.current = v; }} onSaved={(m, id) => {
+          {/* 저장된 면담: 그때 학생이 보낸 글 (data.fromRequest) */}
+          {openRec && (() => { const f = readFromRequest(openRec.data); return f && <div className="callout small iv-from-req">
+            <b>면담 때 학생이 보낸 {f.kind || '글'}</b>{f.wantDiagnosis ? ` · 추가 진단평가(${f.wantDiagnosis}) 신청` : ''}
+            {f.good && <p>잘한 것: {f.good}</p>}
+            {f.hard && <p>어려웠던 것: {f.hard}</p>}
+            {f.next && <p>다음 쿼터에 바꿀 것: {f.next}</p>}
+            {f.ask && <p>{f.kind === '면담 신청' ? '이야기하고 싶은 것' : '묻고 싶은 것'}: {f.ask}</p>}
+          </div>; })()}
+          <InterviewPaper record={openRec} studentId={sid || undefined} key={`${sid}-${newKind || ''}-${fromReq || ''}`} initialKind={req ? (req.kind === '면담 신청' ? '신청' : '정기') : newKind} initialRequester={req?.kind === '면담 신청' ? '학생' : undefined} fromRequest={req && !openRec ? fromRequestData(req) : undefined} onDirty={v => { dirty.current = v; }} onSaved={(m, id) => {
             setFlash(m); setOpenId(id); toast(m, 'ok');
             // 자기 평가 · 면담 신청에서 시작했으면 그 신청을 "면담 완료"로 (학생 화면에 보인다)
             if (req && req.status === '신청') hub.saveInterviewRequest({ ...req, status: '면담 완료', interviewId: id });

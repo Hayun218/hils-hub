@@ -22,7 +22,7 @@ const fromRecord = (r: StudentRecord): Draft => { const m = readInterview(r.data
   place: String(r.data.place || ''), story: String(r.data.story || ''), guidance: String(r.data.guidance || r.data.summary || ''), promise: String(r.data.promise || ''), follow: String(r.data.follow || ''),
 }; };
 
-export default function InterviewPaper({ record, studentId, initialKind, initialRequester, onSaved, onDirty }: { record?: StudentRecord; studentId?: string; initialKind?: InterviewKind; initialRequester?: Requester; onDirty?: (dirty: boolean) => void; onSaved: (msg: string, id: string) => void }) {
+export default function InterviewPaper({ record, studentId, initialKind, initialRequester, fromRequest, onSaved, onDirty }: { record?: StudentRecord; studentId?: string; initialKind?: InterviewKind; initialRequester?: Requester; fromRequest?: Record<string, string>; onDirty?: (dirty: boolean) => void; onSaved: (msg: string, id: string) => void }) {
   const hub = useHub();
   const auth = useAuth();
   const blank = (): Draft => ({ studentId: studentId || '', kind: initialKind || '정기', topics: defaultTopics(initialKind || '정기'), requester: initialRequester || '교사', subject: '', date: today(), author: defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId, hub.students.find(x => x.id === studentId)?.homeroom, ...hub.teachers.filter(t => t.homeroomFor).map(t => t.id)), place: '', story: '', guidance: '', promise: '', follow: '' });
@@ -64,7 +64,8 @@ export default function InterviewPaper({ record, studentId, initialKind, initial
       base.current = d;
       onSaved(`저장했습니다: ${title}`, record.id);
     } else {
-      const [r] = hub.addRecord({ studentId: s.id, type: 'interview', date: d.date, title, author: d.author, private: d.kind === '지도', data });
+      // 학생이 보낸 자기 평가 · 면담 신청에서 시작했으면 그 글을 기록에 같이 남긴다 (오더 Q, 나중에 학생이 고쳐도 면담 때 본 글이 남게)
+      const [r] = hub.addRecord({ studentId: s.id, type: 'interview', date: d.date, title, author: d.author, private: d.kind === '지도', data: fromRequest && d.kind !== '지도' ? { ...data, fromRequest: JSON.stringify(fromRequest) } : data });
       onSaved(`면담 일지를 저장했습니다: ${title}${d.kind === '지도' ? ' (비공개)' : ''}`, r.id);
       const x = blank(); base.current = x; setD(x);
     }
@@ -89,7 +90,7 @@ export default function InterviewPaper({ record, studentId, initialKind, initial
             <th>구분</th>
             <td>
               <div className="paper-choices">
-                {lockedGuidance ? <span className="small">지도 <span className="muted">· 지도 면담은 종류를 바꿀 수 없습니다. 잘못 적었으면 지우고 다시 적어 주세요.</span></span> : INTERVIEW_KINDS.map(k => (
+                {lockedGuidance ? <span className="small">지도 <span className="muted no-print">· 지도 면담은 종류를 바꿀 수 없습니다. 잘못 적었으면 지우고 다시 적어 주세요.</span></span> : INTERVIEW_KINDS.map(k => (
                   <button key={k} type="button" className={d.kind === k ? 'on' : ''} onClick={() => pickKind(k)} title={k === '지도' ? '지도 사유(별지 4)가 있을 때 그 단계에 맞춰 하는 면담 (제33조)' : k === '신청' ? '학생이나 교사가 따로 청한 면담' : '쿼터마다 하는 담임 개별 면담 (제35조)'}>{k}</button>
                 ))}
                 {d.kind === '신청' && <select value={d.requester} onChange={e => set({ requester: e.target.value as Requester })} aria-label="신청한 사람">
