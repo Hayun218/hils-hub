@@ -8,7 +8,7 @@ import {
 } from '@/lib/generators';
 import { age, gradeLabel, targetQuarters } from '@/lib/rules';
 import type { Student } from '@/lib/types';
-import { PageHead, Badge, ArtLink, Select } from '@/components/ui';
+import { PageHead, Badge, Select } from '@/components/ui';
 import PosterHeader from '@/components/PosterHeader';
 import CellInput from '@/components/CellInput';
 
@@ -20,6 +20,9 @@ export default function DutyPage() {
   const [o, setO] = useState<DutyOptions>(DEFAULT_DUTY_OPTIONS);
   const [zones, setZones] = useState<CleanZone[]>(DEFAULT_CLEAN_ZONES);
   const [detail, setDetail] = useState(true);
+  // 만드는 설정(방식 · 조장 최소 나이 · 구역 · 다시 섞기)은 "⋯ 다시 만들기"를 눌렀을 때만 (check 목록 4 K-1): 쿼터 동안 유지하는 표라 잘못 섞지 않게
+  const [remake, setRemake] = useState(false);
+  const [more, setMore] = useState(false);
   // 대상 쿼터: 이번 쿼터 · 다음 쿼터 (인쇄 머리 글자만, 저장하지 않는다)
   const targets = useMemo(() => targetQuarters(), []);
   const [ti, setTi] = useState(0);
@@ -39,9 +42,18 @@ export default function DutyPage() {
     <div className="page print-solo flat">
       <LandscapePage />
       <PageHead
-        title="당번표 생성"
-        desc={<>나이 · 성별로 섞어 설거지 · 청소 당번표를 만듭니다. 쿼터 첫 주에 정하고 쿼터 동안 유지합니다. <ArtLink no={31} label="제31조 제10항" /></>}
-        right={<button className="btn primary" onClick={() => window.print()}>인쇄</button>}
+        title="당번표"
+        desc="이번 쿼터 설거지 · 청소 당번표입니다."
+        right={<>
+          <button className="btn primary" onClick={() => window.print()}>인쇄</button>
+          <div className="more">
+            <button className="btn icon" onClick={() => setMore(!more)} aria-label="더보기" aria-expanded={more}>⋯</button>
+            {more && <div className="more-menu" onMouseLeave={() => setMore(false)}>
+              <button onClick={() => { setRemake(true); setMore(false); }}>다시 만들기 <span className="tiny muted">· 방식 · 조장 나이 · 섞기</span></button>
+              <label><input type="checkbox" checked={detail} onChange={e => setDetail(e.target.checked)} /> 학년 · 성별 표시 (인쇄)</label>
+            </div>}
+          </div>
+        </>}
       />
       {/* 기간 고르기는 머리 아래 첫 줄 왼쪽, 그 아래 설거지 · 청소 탭 (D1 행정 R1 반드시 2 · 4) */}
       <div className="period-bar no-print">
@@ -53,7 +65,8 @@ export default function DutyPage() {
 
       {/* 설정은 포스터 위 한 묶음, 포스터는 본문 전체 폭 (D1 행정 R2 반드시 1 · 3: 옆 설정 칸이 포스터를 520px로 누르고,
           휴대폰에서는 포스터 최소 폭이 한 칸 격자를 넓혀 화면이 넘쳤다). 포스터 모양 · 인쇄는 그대로 */}
-      <div className="duty-settings no-print">
+      {remake && <div className="duty-settings no-print">
+        <div className="spread"><b className="small">다시 만들기</b><button className="btn sm" onClick={() => setRemake(false)}>닫기</button></div>
         <div className="duty-settings-row">
           <div className="seg">
             <button className={o.mix === '혼합' ? 'on' : ''} onClick={() => setO({ ...o, mix: '혼합' })}>혼합 연령 · 선배 조장</button>
@@ -62,14 +75,8 @@ export default function DutyPage() {
           <label className="duty-inline">조장 최소 나이
             <input className="input" type="number" min={10} max={19} value={o.leaderAge} onChange={e => setO({ ...o, leaderAge: Number(e.target.value) })} />
           </label>
-          <label className="check"><input type="checkbox" checked={detail} onChange={e => setDetail(e.target.checked)} /> 학년·성별 표시</label>
-          <button className="btn" onClick={() => setO({ ...o, seed: o.seed + 1 })}>다시 섞기</button>
+          <button className="btn" onClick={() => { if (confirm('다시 섞으면 붙여 둔 당번표와 달라집니다. 섞을까요?')) setO({ ...o, seed: o.seed + 1 }); }}>다시 섞기</button>
         </div>
-        {o.mix === '혼합' && (
-          <div className="callout gold small">
-            실제 운영(혼합 연령 팀)대로 만듭니다. 학칙 제31조 제10항은 "학교급별 순번표"라고 되어 있어 학칙 개정이 필요합니다.
-          </div>
-        )}
         {kind === '청소' && (
           <div className="duty-zones">
             <table className="t small fit">
@@ -92,8 +99,8 @@ export default function DutyPage() {
           규칙: 나이 많은 학생을 팀마다 한 명씩 먼저 넣어 조장으로 삼고, 나머지는 인원이 적은 팀 → 같은 성별이 적은 팀 → 비슷한 나이가 적은 팀 순으로 넣습니다.
           당번 대상 {pool.length}명{exempt.length > 0 && <> · 제외 {exempt.map(s => s.name).join(', ')}</>} (학생 명단에서 바꿉니다)
         </p>
-        {res.warnings.map(w => <div key={w} className="callout gold small">{w}</div>)}
-      </div>
+      </div>}
+      {res.warnings.length > 0 && <div className="no-print">{res.warnings.map(w => <div key={w} className="callout gold small">{w}</div>)}</div>}
 
       <div className="print-target stack">
         <div className="duty-sheet-wrap"><div ref={sheetRef} className="print-sheet"><DutySheet kind={kind} res={res} byId={byId} detail={detail} target={target} /></div></div>

@@ -1581,3 +1581,4 @@ button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; to
 .sd-docs-fold > summary::after { content: " ▾"; color: var(--fg-tertiary); }
 .sd-docs-fold[open] > summary::after { content: " ▴"; }
 .att-date { margin: 0 0 12px; gap: 8px; flex-wrap: wrap; } /* 출석 날짜 줄 (오더 M 2단계) */
+.cal-add button:focus-visible { opacity: 1; } /* 달 줄 + 일정: 마우스를 올리거나 키보드로 갈 때만 (check 목록 4 J-2) */

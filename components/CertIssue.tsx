@@ -75,7 +75,7 @@ export default function CertIssue({ init, onClose }: { init?: Partial<CertReques
               : <tr key={r[0]}><th style={{ width: 110 }}>{r[0]}</th><td colSpan={3}>{r[1] || '–'}</td></tr>)}</tbody>
           </table>
           {body.table && <p className="small muted">성적 {body.table.body.length}건이 표로 들어갑니다.</p>}
-          <p className="tiny muted">{body.sentence} · 발급하면 번호가 매겨지고 새 창에서 인쇄 화면이 열립니다 (PDF로 저장 가능).{!hub.schoolInfo?.sealFileId && ' 직인 이미지는 학교 정보에서 올립니다.'}</p>
+          <p className="tiny muted">{body.sentence} · 발급하면 번호(HILS-연도-0001부터, 해마다 새로)가 매겨지고 발급 대장에 남으며 새 창에서 인쇄 화면이 열립니다 (PDF로 저장 가능).{!hub.schoolInfo?.sealFileId && ' 직인 이미지는 학교 정보에서 올립니다.'}</p>
         </>}
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
           <button className="btn" onClick={onClose}>취소</button>

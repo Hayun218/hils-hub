@@ -72,6 +72,9 @@ export default function Shell({ children }: { children: ReactNode }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      // 열린 창(.modal-bg)은 바깥을 누른 것과 같게 닫는다: 적어 둔 글이 있으면 묻는 backdropClose를 그대로 탄다 (check 권장)
+      const bgs = document.querySelectorAll<HTMLElement>('.modal-bg');
+      if (bgs.length) { bgs[bgs.length - 1].dispatchEvent(new MouseEvent('click', { bubbles: true })); return; }
       const btn = document.querySelector<HTMLButtonElement>('.main .more > button[aria-expanded="true"]');
       if (btn) { btn.click(); btn.focus(); }
     };
