@@ -90,7 +90,6 @@ export default function TemplatePage() {
       <header className="page-head cur-head">
         <div>
           <h1>교과 로드맵</h1>
-          <p>우리 학교 교육과정 한 장: 과목마다 어떤 수업을 누가 듣는지. 수업을 누르면 방식 · 교재 · 평가를 적고, 적으면 바로 저장됩니다.</p>
         </div>
         <div className="cur-head-tools">
           <div className="seg">

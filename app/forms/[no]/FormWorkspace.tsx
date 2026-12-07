@@ -88,7 +88,6 @@ export default function FormWorkspace({ no, md }: { no: number; md: string }) {
     <div className="page flat">
       <PageHead
         title={`별지 ${no} · ${f.title}`}
-        desc={<>근거 {f.articles.map(a => <ArtLink key={a} no={a} />)} · {f.when} · 작성자 {f.writer}</>}
         right={<>
           {f.original
             ? f.original.map(o => <a key={o.href} className="btn" href={o.href} download={o.filename}>{o.label}</a>)
@@ -97,6 +96,8 @@ export default function FormWorkspace({ no, md }: { no: number; md: string }) {
           <button className="btn primary" onClick={() => start()}>새로 작성</button>
         </>}
       />
+      {/* 서식마다 다른 정보라 첫 내용 줄로 (manager 15:02) */}
+      <p className="summary-line"><span>근거 {f.articles.map(a => <ArtLink key={a} no={a} />)}</span><span>작성 시기 {f.when}</span><span>작성자 {f.writer}</span></p>
 
       <div className="tabs no-print">
         <button className={mode === 'list' ? 'on' : ''} onClick={() => setMode('list')}>기록 {list.length}</button>

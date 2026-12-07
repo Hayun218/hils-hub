@@ -47,13 +47,13 @@ export default function MonthlyPage() {
     <div className="page flat">
       <PageHead
         title="월간 일지"
-        desc="출결 · 상점 · 벌점 · 독서 · 평가 · 주간 계획 · 다음 달 일정(회계 권한이면 교육비 안내까지)으로 초안이 만들어집니다. 담임은 한마디를 보태고 복사해 보냅니다. 비공개 기록과 면담 내용은 들어가지 않습니다."
       />
       <div className="report-bar">
         <Select label="달" value={month} onChange={v => { setMonth(v); setOpenId(null); }} options={list.map(m => ({ value: m, label: `${m.slice(0, 4)}년 ${Number(m.slice(5))}월` }))} />
         <p className="summary-line">
           <span>확인 <b>{count('확인')}</b></span>
           <span>발송 <b>{count('발송')}</b> / {rows.length}</span>
+          <span>비공개 기록 · 면담 내용은 넣지 않음</span>
         </p>
       </div>
       <ListTabs value={state} onChange={setState} items={STATES.map(x => ({ key: x, label: x, count: x === '전체' ? rows.length : count(x) }))} />

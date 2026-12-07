@@ -27,7 +27,7 @@ export default function ReportSettings() {
     </div>
   );
   return (
-    <div className="card" style={{ marginBottom: 12 }}>
+    <div className="card report-settings">
       <div className="row" style={{ alignItems: 'center', gap: 8 }}>
         <button type="button" className="btn sm" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? '보고서 설정 닫기' : '보고서 설정'}</button>
         <span className="small muted">제목 「{tpl.title}」 · 과목 평가 기본 과목</span>

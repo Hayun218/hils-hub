@@ -98,7 +98,6 @@ function KpiPage() {
     <div className="page flat">
       <PageHead
         title="쿼터 KPI"
-        desc="학생이 쓴 쿼터 KPI를 검토 · 승인하고, 쿼터 끝에 발표 평가로 확정합니다."
         right={isCurrent && !win.ended && (
           // 쿼터 첫 주에 한 번 쓰는 일괄 도구라 "⋯" (I-3)
           <div className="more">

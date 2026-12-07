@@ -35,7 +35,7 @@ export default function StaffPage() {
     <div className="page wide flat">
       <PageHead
         title="교직원"
-        desc={<>역할·담임·과목·운영 영역(정·부)과 인사(재직 상태·입사일), 재직·경력증명서 발급을 관리합니다 <ArtLink no={35} /></>}
+        refs={<ArtLink no={35} />}
         right={<>
           <button className="btn" onClick={() => { const t = hub.addTeacher({ name: '', subjects: [], areas: [], role: '교사' }); setFresh(t.id); setDetail(t.id); }}>+ 교직원 추가</button>
           <button className="btn primary" onClick={() => setPreview(assignHomerooms(hub.students, hub.teachers))}>담임 다시 배정 (제35조)</button>
@@ -107,7 +107,7 @@ export default function StaffPage() {
               <h2>{t.name.trim() || '새 교직원'}</h2>
               {detail === fresh && <p className="small muted" style={{ margin: '0 0 12px' }}>이름부터 적어 주세요. 이름 없이 닫으면 추가하지 않습니다.</p>}
               <div className="stack">
-                <label className="field">이름<CellInput className="input" value={t.name} onChange={e => up({ name: e.target.value })} autoFocus={detail === fresh} placeholder="이름" /></label>
+                <label className="field">이름<input className="input" value={t.name} onChange={e => up({ name: e.target.value })} autoFocus={detail === fresh} placeholder="이름" /></label>
                 <div className="grid g2">
                   <label className="field">역할<select className="input" value={t.role || '교사'} onChange={e => up({ role: e.target.value as StaffRole })}>{ROLES.map(r => <option key={r}>{r}</option>)}</select></label>
                   <label className="field">담임<select className="input" value={t.homeroomFor || ''} onChange={e => up({ homeroomFor: (e.target.value || undefined) as Teacher['homeroomFor'] })}><option value="">안 함</option><option>초등</option><option>중고등</option></select></label>
@@ -125,10 +125,10 @@ export default function StaffPage() {
                 <label className="field">비고<CellInput className="input" defaultValue={t.note || ''} onBlur={e => up({ note: e.target.value || undefined })} /></label>
                 <p className="small muted" style={{ margin: 0 }}>재직 상태: <b>{statusLabel(t, today)}</b> · 이직 예정 · 퇴직(예정)일은 <b>인사 · 증명서</b> 탭에서 바꿉니다{effectiveStatus(t, today) === '이직 예정' ? ' (담임 자동 배정에서 뺌)' : ''}</p>
               </div>
-              <div className="spread" style={{ marginTop: 24 }}>
-                {/* 막 추가한 줄은 "취소"(묻지 않고 줄을 지우고 닫음), 이미 있는 교직원만 "명단에서 빼기" */}
+              {/* 막 추가한 줄은 "취소"(묻지 않고 줄을 지우고 닫음) — 다른 창처럼 주요 단추 왼쪽 옆 40 (오더 Y #13). 이미 있는 교직원만 왼쪽 끝 "명단에서 빼기" */}
+              <div className={detail === fresh ? 'row' : 'spread'} style={{ marginTop: 24, justifyContent: detail === fresh ? 'flex-end' : undefined }}>
                 {detail === fresh
-                  ? <button className="btn sm" onClick={() => { hub.removeTeacher(t.id); setFresh(null); setDetail(null); }}>취소</button>
+                  ? <button className="btn" onClick={() => { hub.removeTeacher(t.id); setFresh(null); setDetail(null); }}>취소</button>
                   : <button className="btn sm warn" onClick={() => { if (confirm(`${t.name}을(를) 명단에서 뺄까요? 담임 학생은 미지정이 됩니다.`)) { hub.removeTeacher(t.id); setFresh(null); setDetail(null); } }}>명단에서 빼기</button>}
                 <button className="btn primary" onClick={closeDetail}>{detail === fresh ? '추가' : '닫기'}</button>
               </div>

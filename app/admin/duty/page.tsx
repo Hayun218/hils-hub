@@ -43,7 +43,6 @@ export default function DutyPage() {
       <LandscapePage />
       <PageHead
         title="당번표"
-        desc="이번 쿼터 설거지 · 청소 당번표입니다."
         right={<>
           <button className="btn primary" onClick={() => window.print()}>인쇄</button>
           <div className="more">

@@ -82,7 +82,7 @@ export default function PlansPage() {
     <div className="page flat">
       <PageHead
         title="과목 운영안"
-        desc={<>모든 과목(코어·기초교과·특강)마다 한 부: 목표, 단계, 수업 방식·교재, 평가, 쿼터별 블록과 주차별 계획. 교과 로드맵의 교재·방식·블록을 불러와 시작합니다. 교육과정 담당 검토 → 학교장 승인, 매년 12월 다음 학년도 확정 <ArtLink no={21} /></>}
+        refs={<ArtLink no={21} />}
         right={<button className="btn primary" onClick={newPlan}>+ 새 과목 운영안</button>}
       />
       <div style={{ marginBottom: 16 }}><YearSelect value={yf} onChange={setYf} years={years} /></div>

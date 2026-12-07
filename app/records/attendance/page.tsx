@@ -40,7 +40,6 @@ export default function AttendancePage() {
     <div className="page flat">
       <PageHead
         title="출석"
-        desc="날짜를 고르고 줄마다 출결을 누릅니다."
       />
       <div className="tabs">
         <button className={tab === '일별' ? 'on' : ''} onClick={() => setTab('일별')}>일별 체크</button>

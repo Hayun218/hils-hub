@@ -23,7 +23,6 @@ export default function GradesPage() {
     <div className="page flat">
       <PageHead
         title="성적"
-        desc="단원평가, 영단어, 검정고시 진단평가 점수를 넣으면 그 쿼터 학습 진도 보고서에 자동으로 들어갑니다."
         right={<button className="btn primary" onClick={() => setAdding(true)}>+ 새 평가</button>}
       />
       <div className="grid" style={{ gridTemplateColumns: '320px minmax(0, 1fr)', alignItems: 'start' }}>

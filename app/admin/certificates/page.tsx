@@ -48,7 +48,7 @@ export default function CertificatesPage() {
 
       {tab === '신청' && (reqs.length ? (
         <div className="card no-line" style={{ padding: 0, overflowX: 'auto' }}>
-          <table className="t">
+          <table className="t t-2line">
             <thead><tr><th>신청일</th><th>대상</th><th>종류</th><th>용도</th><th>신청한 사람</th><th>상태</th><th /></tr></thead>
             <tbody>{reqs.map(r => (
               <tr key={r.id}>
@@ -138,7 +138,7 @@ function MyRequests({ head = true }: { head?: boolean }) {
   };
   return (
     <div className={head ? 'page flat' : ''}>
-      {head && <PageHead title="증명서 신청" desc="재직·경력증명서를 신청하면 관리자가 발급합니다." />}
+      {head && <PageHead title="증명서 신청" />}
       {!tid ? <div className="callout">이 계정은 교직원 명단과 연결되어 있지 않습니다. 관리자에게 계정 · 권한에서 교사 연결을 부탁하세요.</div> : <>
         <div className="rec-add">
           <select className="input compact" value={kind} onChange={e => setKind(e.target.value as CertKind)}>{kinds.map(k => <option key={k}>{k}</option>)}</select>

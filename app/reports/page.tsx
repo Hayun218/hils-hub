@@ -33,7 +33,7 @@ export default function ReportsPage() {
     <div className="page flat">
       <PageHead
         title="학습 진도 보고서"
-        desc={<>쿼터마다 학부모에게 보내는 보고서입니다. 교사는 과목 평가만 쓰고, 진도 · 평가 · 상점 · 벌점은 기록에서 이어집니다. <ArtLink no={29} /></>}
+        refs={<ArtLink no={29} />}
         right={<>
           <Link className="btn" href={`/reports/print?period=${period}`}>검토 완료분 인쇄</Link>
           <button className="btn primary" onClick={createAll}>이번 쿼터 모두 만들기</button>

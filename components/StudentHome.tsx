@@ -177,6 +177,7 @@ export default function StudentHome({ preview }: { preview?: { me: unknown; exit
                 kpiItems={approvedKpi ? approvedKpi.items.map(x => ({ id: x.id, name: x.name })) : []} plans={me.studyPlans}
                 post={(req: SelfEvalReq, quiet?: boolean) => post({ action: 'selfEval', req }).then(ok => { if (ok && !quiet) toast(req.part === 'reflection' && req.submit ? '돌아보기를 제출했어요' : '저장했어요', 'ok'); return ok; })} />
             : <>
+              <h1 className="stu-title">계획</h1>
               {me.kpi && <StudentKpi kpi={me.kpi} career={me.careerPlan} friday={friday}
                 post={req => post({ action: 'kpi', req })} goPlan={() => document.getElementById('stu-plan')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
                 pastNote={p => { const r = me.reflection?.past.find(x => x.period === p)?.reflection; return r && <PastReflection r={r} />; }}>
@@ -313,10 +314,9 @@ function Study({ me, save, friday, primary, kpiNote }: { me: Me; save: (p: Study
   };
   return (
     <>
-      <h1 className="stu-title" id="stu-plan">이번 주 계획</h1>
-      <section className="stu-block">
+      <section className="stu-block" id="stu-plan">
         {friday && <p className="stu-wrap-note">{kpiNote ? '이번 주를 마무리해요: KPI 이번 주 값 → 할 일 체크 → 돌아보기' : '이번 주를 마무리해요: 할 일 체크 → 돌아보기'}</p>}
-        <div className="stu-row-head"><h2>할 일</h2><span className="stu-meta">{week.slice(5).replace('-', '/')} 주{prog.total ? ` · ${prog.done}/${prog.total}` : ''}</span></div>
+        <div className="stu-row-head"><h2>주간 계획</h2><span className="stu-meta">{week.slice(5).replace('-', '/')} 주{prog.total ? ` · ${prog.done}/${prog.total}` : ''}</span></div>
         <p className="stu-sub">과목마다 이번 주에 할 분량을 적고, 끝내면 체크해요.</p>
         {items.length > 0 && <ul className="plan-items">{items.map(i => (
           <li key={i.id} className={i.done ? 'done' : ''}>

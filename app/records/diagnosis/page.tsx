@@ -28,7 +28,7 @@ export default function DiagnosisPage() {
     <div className="page wide flat">
       <PageHead
         title="진단평가"
-        desc={<>문해력 · 영어 · 수학의 출발선을 보고 레벨을 정합니다. 입학 첫 주와 매년 1쿼터 첫 주, 담임이 정하면 학기마다 한 번 더. <ArtLink no={20} /> <Link className="ref" href="/hakchik#bp7">별표 7</Link></>}
+        refs={<><ArtLink no={20} /> <Link className="chip art-ref" href="/hakchik#bp7">별표 7</Link></>}
       />
       <div className="tabs">{(['진단평가 기록', '학생별 이력', '운영 기준'] as Tab[]).map(t => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t}</button>)}</div>
       {tab === '진단평가 기록' && <Archive onOpen={setOpenId} />}

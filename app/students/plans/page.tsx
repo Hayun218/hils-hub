@@ -51,7 +51,6 @@ function PlansPage() {
     <div className="page flat">
       <PageHead
         title="주간 계획"
-        desc="학생이 스스로 쓰는 계획입니다(월요일에 과목별 할 일, 끝낼 때마다 체크, 금요일에 돌아보기). 교사가 매주 할 일은 없고, 면담 · 코칭 때 필요하면 여기서 봅니다. 피드백은 선택입니다."
       />
       <div className="report-bar">
         <Select label="주" value={week} onChange={v => { setWeek(v); setOpenId(null); }} options={weeks.map(w => ({ value: w, label: `${w.slice(5).replace('-', '/')} 주${w === thisWeek ? ' (이번 주)' : ''}` }))} />

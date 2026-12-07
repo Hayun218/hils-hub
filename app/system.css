@@ -329,7 +329,7 @@ table.t tr:hover td { background: var(--surface-tertiary); }
 /* ── 펼침 목록 (components/ui.tsx Select · YearSelect) ── */
 /* 표 · 도구 줄 안의 맨 select도 같은 모양 (작게) */
 .page.flat :is(td, .row) > select {
-  appearance: none; -webkit-appearance: none; height: var(--btn-h-sm, 32px); padding: 0 30px 0 10px; cursor: pointer;
+  appearance: none; -webkit-appearance: none; height: var(--input-h-row); padding: 0 30px 0 10px; cursor: pointer;
   border: 1px solid var(--line-primary); border-radius: var(--pick-radius);
   background: var(--bg-primary) var(--pick-chevron) no-repeat right 10px center;
   color: var(--fg-primary); font: 500 var(--t-label1); letter-spacing: var(--ls-label1); max-width: 220px;
@@ -660,6 +660,12 @@ table.t td { vertical-align: middle; }
 .nav a.nav-leaf.d1, .nav a.nav-leaf.d2 { padding-left: 12px; } /* 하위 메뉴도 들여쓰지 않는다: 글자 시작선 하나 */
 .nav .n { padding: 0 8px; min-height: 22px; display: inline-flex; align-items: center; border-radius: 6px; }
 .flat :is(.page-head, .dash-head) p { margin-top: 4px; max-width: 720px; }
+/* 제목 줄은 늘 --page-title-h(단추 높이) 한 칸, 글자는 그 가운데. 머리 오른쪽 단추 줄은 제목 줄과 같은 칸에 맞춰
+   단추 유무 · 설명 유무와 상관없이 제목 y가 같다 (오더 Y, manager: 단추 있는 화면 127 · 없는 화면 119). 설명은 제목 줄 바로 아래 */
+.flat :is(.page-head, .dash-head) { align-items: flex-start; }
+.flat :is(.page-head, .dash-head) h1 { min-height: var(--page-title-h); display: flex; align-items: center; }
+.flat :is(.page-head, .dash-head) h1 + p { margin-top: 0; }
+.flat :is(.page-head, .dash-head) > .row { min-height: var(--page-title-h); align-items: center; }
 /* 구역 = 제목 + 내용, 위 선 없이 여백만 */
 .flat .card:not(:where(.poster, .tt-card, .duty-sheet, .print-sheet, .stat)) { border-top: 0; padding: 0; margin-bottom: var(--section-gap); }
 .flat .card:not(:where(.poster, .tt-card, .duty-sheet, .print-sheet, .stat)):last-child { margin-bottom: 0; }
@@ -684,12 +690,12 @@ table.t td { vertical-align: middle; }
 .seg { padding: 4px; gap: 0; }
 .seg button { min-height: 32px; padding: 0 16px; }
 /* 밑줄 탭 아래 여백은 하나로 20 */
-.list-tabs, .tabs { margin-bottom: 20px; }
+.list-tabs, .tabs { margin-bottom: var(--control-gap); } /* 오더 Y: 20 → 16 (재무 탭 → 내용 등) */
 /* 배지: 높이 22 · 0 8 */
 .badge { min-height: 22px; padding: 0 8px; display: inline-flex; align-items: center; }
 /* 표: 머리 40 · 줄 52 · 칸 16, 첫 · 끝 칸 바깥 0 (본문 시작선과 맞춤) */
-table.t th { height: 40px; padding: 0 var(--table-cell-pad); }
-table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
+table.t th { height: var(--table-head-h); padding: 0 var(--table-cell-pad); }
+table.t td { height: var(--table-row-h); padding: 0 var(--table-cell-pad); }
 .page.flat table.t:not(:where(.poster *, .tt-card *, .duty-sheet *, .paper *, .form-doc *, .rs *, .modal *)) tr > :first-child { padding-left: 0; }
 .page.flat table.t:not(:where(.poster *, .tt-card *, .duty-sheet *, .paper *, .form-doc *, .rs *, .modal *)) tr > :last-child { padding-right: 0; }
 /* 줄 hover 면은 글자보다 12 바깥까지 (첫 · 끝 칸 안쪽이 0이라서) */
@@ -1220,7 +1226,7 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
   .sd-side { padding-left: 0; border-left: 0; }
 }
 /* 교과 로드맵 머리도 공통 머리와 같은 간격 · 글자 (4차 검수) */
-.page.flat .page-head.cur-head { margin-bottom: var(--page-head-gap, 32px); align-items: flex-end; }
+.page.flat .page-head.cur-head { margin-bottom: var(--page-head-gap, 32px); align-items: flex-start; }
 .page.flat .page-head.cur-head h1 { font: 700 var(--page-title-font); letter-spacing: var(--page-title-ls); color: var(--fg-primary); margin: 0; }
 .page.flat .page-head.cur-head p { font: 400 var(--page-desc-font); letter-spacing: var(--page-desc-ls); color: var(--cn-50); margin: 6px 0 0; }
 /* 조문 · 별지 참조 (4차 검수): 알약 대신 글자 링크. 문장 안에서 머리 높이를 흔들지 않는다 */
@@ -1317,7 +1323,7 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .safety-sheet td.warn-text { color: var(--danger, #E5484D); font-weight: 600; }
 .sd-health { color: var(--danger, #E5484D); }
 @media print { .safety-sheet { font-size: 11px; } .safety-sheet th, .safety-sheet td { padding: 6px 8px !important; height: auto !important; } }
-.filter-chips + .summary-line, .no-print + .summary-line { margin-top: 12px; }
+
 
 /* ── 5차 검수 (2026-12-03) ── */
 /* 오른쪽 창(주간 계획 · 월간 일지): 화면 높이를 넘지 않고 안에서 스크롤 → 처리 버튼이 늘 보인다 */
@@ -1670,10 +1676,25 @@ button.rec-ind.need .rec-ind-detail { color: var(--tone-caution-fg); font-weight
 .rec-fold[open] > summary::before { transform: rotate(90deg); }
 .rec-fold > summary .rec-sec-sub { font-weight: 400; }
 .rec-fold .rec-auto { margin-top: 12px; }
-/* 졸업 요건 현황 표: 영역 묶음 줄 */
-table.grad tr.grad-areas th { height: 28px; font: 500 var(--t-caption1); color: var(--fg-tertiary); border-bottom: 0; text-align: center; }
-/* 누를 수 있는 칸만 단추 모양(테두리), 나머지는 점만 (check 학적 권장) */
-table.grad td button.grad-cell { border: 1px solid var(--line-normal, #E1E2E4); border-radius: 6px; min-width: 28px; min-height: 28px; }
+/* 졸업 요건 현황 표 (오더 Y): 모든 칸 세로 가운데, 줄 높이 한 값(--table-row-h-2), 점은 같은 줄 · 짧은 값은 그 아래 같은 줄 */
+.grad-status > * + * { margin-top: var(--section-gap); }
+.grad-status > .grad-legend-line { margin: 0; }
+.grad-status > .grad-legend-line + * { margin-top: 16px; }
+.t.grad th, .t.grad td { padding-left: 6px; padding-right: 6px; vertical-align: middle; }
+.t.grad th { min-width: 0; height: var(--table-head-h); white-space: nowrap; text-align: center; }
+.t.grad td { height: var(--table-row-h-2); text-align: center; }
+.t.grad tr > :first-child { text-align: left; }
+.t.grad tr > :last-child { text-align: right; }
+.t.grad :is(th, td).grad-g0 { padding-left: calc(6px + var(--table-group-gap)); }
+/* 묶음 머리: 그 묶음 칸들의 가운데 위, 칸 머리와 사이 4 */
+table.grad tr.grad-areas th { height: 24px; padding-bottom: 4px; vertical-align: bottom; font: 500 var(--t-caption1); color: var(--fg-tertiary); border-bottom: 0; text-align: center; }
+/* 점이 줄 가운데(이름 · 배지 · 단추와 같은 높이)에 오도록 위에 짧은 값 줄만큼(16) 띄운다 */
+.grad-c { display: flex; flex-direction: column; align-items: center; gap: 0; padding-top: 16px; } /* 16 + 24 + 16 = 56, 줄 64 안 위아래 4 */
+.grad-cell { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: var(--mark-cell); height: var(--mark-cell); padding: 0; border: 1px solid transparent; border-radius: var(--r-6); background: none; line-height: 1; }
+/* 누를 수 있는 칸만 가는 테두리 한 가지 (크기는 그냥 칸과 같다) */
+table.grad td button.grad-cell { border-color: var(--line-normal, #E1E2E4); cursor: pointer; min-width: 0; min-height: 0; }
+table.grad td button.grad-cell:hover { background: var(--surface-secondary); }
+.grad-sub { display: block; min-height: 16px; font: 400 var(--t-caption1); color: var(--fg-tertiary); white-space: nowrap; }
 /* 졸업 지표 점: --tone-* 한 벌 (components/GradMark.tsx, 반드시 5) */
 .grad-mark { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; box-sizing: border-box; }
 .grad-mark.ok { background: var(--tone-ok-fg); }
@@ -1682,15 +1703,12 @@ table.grad td button.grad-cell { border: 1px solid var(--line-normal, #E1E2E4); 
 .grad-mark.na { width: auto; height: auto; border-radius: 0; color: var(--tone-neutral-fg); }
 .grad-legend { display: inline-flex; gap: 12px; margin-right: 8px; }
 .grad-legend > span { display: inline-flex; align-items: center; gap: 4px; }
-/* 졸업 요건 현황 표 (check R1): 칸은 점 + 짧은 값 한 줄, 1300에서 15칸이 한 화면에 */
-.t.grad th { min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
-.t.grad td { padding-left: 6px; padding-right: 6px; }
 .t.grad td .btn.sm { padding: 0 8px; white-space: nowrap; }
 /* 학생 기록 지표: 누르는 칸은 오른쪽 "›" (check R1 권장 3) */
 button.rec-ind.teach { position: relative; padding-right: 18px; }
 button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); color: var(--fg-tertiary); font-size: 16px; }
 /* 생기부 위 줄은 종이(900)와 같은 폭 · 같은 가운데 (manager 권장: 오른쪽 묶음이 종이 오른쪽 끝에) */
-.page.flat .paper-wrap > .paper-top.sr-top { align-self: center; width: 100%; max-width: 900px; }
+
 /* 학생 상세 (오더 M 2단계): 재학 한 줄, 이번 쿼터 줄 누르기, 입학 서류 접기 */
 .journey-line { margin: 0; }
 .journey-mini { border: 0; background: none; padding: 0; font: 400 var(--t-label1); color: var(--fg-secondary); cursor: pointer; text-align: left; }
@@ -1704,7 +1722,7 @@ button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; to
 .sd-docs-fold > summary::-webkit-details-marker { display: none; }
 .sd-docs-fold > summary::after { content: " ▾"; color: var(--fg-tertiary); }
 .sd-docs-fold[open] > summary::after { content: " ▴"; }
-.att-date { margin: 0 0 12px; gap: 8px; flex-wrap: wrap; } /* 출석 날짜 줄 (오더 M 2단계) */
+.att-date { margin: 0 0 var(--control-gap); gap: 8px; flex-wrap: wrap; } /* 출석 날짜 줄 (오더 M 2단계) */
 .cal-add button:focus-visible { opacity: 1; } /* 달 줄 + 일정: 마우스를 올리거나 키보드로 갈 때만 (check 목록 4 J-2) */
 /* 학생 신청 칸 바로 아래 빨간 한 줄 (check 권장: 위아래 여백이 컸다) */
 .stu .stu-err-line { margin: 4px 0 0; font: 500 var(--t-label2); }
@@ -1734,7 +1752,7 @@ button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; to
 .cm-lesson.on { background: var(--deep); color: #fff; }
 .cm-lesson.on .lv { color: rgba(255,255,255,.75); }
 .cm-row.open { border-bottom: 0; }
-.cur-add-subj { margin-top: 12px; align-self: flex-start; }
+.cur-add-subj { margin-top: var(--control-gap); align-self: flex-start; }
 .cur-prop-note { display: flex; align-items: center; gap: 8px; margin: -12px 0 16px; }
 /* 카드: 지도 과목 줄 바로 아래 (지도는 위에 그대로) */
 .lc { margin: 4px 0 12px var(--cm-subj, 168px); padding: 16px 20px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: var(--shadow-md, 0 4px 16px rgba(0,0,0,.06)); max-width: 960px; }
@@ -1746,7 +1764,7 @@ button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; to
 .lc-l small { display: block; font-weight: 400; font-size: 12px; color: var(--fg-tertiary, var(--muted)); margin-top: 2px; }
 .lc .lc-in { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 14px; line-height: 1.6; background: #fff; resize: none; }
 .lc .lc-in:focus { outline: none; border-color: var(--deep); box-shadow: 0 0 0 3px var(--deep10, #e8f0f0); }
-.lc .lc-in.one { height: 38px; }
+.lc .lc-in.one { height: var(--input-h); } /* 오더 Y #8: 38 → 40 */
 .lc-read { padding: 7px 0; font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
 .lc-targets { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 3px; }
 .lc-targets .chip { cursor: pointer; }
@@ -1798,3 +1816,45 @@ button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; to
 .confirm-body { margin-top: 8px; color: var(--fg-secondary); }
 .confirm-body pre { white-space: pre-wrap; font: inherit; font-size: 13.5px; background: var(--surface-secondary); border-radius: 8px; padding: 10px 12px; max-height: 280px; overflow: auto; margin: 8px 0 0; }
 .confirm-acts { justify-content: flex-end; margin-top: 16px; }
+
+/* ── 오더 Y: 화면 위쪽 거르기 줄 사이 한 값 (--control-gap) ──
+   탭(.tabs · .list-tabs) · 고르기 줄(.filter-bar · .report-bar) · 칩(.filter-chips) · 요약 한 줄(.summary-line · .count-strip)이
+   .page 바로 아래에 차례로 올 때, 각 줄 아래 여백만 --control-gap. 문서 안 작은 탭(.tabs.sm)과 고정 서식은 그대로 */
+.page.flat > :is(.tabs, .list-tabs):not(.sm),
+.page.flat > :is(.filter-bar, .report-bar, .filter-chips, .summary-line, .count-strip) { margin-top: 0; margin-bottom: var(--control-gap); }
+.page.flat > .filter-chips { display: flex; }
+.page.flat > .card.report-settings { margin-bottom: var(--control-gap); } /* 학습 진도 보고서 위 "보고서 설정" 줄 → 탭까지 16 (전 12) */
+/* 제목 오른쪽 옆 조문 링크: 작은 글자 링크 (칩 모양 없음, 오더 Y #2 · #5) */
+.page-head h1 .page-refs { display: inline-flex; gap: 8px; margin-left: 12px; font: 500 var(--t-label2); letter-spacing: var(--ls-label2); }
+.page-head h1 .page-refs .chip.art-ref { margin: 0; }
+/* 상태 아래 작은 글(번호 · 사유 · 정한 사람)이 한 줄 더 있는 표: 모든 줄 --table-row-h-2 한 값 (오더 Y #9, 증명서 신청 63 → 64) */
+table.t.t-2line td { height: var(--table-row-h-2); }
+
+/* ── 오더 Y 학생 화면 (#19 ~ #25): 입력 · 단추 40 한 값(52 안 씀), 줄 시작 · 끝은 본문 선(안쪽 0) ── */
+.stu-cta { height: var(--btn-h); padding: var(--btn-pad); border-radius: var(--btn-radius); font: 600 var(--btn-font); }
+.stu :is(.stu-field, .stu-goals) :is(input, select) { min-height: var(--input-h); height: var(--input-h); padding-top: 0; padding-bottom: 0; }
+.stu :is(.stu-field, .stu-goals) textarea { min-height: var(--input-h); padding-top: 8px; padding-bottom: 8px; }
+.stu-file { min-height: var(--input-h); }
+.stu-goals .del { height: var(--input-h); }
+.plan-items input[type=checkbox] { margin: 0; }
+.plan-items .plan-x { justify-self: end; width: auto; min-width: 32px; padding: 0; text-align: right; }
+.stu-req-line { padding-left: 0; padding-right: 0; }
+/* #24 학생 화면 기록 · 성장 안 탭 = 교직원 화면 안 탭과 같은 알약(.tabs 값), 아래 내용까지 --control-gap. 창 안 면담 구분(radiogroup)은 그대로 */
+.stu-seg[role=tablist] { gap: 4px; border-bottom: 0; margin-bottom: calc(var(--control-gap) - var(--section-gap)); }
+.stu-seg[role=tablist] button { height: 36px; padding: 0 14px; border-radius: 18px; font: 600 var(--t-label1); }
+.stu-seg[role=tablist] button:hover:not(.on) { background: var(--surface-tertiary); color: var(--fg-primary); }
+.stu-seg[role=tablist] button.on { background: var(--brand-weak-nav, rgba(18,64,70,.12)); color: var(--brand); font-weight: 700; }
+.stu-seg[role=tablist] button.on::after { display: none; }
+/* #28 · #29 화면 전환 양식의 머리(면담 일지 · 생기부 한 부): 화면 제목 없이 "← 목록" 줄이 제목 자리(높이 --page-title-h, x 본문 시작선)에,
+   그 줄 오른쪽에 상태 · 동작, 아래 내용까지 --page-head-gap. 항목 바로가기 줄도 본문 시작선. 종이(.paper · .sr-paper)의 위치 · 폭은 그대로 */
+.page.flat .paper-wrap > .paper-top { align-self: stretch; width: auto; max-width: none; min-height: var(--page-title-h); margin: 0 0 var(--page-head-gap); }
+.page.flat .paper-wrap > .sr-jump { align-self: stretch; max-width: none; margin: calc(var(--control-gap) - var(--page-head-gap)) 0 var(--control-gap); }
+/* #30 졸업 요건 학생 기록 탭 학생 목록: 글은 본문 시작선(280), 고른 줄 · hover 바탕만 바깥으로 12 (DESIGN 0.5 1.5-3) */
+@media screen and (min-width: 901px) { .rec-student { margin-left: -12px; } }
+/* #32 재무 청구 탭 "교육비 납입 증명서" 구역: 위 내용과 사이 --section-gap (전 12) */
+.page.flat .tuition-cert { margin-top: var(--section-gap); }
+/* 오더 Y 2라운드 B: 시간표 · 당번표 · 학사일정 위쪽 줄(기간 · 보기 상자 · 학칙 검사 · 단축키 안내 · 학년도)도 --control-gap 한 값 */
+.page.flat > :is(.period-bar, .tt-bar, .tt-checks, .tt-help, .cal-year-bar, .duty-settings) { margin-top: 0; margin-bottom: var(--control-gap); }
+.page.flat > .card.tt-bar { padding-bottom: 0; }
+.page.flat > .no-print:has(> .page-head) > .page-head { margin-bottom: var(--page-head-gap); }
+.page.flat > :is(.edit-bar, .no-print:has(> .filter-chips)) { margin-top: 0; margin-bottom: var(--control-gap); } /* 학칙 편집 위 줄 · 거르기 칩 감싼 줄 → 아래까지 16 */

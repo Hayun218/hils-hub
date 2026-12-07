@@ -89,6 +89,8 @@
   --page-title-font: var(--t-title3);   --page-title-ls: var(--ls-title3);   /* 24px */
   --page-desc-font: var(--t-label1);    --page-desc-ls: var(--ls-label1);
   --page-head-gap: 32px; --section-gap: 48px; --page-top: 40px; --page-x: 40px;
+  --control-gap: 16px;            /* 화면 위쪽 거르기 줄(탭 · 고르기 · 칩 · 요약 한 줄)끼리, 그리고 그 아래 내용까지 (오더 Y, 전: 8 ~ 20 다섯 값) */
+  --page-title-h: var(--btn-h);   /* 제목 줄 높이: 머리 오른쪽 단추(40)와 같게 → 단추가 있든 없든 제목 y가 같다 (오더 Y) */
 
   /* 구역 (상자 없는 화면의 카드) */
   --section-title-font: var(--t-headline1); --section-title-ls: var(--ls-headline1); /* 18px */
@@ -112,6 +114,7 @@
 
   /* 입력 */
   --input-h: 40px; --input-h-sm: 32px;
+  --input-h-row: var(--input-h-sm); /* 표 줄 안 고르기 · 입력 (계정 · 권한 등): 32 (오더 Y #7, 값 그대로 이름만) */
   --input-radius: var(--r-10);
   --input-font: var(--t-label1); --input-ls: var(--ls-label1);
   --label-font: var(--t-label2); --label-ls: var(--ls-label2);
@@ -123,6 +126,10 @@
   --table-font: var(--t-label1); --table-ls: var(--ls-label1);
   --table-head-font: var(--t-label2); --table-head-ls: var(--ls-label2);
   --table-cell-pad: 16px;
+  --table-head-h: 40px; --table-row-h: 52px;   /* 표 머리 · 한 줄 (DESIGN 0.5) */
+  --table-row-h-2: 64px;
+  --table-group-gap: 16px;                       /* 묶음 머리가 있는 표: 묶음 사이 여백 (선 없음) */
+  --mark-cell: 24px;                             /* 표 안 점 칸(누르는 칸 · 그냥 칸 같은 크기) */                         /* 값 아래 작은 글이 한 줄 더 있는 표 (졸업 요건 현황) */
   --table-line: var(--line-tertiary);
 
   /* 창 */
