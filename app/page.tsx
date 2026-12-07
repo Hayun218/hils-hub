@@ -10,7 +10,6 @@ import { periodLabel, periodOf } from '@/lib/reports';
 import { Badge } from '@/components/ui';
 import CadenceTodos from '@/components/CadenceTodos';
 import { unpaidInvoices } from '@/lib/finance';
-import { mondayOf, planState } from '@/lib/studyPlan';
 import { openRequests } from '@/lib/interviewRequest';
 import { stageOf } from '@/lib/admission';
 import { dueSoon, expiring } from '@/lib/recurring';
@@ -58,15 +57,13 @@ export default function Dashboard() {
     toCheck: fin.bankTx.filter(t => t.inAmount > 0 && !t.link).length,
   } : null;
 
-  // 주간 계획 피드백: 이번 주 계획을 낸 학생 중 피드백이 아직 없는 학생 (담임이면 내 담임만)
-  const wk = mondayOf(today);
+  // 할 일 범위: 담임이면 내 담임 학생만 (월간 일지 · 쿼터 KPI · 자기 평가 신청)
+  // 주간 계획 피드백은 할 일로 세지 않는다: 학생이 쓰는 계획이고 교사는 필요할 때 점검만 (오더 M, 하윤 2026-12-07)
   const planStudents = active.filter(s => !auth.me?.teacherId || !active.some(x => x.homeroom === auth.me?.teacherId) || s.homeroom === auth.me?.teacherId);
-  const planFeedback = planStudents.filter(s => ['진행', '돌아보기'].includes(planState((hub.studyPlans || []).find(p => p.studentId === s.id && p.week === wk)))).length;
   const kpi = kpiTodos(hub.quarterKpis || [], planStudents, hub.calendar || [], today);
   const todos: { label: string; href: string; n: number; tone?: 'red' | 'gold' }[] = [
     // 월간 일지: 매달 1~10일에 지난달 일지를 아직 보내지 않은 학생 (담임이면 내 담임만)
     ...(Number(today.slice(8, 10)) <= 10 ? [{ label: '지난달 월간 일지 보내기', href: '/students/monthly', n: planStudents.filter(s => (hub.monthlyLogs || []).find(l => l.studentId === s.id && l.month === prevMonth(today))?.status !== '발송').length }] : []),
-    { label: '주간 계획 피드백', href: '/students/plans', n: planFeedback },
     // 쿼터 KPI (묶음 K5): 상태 기준. 검토 대기는 늘, 안 쓴 학생은 쿼터 첫 주, 발표 평가는 마감 제출이 있을 때, 마감 안 함은 쿼터 마지막 주
     { label: '쿼터 KPI 검토', href: '/students/kpi?tab=review', n: kpi.review, tone: 'gold' },
     { label: '쿼터 KPI 안 쓴 학생', href: '/students/kpi?tab=missing', n: kpi.missing },
