@@ -197,9 +197,9 @@ export function stageFor(count: number): Stage | null {
 }
 
 /** 별지 8 제목 규칙 */
-export function interviewTitle(kind: '정기' | '신청' | '지도', name: string, date: string, opts: { step?: number; reason?: string } = {}) {
+export function interviewTitle(kind: '정기' | '신청' | '지도', name: string, date: string, opts: { step?: number; reason?: string; topics?: string[] } = {}) {
   if (kind === '정기') return `[정기] ${name} · ${date}`;
-  if (kind === '신청') return `[신청] ${name} · ${date}`; // 예전 [학습] 제목은 저장된 기록에 그대로 남는다
+  if (kind === '신청') return opts.topics?.length ? `[신청] ${name} · ${opts.topics.join(', ')} · ${date}` : `[신청] ${name} · ${date}`; // 별지 8: [신청] 학생 · 주제 · 날짜. 예전 [학습] 제목은 저장된 기록에 그대로 남는다
   return `[지도-${opts.step || 1}단계] ${name} · ${opts.reason || '사유'} · ${date}`;
 }
 
