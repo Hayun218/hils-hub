@@ -32,6 +32,11 @@ export default function InterviewPaper({ record, studentId, initialKind, initial
   // 적어 둔 글이 있는지 알린다 (목록으로 · 새로 고침 · 창 닫기 때 묻는다 — check 오더 U 학생 8: 묻지 않고 사라짐)
   const dirty = (['story', 'guidance', 'promise', 'follow', 'place'] as const).some(k => d[k] !== base.current[k]);
   useEffect(() => { onDirty?.(dirty); }, [dirty]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 양식을 열면 첫 칸으로 포커스 (check 1차 (10), 패턴 3-1): 학생이 정해져 있으면 "학생의 이야기", 아니면 학생 고르기
+  useEffect(() => {
+    const t = window.setTimeout(() => (studentId || record ? storyRef.current : studentRef.current)?.focus({ preventScroll: true }), 0);
+    return () => window.clearTimeout(t);
+  }, [record?.id, studentId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!dirty) return;
     const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };

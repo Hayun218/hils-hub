@@ -8,6 +8,7 @@ import { AuthProvider } from '@/lib/auth';
 import Shell from '@/components/Shell';
 import Toaster from '@/components/Toaster';
 import DiscardAskHost from '@/components/DiscardAsk';
+import ModalFocus from '@/components/ModalFocus';
 
 export const metadata: Metadata = {
   title: 'HILS Hub',
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           </HubProvider>
           <Toaster />
           <DiscardAskHost />
+          <ModalFocus />
         </AuthProvider>
       </body>
     </html>
