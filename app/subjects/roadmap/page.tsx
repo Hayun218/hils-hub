@@ -14,7 +14,6 @@ import { schoolYear } from '@/lib/rules';
 import type { RoadmapDef as RD } from '@/lib/types';
 import { Badge } from '@/components/ui';
 import RoadmapCompare from '@/components/RoadmapCompare';
-import { applyKeyProposal } from '@/lib/curriculumPresets';
 import { STANDARD_SUBJECTS, newSubjectRoadmap, sortSubjects, withCurrentStages } from '@/lib/curriculum';
 import { subjectKey, subjectKind } from '@/lib/rules';
 
@@ -102,13 +101,9 @@ export default function TemplatePage() {
             <button className="btn icon" onClick={() => setMore(!more)} aria-label="더보기" aria-expanded={more}>⋯</button>
             {more && (
               <div className="more-menu" onMouseLeave={() => setMore(false)}>
-                {/* 머리 버튼은 ⋯ 하나 (오더 R): 비교 · 교재안 · 채택 · 보관함 · 처음 양식 · 교재 관리는 모두 여기 */}
+                {/* 머리 버튼은 ⋯ 하나 (오더 R): 비교 · 채택 · 보관함 · 처음 양식 · 교재 관리는 모두 여기 */}
                 {hasProp && <button onClick={() => { setVer(ver === '비교' ? '현행' : '비교'); setMore(false); }}>{ver === '비교' ? '비교 닫기' : '현행 · 제안 비교'}</button>}
                 {editable && ver === '제안' && hasProp && <>
-                  <button onClick={() => {
-                    if (!confirm('제안에 키출판사 자기주도 교재안(초 · 중 · 고)을 넣을까요? 각 과목의 단계 칸과 학교급 과정 안내를 이 안으로 덮어씁니다. 주당 블록은 그대로입니다.')) return;
-                    hub.setRoadmapProposal(applyKeyProposal(hub.roadmapProposal!, () => hub.newId('rm'))); setMore(false);
-                  }}>키출판사 자기주도 교재안 넣기</button>
                   <button onClick={() => {
                     if (!confirm('제안을 현행으로 채택할까요? 지금 현행은 보관함에 남기고, 학습 진도 보고서는 새 현행을 씁니다.')) return;
                     hub.saveArchive({ kind: 'roadmaps', year: schoolYear(), label: `${schoolYear()}학년도 교과 로드맵 (채택 전 현행)`, data: hub.roadmaps });
@@ -136,10 +131,11 @@ export default function TemplatePage() {
       {ver === '제안' && !hasProp ? (
         <div className="cur-empty">
           <h2>아직 제안이 없습니다</h2>
-          <p>현행을 복사해 시작하고, 바꿀 칸만 고친 뒤 비교로 확인합니다.</p>
+          <p>현행을 복사해 바꿀 칸만 고치거나, 과목만 있는 빈 지도에서 새로 그립니다. 채택하기 전에는 현행 · 학습 진도 보고서가 그대로입니다.</p>
           {editable ? <div className="row" style={{ justifyContent: 'center' }}>
             <button className="btn primary" onClick={() => hub.setRoadmapProposal(JSON.parse(JSON.stringify(hub.roadmaps)))}>현행 복사해서 시작</button>
-            <button className="btn" onClick={() => hub.setRoadmapProposal(applyKeyProposal(JSON.parse(JSON.stringify(hub.roadmaps)), () => hub.newId('rm')))}>키출판사 자기주도 교재안으로 시작</button>
+            {/* 빈 지도: 과목 · 목표 · 보고서 칸은 두고 수업만 비운다 (키출판사 교재안은 2026-12-07 하윤 결정으로 화면에서 뺌) */}
+            <button className="btn" onClick={() => hub.setRoadmapProposal((JSON.parse(JSON.stringify(hub.roadmaps)) as RoadmapDef[]).map(r => ({ ...r, tracks: [] })))}>빈 지도에서 시작</button>
           </div> : <span className="small muted">관리자가 만듭니다.</span>}
         </div>
       ) : ver === '비교' ? <RoadmapCompare cur={hub.roadmaps} prop={hub.roadmapProposal || []} /> : (<>

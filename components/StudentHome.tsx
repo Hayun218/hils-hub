@@ -238,7 +238,7 @@ function Study({ me, save }: { me: Me; save: (p: StudyPlan) => Promise<boolean> 
         ))}</ul>}
         {unused.length > 0 && <div className="plan-add">
           <span className="stu-sub">내 교재에서 넣기</span>
-          {unused.map(b => <button key={b.subject} type="button" className="stu-chip" onClick={() => addItem(b.subject, b.book.replace(/ \(키출판사\)$/, ''))}>{b.subject}</button>)}
+          {unused.map(b => <button key={b.subject} type="button" className="stu-chip" onClick={() => addItem(b.subject, b.book.replace(/ \([^()]*출판사\)$/, ''))}>{b.subject}</button>)}
         </div>}
         <button type="button" className="stu-link" onClick={() => addItem()}>+ 직접 한 줄 넣기</button>
       </section>

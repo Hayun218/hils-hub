@@ -1,4 +1,5 @@
 'use client';
+import { ConfirmDialog } from './ui';
 // 교육과정 지도의 카드 둘 (오더 R 방향 전환): 지도에서 고른 과목 줄 바로 아래에 펼쳐진다.
 // - 수업 카드: 항목 – 내용 양식(왼쪽 라벨, 오른쪽 넓은 입력). 수업 이름 · 대상 · 시간 · 횟수(자유 글, 시간표와 잇지 않음) · 수업 방식 · 교재 · 평가 방법 · 통과 기준.
 //   교재는 한 줄에서 시작해 "+ 교재 추가"로 더하는 목록, 줄이 둘 이상이면 줄마다 단계 이름(선택) — 한 줄로 퉁칠지 나눌지는 교사가 정한다(하윤 2026-12-07).
@@ -31,6 +32,7 @@ export function LessonCard({ rm, tid, editable, onChange, onClose }: { rm: Roadm
   const [focusRow, setFocusRow] = useState<number | null>(null); // 새 교재 줄을 만들면 그 줄로 (check R1-1)
   const [showAll, setShowAll] = useState(false);
   const [more, setMore] = useState(false);
+  const [ask, setAsk] = useState<null | { title: string; body?: React.ReactNode; ok: string; danger?: boolean; run: () => void }>(null); // 화면 안 확인 창 (manager 후속 2)
   useEffect(() => { if (focusRow === null) return; box.current?.querySelector<HTMLElement>(`[data-row="${focusRow}"]`)?.focus(); setFocusRow(null); }, [focusRow, rm]);
   if (!t) return null;
   const set = (p: Partial<typeof t>) => onChange(setTrack(rm, t.id, p));
@@ -48,11 +50,14 @@ export function LessonCard({ rm, tid, editable, onChange, onClose }: { rm: Roadm
           {editable && multi && <div className="more">
             <button type="button" className="btn icon sm" aria-label="수업 더보기" aria-expanded={more} onClick={() => setMore(!more)}>⋯</button>
             {more && <div className="more-menu" onMouseLeave={() => setMore(false)} onClick={() => setMore(false)}>
-              <button onClick={() => {
-                const lost = hasOwn(t) ? '\n\n단계 줄에만 따로 적힌 수업 방식 · 평가 · 통과 기준은 사라집니다.' : '';
-                if (!confirm(`교재를 한 칸으로 합칠까요? 이렇게 됩니다:\n\n${joinedBooks(t) || '(빈 칸)'}${lost}`)) return;
-                onChange(joinBooks(rm, t.id));
-              }}>교재를 한 줄로 합치기</button>
+              <button onClick={() => setAsk({
+                title: '교재를 한 칸으로 합칠까요?', ok: '합치기', run: () => onChange(joinBooks(rm, t.id)),
+                body: <>
+                  <p className="small">이렇게 됩니다:</p><pre>{joinedBooks(t) || '(빈 칸)'}</pre>
+                  <p className="small">학생 주간 계획의 교재 목록이 학년별이 아니라 이 한 칸 전부가 됩니다.</p>
+                  {hasOwn(t) && <p className="small">단계 줄에만 따로 적힌 수업 방식 · 평가 · 통과 기준은 사라집니다.</p>}
+                </>,
+              })}>교재를 한 줄로 합치기</button>
             </div>}
           </div>}
           <button type="button" className="btn sm" onClick={onClose} title="Esc">닫기</button>
@@ -79,7 +84,7 @@ export function LessonCard({ rm, tid, editable, onChange, onClose }: { rm: Roadm
                   <div className="lc-level">
                     {editable ? <input className="lc-in one lv-name" data-row={i} value={l.name} placeholder="단계 (선택)" aria-label={`${i + 1}번째 줄 단계 이름`} onChange={e => lv(i, { name: e.target.value })} /> : <b>{l.name}</b>}
                     <Text value={l.books} editable={editable} onChange={v => lv(i, { books: v })} ph="교재" />
-                    {editable && <button type="button" className="rec-del" aria-label={`${l.name || `${i + 1}번째`} 줄 빼기`} onClick={() => { if ((l.books.trim() || own.length) && !confirm(`${l.name || '이'} 줄을 뺄까요? 적어 둔 글도 사라집니다.`)) return; onChange(removeBookRow(rm, t.id, i)); }}>×</button>}
+                    {editable && <button type="button" className="rec-del" aria-label={`${l.name || `${i + 1}번째`} 줄 빼기`} onClick={() => { const run = () => onChange(removeBookRow(rm, t.id, i)); if (l.books.trim() || own.length) setAsk({ title: `${l.name.trim() || `${i + 1}번째`} 줄을 뺄까요?`, body: <p className="small">적어 둔 글도 사라집니다.</p>, ok: '빼기', danger: true, run }); else run(); }}>×</button>}
                   </div>
                   {own.length > 0 && <div className="lc-own"><span className="tiny muted">이 단계만 다른 점</span>{own.map(o => (
                     <div key={o.k} className="lc-own-row"><span className="tiny">{o.label}</span><Text value={l[o.k]} editable={editable} onChange={v => lv(i, { [o.k]: v })} /></div>
@@ -95,7 +100,8 @@ export function LessonCard({ rm, tid, editable, onChange, onClose }: { rm: Roadm
       <Row label="평가 방법"><Text value={t.evaluation} editable={editable} onChange={v => set({ evaluation: v })} ph="예: 단원평가" /></Row>
       <Row label="통과 기준"><Text value={t.pass} editable={editable} onChange={v => set({ pass: v })} ph="예: 80점 이상이면 다음 단계" /></Row>
       {editable && <footer className="lc-foot">
-        <button type="button" className="linklike small danger-link" onClick={() => { if (!confirm(`${t.name || '이'} 수업을 뺄까요? 적어 둔 글도 사라집니다.`)) return; onChange(removeTrack(rm, t.id)); onClose(); }}>이 수업 빼기</button>
+        {ask && <ConfirmDialog title={ask.title} ok={ask.ok} danger={ask.danger} onOk={ask.run} onClose={() => setAsk(null)}>{ask.body}</ConfirmDialog>}
+        <button type="button" className="linklike small danger-link" onClick={() => setAsk({ title: `${t.name.trim() || '이'} 수업을 뺄까요?`, body: <p className="small">적어 둔 글도 사라집니다.</p>, ok: '빼기', danger: true, run: () => { onChange(removeTrack(rm, t.id)); onClose(); } })}>이 수업 빼기</button>
       </footer>}
     </section>
   );
