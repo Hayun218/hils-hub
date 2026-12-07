@@ -8,7 +8,7 @@ import { mondayOf } from '@/lib/studyPlan';
 import { achievement, canAcceptDraft, currentOf, editedSinceReturn, KPI_KINDS, quarterRate, type StudentKpiOp } from '@/lib/quarterKpi';
 import type React from 'react';
 import type { CareerPlan, KpiItem, KpiKind, QuarterKpi, ShownStatus } from '@/lib/types';
-import { Select } from './ui';
+import { ConfirmDialog, Select } from './ui';
 
 export type MeKpi = {
   period: string; calling: boolean; young: boolean;
@@ -219,6 +219,8 @@ function Progress({ k, kpi, week, final, post, goPlan }: {
   // 칸을 비우면 그 주에 적은 값을 지운다(없는 것과 0은 다르다), 음수는 그 자리에서 이유를 보인다 (오더 Q R4)
   const [saved, setSaved] = useState<{ id: string; text: string } | null>(null);
   const [bad, setBad] = useState('');
+  const [askClose, setAskClose] = useState(false);
+  const empty = k.items.filter(x => vals[x.id] === '' && currentOf(x) === null); // 최종 값이 빈 KPI (이번 칸도 비었고 적은 적도 없음)
   const saveOne = async (x: KpiItem, raw?: string) => {
     const v = (raw ?? vals[x.id]).trim();
     const had = x.log?.[week] !== undefined;
@@ -269,15 +271,15 @@ function Progress({ k, kpi, week, final, post, goPlan }: {
       <div className="stu-kpi-acts">
         {final ? <>
           <span className="stu-sub">제출하면 고칠 수 없어요. 선생님이 발표 평가를 해요</span>
-          <button className="stu-cta" onClick={async () => {
-            // 최종 값이 빈 KPI(이번 칸도 비었고 적은 적도 없음)는 0%로 계산된다: 한 번 알린다
-            const empty = k.items.filter(x => vals[x.id] === '' && currentOf(x) === null);
-            if (!window.confirm(empty.length ? '최종 값을 안 적은 KPI가 있어요. 0%로 계산돼요. 그래도 제출할까요?' : '마감 제출할까요? 제출하면 고칠 수 없어요.')) return;
-            if (await saveAll()) await post({ op: 'close' });
-          }}>마감 제출</button>
+          <button className="stu-cta" onClick={() => setAskClose(true)}>마감 제출</button>
         </> : null}
       </div>
       <button type="button" className="stu-kpi-plan" onClick={goPlan}>이번 주 계획으로 가기</button>
+      {/* 돌이킬 수 없는 일이라 화면 안 창으로 묻는다 (manager · check Q 권장 7). 최종 값이 빈 KPI는 0%로 계산된다고 함께 알린다 */}
+      {askClose && <ConfirmDialog title="마감 제출할까요?" ok="마감 제출" onClose={() => setAskClose(false)}
+        onOk={async () => { if (await saveAll()) await post({ op: 'close' }); }}>
+        <p>{empty.length ? `최종 값을 안 적은 KPI가 ${empty.length}개 있어요(${empty.map(x => x.name).join(', ')}). 0%로 계산돼요. ` : ''}제출하면 고칠 수 없어요. 선생님이 발표를 듣고 평가해요.</p>
+      </ConfirmDialog>}
     </div>
   );
 }

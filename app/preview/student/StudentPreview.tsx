@@ -34,7 +34,9 @@ export default function StudentPreview() {
     read: () => meRef.current,
     write: body => {
       const name = roster.find(s => s.id === sid)?.name || '';
-      const r = applyStudentWrite(hubRef.current, body as StudentWriteBody, { sid, name, now: new Date().toISOString(), today: today(), newId: p => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}` });
+      // 시각은 가상 오늘(NEXT_PUBLIC_DEMO_TODAY)의 날짜 + 지금 시각: 가상 기록 · 교사 쪽 기록과 순서가 맞게 (없으면 실제 시각과 같다)
+      const now = `${today()}T${new Date().toISOString().slice(11)}`;
+      const r = applyStudentWrite(hubRef.current, body as StudentWriteBody, { sid, name, now, today: today(), newId: p => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}` });
       if ('error' in r) return { error: r.error };
       const next = { ...hubRef.current, [r.key]: r.value } as HubState;
       hubRef.current = next; meRef.current = studentView(next, sid);

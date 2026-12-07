@@ -114,7 +114,7 @@ function Interviews() {
           <ul>{requests.map(r => (
             <li key={r.id}>
               <div><b>{nameOf(r.studentId)}</b> <span className="tiny muted">{r.kind} · {r.createdAt.slice(5, 10).replace('-', '/')}{r.wantDiagnosis ? ` · 추가 진단평가(${r.wantDiagnosis}) 신청` : ''}</span>
-                <p className="small">{r.kind === '면담 신청' ? r.ask : [r.good && `잘한 것: ${r.good}`, r.hard && `어려운 것: ${r.hard}`].filter(Boolean).join(' / ')}</p></div>
+                <p className="small clamp-2">{r.kind === '면담 신청' ? r.ask : [r.good && `잘한 것: ${r.good}`, r.hard && `어려운 것: ${r.hard}`].filter(Boolean).join(' / ')}</p></div>
               <button className="btn sm" onClick={() => { setOpenId(null); setSid(r.studentId); setNewKind(undefined); setFromReq(r.id); setWriting(true); }}>면담 쓰기</button>
             </li>
           ))}</ul>

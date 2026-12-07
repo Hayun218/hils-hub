@@ -13,7 +13,8 @@ export default function ReflectionMetrics({ m, teacher }: { m: QuarterMetrics; t
   const att = [m.attendance.absent && `결석 ${m.attendance.absent}`, m.attendance.late && `지각 ${m.attendance.late}`, m.attendance.early && `조퇴 ${m.attendance.early}`].filter(Boolean).join(' · ') || '결석 · 지각 없음';
   return (
     <div className="rf-metrics">
-      {m.kpis.length > 0 && <div className="rf-group">
+      {/* 교사 점검 창은 KPI 숫자를 위 표에서 한 번만 보인다 (check Q 반드시 4) */}
+      {!teacher && m.kpis.length > 0 && <div className="rf-group">
         <p className="rf-group-h">내가 적은 KPI 값</p>
         <ul className="rf-kpis">{m.kpis.map(k => {
           const logged = k.byWeek.some(v => v !== null);
@@ -33,7 +34,7 @@ export default function ReflectionMetrics({ m, teacher }: { m: QuarterMetrics; t
           주간 계획 {m.planWeeks} / {N}주 · 돌아보기 {m.reflectWeeks} / {N}주 · 독서록 {m.reading}권 · {att} · 상점 {m.merit} · 벌점 {m.demerit}
           <span className="rf-tasks"> · 할 일 {m.tasks.done} / {m.tasks.total}</span>
         </p>
-        {teacher && N > 0 && m.tasks.total > 0 && <p className="rf-line rf-sub">할 일 주별 {m.tasksByWeek.map(w => `${md(w.week)} ${w.done}/${w.total}`).join(' · ')}</p>}
+        {teacher && N > 0 && m.tasks.total > 0 && <p className="rf-line rf-sub">할 일 주별 (계획 있는 주) {m.tasksByWeek.filter(w => w.total > 0).map(w => `${md(w.week)} ${w.done}/${w.total}`).join(' · ')}</p>}
       </div>
     </div>
   );

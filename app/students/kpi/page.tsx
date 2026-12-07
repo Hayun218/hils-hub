@@ -10,6 +10,7 @@ import { today, gradeLabel } from '@/lib/rules';
 import { periodOf, periodLabel } from '@/lib/reports';
 import { trackOf } from '@/lib/graduation';
 import { exampleItems, kpiId, kpiWindow, quarterRate, shownStatus, staffKpi } from '@/lib/quarterKpi';
+import { reflectionSubmitted } from '@/lib/quarterReflection';
 import type { QuarterKpi, ShownStatus } from '@/lib/types';
 import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
 import KpiReview from '@/components/KpiReview';
@@ -55,13 +56,19 @@ function KpiPage() {
     .filter(s => s.status === '재학' && (cls === '전체' || (cls === '내 담임' ? s.homeroom === myId : s.classGroup === cls)))
     .sort((a, b) => b.birthYear - a.birthYear || a.name.localeCompare(b.name));
   const sheet = (sid: string) => (hub.quarterKpis || []).find(x => x.id === kpiId(sid, period));
-  const rows = students.map(s => { const k = sheet(s.id); return { s, k, st: shownStatus(k, win.ended) }; });
-  const shown = rows.filter(r => inTab(tab, r.st));
+  // KPI 장 없이(또는 쓰는 중 · 돌려받음) 돌아보기만 제출했고 확정 전 = 교사가 "돌아보기만 확인"할 것 → 지금 할 일 (check Q 반드시 3)
+  const rfWait = (sid: string, k?: QuarterKpi) => {
+    const r = (hub.interviewRequests || []).find(x => x.studentId === sid && x.kind === '자기 평가' && x.period === period);
+    return !!r && reflectionSubmitted(r) && !r.confirmedAt && (!k || k.status === '작성 중' || k.status === '돌려받음');
+  };
+  const rows = students.map(s => { const k = sheet(s.id); return { s, k, st: shownStatus(k, win.ended), rf: rfWait(s.id, k) }; });
+  const inTabRow = (t: Tab, r: { st: ShownStatus; rf: boolean }) => inTab(t, r.st) || (t === '지금 할 일' && r.rf);
+  const shown = rows.filter(r => inTabRow(tab, r));
   // 쿼터 첫 주: 주소로 탭을 고르지 않았고 "지금 할 일"이 비어 있으면 "안 씀 · 쓰는 중"으로 연다 (오더 Q, KPI는 쿼터 초 필수)
   const firstOpen = useRef(true);
   useEffect(() => {
     if (!firstOpen.current) return; firstOpen.current = false;
-    if (!params.get('tab') && win.firstWeek && period === thisPeriod && !rows.some(r => inTab('지금 할 일', r.st)) && rows.some(r => inTab('안 씀 · 쓰는 중', r.st))) setTab('안 씀 · 쓰는 중');
+    if (!params.get('tab') && win.firstWeek && period === thisPeriod && !rows.some(r => inTabRow('지금 할 일', r)) && rows.some(r => inTab('안 씀 · 쓰는 중', r.st))) setTab('안 씀 · 쓰는 중');
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const isCurrent = period === thisPeriod;
   // 지난 쿼터에 발표 평가를 기다리는 장 (홈 할 일 "발표 평가"에 같이 세는 것): 이번 쿼터를 볼 때 요약 아래 한 줄로 알린다
@@ -109,18 +116,18 @@ function KpiPage() {
       {isCurrent && pastFirst && (
         <p className="summary-line kpi-past">지난 쿼터 발표 평가 대기 {pastWaiting.length} · <button className="linklike" onClick={() => { setPeriod(pastFirst); setTab('지금 할 일'); setOpenId(null); }}>{periodLabel(pastFirst)} 보기</button></p>
       )}
-      <ListTabs value={tab} onChange={setTab} items={TABS.map(t => ({ key: t, count: rows.filter(r => inTab(t, r.st)).length }))} />
+      <ListTabs value={tab} onChange={setTab} items={TABS.map(t => ({ key: t, count: rows.filter(r => inTabRow(t, r)).length }))} />
       <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} /></FilterBar>
 
       <div className="table-wrap"><table className="t">
         <thead><tr><th>이름</th><th>상태</th><th>KPI</th><th className="num">달성률</th><th /></tr></thead>
         <tbody>
-          {shown.map(({ s, k, st }) => {
+          {shown.map(({ s, k, st, rf }) => {
             const rate = k && ['승인', '마감 제출', '확정'].includes(k.status) ? quarterRate(k) : null;
             return (
               <tr key={s.id} className="row-link" onClick={() => setOpenId(s.id)}>
                 <td><b>{s.name}</b> <span className="tiny muted">{[gradeLabel(s.birthYear), s.classGroup].filter(Boolean).join(' · ')}</span></td>
-                <td className="small" style={{ whiteSpace: 'nowrap' }}>{st === '미작성' || st === '작성 안 함' ? <span className="muted">{STATUS_TEXT[st] || st}</span> : STATUS_TEXT[st] || st}</td>
+                <td className="small" style={{ whiteSpace: 'nowrap' }}>{rf ? <>돌아보기 확인 <span className="muted">· KPI {STATUS_TEXT[st] || st}</span></> : st === '미작성' || st === '작성 안 함' ? <span className="muted">{STATUS_TEXT[st] || st}</span> : STATUS_TEXT[st] || st}</td>
                 <td className="small kpi-names">{k?.items.map(x => x.name).join(' · ')}</td>
                 <td className="num">{rate === null ? '' : `${Math.round(rate * 100)}%`}</td>
                 <td className="chev">›</td>
