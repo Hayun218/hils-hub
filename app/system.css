@@ -1495,6 +1495,31 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .stu-kpi-plan { align-self: flex-start; margin-top: 8px; padding: 0; border: 0; background: none; color: var(--fg-secondary); font: 500 var(--t-label1); text-decoration: underline; cursor: pointer; }
 .stu-kpi-fin { margin: 6px 0 0; font: 600 var(--t-label1); }
 .stu-kpi-past { margin-top: 8px; }
+/* 쿼터 돌아보기 · 주간 마무리 (오더 Q, components/StudentReflection.tsx · ReflectionMetrics.tsx): 상자 없이 가는 선과 글자 위계 */
+.rf { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line-secondary); }
+.rf h3 { margin: 0; font: 600 var(--t-headline2); color: var(--fg-primary); }
+.rf-closed { margin: 12px 0 0; }
+.rf-metrics { margin: 8px 0 4px; }
+.rf-kpis { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.rf-kpis li { display: grid; gap: 2px; font: 400 var(--t-label1); color: var(--fg-primary); }
+.rf-kpis li b { font-weight: 600; color: var(--fg-primary); }
+.rf-weeks, .rf-sub { font: 400 var(--t-caption1); color: var(--fg-tertiary); }
+.rf-line { margin: 0; font: 400 var(--t-label1); color: var(--fg-primary); }
+.rf-tasks { color: var(--fg-tertiary); font-weight: 400; }
+.rf-sec { margin-top: 16px; }
+.rf-sec-h { margin: 0 0 8px; font: 600 var(--t-label1); color: var(--fg-primary); }
+.rf-weekly small { color: var(--fg-tertiary); }
+.rf-past { margin-top: 8px; display: grid; gap: 4px; }
+.ww, .ww-closed { margin: 16px 0 8px; }
+.ww { padding-top: 16px; border-top: 1px solid var(--line-secondary); }
+.ww-step { display: grid; grid-template-columns: 24px 1fr; gap: 8px; margin-top: 12px; }
+.ww-step b { display: block; margin-bottom: 6px; font: 600 var(--t-label1); color: var(--fg-primary); }
+.ww-no { font: 600 var(--t-label1); color: var(--brand); }
+.ww-kpi { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; font: 400 var(--t-label1); }
+.ww-kpi input { width: 88px; }
+.ww-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font: 400 var(--t-label1); }
+.ww-items label { display: flex; gap: 8px; align-items: center; }
+.ww textarea { width: 100%; }
 .stu-kpi-sum { align-self: stretch; text-align: left; padding: 14px 16px; border: 0; border-radius: 12px; background: var(--surface-secondary); font: 400 var(--t-body2); color: var(--fg-primary); cursor: pointer; }
 @media screen and (max-width: 760px) {
   .stu-kpi-item { grid-template-columns: minmax(0, 1fr); }

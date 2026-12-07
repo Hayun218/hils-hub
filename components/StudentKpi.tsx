@@ -6,7 +6,8 @@ import { today } from '@/lib/rules';
 import { periodLabel } from '@/lib/reports';
 import { mondayOf } from '@/lib/studyPlan';
 import { achievement, canAcceptDraft, currentOf, KPI_KINDS, quarterRate, type StudentKpiOp } from '@/lib/quarterKpi';
-import type { CareerPlan, InterviewRequest, KpiItem, KpiKind, QuarterKpi, ShownStatus } from '@/lib/types';
+import type React from 'react';
+import type { CareerPlan, KpiItem, KpiKind, QuarterKpi, ShownStatus } from '@/lib/types';
 import { Select } from './ui';
 
 export type MeKpi = {
@@ -28,9 +29,11 @@ export const rateWord = (r: number | null) => (r === null ? '아직 기록 없�
 const now = (x: KpiItem) => { const c = currentOf(x); return c === null ? '–' : String(c); };
 const nameOk = (x: KpiItem) => !x.name.trim().startsWith(EX.trim());
 
-export default function StudentKpi({ kpi, career, selfEval, post, goPlan, goApply }: {
-  kpi: MeKpi; career: CareerPlan | null; selfEval?: Omit<InterviewRequest, 'interviewId'>;
-  post: (req: StudentKpiOp) => Promise<boolean>; goPlan: () => void; goApply: () => void;
+export default function StudentKpi({ kpi, career, post, goPlan, children, pastNote }: {
+  kpi: MeKpi; career: CareerPlan | null;
+  post: (req: StudentKpiOp) => Promise<boolean>; goPlan: () => void;
+  children?: React.ReactNode; // 쿼터 돌아보기 (오더 Q) — 띠 안, 지난 쿼터 위
+  pastNote?: (period: string) => React.ReactNode; // 지난 쿼터의 돌아보기 · 선생님 피드백
 }) {
   const k = kpi.current;
   const st = kpi.shown;
@@ -68,12 +71,15 @@ export default function StudentKpi({ kpi, career, selfEval, post, goPlan, goAppl
       {!open && st === '검토 대기' && <div className="stu-kpi-acts"><span className="stu-sub">{k?.history.filter(h => h.text === '선생님께 보냄').slice(-1).map(h => `${md(h.at.slice(0, 10))} 보냄`)}</span><button className="stu-ghost" onClick={() => post({ op: 'recall' })}>다시 고치기</button></div>}
 
       {open && (st === '미작성' || st === '작성 중' || st === '돌려받음') && <Write kpi={kpi} career={career} post={post} goPlan={goPlan} />}
-      {open && st === '승인' && k && <Progress k={k} kpi={kpi} week={week} final={final} selfEval={selfEval} post={post} goPlan={goPlan} goApply={goApply} />}
+      {open && st === '승인' && k && <Progress k={k} kpi={kpi} week={week} final={final} post={post} goPlan={goPlan} />}
       {open && (st === '검토 대기' || st === '마감 제출' || st === '확정') && k && <Read k={k} />}
+
+      {children}
 
       {kpi.past.length > 0 && <div className="stu-kpi-past">
         <Select label="지난 쿼터" value={pastId} onChange={setPastId} options={[{ value: '', label: '고르기' }, ...kpi.past.map(x => ({ value: x.id, label: periodLabel(x.period) }))]} />
         {past && <Read k={past} />}
+        {past && pastNote?.(past.period)}
       </div>}
     </section>
   );
@@ -186,9 +192,9 @@ function Write({ kpi, career, post, goPlan }: { kpi: MeKpi; career: CareerPlan |
 }
 
 /** 진행 중: 이번 주 "지금까지" 값 적기(한 번에 저장). 쿼터 끝 14일 전부터는 최종 값 + 자기 평가 + 마감 제출 */
-function Progress({ k, kpi, week, final, selfEval, post, goPlan, goApply }: {
-  k: QuarterKpi; kpi: MeKpi; week: string; final: boolean; selfEval?: Omit<InterviewRequest, 'interviewId'>;
-  post: (r: StudentKpiOp) => Promise<boolean>; goPlan: () => void; goApply: () => void;
+function Progress({ k, kpi, week, final, post, goPlan }: {
+  k: QuarterKpi; kpi: MeKpi; week: string; final: boolean;
+  post: (r: StudentKpiOp) => Promise<boolean>; goPlan: () => void;
 }) {
   const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(k.items.map(x => [x.id, x.log?.[week] !== undefined ? String(x.log[week]) : ''])));
   const dirty = k.items.filter(x => vals[x.id] !== '' && Number(vals[x.id]) !== x.log?.[week]);
@@ -219,16 +225,6 @@ function Progress({ k, kpi, week, final, selfEval, post, goPlan, goApply }: {
         </div>
       ))}
       <History k={k} />
-      {final && (
-        <div className="stu-kpi-self">
-          <b>{Number(kpi.period.slice(-1))}쿼터 자기 평가</b>
-          {selfEval ? <>
-            <p className="stu-sub">잘한 것 · {selfEval.good || '–'}</p>
-            <p className="stu-sub">어려운 것 · {selfEval.hard || '–'}</p>
-            <button type="button" className="stu-kpi-plan" onClick={goApply}>{selfEval.status === '면담 완료' ? '신청 탭에서 보기 (면담 끝나 고칠 수 없어요)' : '신청 탭에서 고치기 (질문 · 추가 진단평가 신청 포함)'}</button>
-          </> : <><p className="stu-sub">아직 쓰지 않았어요. 쓰지 않아도 마감 제출은 됩니다.</p><button type="button" className="stu-kpi-plan" onClick={goApply}>신청 탭에서 자기 평가 쓰기</button></>}
-        </div>
-      )}
       <div className="stu-kpi-acts">
         {final ? <>
           <span className="stu-sub">제출하면 고칠 수 없어요. 선생님이 발표 평가를 해요</span>
