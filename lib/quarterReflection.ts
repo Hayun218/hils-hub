@@ -85,6 +85,16 @@ export function reflectionOnlyConfirm(o: ReflectionCloseIn): boolean {
   if (!o.sent || o.confirmed) return false;
   return o.ended || !o.status || o.status === '작성 중' || o.status === '돌려받음' || o.status === '검토 대기';
 }
+/** 끝난 쿼터에 승인 전 상태로 남은 KPI(없음 · 쓰는 중 · 돌려받음 · 검토 대기): 창 머리 한 줄. 그 밖은 null (manager 13:30)
+ *  이 묶음은 KPI 칸 · 초안 · 승인 · 돌려보내기를 내지 않고, 주요 단추는 "돌아보기만 확인" */
+export function endedKpiNote(status: QuarterKpi['status'] | undefined, ended: boolean): string | null {
+  if (!ended) return null;
+  if (!status) return '이 쿼터에는 KPI를 쓰지 않았습니다.';
+  if (status === '작성 중') return '이 쿼터 KPI는 쓰는 중인 채 끝났습니다.';
+  if (status === '돌려받음') return '이 쿼터 KPI는 돌려보낸 채 끝났습니다.';
+  if (status === '검토 대기') return '이 쿼터 KPI는 검토를 기다리다 끝났습니다.';
+  return null;
+}
 export function reflectionCloseHint(o: ReflectionCloseIn): string | null {
   if (!o.sent || o.confirmed || o.status !== '승인') return null;
   return o.ended ? '쿼터가 끝났습니다. 대신 마감하고 발표 평가와 함께 확정하거나, 돌아보기만 확인할 수 있습니다.' : '확정은 학생이 마감 제출한 뒤 발표 평가와 함께 합니다.';

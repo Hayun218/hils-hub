@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { confirmReflection, kpiRows, reflectionCloseHint, reflectionOnlyConfirm, metricsFor, withLiveKpi, pastQuarters, quarterMetrics, reflectionSubmitted, saveFeedback, unconfirmReflection, upsertSelfEval, writeFor, type SelfEvalCtx } from './quarterReflection.ts';
+import { confirmReflection, endedKpiNote, kpiRows, reflectionCloseHint, reflectionOnlyConfirm, metricsFor, withLiveKpi, pastQuarters, quarterMetrics, reflectionSubmitted, saveFeedback, unconfirmReflection, upsertSelfEval, writeFor, type SelfEvalCtx } from './quarterReflection.ts';
 import type { InterviewRequest, QuarterKpi } from './types';
 import { achievement, currentOf, kpiWindow, studentKpi } from './quarterKpi.ts';
 
@@ -195,4 +195,13 @@ test('교사 창 돌아보기 닫는 길: 끝난 쿼터는 KPI 상태와 무관�
   assert.equal(reflectionCloseHint(o('승인', true)), '쿼터가 끝났습니다. 대신 마감하고 발표 평가와 함께 확정하거나, 돌아보기만 확인할 수 있습니다.');
   assert.equal(reflectionCloseHint(o('승인', false)), '확정은 학생이 마감 제출한 뒤 발표 평가와 함께 합니다.');
   assert.equal(reflectionCloseHint(o(undefined, true)), null);
+});
+
+test('endedKpiNote: 끝난 쿼터의 승인 전 상태 넷은 한 묶음(검토 대기 포함), 그 밖 · 이번 쿼터는 없음', () => {
+  assert.equal(endedKpiNote('검토 대기', true), '이 쿼터 KPI는 검토를 기다리다 끝났습니다.');
+  assert.equal(endedKpiNote(undefined, true), '이 쿼터에는 KPI를 쓰지 않았습니다.');
+  assert.equal(endedKpiNote('작성 중', true), '이 쿼터 KPI는 쓰는 중인 채 끝났습니다.');
+  assert.equal(endedKpiNote('돌려받음', true), '이 쿼터 KPI는 돌려보낸 채 끝났습니다.');
+  for (const st of ['승인', '마감 제출', '확정'] as const) assert.equal(endedKpiNote(st, true), null);
+  assert.equal(endedKpiNote('검토 대기', false), null);
 });

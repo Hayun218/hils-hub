@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { gradeLabel as gl, today } from '@/lib/rules';
-import { confirmReflection, metricsFor, reflectionCloseHint, reflectionOnlyConfirm, pastQuarters, reflectionSubmitted, saveFeedback, unconfirmReflection, writeFor } from '@/lib/quarterReflection';
+import { confirmReflection, endedKpiNote, metricsFor, reflectionCloseHint, reflectionOnlyConfirm, pastQuarters, reflectionSubmitted, saveFeedback, unconfirmReflection, writeFor } from '@/lib/quarterReflection';
 import ReflectionMetrics from './ReflectionMetrics';
 import type { HubState, InterviewRequest } from '@/lib/types';
 import Link from 'next/link';
@@ -47,7 +47,9 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
   const young = ['초1', '초2'].includes(gl(s.birthYear));
   // 끝난 쿼터(지난 쿼터를 고름): 제목은 그 쿼터 이름, KPI가 없거나 못 낸 장에 초안 안내 · "KPI 초안 넣기"는 내지 않는다 (manager 13:00 권장 ①)
   const ended = period < periodOf(today());
-  const noDraft = ended && (!k || st === '작성 중' || st === '돌려받음');
+  // 끝난 쿼터에 승인 전으로 남은 장(없음 · 쓰는 중 · 돌려받음 · 검토 대기)은 한 묶음: 안내 한 줄, KPI 칸 · 초안 · 승인 · 돌려보내기 없음 (manager 13:30)
+  const endedNote = endedKpiNote(k ? st : undefined, ended);
+  const noDraft = !!endedNote;
   // 돌아보기 닫는 길 (lib/quarterReflection.ts): 끝난 쿼터는 KPI 상태와 무관하게 "돌아보기만 확인", 진행 중이면 할 일 안내 한 줄
   const closeIn = { sent, confirmed: !!selfEval?.confirmedAt, status: k ? st : undefined, ended };
   const onlyConfirm = !!selfEval && reflectionOnlyConfirm(closeIn);
@@ -58,7 +60,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
   const [fb, setFb] = useState(selfEval?.feedback || '');
   const [writeIn, setWriteIn] = useState<{ good: string; hard: string } | null>(null);
   // KPI 장 없이(또는 쓰는 중 · 돌려받음) 돌아보기만 낸 학생: 돌아보기가 위, "돌아보기만 확인"이 주요, KPI 초안 양식은 접는다 (check Q 반드시 3)
-  const rfOnly = sent && !!selfEval && !selfEval.confirmedAt && (!k || st === '작성 중' || st === '돌려받음');
+  const rfOnly = sent && !!selfEval && !selfEval.confirmedAt && (!k || st === '작성 중' || st === '돌려받음' || (ended && st === '검토 대기'));
   const [draftOpen, setDraftOpen] = useState(!rfOnly);
   const [askClose, setAskClose] = useState(false);
   // 바깥 누르기 · Esc · 닫기는 공통 검사(lib/discard.ts, components/DiscardAsk.tsx)가 묻는다 (manager 12:50: 창마다 따로 만들지 않는다).
@@ -81,7 +83,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
   const nameOf = (itemId: string) => k?.items.find(x => x.id === itemId)?.name || 'KPI';
 
   /** 지금 저장된 장으로 다시 검사하고 저장. 다음 학생이 있으면 넘어간다 */
-  const run = (op: StaffKpiOp, done: string, next = true, also?: () => void) => {
+  const run = (op: StaffKpiOp, done: string, next = true, also?: () => void, stay = false) => {
     const cur = (hub.quarterKpis || []).find(x => x.id === kpiId(sid, period));
     const r = staffKpi(cur, op, ctxFor(sid));
     if ('error' in r) { toast(r.error, 'error'); return; }
@@ -90,6 +92,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
     toast(done);
     const after = queue[pos + 1];
     // KPI는 저장됐다. 적어 둔 피드백을 함께 저장하지 않는 일이면 공통 묻는 창을 거쳐 넘어간다
+    if (stay) return; // 끝난 쿼터 대신 마감: 창을 연 채 발표 평가 칸으로 (manager 13:30)
     const go = () => (next && after ? onNext(after) : onClose());
     if (fbDirty && !also) askDiscard(go, next && after ? '다음 학생으로 넘어가면 방금 적은 글이 저장되지 않습니다.' : undefined); else go();
   };
@@ -201,7 +204,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
           </span>
         </div>
         <p className="small muted" style={{ margin: '0 0 12px' }}>
-          {noDraft ? (!k ? '이 쿼터에는 KPI를 쓰지 않았습니다.' : `이 쿼터 KPI는 ${st === '작성 중' ? '쓰는 중' : '돌려보낸 채'} 끝났습니다.`)
+          {endedNote ? endedNote
             : !k ? '아직 쓰지 않았습니다. 예시로 초안을 넣어 줄 수 있어요(학생이 고쳐서 보냅니다).'
             : st === '작성 중' ? '학생이 쓰는 중입니다.' : st === '돌려받음' ? `돌려보냄: ${k.returnNote || ''}`
             : st === '검토 대기' ? '학생이 보냈습니다. 칸을 고쳐서 승인할 수 있습니다.'
@@ -243,17 +246,17 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
         {returning && <textarea className="input kpi-note-input" rows={2} value={note} onChange={e => setNote(e.target.value)} placeholder={st === '확정' ? '확정을 푸는 사유' : '무엇을 고치면 좋을지 한마디 (학생에게 보입니다)'} aria-label={st === '확정' ? '확정을 푸는 사유' : '돌려보내는 한마디'} autoFocus />}
 
         {st === '마감 제출' && !grade && <p className="tiny muted kpi-hint">발표 평가(우수 · 충족 · 보완)를 고르면 확정할 수 있어요</p>}
-        {st === '검토 대기' && !returning && <p className="tiny muted kpi-hint">승인 전에 볼 것: 셀 수 있나 · 내 힘으로 · 출발점 · 주 단위</p>}
+        {st === '검토 대기' && !returning && !noDraft && <p className="tiny muted kpi-hint">승인 전에 볼 것: 셀 수 있나 · 내 힘으로 · 출발점 · 주 단위</p>}
         {/* 아래 줄: 오른쪽 정렬, 간격 8, 닫기(또는 취소) → 보조 → 주요 순 */}
         <div className="row modal-actions kpi-actions">
           {returning
             ? <button className="btn" onClick={() => { setReturning(false); setNote(''); }}>취소</button>
             : <button className="btn" onClick={onClose}>닫기</button>}
-          {st === '검토 대기' && !returning && <>
+          {st === '검토 대기' && !returning && !noDraft && <>
             <button className="btn" onClick={() => setReturning(true)}>돌려보내기</button>
             <button className="btn primary" onClick={() => run({ op: 'approve', seen, ...(changed ? { items } : {}) }, changed ? '고쳐서 승인했습니다' : '승인했습니다')}>{changed ? '고쳐서 승인' : '승인'}</button>
           </>}
-          {st === '검토 대기' && returning && <button className="btn primary" onClick={() => run({ op: 'return', note }, '돌려보냈습니다')}>돌려보내기</button>}
+          {st === '검토 대기' && returning && !noDraft && <button className="btn primary" onClick={() => run({ op: 'return', note }, '돌려보냈습니다')}>돌려보내기</button>}
           {!noDraft && (!k || st === '작성 중' || st === '돌려받음') && draftOpen && <button className={`btn${rfOnly ? '' : ' primary'}`} onClick={() => run({ op: 'draft', items }, '초안을 넣었습니다. 학생이 고쳐서 보냅니다', false)}>초안 넣기</button>}
           {/* 대신 마감: 쿼터 끝 14일 전부터만, 한 번 묻는다(학생은 더 적을 수 없음) */}
           {st === '승인' && finalOpen && <button className="btn" onClick={() => setAskClose(true)}>대신 마감</button>}
@@ -263,7 +266,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
           {st === '확정' && !returning && <button className="btn" onClick={() => setReturning(true)}>확정 풀기</button>}
           {st === '확정' && returning && <button className="btn primary" onClick={() => run({ op: 'reopen', reason: note }, selfEval?.confirmedAt ? '확정을 풀었습니다 (돌아보기도)' : '확정을 풀었습니다', false, selfEval?.confirmedAt ? () => saveRefl(unconfirmReflection) : undefined)}>사유 적고 확정 풀기</button>}
         </div>
-        {askClose && <ConfirmDialog title={`${s.name} 학생의 KPI를 대신 마감할까요?`} ok="대신 마감" onClose={() => setAskClose(false)} onOk={() => run({ op: 'closeFor' }, '대신 마감했습니다', false)}>
+        {askClose && <ConfirmDialog title={`${s.name} 학생의 KPI를 대신 마감할까요?`} ok="대신 마감" onClose={() => setAskClose(false)} onOk={() => run({ op: 'closeFor' }, ended ? '대신 마감했습니다. 발표 평가를 고르세요' : '대신 마감했습니다', false, undefined, ended)}>
           <p>학생은 더 적을 수 없습니다.{k && missingFinal(k).length ? ` 최종 값을 안 적은 KPI ${missingFinal(k).length}개는 0%로 계산됩니다.` : ''}</p>
         </ConfirmDialog>}
       </div>
