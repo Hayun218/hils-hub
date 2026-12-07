@@ -161,7 +161,12 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
           {/* 누구 것인지 위 줄에 (check A-2 ①) */}
           <span className="sr-who"><b>{s.name}</b> · {head.grade} · {d.year}학년도</span>
           <span style={{ flex: 1 }} />
-          <div className="seg">{(['작성중', '검토', '확정'] as const).map(x => <button key={x} className={d.status === x ? 'on' : ''} onClick={() => up({ status: x })}>{x}</button>)}</div>
+          <div className="seg">{(['작성중', '검토', '확정'] as const).map(x => <button key={x} className={d.status === x ? 'on' : ''} onClick={() => {
+            // 확정은 Word 발급 기준이라 빈 서술 항목이 있으면 한 번 묻는다 (check 권장)
+            const empty = [d.activities.autonomy.text, d.activities.club.text, d.activities.career.text, d.behavior].filter(t => !t.trim()).length;
+            if (x === '확정' && d.status !== '확정' && empty && !confirm(`서술 항목 ${empty}개가 비어 있습니다. 확정하면 잠깁니다. 확정할까요?`)) return;
+            up({ status: x });
+          }}>{x}</button>)}</div>
           {/* 확정하면 다음 할 일은 내려받기: 그때만 주요 버튼으로 꺼낸다 (manager 권장) */}
           {d.status === '확정' && <button className="btn sm primary" onClick={download}>Word 내려받기</button>}
           {/* Word · 인쇄 · 요령 · 예시 · 다시 가져오기는 "⋯" 하나 (check A-2 ②③④) */}

@@ -13,10 +13,11 @@ import { backdropClose, PageHead, Badge, StatusBadge, ArtLink, ListTabs, FilterB
 import { optionLabel, pickable } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
 
-// 탭은 셋 (오더 M 2단계, check 목록 2 D-1): 문의 · 체험입학은 입학 화면에서 본다 (전체에는 있다)
+// 탭은 셋 (오더 M 2단계, check 목록 2 D-1): 전체 = 재학 + 재학 아님(졸업 · 퇴교). 문의 · 체험입학은 입학 화면에서 보고,
+// 이름 검색으로만 명단에서도 찾아진다 (check R1: 탭 수가 맞게)
 type View = '재학' | '재학 아님' | '전체';
 const VIEWS: View[] = ['재학', '재학 아님', '전체'];
-const inView = (v: View, st: StudentStatus) => v === '전체' || (v === '재학' ? st === '재학' : st === '졸업' || st === '퇴교');
+const inView = (v: View, st: StudentStatus) => (v === '재학' ? st === '재학' : v === '재학 아님' ? st === '졸업' || st === '퇴교' : st === '재학' || st === '졸업' || st === '퇴교');
 
 export default function StudentsPage() {
   const hub = useHub();
@@ -34,7 +35,7 @@ export default function StudentsPage() {
   const router = useRouter();
 
   const list = useMemo(() => hub.students
-    .filter(s => inView(status, s.status))
+    .filter(s => inView(status, s.status) || (!!search && (s.status === '문의' || s.status === '체험입학')))
     .filter(s => cls === '전체' || s.classGroup === cls || (!s.classGroup && cls === s.schoolLevel))
     .filter(s => !onlyMine || (mine && s.homeroom === mine))
     .filter(s => !search || s.name.includes(search))
