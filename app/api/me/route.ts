@@ -8,7 +8,7 @@ import type { CareerPlan, CertKind, CertRequest, HubState, InterviewRequest, Pre
 import { kpiWindow, studentKpi, type StudentKpiOp } from '@/lib/quarterKpi';
 import { mondayOf } from '@/lib/studyPlan';
 import { trackOf } from '@/lib/graduation';
-import { checkStudentRequest, kindsFor } from '@/lib/certificates';
+import { checkStudentRequest, kindsFor, studentGradeBlock } from '@/lib/certificates';
 import { cleanItems } from '@/lib/studyPlan';
 import { upsertRequest } from '@/lib/interviewRequest';
 import { periodOf } from '@/lib/reports';
@@ -106,9 +106,13 @@ export async function POST(req: Request) {
       // 마구 신청 막기 (오더 C): 용도 · 제출처 필수, 같은 종류 대기 중 재신청 금지, 대기 3건까지 — 저장하는 순간 다시 본다
       const first = checkStudentRequest([], sid, b.kind, b.purpose, b.submitTo);
       if (first) return NextResponse.json({ error: first }, { status: 400 });
-      const h = await readKeys(['students']);
+      const h = await readKeys(['students', 'grades']);
       const allowed = kindsFor({ students: h.students || [], teachers: [] } as unknown as HubState, { studentId: sid });
       if (!allowed.includes(b.kind)) return NextResponse.json({ error: '신청할 수 없는 증명서입니다' }, { status: 400 });
+      // 성적 0건인 학년도의 성적증명서는 받지 않는다 (학년도 = 신청한 해, 발급 쪽 certBody와 같은 기준)
+      const mine = (h.grades || []).filter(g => g.scores?.[sid] && Object.values(g.scores[sid]).some(v => String(v).trim()));
+      const noGrade = studentGradeBlock(b.kind, mine, b.year || Number(today().slice(0, 4)));
+      if (noGrade) return NextResponse.json({ error: noGrade }, { status: 400 });
       const r: CertRequest = { id: `cr${Date.now().toString(36)}`, kind: b.kind, studentId: sid, purpose: b.purpose.trim(), submitTo: b.submitTo?.trim() || undefined, year: b.year, requestedBy: `${p.name} (학생)`, requestedAt: now, status: '신청' };
       await mutateKey<CertRequest[]>('certRequests', cur => {
         const why = checkStudentRequest(cur || [], sid, b.kind, b.purpose, b.submitTo);

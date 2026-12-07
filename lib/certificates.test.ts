@@ -120,3 +120,12 @@ test('성적증명서: 그 학년도 성적이 0건이면 발급을 막고, 있�
   assert.deepEqual(ok.blocked, []);
   assert.equal(ok.table?.body.length, 1);
 });
+
+test('학생 신청: 빠진 칸은 한 번에 전부, 성적 0건 학년도의 성적증명서는 신청 단계에서 막는다', async () => {
+  const { missingFields, studentGradeBlock } = await import('./certificates.ts');
+  assert.deepEqual(missingFields({ kind: '재학증명서' }).map(x => x.field), ['purpose', 'submitTo']);
+  assert.deepEqual(missingFields({ kind: '재학증명서', purpose: 'x', submitTo: 'y' }), []);
+  assert.match(studentGradeBlock('성적증명서', [], 2027)!, /2027학년도 성적이 없어/);
+  assert.equal(studentGradeBlock('성적증명서', [{ date: '2027-03-10' }], 2027), null);
+  assert.equal(studentGradeBlock('재학증명서', [], 2027), null);
+});
