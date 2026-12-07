@@ -9,7 +9,7 @@ import { STAFF_KINDS, canDecide, kindsFor, koDate, rejectRequest } from '@/lib/c
 import type { CertKind, CertRequest } from '@/lib/types';
 import { PageHead, ListTabs, Badge, backdropClose } from '@/components/ui';
 import { toast } from '@/lib/toast';
-import CertIssue from '@/components/CertIssue';
+import CertIssue, { reprintCert } from '@/components/CertIssue';
 import { SchoolInfoPanel } from '@/components/StaffHR';
 
 type Tab = '신청' | '발급 대장' | '학교 정보' | '내 신청';
@@ -60,9 +60,9 @@ export default function CertificatesPage() {
                 <td className="small">{r.requestedBy}</td>
                 <td><Badge tone={TONE[r.status]}>{r.status}</Badge>{r.certNo && <div className="tiny muted">{r.certNo}</div>}{r.note && <div className="tiny muted">사유: {r.note}</div>}{r.decidedBy && <div className="tiny muted">{r.decidedBy} · {r.decidedAt?.slice(5, 10).replace('-', '/')}</div>}</td>
                 <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{r.status === '신청' && canDecide(r, me) && <>
-                  <button className="btn sm primary" onClick={() => setIssuing(r)}>{r.studentId ? '승인 · 발급' : '발급'}</button>{' '}
+                  <button className="btn sm" onClick={() => setIssuing(r)}>{r.studentId ? '승인 · 발급' : '발급'}</button>{' '}
                   <button className="btn sm" onClick={() => setRejecting(r)}>반려</button>
-                </>}</td>
+                </>}{r.status === '발급' && (() => { const c = (hub.certificates || []).find(x => x.id === r.certificateId); return c && <button className="btn sm" title={`${c.no} 그대로 다시 인쇄합니다`} onClick={() => reprintCert(hub, c)}>다시 인쇄</button>; })()}</td>
               </tr>
             ))}</tbody>
           </table>
@@ -83,9 +83,9 @@ function Ledger() {
   return certs.length ? (
     <div className="card no-line" style={{ padding: 0, overflowX: 'auto' }}>
       <table className="t">
-        <thead><tr><th>발급번호</th><th>종류</th><th>대상</th><th>용도</th><th>발급일</th><th>발급자</th></tr></thead>
+        <thead><tr><th>발급번호</th><th>종류</th><th>대상</th><th>용도</th><th>발급일</th><th>발급자</th><th /></tr></thead>
         <tbody>{certs.map(c => (
-          <tr key={c.id}><td>{c.no}</td><td>{c.kind}{c.year ? ` (${c.year})` : ''}</td><td>{c.teacherId ? hub.teacherName(c.teacherId) : hub.students.find(s => s.id === c.studentId)?.name}</td><td className="small">{c.purpose}</td><td className="small">{koDate(c.issuedAt.slice(0, 10))}</td><td className="small">{c.issuedBy}</td></tr>
+          <tr key={c.id}><td>{c.no}</td><td>{c.kind}{c.year ? ` (${c.year})` : ''}</td><td>{c.teacherId ? hub.teacherName(c.teacherId) : hub.students.find(s => s.id === c.studentId)?.name}</td><td className="small">{c.purpose}</td><td className="small">{koDate(c.issuedAt.slice(0, 10))}</td><td className="small">{c.issuedBy}</td><td style={{ textAlign: 'right' }}><button className="btn sm" onClick={() => reprintCert(hub, c)}>다시 인쇄</button></td></tr>
         ))}</tbody>
       </table>
     </div>
