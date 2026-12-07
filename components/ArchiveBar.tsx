@@ -7,9 +7,9 @@ import { YearSelect } from '@/components/ui';
 
 /** years를 주면 "보관" 앞에서 학년도를 고른다 (준비 화면: 올해 · 다음 해). label은 고른 해로 만든다 */
 /** size 'md': 화면 머리 한 줄(높이 40)에 들어갈 때. 기본 'sm'(32)은 도구 줄 · ⋯ 메뉴 안 */
-export default function ArchiveBar({ kind, label, year, years, current, onRestore, renderView, size = 'sm' }: {
+export default function ArchiveBar({ kind, label, year, years, current, onRestore, renderView, size = 'sm', saveLabel = '보관', openLabel = '보관함' }: {
   size?: 'sm' | 'md';
-  kind: ArchiveEntry['kind']; label: string | ((year: number) => string); year: number; years?: number[]; current: unknown;
+  kind: ArchiveEntry['kind']; label: string | ((year: number) => string); year: number; years?: number[]; current: unknown; saveLabel?: string; openLabel?: string;
   onRestore: (data: unknown) => void; renderView?: (data: unknown) => React.ReactNode;
 }) {
   const hub = useHub();
@@ -23,8 +23,8 @@ export default function ArchiveBar({ kind, label, year, years, current, onRestor
     <>
       <span className="archive-bar">
         {years && years.length > 1 && <YearSelect value={y} onChange={setY} years={years} />}
-        <button className={size === 'md' ? 'btn' : 'btn sm'} onClick={() => { hub.saveArchive({ kind, year: y, label: name, data: JSON.parse(JSON.stringify(current)) }); setShow(true); }} title="지금 판을 보관함에 남깁니다">보관</button>
-        <button className={size === 'md' ? 'btn' : 'btn sm'} onClick={() => setShow(true)}>보관함 {list.length || ''}</button>
+        <button className={size === 'md' ? 'btn' : 'btn sm'} onClick={() => { hub.saveArchive({ kind, year: y, label: name, data: JSON.parse(JSON.stringify(current)) }); setShow(true); }} title="지금 판을 보관함에 남깁니다">{saveLabel}</button>
+        <button className={size === 'md' ? 'btn' : 'btn sm'} onClick={() => setShow(true)}>{openLabel} {list.length || ''}</button>
       </span>
       {show && (
         <div className="modal-bg" onClick={() => { setShow(false); setOpen(null); }}>

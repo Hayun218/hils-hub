@@ -4,18 +4,18 @@ import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
-import { DEFAULT_ROADMAPS, bandOf, bandsOf, overlaps, type Band } from '@/lib/roadmaps';
+import { DEFAULT_ROADMAPS, overlaps } from '@/lib/roadmaps';
 import type { RoadmapDef, RoadmapItem } from '@/lib/types';
 import RoadmapView from '@/components/Roadmap';
 import RoadmapEditor from '@/components/RoadmapEditor';
-import RoadmapBand from '@/components/RoadmapBand';
+import CurriculumMap, { CurriculumPrint, type Open, type Entry } from '@/components/CurriculumMap';
 import ArchiveBar from '@/components/ArchiveBar';
 import { schoolYear } from '@/lib/rules';
 import type { RoadmapDef as RD } from '@/lib/types';
-import { SubjectKindBadge, ListTabs } from '@/components/ui';
+import { Badge } from '@/components/ui';
 import RoadmapCompare from '@/components/RoadmapCompare';
 import { applyKeyProposal } from '@/lib/curriculumPresets';
-import { BAND_CLASS, STANDARD_SUBJECTS, newSubjectRoadmap, sortSubjects, stageOf, withCurrentStages } from '@/lib/curriculum';
+import { STANDARD_SUBJECTS, newSubjectRoadmap, sortSubjects, withCurrentStages } from '@/lib/curriculum';
 import { subjectKey, subjectKind } from '@/lib/rules';
 
 /** 행 이름별 줄 수로 행 범위를 다시 계산 */
@@ -34,8 +34,8 @@ export default function TemplatePage() {
   const setList = (next: RoadmapDef[]) => (ver === '제안' ? hub.setRoadmapProposal(next) : hub.setRoadmaps(next));
   const [rid, setRid] = useState(sortSubjects(hub.roadmaps)[0]?.id || ''); // 코어 과목이 먼저
   const [sel, setSel] = useState<string | null>(null);
-  // 학교급은 화면 전체의 맥락 (초등 커리큘럼을 짜는 동안 과목을 바꿔도 초등에 머문다). 표 편집은 따로 켜는 모드
-  const [band, setBand] = useState<Band>('초등');
+  // 지도에서 펼친 카드 (과목 카드 = tid 없음, 수업 카드 = tid). 보고서 표 편집은 따로 켜는 모드
+  const [open, setOpen] = useState<Open>(null);
   const [editing, setEditing] = useState(false);
   const [more, setMore] = useState(false); // ⋯ 메뉴
   const rm = list.find(x => x.id === rid) || list[0];
@@ -77,16 +77,13 @@ export default function TemplatePage() {
   const sorted = sortSubjects(list);
   // 과목 목록: 코어 4과목과 일반 과목(기초교과·특강)을 모두 보인다. 로드맵이 아직 없는 표준 과목은 흐리게, 누르면 만든다
   const order = (n: string) => { const i = STANDARD_SUBJECTS.findIndex(x => subjectKey(x) === subjectKey(n)); return i < 0 ? 99 : i; };
-  type Entry = { rm?: RoadmapDef; name: string; std?: string };
   const entries: Entry[] = [...sorted.map(r => ({ rm: r, name: r.subject })), ...STANDARD_SUBJECTS.filter(n => !list.some(x => subjectKey(x.subject) === subjectKey(n))).map(n => ({ name: n, std: n }))];
   const groups = [
     { k: '코어', items: entries.filter(e => subjectKind(e.name) === '코어') },
     { k: '일반 과목', items: entries.filter(e => subjectKind(e.name) !== '코어') },
   ].map(g => ({ ...g, items: [...g.items].sort((a, b) => order(a.name) - order(b.name)) })).filter(g => g.items.length);
-  const pick = (x: RoadmapDef) => { setRid(x.id); setSel(null); setEditing(false); };
-  const addStandard = (n: string) => { const r = newSubjectRoadmap(hub.newId('rm'), n); setList([...list, r]); setRid(r.id); setEditing(false); };
-  /** 이 학교급에서 비어 있는 단계 칸 (교재·수업 방식·평가) */
-  const openIn = (x: RoadmapDef) => x.cols.filter(c => bandOf(c) === band).reduce((n, c) => { const st = stageOf(x, c); return n + [st.books, st.method, st.evaluation].filter(v => !v.trim()).length; }, 0);
+  // 아직 로드맵이 없는 표준 과목에 수업을 더하면 그 과목 로드맵을 먼저 만든다 (만든 것을 돌려줘 같은 순간에 수업을 붙인다)
+  const addStandard = (n: string, then: (rm: RoadmapDef) => RoadmapDef) => { const r = then(newSubjectRoadmap(hub.newId('rm'), n)); setList([...list, r]); return r; };
   const hasProp = !!hub.roadmapProposal;
 
   return (
@@ -94,18 +91,19 @@ export default function TemplatePage() {
       <header className="page-head cur-head">
         <div>
           <h1>교과 로드맵</h1>
-          <p>과목마다 단계별로 무엇을, 어떤 교재와 방법으로 가르치는지 정합니다.</p>
+          <p>우리 학교 교육과정 한 장: 과목마다 어떤 수업을 누가 듣는지. 수업을 누르면 방식 · 교재 · 평가를 적고, 적으면 바로 저장됩니다.</p>
         </div>
         <div className="cur-head-tools">
           <div className="seg">
             <button className={ver === '현행' ? 'on' : ''} onClick={() => setVer('현행')} title="학습 진도 보고서가 쓰는 지금 커리큘럼">현행</button>
             <button className={ver === '제안' ? 'on' : ''} onClick={() => setVer('제안')} title="바꿔 보고 싶은 안">제안</button>
           </div>
-          <button className={`btn${ver === '비교' ? ' on-outline' : ''}`} onClick={() => setVer(ver === '비교' ? '현행' : '비교')} disabled={!hasProp} title={hasProp ? '현행과 제안을 나란히' : '제안을 먼저 만드세요'}>비교</button>
           <div className="more">
             <button className="btn icon" onClick={() => setMore(!more)} aria-label="더보기" aria-expanded={more}>⋯</button>
             {more && (
               <div className="more-menu" onMouseLeave={() => setMore(false)}>
+                {/* 머리 버튼은 ⋯ 하나 (오더 R): 비교 · 교재안 · 채택 · 보관함 · 처음 양식 · 교재 관리는 모두 여기 */}
+                {hasProp && <button onClick={() => { setVer(ver === '비교' ? '현행' : '비교'); setMore(false); }}>{ver === '비교' ? '비교 닫기' : '현행 · 제안 비교'}</button>}
                 {editable && ver === '제안' && hasProp && <>
                   <button onClick={() => {
                     if (!confirm('제안에 키출판사 자기주도 교재안(초 · 중 · 고)을 넣을까요? 각 과목의 단계 칸과 학교급 과정 안내를 이 안으로 덮어씁니다. 주당 블록은 그대로입니다.')) return;
@@ -119,11 +117,12 @@ export default function TemplatePage() {
                   <button className="danger" onClick={() => { if (confirm('제안을 지울까요?')) { hub.setRoadmapProposal(undefined); setVer('현행'); setMore(false); } }}>제안 지우기</button>
                   <hr />
                 </>}
+                <button onClick={() => { setMore(false); setOpen(null); setEditing(false); setTimeout(() => window.print(), 50); }}>인쇄 <span className="tiny muted">· 지도 + 과목별 수업 카드</span></button>
                 <Link href="/subjects/plans">과목 운영안</Link>
                 <Link href="/subjects/books">교재</Link>
                 <hr />
                 <div className="more-archive">
-                  <ArchiveBar kind="roadmaps" year={schoolYear()} years={[schoolYear() + 1, schoolYear()]} label={y => `${y}학년도 교과 로드맵`} current={hub.roadmaps}
+                  <ArchiveBar saveLabel="지금 로드맵 보관하기" openLabel="보관함 열기" kind="roadmaps" year={schoolYear()} years={[schoolYear() + 1, schoolYear()]} label={y => `${y}학년도 교과 로드맵`} current={hub.roadmaps}
                     onRestore={d => hub.setRoadmaps(d as RD[])}
                     renderView={d => <div className="stack">{(d as RD[]).map(r => <RoadmapView key={r.id} rm={r} />)}</div>} />
                 </div>
@@ -144,76 +143,38 @@ export default function TemplatePage() {
           </div> : <span className="small muted">관리자가 만듭니다.</span>}
         </div>
       ) : ver === '비교' ? <RoadmapCompare cur={hub.roadmaps} prop={hub.roadmapProposal || []} /> : (<>
-        <ListTabs items={(['초등', '중등', '고등'] as Band[]).map(b => ({ key: b, label: `${b} · ${BAND_CLASS[b]}` }))} value={band} onChange={b => { setBand(b); setEditing(false); }} />
+        {/* 교육과정 지도 (오더 R 방향 전환): 학교급 탭 · 과목 목록 없이 폭 전체. 수업 · 과목을 누르면 그 줄 아래 카드 */}
+        {ver === '제안' && <p className="summary-line cur-prop-note"><Badge tone="gold">제안</Badge> 제안을 고치는 중입니다 · 현행은 그대로</p>}
+        {!editing && <CurriculumMap groups={groups} editable={editable} open={open} setOpen={setOpen} saveRm={saveRm}
+          addStandard={addStandard} newId={() => hub.newId('tr')}
+          onEditGrid={x => { setRid(x.id); setEditing(true); }}
+          onRemove={list.length > 1 ? x => { if (confirm(`${x.subject} 로드맵을 지울까요? 보고서에서도 사라집니다.`)) { setList(list.filter(y => y.id !== x.id)); setOpen(null); } } : undefined} />}
+        {!editing && <CurriculumPrint groups={groups} ver={ver} />}
+        {editable && !editing && <button className="linklike small cur-add-subj no-print" onClick={addRoadmap} title="목록에 없는 과목을 새 이름으로 만듭니다">+ 다른 과목 추가</button>}
 
-        <div className="cur-layout">
-          <nav className="subj-nav" aria-label="과목">
-            {groups.map(g => (
-              <div key={g.k} className="subj-group">
-                <div className="subj-group-label">{g.k}</div>
-                {g.items.map(({ rm: x, name, std }) => {
-                  const special = subjectKind(name) === '특강';
-                  if (!x) return (
-                    <button key={name} className="subj-item ghost" disabled={!editable} onClick={() => std && addStandard(std)} title={editable ? '아직 로드맵이 없습니다 · 눌러서 만들기' : '아직 로드맵이 없습니다'}>
-                      <span>{subjectKey(name)}{special && <span className="subj-tag">특강</span>}</span>
-                      {editable && <span className="subj-new">+ 만들기</span>}
-                    </button>
-                  );
-                  const has = bandsOf(x).includes(band);
-                  const u = has ? openIn(x) : 0;
-                  return (
-                    <button key={x.id} className={`subj-item${x.id === rm?.id ? ' on' : ''}${has ? '' : ' na'}`} onClick={() => pick(x)} title={has ? undefined : `${band} 단계 없음`}>
-                      <span>{subjectKey(x.subject)}{special && <span className="subj-tag">특강</span>}</span>
-                      {u > 0 && <span className="subj-count" title={`${band} 미정 ${u}칸`}>{u}</span>}
-                    </button>
-                  );
-                })}
+        {editing && rm && (
+          <section className="cur-main">
+            <div className="cur-main-head">
+              <h2>{subjectKey(rm.subject)} <span className="muted small">학습 진도 보고서 표</span></h2>
+              <button className="btn sm primary" onClick={() => setEditing(false)}>편집 끝내기</button>
+            </div>
+            <div className="cur-edit">
+              <div className="cur-edit-fields">
+                <label className="field">과목 이름<input value={rm.subject} disabled={!editable} onChange={e => saveRm({ ...rm, subject: e.target.value })} /></label>
+                <label className="field">표 제목<input value={rm.title} disabled={!editable} onChange={e => saveRm({ ...rm, title: e.target.value })} /></label>
               </div>
-            ))}
-            {editable && <button className="subj-item add" onClick={addRoadmap} title="목록에 없는 과목을 새 이름으로 만듭니다">+ 다른 과목 추가</button>}
-          </nav>
-
-          {rm && (
-            <section className="cur-main">
-              <div className="cur-main-head">
-                <h2>{subjectKey(rm.subject)} {subjectKind(rm.subject) === '코어' && <SubjectKindBadge kind="코어" />}</h2>
-                <button className={`btn sm${editing ? ' primary' : ''}`} onClick={() => setEditing(!editing)}>
-                  {editing ? '편집 끝내기' : editable ? '표 편집' : '전체 표 보기'}
-                </button>
-              </div>
-
-              {!editing && (bandsOf(rm).includes(band)
-                ? <RoadmapBand rm={rm} band={band} editable={editable} onChange={saveRm} />
-                : <div className="cur-na">
-                    <p>{subjectKey(rm.subject)} 로드맵에는 {band} 단계가 없습니다.</p>
-                    {editable && <button className="btn sm" onClick={() => setEditing(true)}>표 편집에서 {band} 열 더하기</button>}
-                  </div>)}
-
-              {editing && (
-                <div className="cur-edit">
-                  <div className="cur-edit-fields">
-                    <label className="field">과목 이름<input value={rm.subject} disabled={!editable} onChange={e => saveRm({ ...rm, subject: e.target.value })} /></label>
-                    <label className="field">표 제목<input value={rm.title} disabled={!editable} onChange={e => saveRm({ ...rm, title: e.target.value })} /></label>
-                  </div>
-                  {editable ? <RoadmapEditor rm={rm} onChange={saveRm} newId={() => hub.newId('')} /> : <RoadmapView rm={rm} />}
-                  {editable && <details className="cur-help">
-                    <summary>표 편집 방법</summary>
-                    <ul>
-                      <li>빈 칸을 끌어 범위를 고르고 글자를 입력하면 항목이 됩니다.</li>
-                      <li>항목을 끌어 옮기고, 오른쪽·아래 끝을 끌어 늘이거나 줄입니다.</li>
-                      <li>더블클릭으로 이름을 바꾸고, Delete로 지웁니다. 열·영역 머리글을 오른쪽 클릭하면 삽입·삭제가 나옵니다.</li>
-                    </ul>
-                  </details>}
-                  {editable && list.length > 1 && (
-                    <button className="linklike small danger-link" onClick={() => {
-                      if (confirm(`${rm.subject} 로드맵을 지울까요? 보고서에서도 사라집니다.`)) { setList(list.filter(x => x.id !== rm.id)); setRid(list[0].id); setEditing(false); }
-                    }}>이 과목 로드맵 지우기</button>
-                  )}
-                </div>
-              )}
-            </section>
-          )}
-        </div>
+              {editable ? <RoadmapEditor rm={rm} onChange={saveRm} newId={() => hub.newId('')} /> : <RoadmapView rm={rm} />}
+              {editable && <details className="cur-help">
+                <summary>표 편집 방법</summary>
+                <ul>
+                  <li>빈 칸을 끌어 범위를 고르고 글자를 입력하면 항목이 됩니다.</li>
+                  <li>항목을 끌어 옮기고, 오른쪽·아래 끝을 끌어 늘이거나 줄입니다.</li>
+                  <li>더블클릭으로 이름을 바꾸고, Delete로 지웁니다. 열·영역 머리글을 오른쪽 클릭하면 삽입·삭제가 나옵니다.</li>
+                </ul>
+              </details>}
+            </div>
+          </section>
+        )}
       </>)}
     </div>
   );

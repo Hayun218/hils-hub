@@ -2,6 +2,7 @@
 import type { ClassGroupName, RoadmapDef, StageInfo } from './types';
 import { CORE_MIN, CORE_SUBJECTS, coreOf, quarterKind, subjectKey, subjectKind, weeklyBlocks } from './rules.ts';
 import { bandOf, type Band } from './roadmaps.ts';
+import { stageInfoFor } from './roadmapSheet.ts';
 
 export const CLASSES: ClassGroupName[] = ['어니스트반', '드림반', '콜링반'];
 export const CLASS_BAND: Record<ClassGroupName, Band> = { 어니스트반: '초등', 드림반: '중등', 콜링반: '고등' };
@@ -12,7 +13,8 @@ const SCHOOL = ['초1', '초2', '초3', '초4', '초5', '초6', '중1', '중2', 
 /** 별표 3의 과목 (로드맵을 만들 수 있는 과목). 코어 과목이 먼저 */
 export const STANDARD_SUBJECTS = ['영성', '사고력·독서 (역사 포함)', '영어', '수학', '국어', '과학', '사회', '특강 (AI·코딩)'];
 
-export const stageOf = (rm: RoadmapDef, col: string): StageInfo => ({ books: '', method: '', evaluation: '', ...rm.stages?.[col] });
+/** 학년 열의 단계 정보: 수업 갈래(tracks)가 있으면 그것에서(예전 stages 값은 쓰지 않는다), 없으면 stages (lib/roadmapSheet.ts) */
+export const stageOf = (rm: RoadmapDef, col: string): Required<StageInfo> => stageInfoFor(rm, col);
 export const classesOf = (rm: RoadmapDef): ClassGroupName[] => {
   const bands = new Set(rm.cols.map(bandOf));
   return CLASSES.filter(c => bands.has(CLASS_BAND[c]));

@@ -186,7 +186,7 @@ export function applyKeyProposal(base: RoadmapDef[], newId: () => string): Roadm
     for (const [col, v] of Object.entries(p.stages)) if (r.cols.includes(col)) stages[col] = { ...(stages[col] || { books: '', method: '', evaluation: '' }), ...v };
     const guides = { ...(r.guides || {}) };
     for (const [band, g] of Object.entries(p.guides) as [Band, Partial<RoadmapGuide>][]) guides[band] = { ...(guides[band] || { goal: '', method: '', operation: '', evaluation: '' }), ...g };
-    out[i] = { ...r, stages, guides };
+    out[i] = { ...r, stages, guides, tracks: undefined }; // 교재안은 학년 단계로 덮어쓰므로 수업 갈래는 다시 stages에서 (오더 R)
   }
   return out;
 }
