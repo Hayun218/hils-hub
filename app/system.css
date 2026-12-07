@@ -1543,3 +1543,19 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .sr-q:hover, .sr-q.on { color: var(--brand); border-color: var(--brand); }
 .more-menu > label { text-align: left; padding: 8px 12px; border-radius: 8px; font-size: 14px; color: var(--ink); cursor: pointer; }
 .more-menu > label:hover { background: var(--g10); }
+/* 졸업 요건 학생 기록 (오더 M 2단계): 교사 기입 지표는 지표 칸을 눌러 확인 · 메모, 읽기 전용 구역은 접힘 */
+button.rec-ind.teach { border: 0; background: none; padding: 4px 6px; margin: -4px -6px; text-align: left; font: inherit; cursor: pointer; border-radius: 8px; }
+button.rec-ind.teach:hover, button.rec-ind.teach.on { background: var(--cn-5, #F7F7F8); }
+button.rec-ind.teach .rec-ind-label { text-decoration: underline; text-decoration-color: var(--line-normal, #E1E2E4); text-underline-offset: 3px; }
+button.rec-ind.need .rec-ind-detail { color: var(--tone-caution-fg); font-weight: 600; }
+.rec-check-pop { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 12px 0 0; padding: 12px 0; border-top: 1px solid var(--table-line); border-bottom: 1px solid var(--table-line); }
+.rec-check-pop .rec-check-note { flex: 1 1 200px; height: var(--input-h-sm); }
+.rec-fold > summary { cursor: pointer; list-style: none; font: 700 var(--section-title-font); letter-spacing: var(--section-title-ls); color: var(--fg-primary); }
+.rec-fold > summary::-webkit-details-marker { display: none; }
+.rec-fold > summary::before { content: "▸"; display: inline-block; margin-right: 6px; color: var(--fg-tertiary); transition: transform .12s; }
+.rec-fold[open] > summary::before { transform: rotate(90deg); }
+.rec-fold > summary .rec-sec-sub { font-weight: 400; }
+.rec-fold .rec-auto { margin-top: 12px; }
+/* 졸업 요건 현황 표: 영역 묶음 줄 */
+table.grad tr.grad-areas th { height: 28px; font: 500 var(--t-caption1); color: var(--fg-tertiary); border-bottom: 0; text-align: center; }
+table.grad td button.grad-cell { text-decoration: underline; text-decoration-color: var(--line-normal, #E1E2E4); text-underline-offset: 4px; }

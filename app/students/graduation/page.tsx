@@ -18,23 +18,36 @@ const isPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name
 const KINDS: SubmissionKind[] = ['독서록', '독서 보고서', '포트폴리오', '발표', '진로 탐색 보고서', '진로 계획서', '말씀·기도 노트', '프로젝트 결과물', '실적', '기타'];
 const TONE: Record<GradStatus, 'green' | 'gold' | 'red' | 'line'> = { 충족: 'green', 진행: 'gold', 미충족: 'red', '해당 없음': 'line' };
 const MARK: Record<GradStatus, string> = { 충족: '●', 진행: '◐', 미충족: '○', '해당 없음': '–' };
-type Tab = '학생 기록' | '졸업 요건 현황' | '기준 설정';
+type Tab = '학생 기록' | '졸업 요건 현황' | '기준 설정'; // 기준 설정은 탭이 아니라 "⋯"에서 연다 (오더 M 2단계)
 
 export default function GraduationPage() {
   const hub = useHub();
   const [tab, setTab] = useState<Tab>('학생 기록');
   const [cls, setCls] = useState('콜링반');
-  const [bulk, setBulk] = useState(false); // 여러 학생 파일 한 번에 올리기
+  const [bulk, setBulk] = useState(false); // 여러 학생 파일 한 번에 올리기 (⋯)
+  const [more, setMore] = useState(false);
   const students = hub.students.filter(s => s.status === '재학' && (cls === '전체' || s.classGroup === cls)).sort((a, b) => a.birthYear - b.birthYear || a.name.localeCompare(b.name));
   return (
     <div className="page wide flat">
+      {/* 단순화 (오더 M 2단계, check 목록 1 B): 설명 한 줄, 탭 둘, 기준 설정 · 여러 파일 올리기는 "⋯" */}
       <PageHead
         title="졸업 요건"
-        desc={<>반마다 수료 · 졸업 지표를 기록에서 자동으로 채우고, 담임이 학기 말(6월 · 12월)에 점검합니다. &ldquo;(안)&rdquo;은 확정 전 초안입니다. <ArtLink no={16} /> <ArtLink no={30} /> <Link className="ref" href="/hakchik#bp2">별표 2</Link></>}
+        desc="학생별 수료 · 졸업 지표를 기록에서 채우고 학기 말에 점검합니다."
+        right={tab === '기준 설정'
+          ? <button className="btn" onClick={() => setTab('학생 기록')}>← 돌아가기</button>
+          : <div className="more">
+            <button className="btn icon" onClick={() => setMore(!more)} aria-label="더보기" aria-expanded={more}>⋯</button>
+            {more && <div className="more-menu" onMouseLeave={() => setMore(false)} onClick={() => setMore(false)}>
+              <button onClick={() => { setTab('학생 기록'); setBulk(true); }}>여러 파일 한 번에 올리기</button>
+              <button onClick={async () => downloadBlob(await readingLogDocx(), 'HILS_독서록_양식.docx')}>빈 독서록 양식 Word</button>
+              <hr />
+              <button onClick={() => setTab('기준 설정')}>기준 설정 (별표 2)</button>
+            </div>}
+          </div>}
       />
-      <div className="tabs">{(['학생 기록', '졸업 요건 현황', '기준 설정'] as Tab[]).map(t => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t}</button>)}</div>
-      {tab !== '기준 설정' && <FilterBar right={tab === '학생 기록' && <button className="btn sm" onClick={() => setBulk(!bulk)}>{bulk ? '닫기' : '여러 파일 한 번에 올리기'}</button>}><ClassFilter value={cls} onChange={setCls} /></FilterBar>}
-      {tab === '학생 기록' && bulk && <BulkUpload />}
+      {tab !== '기준 설정' && <div className="tabs">{(['학생 기록', '졸업 요건 현황'] as Tab[]).map(t => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t}</button>)}</div>}
+      {tab !== '기준 설정' && <FilterBar><ClassFilter value={cls} onChange={setCls} /></FilterBar>}
+      {tab === '학생 기록' && bulk && <BulkUpload onClose={() => setBulk(false)} />}
       {tab === '학생 기록' && <GradRecords students={students} />}
       {tab === '졸업 요건 현황' && <StatusTab students={students} />}
       {tab === '기준 설정' && <SettingsTab />}
@@ -57,6 +70,7 @@ function TrackTable({ track, students }: { track: GradTrack; students: Student[]
   };
   const review = (sid: string) => hub.setGradCheck(sid, '_review', reviewedThisSemester(hub, sid, today()) ? null : { done: true, date: today() });
   const sem = semesterOf(today()).replace('-', '년 ') + '학기';
+  const areas = items.reduce<{ area: string; n: number }[]>((a, i) => { const l = a[a.length - 1]; if (l && l.area === i.area) l.n++; else a.push({ area: i.area, n: 1 }); return a; }, []);
   return (
     <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
       <div className="spread toolbar">
@@ -65,7 +79,9 @@ function TrackTable({ track, students }: { track: GradTrack; students: Student[]
       </div>
       <table className="t grad">
         <thead>
-          <tr><th>학생</th>{items.map(i => <th key={i.key} title={`${i.target[track]} · 확인: ${i.source}`}><span className="tiny muted">{i.area}</span><br />{i.label}<div className="grad-target">{i.target[track]}</div></th>)}<th>충족</th><th>학기 점검</th></tr>
+          {/* 영역은 위 묶음 줄 하나, 기준은 칸 값에 있어 머리에서 뺌 (check B-3 ②). 기준 글은 머리에 마우스를 올리면 */}
+          <tr className="grad-areas"><th />{areas.map(a => <th key={a.area} colSpan={a.n}>{a.area}</th>)}<th colSpan={2} /></tr>
+          <tr><th>학생</th>{items.map(i => <th key={i.key} title={`${i.target[track]} · 확인: ${i.source}`}>{i.label}</th>)}<th>충족</th><th>학기 점검</th></tr>
         </thead>
         <tbody>
           {students.map(s => {
@@ -93,7 +109,7 @@ function TrackTable({ track, students }: { track: GradTrack; students: Student[]
           })}
         </tbody>
       </table>
-      <p className="tiny muted" style={{ padding: '8px 0', margin: 0 }}>● 충족 · ◐ 진행(증빙은 있고 확인 전) · ○ 미충족 · – 해당 없음. 독서·발표·과제는 &ldquo;학생 기록&rdquo; 탭에 쌓인 기록에서, 영어·수학·봉사·검정고시·졸업 심사는 각 화면의 기록에서 자동으로 봅니다. 성경·암송·공동체처럼 기록이 따로 없는 지표는 칸을 눌러 담임이 확인합니다. 검정고시 칸은 입학 전 학력이 있으면 눌러서 제외합니다. 3P 바인더 같은 매일의 일과는 지표가 아니라 상시 기준입니다(제16조 제6항).</p>
+      <p className="tiny muted" style={{ padding: '8px 0', margin: 0 }}>● 충족 · ◐ 진행 · ○ 미충족 · – 해당 없음. 밑줄 친 칸은 눌러서 담임이 확인합니다.</p>
     </div>
   );
 }
@@ -101,7 +117,7 @@ function TrackTable({ track, students }: { track: GradTrack; students: Student[]
 interface Pending { file: File; studentId: string; kind: SubmissionKind; title: string }
 
 /** 여러 학생 파일 한 번에 올리기: 파일 이름의 학생 이름으로 자동 연결 (예: 홍길동_어린왕자.pdf) */
-function BulkUpload() {
+function BulkUpload({ onClose }: { onClose: () => void }) {
   const hub = useHub();
   const [kind, setKind] = useState<SubmissionKind>('독서록');
   const [pending, setPending] = useState<Pending[]>([]);
@@ -138,8 +154,8 @@ function BulkUpload() {
       <div className="row">
         <select className="input" value={kind} onChange={e => setKind(e.target.value as SubmissionKind)} aria-label="종류">{KINDS.map(k => <option key={k}>{k}</option>)}</select>
         <label className="btn" style={{ cursor: 'pointer' }}>파일 고르기 (여러 개)<input type="file" multiple hidden onChange={e => { onFiles(e.target.files); e.target.value = ''; }} /></label>
-        <button className="btn" onClick={async () => downloadBlob(await readingLogDocx(), 'HILS_독서록_양식.docx')}>빈 독서록 양식 Word</button>
-        <span className="tiny muted">파일 이름에 학생 이름을 넣으면 자동으로 맞춥니다 (예: 홍길동_어린왕자.pdf → 홍길동, 「어린왕자」)</span>
+        <span className="tiny muted" style={{ flex: 1 }}>파일 이름에 학생 이름을 넣으면 자동으로 맞춥니다 (예: 홍길동_어린왕자.pdf → 홍길동, 「어린왕자」)</span>
+        <button className="btn sm" onClick={onClose}>닫기</button>
       </div>
       {done && <p className="small" style={{ color: 'var(--brand)', margin: '8px 0 0' }}>{done}</p>}
       {pending.length > 0 && (
@@ -174,6 +190,7 @@ function SettingsTab() {
   const set = (t: GradTrack, patch: Partial<typeof g[GradTrack]>) => hub.setGradSettings({ ...g, [t]: { ...g[t], ...patch } });
   return (
     <div className="card" style={{ maxWidth: 1080 }}>
+      <p className="small muted" style={{ marginTop: 0 }}>&ldquo;(안)&rdquo;은 확정 전 초안입니다. <ArtLink no={16} /> <ArtLink no={30} /> <Link className="ref" href="/hakchik#bp2">별표 2</Link></p>
       <h3>학교급별 기준 (수량·레벨)</h3>
       <table className="t small">
         <thead><tr><th>과정</th><th>독서 권수</th><th>영어 최소 레벨</th><th>수학 최소 수준</th><th>봉사 시간</th></tr></thead>

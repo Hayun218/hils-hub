@@ -32,6 +32,7 @@ export default function GradRecords({ students }: { students: Student[] }) {
   const hub = useHub();
   const [sid, setSid] = useState('');
   const [writing, setWriting] = useState<Submission | 'new' | null>(null);
+  const [check, setCheck] = useState<string | null>(null); // 지표 칸에서 연 교사 기입 지표
   const s = students.find(x => x.id === sid) || students[0];
 
   if (!s) return <p className="muted">학생이 없습니다</p>;
@@ -60,7 +61,7 @@ export default function GradRecords({ students }: { students: Student[] }) {
           return (
             <button key={x.id} className={`rec-student${x.id === s.id ? ' on' : ''}`} onClick={() => setSid(x.id)}>
               <span className="rec-name">{x.name}</span>
-              <span className="rec-meta">{gradeLabel(x.birthYear)} · 독서 {readingCount(hub, x.id)} · 충족 {m.met}/{m.total}</span>
+              <span className="rec-meta">{gradeLabel(x.birthYear)} · {m.met}/{m.total}</span>
             </button>
           );
         })}
@@ -76,55 +77,59 @@ export default function GradRecords({ students }: { students: Student[] }) {
           </div>
         </header>
 
-        {/* 지표 반영: 아래 자료에서 자동으로 계산한 결과 */}
+        {/* 지표: 아래 자료에서 자동. 교사 기입 지표(성경 · 암송 · 말씀 적용 · 공동체 · 수료)는 칸을 누르면 확인 · 메모 (check B-2 ②) */}
         <div className="rec-indicators" aria-label="졸업 지표">
-          {itemsOf(t).map(i => (
-            <div key={i.key} className={`rec-ind g-${st[i.key].status}`} title={`${i.target[t]} · ${i.source}`}>
+          {itemsOf(t).map(i => {
+            const teacher = isTeacherKey(i.key, t);
+            const need = teacher && !hub.gradChecks[s.id]?.[i.key]?.done;
+            const body = <>
               <span className="rec-ind-mark">{MARK[st[i.key].status]}</span>
               <span className="rec-ind-label">{i.label}</span>
-              <span className="rec-ind-detail">{st[i.key].detail}</span>
-            </div>
-          ))}
+              <span className="rec-ind-detail">{need ? '확인 필요' : st[i.key].detail}</span>
+            </>;
+            return teacher
+              ? <button key={i.key} type="button" className={`rec-ind teach g-${st[i.key].status}${need ? ' need' : ''}${check === i.key ? ' on' : ''}`} aria-expanded={check === i.key} title={`${i.target[t]} · 눌러서 확인`} onClick={() => setCheck(check === i.key ? null : i.key)}>{body}</button>
+              : <div key={i.key} className={`rec-ind g-${st[i.key].status}`} title={`${i.target[t]} · ${i.source}`}>{body}</div>;
+          })}
         </div>
-
-        <RecSection title="교사 기입" sub="자료 없이 담임이 확인하는 지표">
-          <TeacherChecks key={`c-${s.id}`} student={s} />
-        </RecSection>
+        {check && <TeacherCheck key={`${s.id}-${check}`} student={s} k={check} onClose={() => setCheck(null)} />}
 
         <RecSection title="독서" sub={`${n}권${target != null ? ` / ${target}권` : ' (기준 미정)'}`}
-          actions={<button className="btn sm" onClick={() => setWriting('new')}>웹에서 독서록 쓰기</button>}>
-          <AddRow key={`r-${s.id}`} studentId={s.id} kinds={['독서록']} titleHolder="책 제목" />
+          add={<AddRow key={`r-${s.id}`} studentId={s.id} kinds={['독서록']} titleHolder="책 제목" extra={<button className="linklike small" onClick={() => setWriting('new')}>웹에서 독서록 쓰기</button>} />}>
           <RecList items={reads} onOpen={x => setWriting(x)} />
           {n > reads.length && <p className="rec-note">학생 기록(생활)의 독서 {n - reads.length}건도 함께 셉니다.</p>}
         </RecSection>
 
-        <RecSection title="발표" sub={`${talks.length}회`}>
-          <AddRow key={`p-${s.id}`} studentId={s.id} kinds={['발표']} present titleHolder="발표 제목" />
+        <RecSection title="발표" sub={`${talks.length}회`} add={<AddRow key={`p-${s.id}`} studentId={s.id} kinds={['발표']} present titleHolder="발표 제목" />}>
           <RecList items={talks} />
         </RecSection>
 
-        <RecSection title="과제 · 보고서" sub={`${tasks.length}건`}>
-          <AddRow key={`t-${s.id}`} studentId={s.id} kinds={TASK_KINDS} titleHolder="제목" />
+        <RecSection title="과제 · 보고서" sub={`${tasks.length}건`} add={<AddRow key={`t-${s.id}`} studentId={s.id} kinds={TASK_KINDS} titleHolder="제목" />}>
           <RecList items={tasks} />
         </RecSection>
 
-        <RecSection title="다른 기록에서 가져옴" sub="읽기 전용">
+        {/* 읽기 전용은 접어 둔다 (check B-2 ④) */}
+        <details className="rec-sec rec-fold">
+          <summary>다른 기록에서 가져옴 <span className="rec-sec-sub">영어 · 수학 레벨{t !== '초등' ? ' · 봉사' : ''} · 검정고시</span></summary>
           <dl className="rec-auto">
             <div><dt>영어 레벨</dt><dd>{s.enLevel || '-'}</dd></div>
             <div><dt>수학 레벨</dt><dd>{s.mathLevel || '-'}</dd></div>
             {t !== '초등' && <div><dt>봉사</dt><dd>{volunteerHours(hub, s.id)}시간 <Link className="small" href="/records/schoolrecord">학교생활기록부</Link></dd></div>}
             <div><dt>검정고시</dt><dd>{st.ged.detail} <Link className="small" href={`/students/${s.id}`}>학생 상세</Link></dd></div>
           </dl>
-        </RecSection>
+        </details>
       </section>
     </div>
   );
 }
 
-function RecSection({ title, sub, actions, children }: { title: string; sub?: string; actions?: ReactNode; children: ReactNode }) {
+/** 구역: 제목 줄 오른쪽 "+ 추가"를 누를 때만 넣는 줄이 열린다 (평소에는 목록만, check B-2 ①) */
+function RecSection({ title, sub, add, children }: { title: string; sub?: string; add?: ReactNode; children: ReactNode }) {
+  const [adding, setAdding] = useState(false);
   return (
     <div className="rec-sec">
-      <div className="rec-sec-head"><h3>{title}{sub && <span className="rec-sec-sub">{sub}</span>}</h3>{actions && <div className="row">{actions}</div>}</div>
+      <div className="rec-sec-head"><h3>{title}{sub && <span className="rec-sec-sub">{sub}</span>}</h3>{add && <button className="btn sm" aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? '닫기' : '+ 추가'}</button>}</div>
+      {adding && add}
       {children}
     </div>
   );
@@ -162,7 +167,7 @@ function RecList({ items, onOpen }: { items: Submission[]; onOpen?: (x: Submissi
 }
 
 /** 한 줄로 남기기: (종류) 제목 · 날짜 · 파일 또는 링크 → 추가. 포트폴리오는 PDF만 */
-function AddRow({ studentId, kinds, present, titleHolder }: { studentId: string; kinds: SubmissionKind[]; present?: boolean; titleHolder: string }) {
+function AddRow({ studentId, kinds, present, titleHolder, extra }: { studentId: string; kinds: SubmissionKind[]; present?: boolean; titleHolder: string; extra?: ReactNode }) {
   const hub = useHub();
   const [kind, setKind] = useState<SubmissionKind>(kinds[0]);
   const [ptype, setPtype] = useState<PresentType>('포트폴리오 발표');
@@ -194,6 +199,7 @@ function AddRow({ studentId, kinds, present, titleHolder }: { studentId: string;
       <input className="input compact rec-add-url" value={url} onChange={e => setUrl(e.target.value)} placeholder="또는 링크" aria-label="링크" />
       <button className="btn sm" onClick={add} disabled={busy || !name || bad}>{busy ? '저장 중' : '추가'}</button>
       {bad && <span className="tiny" style={{ color: 'var(--danger)' }}>포트폴리오는 PDF만</span>}
+      {extra}
     </div>
   );
 }
@@ -201,28 +207,27 @@ function AddRow({ studentId, kinds, present, titleHolder }: { studentId: string;
 /** 교사 기입 지표: 성경 읽기·암송·말씀 적용·공동체 역할·(초·중) 수료 확인. 자료를 올리지 않고 담임이 확인과 짧은 메모만 남긴다.
  *  고등 졸업 확인은 졸업 심사(별지 5)라 여기서 다루지 않는다. 졸업 요건 현황 표의 같은 칸과 같은 값이다 (hub.gradChecks) */
 export const TEACHER_KEYS = ['bible', 'memorize', 'word', 'community', 'final'];
-function TeacherChecks({ student }: { student: Student }) {
+/** 교사 기입 지표인가: 고등 졸업 확인은 졸업 심사(별지 5)라 아니다 */
+const isTeacherKey = (key: string, t: GradTrack) => TEACHER_KEYS.includes(key) && !(key === 'final' && t === '고등');
+
+/** 교사 기입 지표 하나: 지표 칸을 누르면 그 아래 한 줄로 확인 · 메모(선택). 졸업 요건 현황 표의 같은 칸과 같은 값 (hub.gradChecks) */
+function TeacherCheck({ student, k, onClose }: { student: Student; k: string; onClose: () => void }) {
   const hub = useHub();
   const t: GradTrack = trackOf(student);
-  const items = itemsOf(t).filter(i => TEACHER_KEYS.includes(i.key) && !(i.key === 'final' && t === '고등'));
-  const checks = hub.gradChecks[student.id] || {};
-  const st = gradStatus(hub, student);
+  const i = itemsOf(t).find(x => x.key === k);
+  if (!i) return null;
+  const c = hub.gradChecks[student.id]?.[k];
+  const st = gradStatus(hub, student)[k];
   return (
-    <ul className="gr-list rec-checks">
-      {items.map(i => {
-        const c = checks[i.key];
-        return (
-          <li key={i.key}>
-            <span className="rec-check-label">{i.label}</span>
-            <span className="rec-check-target">{i.target[t]}{!c?.done && st[i.key].status === '진행' && <span className="rec-check-hint"> · {st[i.key].detail}</span>}</span>
-            <input className="input compact rec-check-note" defaultValue={c?.note || ''} placeholder="메모 (선택)" aria-label={`${i.label} 메모`}
-              onBlur={e => { const note = e.target.value.trim(); if (note !== (c?.note || '')) hub.setGradCheck(student.id, i.key, { done: !!c?.done, date: c?.date, note: note || undefined }); }} />
-            {c?.done
-              ? <button className="btn sm rec-check-on" onClick={() => hub.setGradCheck(student.id, i.key, c.note ? { done: false, note: c.note } : null)} title="눌러서 취소">✓ 확인 {c.date?.slice(5).replace('-', '/')}</button>
-              : <button className="btn sm" onClick={() => hub.setGradCheck(student.id, i.key, { done: true, date: today(), note: c?.note })}>확인</button>}
-          </li>
-        );
-      })}
-    </ul>
+    <div className="rec-check-pop">
+      <span className="rec-check-label">{i.label}</span>
+      <span className="rec-check-target">{i.target[t]}{!c?.done && st.status === '진행' && <span className="rec-check-hint"> · {st.detail}</span>}</span>
+      <input className="input compact rec-check-note" defaultValue={c?.note || ''} placeholder="메모 (선택)" aria-label={`${i.label} 메모`}
+        onBlur={e => { const note = e.target.value.trim(); if (note !== (c?.note || '')) hub.setGradCheck(student.id, k, { done: !!c?.done, date: c?.date, note: note || undefined }); }} />
+      {c?.done
+        ? <button className="btn sm rec-check-on" onClick={() => hub.setGradCheck(student.id, k, c.note ? { done: false, note: c.note } : null)} title="눌러서 취소">✓ 확인 {c.date?.slice(5).replace('-', '/')}</button>
+        : <button className="btn sm primary" onClick={() => { hub.setGradCheck(student.id, k, { done: true, date: today(), note: c?.note }); onClose(); }}>확인</button>}
+      <button className="btn sm" onClick={onClose}>닫기</button>
+    </div>
   );
 }
