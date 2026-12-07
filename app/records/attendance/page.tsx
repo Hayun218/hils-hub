@@ -4,7 +4,7 @@ import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { today, gradeLabel } from '@/lib/rules';
 import type { AttendanceStatus, Student } from '@/lib/types';
-import { PageHead, ArtLink, Badge, CLASS_OPTIONS, FilterBar, FilterChips, CountStrip, type Tone } from '@/components/ui';
+import { PageHead, Badge, CLASS_OPTIONS, FilterBar, FilterChips, CountStrip, type Tone } from '@/components/ui';
 import { defaultTeacher } from '@/lib/staff';
 
 const STATUSES: AttendanceStatus[] = ['출석', '지각', '결석', '조퇴', '외출'];
@@ -38,7 +38,7 @@ export default function AttendancePage() {
     <div className="page flat">
       <PageHead
         title="출석"
-        desc={<>날짜를 고르고 줄마다 출결을 누릅니다. 등교 시간 이후 도착은 지각 <ArtLink no={31} /></>}
+        desc="날짜를 고르고 줄마다 출결을 누릅니다."
       />
       <div className="tabs">
         <button className={tab === '일별' ? 'on' : ''} onClick={() => setTab('일별')}>일별 체크</button>
@@ -58,8 +58,9 @@ export default function AttendancePage() {
       {tab === '일별' ? (
         <>
           <div className="row" style={{ marginBottom: 16 }}>
+            {/* 0인 상태는 뺀다: 0이 아닌 것 + 미기록 (check 목록 3 F-2) */}
             <CountStrip items={[
-              ...STATUSES.map(st => ({ label: st, n: count(st), tone: (st === '출석' ? 'ok' : st === '결석' ? 'danger' : 'caution') as Tone })),
+              ...STATUSES.map(st => ({ label: st, n: count(st), tone: (st === '출석' ? 'ok' : st === '결석' ? 'danger' : 'caution') as Tone })).filter(x => x.n > 0),
               { label: '미기록', n: students.filter(s => !day[s.id]).length, tone: 'neutral' as Tone },
             ]} />
           </div>
