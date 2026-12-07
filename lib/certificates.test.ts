@@ -129,3 +129,15 @@ test('학생 신청: 빠진 칸은 한 번에 전부, 성적 0건 학년도의 �
   assert.equal(studentGradeBlock('성적증명서', [{ date: '2027-03-10' }], 2027), null);
   assert.equal(studentGradeBlock('재학증명서', [], 2027), null);
 });
+
+test('증명서 대상 표: 체험입학 · 문의는 어느 학생 증명서도 아님, 재학증명서는 재학만', () => {
+  const h = hub([stu('a', '재학'), stu('b', '졸업', { statusDate: '2026-12-20' }), stu('c', '퇴교'), stu('d', '체험입학'), stu('g', '문의')]);
+  assert.deepEqual(kindsFor(h, { studentId: 'd' }), []);
+  assert.deepEqual(kindsFor(h, { studentId: 'g' }), []);
+  assert.deepEqual(kindsFor(h, { studentId: 'b' }), ['졸업증명서', '성적증명서']);
+  assert.deepEqual(kindsFor(h, { studentId: 'c' }), ['성적증명서']);
+  assert.ok(kindsFor(h, { studentId: 'a' }).includes('재학증명서'));
+  // 신청 경로로 억지로 만들어도 막힘
+  const b = certBody(h, { kind: '재학증명서', studentId: 'd', purpose: 'x' }, '2027-04-21');
+  assert.ok(b.blocked?.some(m => m.startsWith('재학증명서는 재학 학생만')));
+});
