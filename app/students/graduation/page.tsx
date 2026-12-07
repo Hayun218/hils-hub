@@ -17,6 +17,16 @@ import { toast } from '@/lib/toast';
 const isPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 const KINDS: SubmissionKind[] = ['독서록', '독서 보고서', '포트폴리오', '발표', '진로 탐색 보고서', '진로 계획서', '말씀·기도 노트', '프로젝트 결과물', '실적', '기타'];
 const TONE: Record<GradStatus, 'green' | 'gold' | 'red' | 'line'> = { 충족: 'green', 진행: 'gold', 미충족: 'red', '해당 없음': 'line' };
+/** 현황 표 칸 값: 점 + 짧은 값 한 줄 (check R1). 교사 확인 칸은 점만, 레벨은 지금 레벨만, 수량은 단위 없이 "0/50". 긴 글은 칸 title로 */
+function short(key: string, confirm: boolean, detail: string): string {
+  if (confirm) return '';
+  if (key === 'english' || key === 'math') return detail.split(' / ')[0];
+  const m = detail.match(/^(\d+) \/ (\d+)/);
+  if (m) return `${m[1]}/${m[2]}`;
+  const n = detail.match(/^(\d+)(권|시간) \(기준 미정\)$/);
+  if (n) return n[1];
+  return detail.length <= 6 ? detail : '';
+}
 const MARK: Record<GradStatus, string> = { 충족: '●', 진행: '◐', 미충족: '○', '해당 없음': '–' };
 type Tab = '학생 기록' | '졸업 요건 현황' | '기준 설정'; // 기준 설정은 탭이 아니라 "⋯"에서 연다 (오더 M 2단계)
 
@@ -89,20 +99,20 @@ function TrackTable({ track, students }: { track: GradTrack; students: Student[]
             const sum = gradSummary(hub, s);
             return (
               <tr key={s.id}>
-                <td><Link href={`/students/${s.id}`}><b>{s.name}</b></Link><div className="tiny muted">{gradeLabel(s.birthYear)}</div></td>
+                <td className="nowrap"><Link href={`/students/${s.id}`}><b>{s.name}</b></Link> <span className="tiny muted">{gradeLabel(s.birthYear)}</span></td>
                 {items.map(i => (
-                  <td key={i.key} className={`g-${st[i.key].status}`} title={st[i.key].detail}>
+                  <td key={i.key} className={`g-${st[i.key].status}`} title={`${i.label}: ${st[i.key].detail} (기준 ${i.target[track]})`}>
                     {i.confirm
                       ? <button className="grad-cell" onClick={() => toggle(s.id, i.key)} title={`${st[i.key].detail} · 눌러서 확인/취소`}>{MARK[st[i.key].status]}</button>
                       : i.key === 'ged' && st.ged.status !== '충족'
                         ? <button className="grad-cell" onClick={() => toggle(s.id, 'ged_exempt')} title="입학 전에 이 학력이 있으면 눌러서 '이전 학력 있음'으로 표시">{MARK[st[i.key].status]}</button>
                         : <span className="grad-cell">{MARK[st[i.key].status]}</span>}
-                    <div className="tiny muted">{st[i.key].detail}</div>
+                    {short(i.key, i.confirm, st[i.key].detail) && <div className="tiny muted nowrap">{short(i.key, i.confirm, st[i.key].detail)}</div>}
                   </td>
                 ))}
                 <td><Badge tone={sum.ready ? 'green' : 'gold'}>{sum.met}/{sum.total}</Badge></td>
                 <td>{reviewedThisSemester(hub, s.id, today())
-                  ? <button className="btn sm" onClick={() => review(s.id)} title="눌러서 취소">✓ {hub.gradChecks[s.id]?._review?.date}</button>
+                  ? <button className="btn sm" onClick={() => review(s.id)} title={`${hub.gradChecks[s.id]?._review?.date} 점검 · 눌러서 취소`}>✓ {hub.gradChecks[s.id]?._review?.date?.slice(5).replace('-', '/')}</button>
                   : <button className="btn sm" onClick={() => review(s.id)}>점검 완료</button>}</td>
               </tr>
             );

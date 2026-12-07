@@ -1558,3 +1558,10 @@ button.rec-ind.need .rec-ind-detail { color: var(--tone-caution-fg); font-weight
 /* 졸업 요건 현황 표: 영역 묶음 줄 */
 table.grad tr.grad-areas th { height: 28px; font: 500 var(--t-caption1); color: var(--fg-tertiary); border-bottom: 0; text-align: center; }
 table.grad td button.grad-cell { text-decoration: underline; text-decoration-color: var(--line-normal, #E1E2E4); text-underline-offset: 4px; }
+/* 졸업 요건 현황 표 (check R1): 칸은 점 + 짧은 값 한 줄, 1300에서 15칸이 한 화면에 */
+.t.grad th { min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+.t.grad td { padding-left: 6px; padding-right: 6px; }
+.t.grad td .btn.sm { padding: 0 8px; white-space: nowrap; }
+/* 학생 기록 지표: 누르는 칸은 오른쪽 "›" (check R1 권장 3) */
+button.rec-ind.teach { position: relative; padding-right: 18px; }
+button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); color: var(--fg-tertiary); font-size: 16px; }
