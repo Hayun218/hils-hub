@@ -106,6 +106,11 @@ test('잠김: 돌아보기는 확정만, 묻고 싶은 것은 면담 완료만',
   l = upsertSelfEval(l, { part: 'reflection', good: '가상', submit: true }, ctx()) as InterviewRequest[]; // 면담 뒤에도 돌아보기는 된다
   assert.equal(l[0].good, '가상');
   assert.equal(l[0].ask, '가상 질문'); // 다른 무리는 그대로
+  // 신청 취소(오더 X): 전에 낸 것이 있으면 둘 다 비워 저장할 수 있다, 처음부터 빈 것은 거절
+  const fresh = upsertSelfEval([], { part: 'ask', ask: '가상', wantDiagnosis: '수학' }, ctx()) as InterviewRequest[];
+  const cleared = upsertSelfEval(fresh, { part: 'ask', ask: '', wantDiagnosis: undefined }, ctx()) as InterviewRequest[];
+  assert.ok(Array.isArray(cleared)); assert.equal(cleared[0].ask, ''); assert.equal(cleared[0].wantDiagnosis, undefined);
+  assert.ok('error' in (upsertSelfEval([], { part: 'ask', ask: '' }, ctx()) as object));
   l = l.map(r => confirmReflection(r, '가상 교사', 't9'));
   assert.ok('error' in (upsertSelfEval(l, { part: 'reflection', good: '가상 고침' }, ctx()) as object));
   l = l.map(r => unconfirmReflection(r));

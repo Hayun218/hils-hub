@@ -9,9 +9,11 @@ import type { CareerPlan, CareerTerm, CertKind, CertRequest, InterviewRequest, P
 import { mondayOf, planProgress } from '@/lib/studyPlan';
 import { toast } from '@/lib/toast';
 import { checkStudentRequest, missingFields, studentGradeBlock } from '@/lib/certificates';
+import { backdropClose, ConfirmDialog } from './ui';
 import StudentKpi, { rateWord, type MeKpi } from './StudentKpi';
 import { achievement, quarterRate } from '@/lib/quarterKpi';
 import { QuarterReflection, ReflectionLine, type MeSelfEval } from './StudentReflection';
+import { upsertRequest } from '@/lib/interviewRequest';
 import { upsertSelfEval, withLiveKpi, type QuarterMetrics, type SelfEvalReq } from '@/lib/quarterReflection';
 
 type Me = {
@@ -64,6 +66,12 @@ export default function StudentHome({ preview }: { preview?: { me: unknown; exit
       // 오더 Q 흐름(주간 마무리 · 쿼터 돌아보기 · 정기 면담 전에)도 이 창 안에서만 가짜로 저장한다
       if (b?.action === 'selfEval' && pm.kpi) {
         const out = upsertSelfEval((pm.interviewRequests || []) as InterviewRequest[], b.req, { sid: pm.student.id, period: pm.kpi.period, now: new Date().toISOString(), newId: `pv-${uid()}`, finalOpen: pm.kpi.window.finalOpen && !pm.kpi.window.ended, kpiItemIds: (pm.kpi.current?.items || []).map(x => x.id), young: pm.kpi.young });
+        if ('error' in out) return no(out.error);
+        pm.interviewRequests = out; return ok();
+      }
+      // 별도 면담 신청(오더 X 신청 탭 확인용): 서버와 같은 규칙(대기 3건까지)으로 이 창 안에서만
+      if (b?.action === 'interviewRequest' && pm.kpi) {
+        const out = upsertRequest((pm.interviewRequests || []) as InterviewRequest[], b.request, pm.student.id, pm.kpi.period, `${today()}${new Date().toISOString().slice(10)}`, `pv-${uid()}`); // 미리보기 날짜(DEMO_TODAY) 기준
         if ('error' in out) return no(out.error);
         pm.interviewRequests = out; return ok();
       }
@@ -355,84 +363,192 @@ function Study({ me, save, friday, primary, kpiNote }: { me: Me; save: (p: Study
 
 const qLabel = (p?: string) => (p ? `${p.slice(6)}쿼터` : '이번 쿼터');
 
-/** 신청: 정기 면담 전에(묻고 싶은 것 · 추가 진단평가 신청, 쿼터 내내) · 따로 면담 신청 · 증명서 신청. 돌아보기는 계획 탭(오더 Q).
- *  면담 일지는 교사용이라 학생에게는 "면담 완료"만 보인다 (제38조 비공개 기록은 아예 없다) */
+/** 신청 (오더 X, 하윤 13:12): 신청 종류 세 줄 + 신청 내역 표. 열린 양식은 없고, 줄을 누르면 그 신청 하나만 쓰는 창.
+ *  저장은 전과 같다 — 면담 신청(정기) = 그 쿼터 자기 평가의 ask, 추가 진단평가 = 자기 평가의 wantDiagnosis(둘 다 selfEval part 'ask'),
+ *  면담 신청(별도) = interviewRequest, 증명서 = certRequest. 고치기 · 취소는 정기 질문 · 진단만(별도 면담 · 증명서는 담임이 반려). 돌아보기는 계획 탭.
+ *  면담 일지는 교사용이라 학생에게는 "완료"만 보인다 (제38조 비공개 기록은 아예 없다) */
+type ReqWin = null | { kind: '면담'; mode: '정기' | '별도' } | { kind: '진단' } | { kind: '증명서' };
+const semesterOf = (p: string) => `${p.slice(0, 4)}-${Number(p.slice(6)) <= 2 ? 1 : 2}`;
+const mdOf = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
 function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean> }) {
   const reqs = me.interviewRequests || [];
   const mine = reqs.find(r => r.kind === '자기 평가' && r.period === me.period);
-  const [ev, setEv] = useState({ ask: mine?.ask || '', wantDiagnosis: mine?.wantDiagnosis || '' });
-  const [evErr, setEvErr] = useState('');
-  const [talk, setTalk] = useState('');
-  const [talkErr, setTalkErr] = useState('');
+  const locked = mine?.status === '면담 완료';
   const kinds = me.certKinds || [];
+  const [win, setWin] = useState<ReqWin>(null);
+  const [askCancel, setAskCancel] = useState<null | 'ask' | 'diag'>(null);
+  const q = Number((me.period || '').slice(6)) || 0;
+  // 추가 진단평가: 학기당 1회 — 그 학기(1 · 2쿼터 / 3 · 4쿼터)에 낸 신청이 있으면 줄에 상태만 보이고 창을 열지 않는다
+  const semDiag = reqs.find(r => r.kind === '자기 평가' && r.wantDiagnosis && !!me.period && semesterOf(r.period) === semesterOf(me.period));
+  const openTalks = reqs.filter(r => r.kind === '면담 신청' && r.status === '신청').length;
+  // 정기 질문 · 진단은 같은 칸 묶음(part 'ask')이라 하나를 고칠 때 다른 하나는 그대로 보낸다
+  const saveAsk = (v: { ask?: string; wantDiagnosis?: string }) =>
+    post({ action: 'selfEval', req: { part: 'ask', ask: v.ask ?? mine?.ask ?? '', wantDiagnosis: (v.wantDiagnosis ?? mine?.wantDiagnosis) || undefined } });
+
+  // 신청 내역: 내가 낸 것 전부, 최근 것부터
+  type Row = { id: string; kind: string; text: string; at: string; status: string; note?: string; tone: 'ok' | 'wait' | 'bad'; edit?: 'ask' | 'diag' };
+  const rows: Row[] = [
+    ...reqs.filter(r => r.kind === '자기 평가' && r.ask).map(r => ({ id: `${r.id}-a`, kind: '면담 신청(정기)', text: r.ask, at: r.createdAt, status: r.status === '면담 완료' ? '면담 완료' : '대기', tone: (r.status === '면담 완료' ? 'ok' : 'wait') as Row['tone'], edit: r.period === me.period && r.status !== '면담 완료' ? 'ask' as const : undefined })),
+    ...reqs.filter(r => r.kind === '자기 평가' && r.wantDiagnosis).map(r => ({ id: `${r.id}-d`, kind: '추가 진단평가 신청', text: r.wantDiagnosis!, at: r.createdAt, status: r.status === '면담 완료' ? '면담 완료' : '대기', tone: (r.status === '면담 완료' ? 'ok' : 'wait') as Row['tone'], edit: r.period === me.period && r.status !== '면담 완료' ? 'diag' as const : undefined })),
+    ...reqs.filter(r => r.kind === '면담 신청').map(r => ({ id: r.id, kind: '면담 신청(별도)', text: r.ask, at: r.createdAt, status: r.status === '면담 완료' ? '면담 완료' : '대기', tone: (r.status === '면담 완료' ? 'ok' : 'wait') as Row['tone'] })),
+    ...(me.certRequests || []).map(r => ({ id: r.id, kind: '증명서 발급 신청', text: [r.kind, r.purpose].filter(Boolean).join(' · '), at: r.requestedAt, status: r.status === '신청' ? '대기' : r.status === '발급' ? '발급' : '반려', note: r.status === '반려' ? r.note : r.status === '발급' && r.certNo ? r.certNo : undefined, tone: (r.status === '발급' ? 'ok' : r.status === '반려' ? 'bad' : 'wait') as Row['tone'] })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+
+  const lines: { key: string; name: string; desc: string; open: () => void; off?: string }[] = [
+    { key: 'talk', name: '면담 신청', desc: '담임과 상담', open: () => setWin({ kind: '면담', mode: '정기' }) },
+    { key: 'diag', name: '추가 진단평가 신청', desc: '학기당 1회', open: () => setWin({ kind: '진단' }),
+      off: semDiag ? `${semDiag.wantDiagnosis} · ${semDiag.status === '면담 완료' ? '면담 완료' : '대기'} (${mdOf(semDiag.createdAt)})` : undefined },
+    ...(kinds.length ? [{ key: 'cert', name: '증명서 발급 신청', desc: '재학 · 성적 등', open: () => setWin({ kind: '증명서' }) }] : []),
+  ];
+
+  return (
+    <>
+      <h1 className="stu-title">신청</h1>
+      <section className="stu-block">
+        <h2 className="stu-sec">신청 종류</h2>
+        <ul className="stu-req-lines">{lines.map(l => (
+          <li key={l.key}>
+            {l.off
+              ? <div className="stu-req-line off" aria-disabled="true"><b>{l.name}</b><span>{l.off}</span></div>
+              : <button type="button" className="stu-req-line" onClick={l.open}><b>{l.name}</b><span>{l.desc}</span><i aria-hidden>›</i></button>}
+          </li>
+        ))}</ul>
+      </section>
+
+      <section className="stu-block">
+        <h2 className="stu-sec">신청 내역</h2>
+        {rows.length === 0 ? <p className="stu-meta">아직 낸 신청이 없어요.</p> : (
+          <table className="stu-req-table">
+            <thead><tr><th>종류</th><th>내용</th><th>신청일</th><th>상태</th><th /></tr></thead>
+            <tbody>{rows.map(r => (
+              <tr key={r.id}>
+                <td className="req-kind">{r.kind}</td>
+                <td className="req-txt">{r.text}{r.note && <small>{r.status === '반려' ? `반려 사유: ${r.note}` : r.note}</small>}</td>
+                <td className="req-date">{mdOf(r.at)}</td>
+                <td className="req-st"><span className={`stu-req-status tone-${r.tone}`}>{r.status}</span></td>
+                <td className="req-acts">{r.edit && <>
+                  <button type="button" className="linklike" onClick={() => setWin(r.edit === 'ask' ? { kind: '면담', mode: '정기' } : { kind: '진단' })}>수정</button>
+                  <button type="button" className="linklike" onClick={() => setAskCancel(r.edit!)}>취소</button>
+                </>}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
+      </section>
+
+      {win?.kind === '면담' && <TalkWin q={q} mine={mine} locked={locked} openTalks={openTalks} initial={win.mode} saveAsk={saveAsk} post={post} onClose={() => setWin(null)} />}
+      {win?.kind === '진단' && <DiagWin mine={mine} saveAsk={saveAsk} onClose={() => setWin(null)} />}
+      {win?.kind === '증명서' && <CertWin me={me} kinds={kinds} post={post} onClose={() => setWin(null)} />}
+      {askCancel && <ConfirmDialog title={askCancel === 'ask' ? '면담 신청(정기) 취소' : '추가 진단평가 신청 취소'} ok="신청 취소" cancel="닫기" danger
+        onClose={() => setAskCancel(null)}
+        onOk={async () => { if (await saveAsk(askCancel === 'ask' ? { ask: '' } : { wantDiagnosis: '' })) toast('신청을 취소했어요', 'ok'); }}>
+        <p>{askCancel === 'ask' ? '적은 상담 내용을 지워요.' : '고른 과목을 지워요.'}</p>
+      </ConfirmDialog>}
+    </>
+  );
+}
+
+/** 면담 신청 창: 정기 면담(그 쿼터 자기 평가 ask, 면담 완료면 잠김) · 별도 면담(면담 신청, 대기 3건까지, 신청 뒤 고칠 수 없음) */
+function TalkWin({ q, mine, locked, openTalks, initial, saveAsk, post, onClose }: { q: number; mine?: InterviewRequest; locked: boolean; openTalks: number; initial: '정기' | '별도'; saveAsk: (v: { ask?: string }) => Promise<boolean>; post: (b: unknown) => Promise<boolean>; onClose: () => void }) {
+  const [mode, setMode] = useState<'정기' | '별도'>(initial);
+  // 정기 · 별도는 서로 다른 신청이라 글도 따로 둔다 (정기 글을 별도 신청으로 옮겨 내지 않게)
+  const [texts, setTexts] = useState({ 정기: mine?.ask || '', 별도: '' });
+  const text = texts[mode];
+  const setText = (v: string) => setTexts(t => ({ ...t, [mode]: v }));
+  const [err, setErr] = useState('');
+  const editing = mode === '정기' && !!mine?.ask;
+  const full = mode === '별도' && openTalks >= 3;
+  const switchTo = (m: '정기' | '별도') => { setMode(m); setErr(''); };
+  const send = async () => {
+    if (!text.trim()) { setErr('상담 내용을 적어 주세요'); return; }
+    if (mode === '정기') {
+      if (locked) { setErr(`${q}쿼터 정기 면담이 끝났어요. 별도 면담으로 신청해요`); return; }
+      if (await saveAsk({ ask: text })) { toast(editing ? '고쳤어요' : '신청했어요', 'ok'); onClose(); }
+    } else {
+      if (full) return; // 까닭은 창 안내 줄이 이미 빨갛게 말한다 (같은 말 두 번 내지 않음)
+      if (await post({ action: 'interviewRequest', request: { kind: '면담 신청', ask: text } })) { toast('신청했어요', 'ok'); onClose(); }
+    }
+  };
+  return (
+    <div className="modal-bg" onClick={backdropClose(onClose)}>
+      <div className="modal stu-req-win" role="dialog" aria-label="면담 신청">
+        <h2>면담 신청</h2>
+        <div className="stu-seg" role="radiogroup" aria-label="면담 구분">{(['정기', '별도'] as const).map(m => (
+          <button key={m} type="button" role="radio" aria-checked={mode === m} className={mode === m ? 'on' : ''} onClick={() => switchTo(m)}>{m} 면담</button>
+        ))}</div>
+        <p className={full ? 'stu-err stu-err-line' : 'stu-meta'} role={full ? 'alert' : undefined}>{mode === '정기' ? (locked ? `${q}쿼터 정기 면담이 끝났어요. 별도 면담으로 신청해요.` : `${q}쿼터 정기 면담 때 담임이 봐요.`) : full ? '기다리는 면담 신청이 3개 있어요. 담임 선생님과 먼저 이야기해요.' : '정기 면담과 따로 담임과 이야기해요.'}</p>
+        <Field label="상담 내용"><textarea rows={4} value={text} autoFocus disabled={(mode === '정기' && locked) || full} onChange={e => { setText(e.target.value); setErr(''); }} placeholder="예: 영어 레벨이 너무 어려워요" /></Field>
+        {err && <p className="stu-err stu-err-line" role="alert">{err}</p>}
+        <div className="row modal-actions">
+          {mode === '별도' && <span className="stu-meta stu-req-note">신청 뒤에는 고칠 수 없어요.</span>}
+          <button type="button" className="btn" onClick={onClose}>닫기</button>
+          <button type="button" className="btn primary" onClick={send} disabled={full || (mode === '정기' && locked)}>{editing ? '수정' : '신청'}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 추가 진단평가 신청 창: 과목만 (자기 평가 wantDiagnosis). 학기당 1회 — 그 학기에 이미 냈으면 줄에서 창을 열지 않는다 */
+function DiagWin({ mine, saveAsk, onClose }: { mine?: InterviewRequest; saveAsk: (v: { wantDiagnosis?: string }) => Promise<boolean>; onClose: () => void }) {
+  const [subj, setSubj] = useState<string>(mine?.wantDiagnosis || '');
+  const [err, setErr] = useState('');
+  const editing = !!mine?.wantDiagnosis;
+  return (
+    <div className="modal-bg" onClick={backdropClose(onClose)}>
+      <div className="modal stu-req-win" role="dialog" aria-label="추가 진단평가 신청">
+        <h2>추가 진단평가 신청</h2>
+        <p className="stu-meta">학기당 1회, 시행 여부는 담임이 정해요.</p>
+        <Field label="과목"><select value={subj} autoFocus onChange={e => { setSubj(e.target.value); setErr(''); }}>
+          <option value="">고르기</option><option>영어</option><option>수학</option><option>문해력</option>
+        </select></Field>
+        {err && <p className="stu-err stu-err-line" role="alert">{err}</p>}
+        <div className="row modal-actions">
+          <button type="button" className="btn" onClick={onClose}>닫기</button>
+          <button type="button" className="btn primary" onClick={async () => {
+            if (!subj) { setErr('과목을 골라 주세요'); return; }
+            if (await saveAsk({ wantDiagnosis: subj })) { toast(editing ? '고쳤어요' : '신청했어요', 'ok'); onClose(); }
+          }}>{editing ? '수정' : '신청'}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 증명서 발급 신청 창: 전의 양식 그대로(빠진 칸은 그 칸 아래 한 번에, 대기 중 · 성적 없음은 단추 위 한 줄). 신청 뒤 고칠 수 없음 */
+function CertWin({ me, kinds, post, onClose }: { me: Me; kinds: CertKind[]; post: (b: unknown) => Promise<boolean>; onClose: () => void }) {
   const [cert, setCert] = useState<{ kind: CertKind | ''; purpose: string; submitTo: string }>({ kind: kinds[0] || '', purpose: '', submitTo: '' });
-  // "발급 신청"은 늘 누를 수 있다(하윤: 눌리지 않으면 고장처럼 보인다). 누른 뒤 빠진 칸은 그 칸 아래, 대기 중이라 못 내면 버튼 아래 한 줄. 서버도 같은 규칙으로 다시 본다
-  // 빠진 칸은 한 번에 전부, 그 칸 바로 아래에 (manager 10:55). 대기 중 · 성적 없음은 버튼 아래 한 줄
   type CertField = 'kind' | 'purpose' | 'submitTo' | 'block';
   const [certErr, setCertErr] = useState<{ field: CertField; msg: string }[]>([]);
-  const [certDone, setCertDone] = useState(false);
-  const sendCert = async () => {
-    setCertDone(false);
+  const send = async () => {
     const miss = missingFields(cert);
     if (miss.length) { setCertErr(miss); return; }
     const why = checkStudentRequest(me.certRequests, me.student.id, cert.kind as CertKind, cert.purpose, cert.submitTo)
       || studentGradeBlock(cert.kind, me.grades || [], Number(today().slice(0, 4)));
     if (why) { setCertErr([{ field: 'block', msg: why }]); return; }
     setCertErr([]);
-    if (await post({ action: 'certRequest', kind: cert.kind, purpose: cert.purpose, submitTo: cert.submitTo })) { setCert({ ...cert, purpose: '', submitTo: '' }); setCertDone(true); toast('신청되었습니다. 선생님이 승인하면 발급됩니다', 'ok'); }
+    if (await post({ action: 'certRequest', kind: cert.kind, purpose: cert.purpose, submitTo: cert.submitTo })) { toast('신청했어요. 선생님이 승인하면 발급돼요', 'ok'); onClose(); }
   };
   const clearErr = (f: CertField) => setCertErr(e => e.filter(x => x.field !== f && x.field !== 'block'));
   const errFor = (f: CertField) => certErr.filter(x => x.field === f).map(x => <p key={f} className="stu-err stu-err-line" role="alert">{x.msg}</p>);
-  const locked = mine?.status === '면담 완료';
-  const sentAsk = !!(mine?.ask || mine?.wantDiagnosis);
-  const talks = reqs.filter(r => r.kind === '면담 신청');
   return (
-    <>
-      <h1 className="stu-title">신청</h1>
-      <section className="stu-block">
-        {/* 정기 면담 전에 (오더 Q): 묻고 싶은 것 · 추가 진단평가 신청은 쿼터 내내. 잘한 것 · 어려웠던 것은 계획 탭의 쿼터 돌아보기로 옮겼다 */}
-        <div className="stu-row-head"><h2>{qLabel(me.period)} 정기 면담 전에</h2><span className="stu-meta">{locked ? '면담 완료' : sentAsk ? '보냈어요 · 면담 전까지 고칠 수 있어요' : '담임 선생님과 정기 면담 때 이야기해요'}</span></div>
-        <Field label="선생님께 묻고 싶은 것"><textarea rows={2} value={ev.ask} disabled={locked} onChange={e => { setEv({ ...ev, ask: e.target.value }); setEvErr(''); }} /></Field>
-        <Field label="추가 진단평가 신청" help="레벨을 다시 보고 싶으면 (학기마다 한 번, 담임이 정해요)">
-          <select value={ev.wantDiagnosis} disabled={locked} onChange={e => { setEv({ ...ev, wantDiagnosis: e.target.value }); setEvErr(''); }}>
-            <option value="">신청 안 함</option><option>영어</option><option>수학</option><option>문해력</option>
-          </select></Field>
-        {!locked && <button className="stu-cta" onClick={async () => {
-          if (!ev.ask.trim() && !ev.wantDiagnosis) { setEvErr('묻고 싶은 것을 적거나 추가 진단평가를 골라 주세요'); return; }
-          if (await post({ action: 'selfEval', req: { part: 'ask', ask: ev.ask, wantDiagnosis: ev.wantDiagnosis || undefined } })) toast(sentAsk ? '고쳤어요' : '보냈어요', 'ok');
-        }}>{sentAsk ? '고쳐서 보내기' : '보내기'}</button>}
-        {evErr && <p className="stu-err stu-err-line" role="alert">{evErr}</p>}
-      </section>
-
-      <section className="stu-block">
-        <div className="stu-row-head"><h2>면담 신청</h2><span className="stu-meta">정기 면담 말고 따로 이야기하고 싶을 때</span></div>
-        <Field label="이야기하고 싶은 것"><textarea rows={2} value={talk} onChange={e => { setTalk(e.target.value); setTalkErr(''); }} placeholder="예: 영어 레벨이 너무 어려워요" /></Field>
-        {talkErr && <p className="stu-err stu-err-line" role="alert">{talkErr}</p>}
-        <button className="stu-cta" onClick={async () => { if (!talk.trim()) { setTalkErr('이야기하고 싶은 것을 적어 주세요'); return; } if (await post({ action: 'interviewRequest', request: { kind: '면담 신청', ask: talk } })) { setTalk(''); toast('면담을 신청했어요', 'ok'); } }}>면담 신청</button>
-        {talks.length > 0 && <ul className="stu-rows">{talks.map(r => (
-          <li key={r.id}><div><b>{r.ask}</b><small>{r.createdAt.slice(5, 10).replace('-', '/')}</small></div><em className={r.status === '면담 완료' ? 's-충족' : 's-진행'}>{r.status}</em></li>
-        ))}</ul>}
-      </section>
-
-      {kinds.length > 0 && <section className="stu-block">
-        <div className="stu-row-head"><h2>증명서 신청</h2><span className="stu-meta">선생님이 승인하면 학교에서 받아요</span></div>
-        <Field label="종류"><select value={cert.kind} onChange={e => { setCert({ ...cert, kind: e.target.value as CertKind }); clearErr('kind'); }}>{kinds.map(k => <option key={k}>{k}</option>)}</select></Field>
+    <div className="modal-bg" onClick={backdropClose(onClose)}>
+      <div className="modal stu-req-win" role="dialog" aria-label="증명서 발급 신청">
+        <h2>증명서 발급 신청</h2>
+        <Field label="종류"><select value={cert.kind} autoFocus onChange={e => { setCert({ ...cert, kind: e.target.value as CertKind }); clearErr('kind'); }}>{kinds.map(k => <option key={k}>{k}</option>)}</select></Field>
         {errFor('kind')}
         <Field label="용도" help="예: 장학금 신청"><input value={cert.purpose} onChange={e => { setCert({ ...cert, purpose: e.target.value }); clearErr('purpose'); }} /></Field>
         {errFor('purpose')}
-        <Field label="제출처" help="예: ○○재단"><input value={cert.submitTo} onChange={e => { setCert({ ...cert, submitTo: e.target.value }); clearErr('submitTo'); }} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); sendCert(); } }} /></Field>
+        <Field label="제출처" help="예: ○○재단"><input value={cert.submitTo} onChange={e => { setCert({ ...cert, submitTo: e.target.value }); clearErr('submitTo'); }} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} /></Field>
         {errFor('submitTo')}
-        <button className="stu-cta" onClick={sendCert}>발급 신청</button>
         {errFor('block')}
-        {certDone && <p className="stu-meta" role="status">신청되었습니다. 선생님이 승인하면 발급됩니다.</p>}
-        {(me.certRequests || []).length > 0 && <ul className="stu-rows">{[...(me.certRequests || [])].sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)).map(r => (
-          <li key={r.id}>
-            <div><b>{r.kind}</b><small>{r.purpose}{r.submitTo ? ` · ${r.submitTo}` : ''}</small>{r.status === '반려' && r.note && <small>반려 사유: {r.note}</small>}</div>
-            <em className={r.status === '발급' ? 's-충족' : r.status === '반려' ? 's-미충족' : 's-진행'}>{r.status === '신청' ? '승인 대기' : r.status === '발급' ? `발급됨${r.certNo ? ` · ${r.certNo}` : ''}` : '반려됨'}</em>
-          </li>
-        ))}</ul>}
-      </section>}
-    </>
+        <div className="row modal-actions">
+          <span className="stu-meta stu-req-note">신청 뒤에는 고칠 수 없어요.</span>
+          <button type="button" className="btn" onClick={onClose}>닫기</button>
+          <button type="button" className="btn primary" onClick={send}>신청</button>
+        </div>
+      </div>
+    </div>
   );
 }
 

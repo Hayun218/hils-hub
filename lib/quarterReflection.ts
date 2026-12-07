@@ -114,7 +114,8 @@ export function upsertSelfEval(list: InterviewRequest[], req: SelfEvalReq, c: Se
     if (old?.status === '면담 완료') return { error: '이번 쿼터 정기 면담이 끝나 고칠 수 없어요. 더 이야기하고 싶으면 면담 신청을 해 주세요' };
     const ask = cut(req.ask, 1000);
     const wantDiagnosis = DIAG.find(d => d === req.wantDiagnosis);
-    if (!ask && !wantDiagnosis) return { error: '묻고 싶은 것을 적거나 추가 진단평가를 골라 주세요' };
+    // 둘 다 비우기 = 신청 취소: 전에 낸 것이 있을 때만 (오더 X, 신청 내역의 "취소"). 처음부터 빈 신청은 거절
+    if (!ask && !wantDiagnosis && !(old?.ask || old?.wantDiagnosis)) return { error: '묻고 싶은 것을 적거나 추가 진단평가를 골라 주세요' };
     next = { ...base, ask, wantDiagnosis };
   } else {
     if (!c.finalOpen) return { error: '쿼터 돌아보기는 쿼터 끝 2주 전부터 써요' };
