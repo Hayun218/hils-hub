@@ -54,10 +54,21 @@ export default function InterviewPaper({ record, studentId, initialKind, initial
   const auto = (el: HTMLTextAreaElement | null) => { if (el) { el.style.height = 'auto'; el.style.height = `${Math.max(el.scrollHeight, 120)}px`; } };
   // 지도 면담은 지도 사유(별지 4)가 생긴 뒤 그 단계에 맞춰 한다 (제33조 제2항·제3항)
   const noReason = d.kind === '지도' && !st && !record;
-  const ok = !!s && !noReason && (d.story.trim() || d.guidance.trim());
+  // 막힘 규칙 (오더 U 패턴 4, check 1차 (9)): 빠진 칸(학생 · 이야기나 권면)이면 단추는 늘 눌리고 그 칸 아래 한 줄 + 첫 빈 칸 포커스.
+  // 할 수 없는 일(지도 사유 없는 지도 면담)만 단추를 끄고, 까닭은 양식 안 "지도 단계" 줄이 말한다
+  const [errs, setErrs] = useState<{ field: 'student' | 'body'; msg: string }[]>([]);
+  const studentRef = useRef<HTMLSelectElement>(null);
+  const storyRef = useRef<HTMLTextAreaElement | null>(null);
+  const errFor = (f: 'student' | 'body') => errs.filter(x => x.field === f).map(x => <p key={f} className="field-err no-print" role="alert">{x.msg}</p>);
+  const clearErr = (f: 'student' | 'body') => setErrs(e => e.filter(x => x.field !== f));
 
   const save = () => {
-    if (!s) return;
+    if (noReason) return;
+    const miss: { field: 'student' | 'body'; msg: string }[] = [];
+    if (!s) miss.push({ field: 'student', msg: '학생을 고르세요' });
+    if (!d.story.trim() && !d.guidance.trim()) miss.push({ field: 'body', msg: '학생의 이야기나 교사의 권면과 지도를 적으세요' });
+    if (miss.length || !s) { setErrs(miss); (miss[0].field === 'student' ? studentRef.current : storyRef.current)?.focus(); return; }
+    setErrs([]);
     const data = { ...interviewData(d), ...(d.kind === '지도' ? { step, reason } : {}), place: d.place, story: d.story, guidance: d.guidance, promise: d.promise, follow: d.follow };
     if (record) {
       hub.updateRecord(record.id, { studentId: s.id, date: d.date, title, author: d.author, private: d.kind === '지도', data });
@@ -82,10 +93,11 @@ export default function InterviewPaper({ record, studentId, initialKind, initial
           <tr>
             <th>학생</th>
             <td>
-              <select value={d.studentId} onChange={e => set({ studentId: e.target.value })} aria-label="학생">
+              <select ref={studentRef} value={d.studentId} onChange={e => { set({ studentId: e.target.value }); clearErr('student'); }} aria-label="학생" aria-invalid={errs.some(x => x.field === 'student')}>
                 <option value="">선택</option>
                 {students.map(x => <option key={x.id} value={x.id}>{x.name}{guidanceCount(hub.records, x.id) ? ` · 지도 ${guidanceCount(hub.records, x.id)}건` : ''}</option>)}
               </select>
+              {errFor('student')}
             </td>
             <th>구분</th>
             <td>
@@ -148,11 +160,12 @@ export default function InterviewPaper({ record, studentId, initialKind, initial
 
       <section className="paper-sec">
         <h2>학생의 이야기</h2>
-        <textarea ref={auto} value={d.story} onChange={e => { auto(e.target); set({ story: e.target.value }); }} placeholder="학생이 한 말을 가능한 그대로 적습니다" aria-label="학생의 이야기" />
+        <textarea ref={el => { auto(el); storyRef.current = el; }} value={d.story} onChange={e => { auto(e.target); set({ story: e.target.value }); clearErr('body'); }} placeholder="학생이 한 말을 가능한 그대로 적습니다" aria-label="학생의 이야기" />
+        {errFor('body')}
       </section>
       <section className="paper-sec">
         <h2>교사의 권면과 지도</h2>
-        <textarea ref={auto} value={d.guidance} onChange={e => { auto(e.target); set({ guidance: e.target.value }); }} placeholder="감정이 아닌 말씀을 기준으로 한 권면, 칭찬할 점과 바로잡을 점" aria-label="교사의 권면과 지도" />
+        <textarea ref={auto} value={d.guidance} onChange={e => { auto(e.target); set({ guidance: e.target.value }); clearErr('body'); }} placeholder="감정이 아닌 말씀을 기준으로 한 권면, 칭찬할 점과 바로잡을 점" aria-label="교사의 권면과 지도" />
       </section>
       <section className="paper-sec">
         <h2>합의한 내용과 다음 약속</h2>
@@ -165,7 +178,8 @@ export default function InterviewPaper({ record, studentId, initialKind, initial
       <div className="paper-actions no-print">
         {d.kind === '지도' && <span className="tiny muted">지도 면담은 비공개 기록입니다 (제38조 제2항)</span>}
         <button className="btn" onClick={() => window.print()}>인쇄</button>
-        <button className="btn primary" onClick={save} disabled={!ok}>{record ? '고친 내용 저장' : '면담 일지 저장'}</button>
+        {noReason && <span className="tiny muted">지도 사유가 없어 지도 면담을 저장할 수 없습니다</span>}
+        <button className="btn primary" onClick={save} disabled={noReason}>{record ? '고친 내용 저장' : '면담 일지 저장'}</button>
       </div>
     </div>
   );
