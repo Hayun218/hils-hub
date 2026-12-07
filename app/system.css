@@ -1567,3 +1567,16 @@ button.rec-ind.teach { position: relative; padding-right: 18px; }
 button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); color: var(--fg-tertiary); font-size: 16px; }
 /* 생기부 위 줄은 종이(900)와 같은 폭 · 같은 가운데 (manager 권장: 오른쪽 묶음이 종이 오른쪽 끝에) */
 .page.flat .paper-wrap > .paper-top.sr-top { align-self: center; width: 100%; max-width: 900px; }
+/* 학생 상세 (오더 M 2단계): 재학 한 줄, 이번 쿼터 줄 누르기, 입학 서류 접기 */
+.journey-line { margin: 0; }
+.journey-mini { border: 0; background: none; padding: 0; font: 400 var(--t-label1); color: var(--fg-secondary); cursor: pointer; text-align: left; }
+.journey-mini:hover .muted { color: var(--brand); }
+.journey-line .flow-steps { margin-top: 12px; }
+.sd-quarter a, .sd-quarter button { justify-content: flex-start; gap: 12px; min-height: 44px; }
+.sd-q-k { flex: 0 0 76px; color: var(--fg-tertiary); font: 400 var(--t-label1); }
+.sd-quarter .sd-q-v { flex: 1; min-width: 0; color: var(--fg-primary); font: 400 var(--t-label1); font-size: inherit; }
+.sd-quarter a > span[aria-hidden], .sd-quarter button > span[aria-hidden] { margin-left: auto; }
+.sd-docs-fold > summary { cursor: pointer; list-style: none; padding: 10px 0; font: 400 var(--t-label1); color: var(--fg-primary); border-bottom: 1px solid var(--line-secondary, #EEF0F3); }
+.sd-docs-fold > summary::-webkit-details-marker { display: none; }
+.sd-docs-fold > summary::after { content: " ▾"; color: var(--fg-tertiary); }
+.sd-docs-fold[open] > summary::after { content: " ▴"; }
