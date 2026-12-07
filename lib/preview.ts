@@ -15,7 +15,7 @@ export function reviewStoreOpen(students: { id: string; name: string }[], seed: 
 }
 
 /** 검수 서버에서 실제 명단(roster.csv · staff.csv)을 읽지 않는다: 서버 환경 변수로만 (NEXT_PUBLIC 아님) */
-export const rosterOff = () => process.env.HILS_NO_ROSTER === '1';
+export const rosterOff = () => process.env.HILS_NO_ROSTER === '1' && !isCloud(); // 운영 모드에 실수로 들어가도 명단 채우기는 그대로 (check Q 권장 4)
 
 type Fill = Partial<Pick<HubState, 'studyPlans' | 'submissions' | 'records' | 'grades' | 'interviewRequests' | 'quarterKpis' | 'attendance' | 'careerPlans'>>;
 /** "가상 기록 채우기": 가상 기록(fx) 중 저장소(h)에 아직 없는 것만 더한 값 (id · 날짜×학생 · 학생 기준, 있는 것은 그대로) */

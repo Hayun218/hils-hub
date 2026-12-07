@@ -1494,6 +1494,7 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .stu-kpi-ex { display: inline-block; margin-right: 6px; padding: 0 6px; border: 1px solid var(--line-primary); border-radius: 6px; font: 600 var(--t-caption1); color: var(--fg-tertiary); vertical-align: 2px; }
 .stu-kpi-note { margin: 4px 0 8px; padding: 10px 12px; border-radius: 8px; background: var(--tone-caution-bg); color: var(--tone-caution-fg); font: 400 var(--t-label1); }
 .stu-kpi-hist { list-style: none; margin: 8px 0 0; padding: 0; font: 400 var(--t-label2); color: var(--tone-caution-fg); }
+.stu-kpi-hist li.done { color: var(--fg-tertiary); }
 .stu-kpi-self { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; padding: 12px; border-radius: 8px; background: var(--surface-secondary); }
 .stu-kpi-acts { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .stu-kpi-acts > .stu-sub { margin-right: auto; }

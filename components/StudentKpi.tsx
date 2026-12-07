@@ -121,8 +121,10 @@ function Read({ k }: { k: QuarterKpi }) {
 }
 
 function History({ k }: { k: QuarterKpi }) {
-  const lines = k.history.filter(h => h.toStudent);
-  return lines.length ? <ul className="stu-kpi-hist">{lines.map((h, i) => <li key={i}>· {h.text} ({md(h.at.slice(0, 10)).replace('월 ', '/').replace('일', '')})</li>)}</ul> : null;
+  // 학생이 그 뒤에 고쳐 다시 보냈으면 지난 일: 흐리게 + "고쳐서 다시 보냄" (check Q 권장 2)
+  const idx = k.history.map((h, i) => ({ h, i })).filter(x => x.h.toStudent);
+  const answered = (i: number) => k.history.slice(i + 1).some(h => h.text === '선생님께 보냄');
+  return idx.length ? <ul className="stu-kpi-hist">{idx.map(({ h, i }) => <li key={i} className={answered(i) ? 'done' : ''}>· {h.text} ({md(h.at.slice(0, 10)).replace('월 ', '/').replace('일', '')}){answered(i) ? ' · 고쳐서 다시 보냄' : ''}</li>)}</ul> : null;
 }
 
 /** 쓰기: 아직 안 씀 · 쓰는 중 · 돌려받음. 반 전체 예시 틀은 "내 목표로 고치기"만, 담임 개별 초안은 "고치기" · "이대로 할게요" */

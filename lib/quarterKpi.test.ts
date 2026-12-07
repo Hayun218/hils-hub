@@ -311,3 +311,11 @@ test('kpiTodos confirm: 발표 평가 대기 ∪ 확정 전 제출 돌아보기(
   assert.equal(kpiTodos([], students, cal, '2027-04-14', [rf('b', '2027-Q1', { confirmedAt: 't' })]).confirm, 0); // 확정된 것은 빼고
   assert.equal(kpiTodos([], [stu('a')], cal, '2027-04-14', reqs).confirm, 1);   // 담임 범위(넘긴 학생만)
 });
+
+test('reflectionCheckPeriods: 홈 할 일 · KPI 목록 탭이 같이 쓰는 돌아보기 확인 기간', async () => {
+  const { reflectionCheckPeriods } = await import('./kpiTodos.ts');
+  const cal = [{ start: '2027-01-07', title: '1쿼터 개학' }, { start: '2027-04-15', title: '1쿼터 방학' }, { start: '2027-04-27', title: '2쿼터 개학' }, { start: '2027-07-10', title: '2쿼터 방학' }] as CalendarEvent[];
+  assert.deepEqual([...reflectionCheckPeriods(cal, '2027-03-16')], []);          // 평소: 없음
+  assert.deepEqual([...reflectionCheckPeriods(cal, '2027-04-14')], ['2027-Q1']); // 끝 2주 전부터
+  assert.deepEqual([...reflectionCheckPeriods(cal, '2027-04-28')], ['2027-Q1']); // 다음 쿼터 첫 주: 지난 쿼터
+});

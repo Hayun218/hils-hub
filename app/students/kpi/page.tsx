@@ -11,6 +11,7 @@ import { periodOf, periodLabel } from '@/lib/reports';
 import { trackOf } from '@/lib/graduation';
 import { exampleItems, kpiId, kpiWindow, quarterRate, shownStatus, staffKpi } from '@/lib/quarterKpi';
 import { reflectionSubmitted } from '@/lib/quarterReflection';
+import { reflectionCheckPeriods } from '@/lib/kpiTodos';
 import type { QuarterKpi, ShownStatus } from '@/lib/types';
 import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
 import KpiReview from '@/components/KpiReview';
@@ -57,7 +58,10 @@ function KpiPage() {
     .sort((a, b) => b.birthYear - a.birthYear || a.name.localeCompare(b.name));
   const sheet = (sid: string) => (hub.quarterKpis || []).find(x => x.id === kpiId(sid, period));
   // KPI 장 없이(또는 쓰는 중 · 돌려받음) 돌아보기만 제출했고 확정 전 = 교사가 "돌아보기만 확인"할 것 → 지금 할 일 (check Q 반드시 3)
+  // 홈 할 일과 같은 기간 규칙: 이번 쿼터는 끝 2주 전부터, 지난 쿼터는 다음 쿼터 첫 주까지 (check Q 권장 1)
+  const rfOpen = reflectionCheckPeriods(hub.calendar || [], today()).has(period);
   const rfWait = (sid: string, k?: QuarterKpi) => {
+    if (!rfOpen) return false;
     const r = (hub.interviewRequests || []).find(x => x.studentId === sid && x.kind === '자기 평가' && x.period === period);
     return !!r && reflectionSubmitted(r) && !r.confirmedAt && (!k || k.status === '작성 중' || k.status === '돌려받음');
   };

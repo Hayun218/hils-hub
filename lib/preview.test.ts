@@ -50,3 +50,10 @@ test('가상 기록 채우기: 없는 것만 더하고 있는 것은 그대로',
   assert.equal(out.careerPlans.s01.mine, true);
   assert.ok(out.careerPlans.s02);
 });
+test('HILS_NO_ROSTER: 운영 모드에서는 무시한다', () => {
+  const old = process.env.HILS_NO_ROSTER;
+  try {
+    process.env.HILS_NO_ROSTER = '1';
+    withEnv({ NEXT_PUBLIC_SUPABASE_URL: 'https://example.invalid', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'x' }, () => assert.equal(rosterOff(), false));
+  } finally { if (old === undefined) delete process.env.HILS_NO_ROSTER; else process.env.HILS_NO_ROSTER = old; }
+});

@@ -9,6 +9,17 @@ import { quarterOf, setQuarterStarts } from './rules.ts';
 import { kpiId, kpiWindow } from './quarterKpi.ts';
 import { reflectionSubmitted } from './quarterReflection.ts';
 
+/** 교사가 쿼터 돌아보기를 "확인할 것"으로 세는 쿼터: 이번 쿼터는 끝 2주 전부터, 지난 쿼터는 이번 쿼터 첫 주까지 (홈 할 일 · KPI 목록 탭이 같이 쓴다) */
+export function reflectionCheckPeriods(cal: CalendarEvent[], today: string): Set<string> {
+  setQuarterStarts(cal);
+  const period = `${today.slice(0, 4)}-Q${quarterOf(today)}`;
+  const w = kpiWindow(cal, period, today);
+  const prevDay = new Date(`${w.start}T00:00:00`); prevDay.setDate(prevDay.getDate() - 1);
+  const pd = `${prevDay.getFullYear()}-${String(prevDay.getMonth() + 1).padStart(2, '0')}-${String(prevDay.getDate()).padStart(2, '0')}`;
+  const prevPeriod = `${pd.slice(0, 4)}-Q${quarterOf(pd)}`;
+  return new Set([...(w.finalOpen ? [period] : []), ...(w.firstWeek ? [prevPeriod] : [])]);
+}
+
 export function kpiTodos(list: QuarterKpi[], students: Student[], cal: CalendarEvent[], today: string, reqs: InterviewRequest[] = []): { review: number; missing: number; late: boolean; evaluate: number; notClosed: number; confirm: number } {
   setQuarterStarts(cal); // 쿼터 경계는 학사일정 기준 (store가 넣는 값과 같다)
   const period = `${today.slice(0, 4)}-Q${quarterOf(today)}`; // lib/reports.ts periodOf와 같은 식
@@ -17,11 +28,7 @@ export function kpiTodos(list: QuarterKpi[], students: Student[], cal: CalendarE
   const mine = (list || []).filter(x => ids.has(x.studentId));
   const now = mine.filter(x => x.period === period);
   const missing = w.ended || w.finalOpen ? 0 : [...ids].filter(id => { const k = mine.find(x => x.id === kpiId(id, period)); return !k || k.status === '작성 중' || k.status === '돌려받음'; }).length;
-  // 돌아보기를 세는 쿼터: 이번 쿼터는 끝 2주 전부터, 지난 쿼터는 이번 쿼터 첫 주까지
-  const prevDay = new Date(`${w.start}T00:00:00`); prevDay.setDate(prevDay.getDate() - 1);
-  const pd = `${prevDay.getFullYear()}-${String(prevDay.getMonth() + 1).padStart(2, '0')}-${String(prevDay.getDate()).padStart(2, '0')}`;
-  const prevPeriod = `${pd.slice(0, 4)}-Q${quarterOf(pd)}`;
-  const rfPeriods = new Set([...(w.finalOpen ? [period] : []), ...(w.firstWeek ? [prevPeriod] : [])]);
+  const rfPeriods = reflectionCheckPeriods(cal, today);
   const rfWait = (reqs || []).filter(r => ids.has(r.studentId) && r.kind === '자기 평가' && rfPeriods.has(r.period) && reflectionSubmitted(r) && !r.confirmedAt);
   const evaluating = mine.filter(x => x.status === '마감 제출');
   return {
