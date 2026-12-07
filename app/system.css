@@ -1688,8 +1688,8 @@ button.rec-ind.need .rec-ind-detail { color: var(--tone-caution-fg); font-weight
 .t.grad :is(th, td).grad-g0 { padding-left: calc(6px + var(--table-group-gap)); }
 /* 묶음 머리: 그 묶음 칸들의 가운데 위, 칸 머리와 사이 4 */
 table.grad tr.grad-areas th { height: 24px; padding-bottom: 4px; vertical-align: bottom; font: 500 var(--t-caption1); color: var(--fg-tertiary); border-bottom: 0; text-align: center; }
-/* 점이 줄 가운데(이름 · 배지 · 단추와 같은 높이)에 오도록 위에 짧은 값 줄만큼(16 + 2) 띄운다 */
-.grad-c { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 18px; }
+/* 점이 줄 가운데(이름 · 배지 · 단추와 같은 높이)에 오도록 위에 짧은 값 줄만큼(16) 띄운다 */
+.grad-c { display: flex; flex-direction: column; align-items: center; gap: 0; padding-top: 16px; } /* 16 + 24 + 16 = 56, 줄 64 안 위아래 4 */
 .grad-cell { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: var(--mark-cell); height: var(--mark-cell); padding: 0; border: 1px solid transparent; border-radius: var(--r-6); background: none; line-height: 1; }
 /* 누를 수 있는 칸만 가는 테두리 한 가지 (크기는 그냥 칸과 같다) */
 table.grad td button.grad-cell { border-color: var(--line-normal, #E1E2E4); cursor: pointer; min-width: 0; min-height: 0; }
