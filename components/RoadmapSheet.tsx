@@ -3,7 +3,7 @@
 // 갈래를 "레벨별로 나누기" 하면 그 아래 단계 줄이 들여쓰기로 붙고 교재는 단계 줄에서 적는다(방식 · 평가 · 통과 기준은 갈래 줄이 공통, 단계 줄에 적으면 우선).
 // 칸을 누르면 그 자리에서 적고 바로 저장. Tab은 내용 칸만 옆 → 다음 줄(이름 · 대상 · 메뉴 · × 는 Tab 순서에서 뺌, 눌러서만),
 // Enter는 같은 열 아래 칸(Shift+Enter 줄바꿈), ⌘/Ctrl+D는 아래 빈 칸 채우기. 커리큘럼 내용 · 갈래 · 레벨 이름은 넣지 않는다(빈 틀).
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { bandSlice, type Band } from '@/lib/roadmaps';
 import { BAND_CLASS, TARGETS, addLevel, addTrack, fillDown, inBand, levelsIn, memoOf, mergeLoses, mergeTrack, removeLevel, removeTrack, setLevel, setTrack, splitTrack, toggleTarget, tracksOf, type SheetKey } from '@/lib/roadmapSheet';
 import type { RoadmapDef, RoadmapGuide, Track } from '@/lib/types';
@@ -29,6 +29,19 @@ export default function RoadmapSheet({ rm, band, editable, onChange, onEditGrid,
   const tableRef = useRef<HTMLTableElement>(null);
   const [focus, setFocus] = useState<string | null>(null); // 지금 들어가 있는 단계 칸 (채우기 버튼)
   const [menu, setMenu] = useState<string | null>(null);
+  // 메뉴(대상 ▾ · ⋯)는 표 상자(overflow)에 잘리지 않게 화면 기준(position: fixed)으로 띄우고, 아래 자리가 모자라면 위로 연다 (check R2-1)
+  const [pos, setPos] = useState<React.CSSProperties>({});
+  const openMenu = (key: string, e: React.MouseEvent<HTMLElement>, align: 'left' | 'right') => {
+    if (menu === key) { setMenu(null); return; }
+    const r = e.currentTarget.getBoundingClientRect();
+    const up = window.innerHeight - r.bottom < 200 && r.top > 200;
+    setPos({ position: 'fixed', ...(up ? { top: 'auto', bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6, bottom: 'auto' }), ...(align === 'left' ? { left: r.left, right: 'auto' } : { right: window.innerWidth - r.right, left: 'auto' }) });
+    setMenu(key);
+  };
+  useEffect(() => { if (!menu) return; const close = () => setMenu(null); window.addEventListener('scroll', close, true); window.addEventListener('resize', close); return () => { window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close); }; }, [menu]);
+  // 새 갈래 · 새 단계 줄을 만들면 그 이름 칸으로 (check R2-2)
+  const [focusName, setFocusName] = useState<string | null>(null);
+  useEffect(() => { if (!focusName) return; tableRef.current?.querySelector<HTMLTextAreaElement>(`textarea[data-name="${focusName}"]`)?.focus(); setFocusName(null); }, [focusName, rm]);
 
   /** Enter: 같은 열의 다음 칸으로 (표 안 순서) */
   const down = (el: HTMLTextAreaElement) => {
@@ -40,8 +53,9 @@ export default function RoadmapSheet({ rm, band, editable, onChange, onEditGrid,
     if (fill && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); fill(); }
   };
   const read = (v: string, ph = '-') => <div className="ghost-read">{v || <span className="undecided">{ph}</span>}</div>;
-  const nameCell = (v: string, ph: string, set: (s: string) => void, cls: string) => (editable
-    ? <CellInput className={`ghost ${cls}`} value={v} placeholder={ph} tabIndex={-1} aria-label={ph} onChange={e => set(e.target.value)} />
+  // 이름 칸은 Tab 순서에서 빼되(눌러서 고침), 비어 있는 동안에는 넣는다 — 새 줄 이름을 키보드로 적을 수 있게
+  const nameCell = (v: string, ph: string, set: (s: string) => void, cls: string, key: string) => (editable
+    ? <CellInput className={`ghost ${cls}`} value={v} placeholder={ph} tabIndex={v.trim() ? -1 : 0} data-name={key} aria-label={ph} onChange={e => set(e.target.value)} />
     : <div className={`ghost-read ${cls}`}>{v || <span className="undecided">{ph}</span>}</div>);
 
   const trackRows = (t: Track, ti: number) => {
@@ -50,13 +64,13 @@ export default function RoadmapSheet({ rm, band, editable, onChange, onEditGrid,
     const first = ti === 0;
     return [
       <tr key={t.id} className={`sheet-track${split ? ' split' : ''}`}>
-        <td className="sheet-name">{nameCell(t.name, '수업 이름', v => onChange(setTrack(rm, t.id, { name: v })), 'track')}</td>
+        <td className="sheet-name">{nameCell(t.name, '수업 이름', v => onChange(setTrack(rm, t.id, { name: v })), 'track', t.id)}</td>
         <td className="sheet-target">
           {editable
             // 대상은 고른 것만 글자로, 누르면 네 가지 고르기 (전체 / 어니스트 · 드림 · 콜링, 여럿 가능)
             ? <div className="more sheet-targets">
-                <button type="button" tabIndex={-1} className="linklike small" aria-expanded={menu === `${t.id}-target`} onClick={() => setMenu(menu === `${t.id}-target` ? null : `${t.id}-target`)}>{t.target.map(x => SHORT[x]).join(' · ')} ▾</button>
-                {menu === `${t.id}-target` && <div className="more-menu left" onMouseLeave={() => setMenu(null)}>
+                <button type="button" tabIndex={-1} className="linklike small" aria-expanded={menu === `${t.id}-target`} onClick={e => openMenu(`${t.id}-target`, e, 'left')}>{t.target.map(x => SHORT[x]).join(' · ')} ▾</button>
+                {menu === `${t.id}-target` && <div className="more-menu left" style={pos} onMouseLeave={() => setMenu(null)}>
                   {TARGETS.map(x => <label key={x}><input type="checkbox" checked={t.target.includes(x)} onChange={() => onChange(toggleTarget(rm, t.id, x))} /> {x}</label>)}
                 </div>}
               </div>
@@ -64,7 +78,7 @@ export default function RoadmapSheet({ rm, band, editable, onChange, onEditGrid,
         </td>
         {COLS.map(c => (
           <td key={c.k}>{split && c.k === 'books'
-            ? <span className="tiny muted">단계별 ↓</span>
+            ? <span className="sheet-hint">아래 단계마다</span>
             : editable
               ? <CellInput className="ghost" value={t[c.k]} data-k={c.k} aria-label={`${t.name || '수업'} ${c.label}${split ? ' (공통)' : ''}`}
                   placeholder={split ? '모든 단계 공통' : first ? c.ph : ''} onKeyDown={e => keys(e)} onChange={e => onChange(setTrack(rm, t.id, { [c.k]: e.target.value }))} />
@@ -73,11 +87,11 @@ export default function RoadmapSheet({ rm, band, editable, onChange, onEditGrid,
         ))}
         {editable && <td className="sheet-x">
           <div className="more">
-            <button type="button" tabIndex={-1} className="rec-del" aria-label={`${t.name || '이 수업'} 메뉴`} aria-expanded={menu === t.id} onClick={() => setMenu(menu === t.id ? null : t.id)}>⋯</button>
-            {menu === t.id && <div className="more-menu" onMouseLeave={() => setMenu(null)} onClick={() => setMenu(null)}>
+            <button type="button" tabIndex={-1} className="rec-del" aria-label={`${t.name || '이 수업'} 메뉴`} aria-expanded={menu === t.id} onClick={e => openMenu(t.id, e, 'right')}>⋯</button>
+            {menu === t.id && <div className="more-menu" style={pos} onMouseLeave={() => setMenu(null)} onClick={() => setMenu(null)}>
               {split
                 ? <button onClick={() => { if (mergeLoses(t) && !confirm('한 줄로 합치면 단계 줄 이름과 둘째 줄부터 적은 글이 사라집니다(첫 줄 교재는 남김). 합칠까요?')) return; onChange(mergeTrack(rm, t.id)); }}>한 줄로 합치기</button>
-                : <button onClick={() => onChange(splitTrack(rm, t.id))}>레벨별로 나누기 <span className="tiny muted">· 단계마다 교재가 다를 때</span></button>}
+                : <button onClick={() => { onChange(splitTrack(rm, t.id)); setFocusName(`${t.id}-0`); }}>레벨별로 나누기 <span className="tiny muted">· 단계마다 교재가 다를 때</span></button>}
               <button className="danger" onClick={() => { const has = t.name.trim() || ['books', 'method', 'evaluation', 'pass'].some(k => t[k as SheetKey].trim()) || (t.levels || []).length; if (has && !confirm(`${t.name || '이'} 수업을 뺄까요? 적어 둔 글도 사라집니다.`)) return; onChange(removeTrack(rm, t.id)); }}>이 수업 빼기</button>
             </div>}
           </div>
@@ -85,7 +99,7 @@ export default function RoadmapSheet({ rm, band, editable, onChange, onEditGrid,
       </tr>,
       ...levels.map(({ l, i }) => (
         <tr key={`${t.id}-${i}`} className="sheet-level">
-          <td className="sheet-name">{nameCell(l.name, '단계 이름', v => onChange(setLevel(rm, t.id, i, { name: v })), 'level')}</td>
+          <td className="sheet-name">{nameCell(l.name, '단계 이름', v => onChange(setLevel(rm, t.id, i, { name: v })), 'level', `${t.id}-${i}`)}</td>
           <td />
           {COLS.map(c => {
             const id = `${t.id}-${i}-${c.k}`;
@@ -109,7 +123,7 @@ export default function RoadmapSheet({ rm, band, editable, onChange, onEditGrid,
           </td>}
         </tr>
       )),
-      ...(split && editable ? [<tr key={`${t.id}-add`} className="sheet-level-add"><td colSpan={7}><button type="button" tabIndex={-1} className="linklike small" onClick={() => onChange(addLevel(rm, t.id))}>+ 단계 줄</button></td></tr>] : []),
+      ...(split && editable ? [<tr key={`${t.id}-add`} className="sheet-level-add"><td colSpan={7}><button type="button" tabIndex={-1} className="linklike small" onClick={() => { onChange(addLevel(rm, t.id)); setFocusName(`${t.id}-${(t.levels || []).length}`); }}>+ 단계 줄</button></td></tr>] : []),
     ];
   };
 
@@ -131,7 +145,7 @@ export default function RoadmapSheet({ rm, band, editable, onChange, onEditGrid,
           </tbody>
         </table>
       </div>
-      {editable && <div className="sheet-tools"><button type="button" className="linklike small" onClick={() => onChange(addTrack(rm, band, newId()))}>+ 수업 추가</button></div>}
+      {editable && <div className="sheet-tools"><button type="button" className="linklike small" onClick={() => { const id = newId(); onChange(addTrack(rm, band, id)); setFocusName(id); }}>+ 수업 추가</button></div>}
 
       {/* 예전 과정 칸(학습 방법 · 수업 운영 · 평가)에 글이 있으면 잃지 않게 접어서 (비어 있으면 이 구역은 없다) */}
       {memo.length > 0 && (

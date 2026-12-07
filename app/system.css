@@ -1587,18 +1587,20 @@ button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; to
 .sheet { display: flex; flex-direction: column; gap: 16px; padding-top: 8px; }
 .sheet-label { font-size: 12.5px; font-weight: 700; color: var(--fg-tertiary, var(--muted)); margin-bottom: 4px; }
 .sheet-goal .goal { font-size: 16px; font-weight: 600; }
-.sheet-table { table-layout: fixed; min-width: 860px; }
-.sheet-table th.sheet-name, .sheet-table td.sheet-name { width: 130px; }
-.sheet-table th.sheet-target, .sheet-table td.sheet-target { width: 110px; }
+.sheet-table { table-layout: fixed; min-width: 820px; }
+.sheet-table th.sheet-name, .sheet-table td.sheet-name { width: 116px; }
+.sheet-table th.sheet-target, .sheet-table td.sheet-target { width: 84px; }
 .sheet-table th.sheet-x, .sheet-table td.sheet-x { width: 36px; text-align: right; }
 .sheet .t.sheet-table td, .sheet .t.sheet-table th { vertical-align: top; }
 .sheet-table td { padding-top: 6px; padding-bottom: 6px; position: relative; }
 .sheet-table textarea.cell-input.ghost { margin-left: -8px; font-size: 14px; }
 .sheet-table textarea.cell-input.ghost.track { font-weight: 700; }
 .sheet-table tr.sheet-level td { border-top-color: transparent; }
-.sheet-table tr.sheet-level td.sheet-name { padding-left: 16px; }
+.sheet-table tr.sheet-level td.sheet-name { padding-left: 20px; position: relative; }
+.sheet-table tr.sheet-level td.sheet-name::before { content: ''; position: absolute; left: 6px; top: 10px; bottom: 10px; border-left: 2px solid var(--line); }
+.sheet-hint { display: block; padding-top: 2px; font-size: 14px; color: var(--fg-tertiary, var(--muted)); }
 .sheet-table textarea.cell-input.ghost.level { font-size: 13px; color: var(--fg-secondary, var(--ink)); }
-.sheet-table tr.sheet-level-add td { padding: 0 0 8px 16px; border-top-color: transparent; }
+.sheet-table tr.sheet-level-add td { padding: 0 0 8px 20px; border-top-color: transparent; }
 .sheet-targets .linklike { text-align: left; padding-top: 6px; }
 .more-menu.left { left: 0; right: auto; min-width: 160px; }
 .sheet-fill { display: block; margin: 2px 0 0 -4px; border: 0; background: var(--deep10, #e8f0f0); color: var(--deep); font: inherit; font-size: 12px; border-radius: 6px; padding: 2px 8px; cursor: pointer; }
