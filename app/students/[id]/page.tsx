@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { financeOf, useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
@@ -10,6 +10,7 @@ import type { RecordType, Student } from '@/lib/types';
 import { today, QUARTER_LABEL, age, demeritsInQuarter, gradeLabel, guidanceCount, meritsInQuarter, quarterOf, stageFor } from '@/lib/rules';
 import { backdropClose, PageHead, Badge, StatusBadge, ArtLink } from '@/components/ui';
 import StudentEdit from '@/components/StudentEdit';
+import { toast } from '@/lib/toast';
 import StudentTop, { AdmissionDocs } from '@/components/StudentFlow';
 import GedPanel from '@/components/GedPanel';
 import { TYPE_LABEL, RecordItem } from '@/components/RecordForms';
@@ -19,11 +20,13 @@ import { currentItems } from '@/lib/roadmaps';
 import { defaultTeacher, optionLabel } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
 import { homeroomCandidates } from '@/lib/homeroom';
+import { historyLabel, stageOf } from '@/lib/admission';
 
 
 export default function StudentPage() {
   const { id } = useParams<{ id: string }>();
   const hub = useHub();
+  const router = useRouter();
   const s = hub.students.find(x => x.id === id);
   const [filter, setFilter] = useState<RecordType | '전체'>('전체');
   const [admitting, setAdmitting] = useState(false);
@@ -60,8 +63,9 @@ export default function StudentPage() {
         title={s.name}
         desc={<>{gradeLabel(s.birthYear)}{gradeLabel(s.birthYear).startsWith('만') ? '' : ` · ${age(s.birthYear)}세`} · {s.schoolLevel} · {s.boarding ? '기숙' : '통학'} · 담임 {hub.teacherName(s.homeroom)}</>}
         right={<>
-          <StatusBadge s={s.status} />
-          {s.status === '문의' && <button className="btn" onClick={() => hub.updateStudent(s.id, { status: '체험입학' })}>체험 입학 시작</button>}
+          {/* 입학 진행 중이면 입학 목록과 같은 단계 낱말(상담 · 합격 …), 아니면 학적 상태 (manager 14:05 반드시 2) */}
+          {stageOf(s) ? <Badge tone={stageOf(s) === '합격' ? 'green' : stageOf(s) === '보류' ? 'line' : 'gold'}>{stageOf(s)}</Badge> : <StatusBadge s={s.status} />}
+          {s.status === '문의' && <Link className="btn" href="/students/admission">입학 진행</Link>}
           {/* 체험 중에는 진단(주마다)이 주요, 합격 뒤에는 입학 처리가 주요 (check 권장) */}
           {s.status === '체험입학' && <Link className={`btn${s.admission?.stage === '합격' ? '' : ' primary'}`} href={`/forms/2?new=1&student=${s.id}`}>체험 입학 진단 (별지 2)</Link>}
           {s.status === '체험입학' && <button className={`btn${s.admission?.stage === '합격' ? ' primary' : ''}`} onClick={() => setAdmitting(true)}>입학 처리</button>}
@@ -127,14 +131,21 @@ export default function StudentPage() {
               {s.admittedAt && <><dt>입학일</dt><dd>{s.admittedAt}</dd></>}
               {s.status === '퇴교' && <><dt>퇴교</dt><dd>{s.leaveType || '-'} · {s.statusDate || ''} · {s.statusReason || ''}</dd></>}
               {s.note && <><dt>비고</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{s.note}</dd></>}
-              {(s.history || []).length > 0 && <><dt>학적 이력</dt><dd><ul className="sd-history">{[...(s.history || [])].reverse().map((h, i) => <li key={i}><span className="tiny muted">{h.date}</span> {h.status}{h.note ? ` · ${h.note}` : ''}</li>)}</ul></dd></>}
+              {(s.history || []).length > 0 && <><dt>학적 이력</dt><dd><ul className="sd-history">{[...(s.history || [])].reverse().map((h, i) => <li key={i}><span className="tiny muted">{h.date}</span> {historyLabel(h)}</li>)}</ul></dd></>}
             </dl>
           </section>
 
         </aside>
       </div>
 
-      {admitting && <AdmitModal s={s} onClose={() => setAdmitting(false)} />}
+      {admitting && <AdmitModal s={s} onClose={(done) => {
+        // 입학 목록에서 왔으면 취소 · 완료 뒤 입학 목록으로, 아니면 주소의 ?admit=1만 지운다 (check 학적 권장)
+        setAdmitting(false);
+        const q = new URLSearchParams(window.location.search);
+        if (q.get('from') === 'admission') { router.push('/students/admission'); return; }
+        if (q.has('admit')) window.history.replaceState(window.history.state, '', window.location.pathname);
+        void done;
+      }} />}
       {editing && <StudentEdit s={s} onClose={() => setEditing(false)} />}
     </div>
   );
@@ -142,7 +153,7 @@ export default function StudentPage() {
 
 const LEVELS: Record<string, string[]> = { 영어: ['EN-E', 'EN-MH', 'EN-B', 'EN-A'], 수학: ['초등', 'M-C', 'M-B', 'M-A'] };
 
-function AdmitModal({ s, onClose }: { s: Student; onClose: () => void }) {
+function AdmitModal({ s, onClose }: { s: Student; onClose: (done?: boolean) => void }) {
   const hub = useHub();
   const [consent, setConsent] = useState(false);
   const [devices, setDevices] = useState(false);
@@ -154,42 +165,51 @@ function AdmitModal({ s, onClose }: { s: Student; onClose: () => void }) {
   const homerooms = homeroomCandidates(hub.teachers, s.homeroom, todayKst()).map(t => ({ t, n: hub.students.filter(x => x.status === '재학' && x.homeroom === t.id).length })).sort((a, b) => a.n - b.n);
   // 기본 담임: 지금 담임(퇴직이 아니면) → 맡은 학생이 적은 담임 교사. 퇴직자는 목록에 남아도 기본값이 되지 않는다
   const [hr, setHr] = useState(() => defaultTeacher(hub.teachers, todayKst(), s.homeroom, ...homerooms.map(h => h.t.id)));
-  const ok = consent && devices && !!hr;
+  // 빠진 칸 = 단추는 늘 눌리고 그 칸 아래 한 줄 + 첫 빈 칸 포커스 (패턴 4-1, check 학적 권장)
+  const [errs, setErrs] = useState<{ consent?: boolean; devices?: boolean; hr?: boolean }>({});
+  const winRef = useRef<HTMLDivElement>(null);
   // 입학금: 회계 권한이 있고 비용표에 "입학금"(한 번)이 있으면 이 달 청구를 같이 만든다 (기획 4-2)
   const auth = useAuth();
   const fin = can(auth.me, 'accounting') ? financeOf(hub) : null;
   const entryFee = fin?.feeItems.find(f => f.active && f.cycle === '한 번' && f.name.includes('입학'));
   const [billFee, setBillFee] = useState(true);
   const admit = () => {
+    const e = { consent: !consent, devices: !devices, hr: !hr };
+    setErrs(e);
+    const first = e.consent ? 'consent' : e.devices ? 'devices' : e.hr ? 'hr' : '';
+    if (first) { winRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus(); return; }
     if (entryFee && billFee) {
       const inv = invoiceFor({ ...s, status: '재학' }, entryFee, today().slice(0, 7), fin!.discounts);
       hub.updateFinance(x => ({ invoices: x.invoices.some(y => y.id === inv.id) ? x.invoices : [...x.invoices, inv] }));
     }
     hub.updateStudent(s.id, { status: '재학', consent, devicesSubmitted: devices, enLevel: en, mathLevel: math, admittedAt: today(), classGroup: cls, homeroom: hr });
     hub.addRecord({ studentId: s.id, type: 'level', date: today(), title: `입학 레벨 확정 영어 ${en} · 수학 ${math}`, author: hr, private: false, data: { subject: '영어·수학', from: '', to: `${en} / ${math}` } });
-    onClose();
+    toast(`${s.name} 학생을 재학으로 전환했습니다`, 'ok');
+    onClose(true);
   };
   return (
-    <div className="modal-bg" onClick={backdropClose(onClose)}>
-      <div className="modal" onClick={e => e.stopPropagation()}>
+    <div className="modal-bg" onClick={backdropClose(() => onClose())}>
+      <div className="modal" ref={winRef} onClick={e => e.stopPropagation()}>
         <h2>{s.name} 입학 처리</h2>
         <p className="small muted" style={{ marginTop: 0 }}>교사회 심사(별지 2)를 마친 뒤 진행합니다. <ArtLink no={28} /></p>
         <div className="stack">
-          <label className="check"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /> 학생 기록 수집·이용 동의서를 받았다 (제28조 제4항)</label>
-          <label className="check"><input type="checkbox" checked={devices} onChange={e => setDevices(e.target.checked)} /> 전자기기를 제출받아 잠금 보관했다 (제31조 제2항)</label>
+          <div><label className="check"><input type="checkbox" name="consent" checked={consent} onChange={e => { setConsent(e.target.checked); setErrs({ ...errs, consent: false }); }} aria-invalid={!!errs.consent} /> 학생 기록 수집·이용 동의서를 받았다 (제28조 제4항)</label>
+            {errs.consent && <p className="field-err" role="alert">동의서를 받았는지 확인하세요</p>}</div>
+          <div><label className="check"><input type="checkbox" name="devices" checked={devices} onChange={e => { setDevices(e.target.checked); setErrs({ ...errs, devices: false }); }} aria-invalid={!!errs.devices} /> 전자기기를 제출받아 잠금 보관했다 (제31조 제2항)</label>
+            {errs.devices && <p className="field-err" role="alert">전자기기를 제출받았는지 확인하세요</p>}</div>
           <div className="grid g2">
             <label className="field">영어 레벨<select value={en} onChange={e => setEn(e.target.value)}>{LEVELS.영어.map(l => <option key={l}>{l}</option>)}</select></label>
             <label className="field">수학 레벨<select value={math} onChange={e => setMath(e.target.value)}>{LEVELS.수학.map(l => <option key={l}>{l}</option>)}</select></label>
           </div>
           <div className="grid g2">
             <label className="field">반<select value={cls} onChange={e => setCls(e.target.value)}>{['어니스트반', '드림반', '콜링반'].map(c => <option key={c}>{c}</option>)}</select></label>
-            <label className="field">담임<select value={hr} onChange={e => setHr(e.target.value)}><option value="">고르세요</option>{homerooms.map(({ t, n }) => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())} (담임 학생 {n}명)</option>)}</select></label>
+            <label className="field">담임<select name="hr" value={hr} aria-invalid={!!errs.hr} onChange={e => { setHr(e.target.value); setErrs({ ...errs, hr: false }); }}><option value="">고르세요</option>{homerooms.map(({ t, n }) => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())} (담임 학생 {n}명)</option>)}</select>{errs.hr && <span className="field-err" role="alert">담임을 고르세요</span>}</label>
           </div>
           {entryFee && <label className="check"><input type="checkbox" checked={billFee} onChange={e => setBillFee(e.target.checked)} /> {entryFee.name} 청구 만들기 ({entryFee.amount.toLocaleString('ko-KR')}원, 수납에 바로 보입니다)</label>}
         </div>
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 18 }}>
-          <button className="btn" onClick={onClose}>취소</button>
-          {!ok && <span className="tiny muted">{!hr ? "담임을 고르세요" : "동의서 · 전자기기 확인 후 전환됩니다"}</span>}<button className="btn primary" onClick={admit} disabled={!ok}>재학으로 전환</button>
+          <button className="btn" onClick={() => onClose()}>취소</button>
+          <button className="btn primary" onClick={admit}>재학으로 전환</button>
         </div>
       </div>
     </div>
