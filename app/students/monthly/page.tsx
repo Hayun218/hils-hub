@@ -9,7 +9,7 @@ import { can } from '@/lib/permissions';
 import { today as kstToday, gradeLabel } from '@/lib/rules';
 import { buildMonthly, monthlyText } from '@/lib/monthlyLog';
 import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
-import { toast } from '@/lib/toast';
+import { toast, undoToast } from '@/lib/toast';
 import type { MonthlyLog } from '@/lib/types';
 
 type St = MonthlyLog['status'];
@@ -124,7 +124,12 @@ function LogPanel({ sid, month, withBilling, onClose }: { sid: string; month: st
           <>
             <button className="btn" onClick={copy}>다시 복사</button>
             <button className="btn" onClick={print}>인쇄</button>
-            <button className="btn" onClick={() => { if (confirm('발송 표시를 풀고 다시 고칠까요?')) save('확인', { sentAt: undefined, sentText: undefined }); }}>발송 취소</button>
+            <button className="btn" onClick={() => {
+              // 묻지 않고 풀고 알림에 되돌리기 (오더 U 패턴 5). 되돌리면 보낸 날짜 · 보낸 글까지 그대로
+              const prev = saved!;
+              save('확인', { sentAt: undefined, sentText: undefined });
+              undoToast('발송 표시를 풀었습니다', () => hub.saveMonthlyLog(prev));
+            }}>발송 취소</button>
           </>
         ) : (
           <>

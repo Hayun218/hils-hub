@@ -9,7 +9,7 @@ import { openFile, putFile, deleteFile } from '@/lib/fileStore';
 import { pdfRead } from '@/lib/pdfText';
 import { parseGed } from '@/lib/gedParse';
 import type { GedExam, GedLevel, GedStatus, Student } from '@/lib/types';
-import { Badge } from './ui';
+import { Badge, ConfirmDialog } from './ui';
 
 /** 시험 과목 (선택 과목은 학생마다 다르게 적는다). 합격 기준은 시행 공고로 확인 */
 export const GED_SUBJECTS: Record<GedLevel, string[]> = {
@@ -152,6 +152,7 @@ function ScoreTable({ level, list, onOpen, openId }: { level: GedLevel; list: Ge
 function ExamEdit({ g, onClose }: { g: GedExam; onClose: () => void }) {
   const hub = useHub();
   const up = (p: Partial<GedExam>) => hub.saveGed({ ...g, ...p });
+  const [askDel, setAskDel] = useState(false); // 성적표 파일도 지워져 되돌릴 수 없다 → 화면 안 확인 창 (브라우저 confirm 대신)
   const attach = async (f?: File) => {
     if (!f) return;
     if (g.reportFileId) await deleteFile(g.reportFileId);
@@ -177,7 +178,11 @@ function ExamEdit({ g, onClose }: { g: GedExam; onClose: () => void }) {
         <span className="small">성적표 파일: {g.reportFileName || g.reportFile?.name || '없음'}</span>
         <label className="btn sm" style={{ cursor: 'pointer' }}>{g.reportFileId || g.reportFile ? '바꾸기' : '붙이기'}<input type="file" accept="image/*,application/pdf" hidden onChange={e => { attach(e.target.files?.[0]); e.target.value = ''; }} /></label>
         <span style={{ flex: 1 }} />
-        <button className="btn sm warn" onClick={async () => { if (!confirm('이 응시 기록을 지울까요?')) return; if (g.reportFileId) await deleteFile(g.reportFileId); hub.removeGed(g.id); onClose(); }}>지우기</button>
+        <button className="btn sm warn" onClick={() => setAskDel(true)}>지우기</button>
+        {askDel && <ConfirmDialog title="응시 기록 삭제" ok="삭제" cancel="닫기" danger onClose={() => setAskDel(false)}
+          onOk={async () => { setAskDel(false); if (g.reportFileId) await deleteFile(g.reportFileId); hub.removeGed(g.id); onClose(); }}>
+          <p>{g.reportFileId ? '붙인 성적표 파일도 함께 지워져 되돌릴 수 없습니다.' : '되돌릴 수 없습니다.'}</p>
+        </ConfirmDialog>}
         <button className="btn sm" onClick={onClose}>닫기</button>
       </div>
       <p className="tiny muted" style={{ margin: 0 }}>합격 기준(과목 {PASS}점 이상, 평균 {PASS}점 이상 등)은 그해 시행 공고로 확인합니다. 면제·기합격 과목은 점수 칸에 그대로 적습니다.</p>

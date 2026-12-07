@@ -592,6 +592,7 @@ function Files({ me, kinds, hint, upload, remove, open }: FileProps & { kinds: S
   const [file, setFile] = useState<File | null>(null);
   const [key, setKey] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [askDel, setAskDel] = useState<Submission | null>(null); // 파일도 지워져 되돌릴 수 없다 → 화면 안 확인 창 (오더 U 패턴 5)
   const list = me.submissions.filter(x => kinds.includes(x.kind)).sort((a, b) => b.date.localeCompare(a.date));
   const teacherReads = [...(me.readingRecords || [])].sort((a, b) => b.date.localeCompare(a.date)); // 홈 독서 수와 맞게
   const reading = kinds[0] === '독서록';
@@ -627,13 +628,16 @@ function Files({ me, kinds, hint, upload, remove, open }: FileProps & { kinds: S
             <span className="stu-acts">
               {x.fileId && <button onClick={() => open(x)}>파일</button>}
               {x.url && <a href={x.url} target="_blank" rel="noreferrer">링크</a>}
-              {x.by === 'student' && <button className="del" onClick={() => { if (confirm(`'${x.title}'을 지울까요?`)) remove(x.id); }}>지우기</button>}
+              {x.by === 'student' && <button className="del" onClick={() => setAskDel(x)}>지우기</button>}
             </span>
           </li>
         ))}{reading && teacherReads.map(r => (
           <li key={r.id}><div><b>{r.title}</b><small>{r.date.slice(5).replace('-', '/')} · 선생님 기록</small></div></li>
         ))}</ul> : <p className="stu-empty">{reading ? '첫 독서록을 올려 보세요.' : '아직 올린 자료가 없어요.'}</p>}
       </section>
+      {askDel && <ConfirmDialog title={`'${askDel.title}' 삭제`} ok="삭제" cancel="닫기" danger onClose={() => setAskDel(null)} onOk={() => { const x = askDel; setAskDel(null); void remove(x.id); }}>
+        <p>{askDel.fileId ? '올린 파일도 함께 지워져서 되돌릴 수 없어요.' : '지우면 되돌릴 수 없어요.'}</p>
+      </ConfirmDialog>}
     </>
   );
 }
