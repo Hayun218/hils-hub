@@ -193,7 +193,9 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
             다른 단추가 커서 밑으로 밀려오지 않는다(패턴 2-2) */}
         {(onlyConfirm || rfDone) && <div className="row kpi-refl-acts">
           {onlyConfirm && !rfDone
-            ? <button className={`btn sm${rfOnly ? ' primary' : ''}`} onClick={() => { saveRefl(r => confirmReflection(r, by, nowIso(), fb)); setRfDone(true); toast('돌아보기만 확인했습니다'); }}>돌아보기만 확인</button>
+            ? <button className={`btn sm${rfOnly ? ' primary' : ''}`} onClick={() => { saveRefl(r => confirmReflection(r, by, nowIso(), fb)); setRfDone(true); toast('돌아보기만 확인했습니다');
+              // 누른 단추가 글로 바뀌므로 포커스는 닫기로 (check U3 권장 3)
+              window.setTimeout(() => boxRef.current?.querySelector<HTMLElement>('.kpi-actions .btn')?.focus(), 0); }}>돌아보기만 확인</button>
             : <span className="small muted">돌아보기를 확인했습니다</span>}
         </div>}
         {/* KPI 진행 중: 교사가 지금 할 것은 피드백까지, 확정은 마감 제출 뒤 (manager 12:40) */}

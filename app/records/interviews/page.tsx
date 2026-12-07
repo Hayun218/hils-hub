@@ -53,7 +53,10 @@ function Interviews() {
   }, [writing]);
   useEffect(() => {
     const onPop = () => {
-      if (!writingRef.current || new URLSearchParams(window.location.search).has('form')) return;
+      const inForm = new URLSearchParams(window.location.search).has('form');
+      // 앞으로 가기로 양식 주소에 돌아오면 양식을 다시 연다(새 양식, check U3 권장 2)
+      if (inForm && !writingRef.current) { pushed.current = true; setOpenId(null); setFromReq(null); setWriting(true); return; }
+      if (!writingRef.current || inForm) return;
       if (dirty.current) { // 머물고 묻는다: 주소를 다시 양식으로
         const u = new URL(window.location.href); u.searchParams.set('form', '1');
         window.history.pushState(window.history.state, '', u.pathname + u.search); pushed.current = true;

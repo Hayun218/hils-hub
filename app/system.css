@@ -1613,6 +1613,7 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 /* K R1: 검토 창 아래 줄은 오른쪽 정렬 · 간격 8, 안내 글은 버튼 위 한 줄, 돌려보내기 한마디 칸은 창 폭 전체, 표 숫자 · 고치기 줄바꿈 금지 */
 .kpi-modal .kpi-actions { justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .kpi-modal .kpi-hint { margin: 12px 0 0; }
+.kpi-modal:focus { outline: none; } /* 창 상자는 화면 읽기용 포커스만, 테두리는 안 그림 (check U3 권장 3) */
 .kpi-modal .kpi-refl-acts { justify-content: flex-end; gap: 8px; margin-top: 8px; min-height: 32px; align-items: center; } /* 돌아보기 구역 안 동작 줄(묶음 5) */
 .kpi-modal textarea.kpi-note-input { display: block; width: 100%; box-sizing: border-box; margin-top: 12px; }
 .kpi-modal td.nowrap { white-space: nowrap; }
