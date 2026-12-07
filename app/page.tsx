@@ -76,6 +76,8 @@ export default function Dashboard() {
     ...(can(auth.me, 'admin') ? [{ label: '이직 예정 교직원의 담임 · 시간표 넘기기', href: '/admin/staff', n: leaveTodos(hub.teachers, hub, today).length, tone: 'gold' as const }] : []),
     { label: '만료 다가오는 문서', href: '/admin/routine', n: expiring(hub.documents || [], today).length },
     { label: '입학 문의 · 합격 처리', href: '/students/admission', n: hub.students.filter(x => { const st = stageOf(x); return st === '문의' || st === '합격'; }).length },
+    // 증명서 승인 대기 (오더 C): 학생 신청은 교직원 모두, 관리자는 교직원 본인 신청까지
+    { label: '증명서 신청 승인 대기', href: '/admin/certificates', n: (hub.certRequests || []).filter(r => r.status === '신청' && (r.studentId || can(auth.me, 'admin'))).length, tone: 'gold' },
     { label: '학생 자기 평가 · 면담 신청', href: '/records/interviews', n: openRequests(hub.interviewRequests).filter(r => planStudents.some(s => s.id === r.studentId)).length, tone: 'gold' },
     { label: `${periodLabel(period)} 학습 진도 보고서 작성 전`, href: '/reports', n: noReport.length + (reports.length - reportDone), tone: 'gold' },
     // 수업 없는 날(주말 · 휴일 · 방학)에는 출석 할 일을 띄우지 않는다

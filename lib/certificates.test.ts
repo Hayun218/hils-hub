@@ -68,3 +68,44 @@ test('이직 예정: 예정일까지는 재직증명서 · 재직 문장, 지나
   assert.deepEqual(kindsFor(past, { teacherId: 'tx' }), ['경력증명서']);
   assert.deepEqual(kindsFor({ teachers: [{ ...t, leaveDate: undefined }], students: [] } as never, { teacherId: 'tx' }), ['재직증명서', '경력증명서']);
 });
+
+// ───────── 오더 C: 학생 신청 제한 · 반려 사유 · 승인 권한 ─────────
+import { PENDING_MAX, canDecide, checkStudentRequest, rejectRequest, studentRequestBlock } from './certificates.ts';
+import type { CertRequest } from './types';
+
+const req = (p: Partial<CertRequest>): CertRequest => ({ id: 'r' + Math.random(), kind: '재학증명서', studentId: 's1', purpose: '가상 용도', submitTo: '가상 기관', requestedBy: '가상 학생', requestedAt: '2027-03-16T00:00:00Z', status: '신청', ...p });
+
+test('신청 제한: 같은 종류 대기 중이면 막고, 대기 3건이면 막고, 반려 · 발급 뒤에는 다시 된다', () => {
+  assert.equal(studentRequestBlock([], 's1', '재학증명서'), null);
+  assert.match(studentRequestBlock([req({})], 's1', '재학증명서')!, /이미 신청한 재학증명서가 승인을 기다리고/);
+  assert.equal(studentRequestBlock([req({})], 's2', '재학증명서'), null); // 다른 학생은 따로
+  assert.equal(studentRequestBlock([req({ status: '반려', note: '가상 사유' })], 's1', '재학증명서'), null);
+  assert.equal(studentRequestBlock([req({ status: '발급' })], 's1', '재학증명서'), null);
+  const three = [req({ kind: '재학증명서' }), req({ kind: '성적증명서' }), req({ kind: '수료증명서' })];
+  assert.equal(PENDING_MAX, 3);
+  assert.match(studentRequestBlock(three, 's1', '졸업증명서')!, /3건/);
+  assert.equal(studentRequestBlock(three.slice(0, 2), 's1', '졸업증명서'), null);
+});
+
+test('학생 신청 확인: 용도 · 제출처 필수', () => {
+  assert.equal(checkStudentRequest([], 's1', '재학증명서', ' ', '가상 기관'), '용도를 적어 주세요');
+  assert.equal(checkStudentRequest([], 's1', '재학증명서', '가상 용도', '  '), '제출처를 적어 주세요');
+  assert.equal(checkStudentRequest([], 's1', '재학증명서', '가상 용도', '가상 기관'), null);
+});
+
+test('반려는 사유 필수, 누가 언제 남김, 처리된 신청은 다시 못 바꿈', () => {
+  assert.deepEqual(rejectRequest(req({}), '   ', '가상 교사', 't'), { error: '반려 사유를 적어 주세요' });
+  const r = rejectRequest(req({}), ' 가상 사유 ', '가상 교사', '2027-03-16T01:00:00Z');
+  assert.ok(!('error' in r));
+  assert.equal((r as CertRequest).status, '반려');
+  assert.equal((r as CertRequest).note, '가상 사유');
+  assert.equal((r as CertRequest).decidedBy, '가상 교사');
+  assert.deepEqual(rejectRequest(req({ status: '발급' }), '가상 사유', 'x', 't'), { error: '이미 처리된 신청입니다' });
+});
+
+test('승인 · 반려 권한: 학생 신청은 교직원 누구나, 교직원 증명서 신청은 관리자만', () => {
+  assert.equal(canDecide({ studentId: 's1' }, { role: 'staff', admin: false }), true);
+  assert.equal(canDecide({ studentId: 's1' }, { role: 'student', admin: false }), false);
+  assert.equal(canDecide({ teacherId: 't1' }, { role: 'staff', admin: false }), false);
+  assert.equal(canDecide({ teacherId: 't1' }, { role: 'staff', admin: true }), true);
+});

@@ -1,6 +1,6 @@
 // 증명서: 교직원(재직·경력)과 학생(재학·졸업·수료·성적). 모두 학교 원본 양식(HILS 경력증명서, 2026-12)의 모양을 따른다:
 // 발급번호 · 기관명 · 제목 · 항목 표 · 증명 문장 · 날짜 · 기관명 직인 · 아래 기관 정보(기관명·주소·연혁).
-import type { CalendarEvent, CertKind, CertificateIssue, HubState, SchoolInfo } from './types';
+import type { CalendarEvent, CertKind, CertRequest, CertificateIssue, HubState, SchoolInfo } from './types';
 import { gradeLabel, quarterDeadline, today as kstToday } from './rules.ts';
 import { trackOf } from './graduation.ts';
 import { isRetired } from './staff.ts';
@@ -15,6 +15,32 @@ export function defaultExpectedGrad(today = kstToday(), cal: CalendarEvent[] = [
   return d >= today ? d : quarterDeadline(y + 1, 4, cal);
 }
 export const isStaffKind = (k: CertKind) => STAFF_KINDS.includes(k);
+
+// ───────── 학생 신청 · 교사 승인 (오더 C, 하윤 2026-12-07) ─────────
+/** 한 학생이 승인을 기다리게 둘 수 있는 신청 수 */
+export const PENDING_MAX = 3;
+/** 학생이 새로 신청할 수 있는지: 같은 종류가 대기 중이면 안 되고, 대기 중 신청은 모두 합쳐 3건까지. 반려 · 발급된 것은 세지 않는다 */
+export function studentRequestBlock(reqs: CertRequest[] | undefined, sid: string, kind: CertKind): string | null {
+  const waiting = (reqs || []).filter(r => r.studentId === sid && r.status === '신청');
+  if (waiting.some(r => r.kind === kind)) return `이미 신청한 ${kind}가 승인을 기다리고 있습니다`;
+  if (waiting.length >= PENDING_MAX) return `승인을 기다리는 신청이 ${PENDING_MAX}건입니다. 처리된 뒤에 다시 신청하세요`;
+  return null;
+}
+/** 학생 신청 확인 (서버): 용도 · 제출처 필수 + 신청 제한 */
+export function checkStudentRequest(reqs: CertRequest[] | undefined, sid: string, kind: CertKind, purpose?: string, submitTo?: string): string | null {
+  if (!purpose?.trim()) return '용도를 적어 주세요';
+  if (!submitTo?.trim()) return '제출처를 적어 주세요';
+  return studentRequestBlock(reqs, sid, kind);
+}
+/** 이 신청을 승인(발급) · 반려할 수 있는 사람: 학생 신청은 교직원 누구나, 교직원 본인 증명서 신청은 관리자만 */
+export const canDecide = (r: Pick<CertRequest, 'studentId' | 'teacherId'>, me: { role?: string; admin: boolean }) =>
+  r.studentId ? me.role !== 'student' : me.admin;
+/** 반려: 사유가 비었거나 공백만이면 거절 */
+export function rejectRequest(r: CertRequest, note: string, by: string, at: string): CertRequest | { error: string } {
+  if (r.status !== '신청') return { error: '이미 처리된 신청입니다' };
+  if (!note.trim()) return { error: '반려 사유를 적어 주세요' };
+  return { ...r, status: '반려', note: note.trim(), decidedBy: by, decidedAt: at };
+}
 
 export const koDate = (d?: string) => (d ? `${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일` : '');
 /** 근무 햇수: 2020-01-06 ~ 2026-12-01 → 6년 10개월 */

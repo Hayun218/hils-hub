@@ -8,7 +8,7 @@ import type { CareerPlan, CertKind, CertRequest, HubState, InterviewRequest, Pre
 import { kpiWindow, studentKpi, type StudentKpiOp } from '@/lib/quarterKpi';
 import { mondayOf } from '@/lib/studyPlan';
 import { trackOf } from '@/lib/graduation';
-import { kindsFor } from '@/lib/certificates';
+import { checkStudentRequest, kindsFor } from '@/lib/certificates';
 import { cleanItems } from '@/lib/studyPlan';
 import { upsertRequest } from '@/lib/interviewRequest';
 import { periodOf } from '@/lib/reports';
@@ -103,12 +103,18 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true });
     }
     if (b.action === 'certRequest') {
-      if (!b.purpose?.trim()) return NextResponse.json({ error: '용도를 적어 주세요' }, { status: 400 });
+      // 마구 신청 막기 (오더 C): 용도 · 제출처 필수, 같은 종류 대기 중 재신청 금지, 대기 3건까지 — 저장하는 순간 다시 본다
+      const first = checkStudentRequest([], sid, b.kind, b.purpose, b.submitTo);
+      if (first) return NextResponse.json({ error: first }, { status: 400 });
       const h = await readKeys(['students']);
       const allowed = kindsFor({ students: h.students || [], teachers: [] } as unknown as HubState, { studentId: sid });
       if (!allowed.includes(b.kind)) return NextResponse.json({ error: '신청할 수 없는 증명서입니다' }, { status: 400 });
       const r: CertRequest = { id: `cr${Date.now().toString(36)}`, kind: b.kind, studentId: sid, purpose: b.purpose.trim(), submitTo: b.submitTo?.trim() || undefined, year: b.year, requestedBy: `${p.name} (학생)`, requestedAt: now, status: '신청' };
-      await mutateKey<CertRequest[]>('certRequests', cur => [...(cur || []), r]);
+      await mutateKey<CertRequest[]>('certRequests', cur => {
+        const why = checkStudentRequest(cur || [], sid, b.kind, b.purpose, b.submitTo);
+        if (why) throw new Refuse(why);
+        return [...(cur || []), r];
+      });
       return NextResponse.json({ ok: true });
     }
     if (b.action === 'study') {
