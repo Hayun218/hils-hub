@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { Suspense, useState } from 'react';
+import { Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
@@ -8,7 +8,7 @@ import { today, guidanceCount, quarterOf, stageFor } from '@/lib/rules';
 import InterviewPaper from '@/components/InterviewPaper';
 import { openRequests } from '@/lib/interviewRequest';
 import { useSearchParams } from 'next/navigation';
-import { PageHead, ArtLink, Badge, FormLink, FilterChips } from '@/components/ui';
+import { PageHead, Badge, FilterChips } from '@/components/ui';
 
 type Kind = '전체' | '정기' | '학습' | '지도';
 
@@ -27,6 +27,15 @@ function Interviews() {
   const [fromReq, setFromReq] = useState<string | null>(null); // 학생 자기 평가 · 면담 신청에서 시작한 면담
   const [openId, setOpenId] = useState<string | null>(null);
   const [writing, setWriting] = useState(params.get('new') === '1' || !!params.get('student'));
+  const [more, setMore] = useState(false);
+  // 목록 ↔ 쓰기: 열면 맨 위, 목록으로 돌아오면 보던 자리 (생기부와 같은 규칙)
+  const listY = useRef(0);
+  const prevW = useRef(writing);
+  useLayoutEffect(() => {
+    if (prevW.current === writing) return;
+    if (writing) { listY.current = window.scrollY; window.scrollTo(0, 0); } else window.scrollTo(0, listY.current);
+    prevW.current = writing;
+  }, [writing]);
   const active = hub.students.filter(s => s.status === '재학' || s.status === '체험입학').sort((a, b) => a.name.localeCompare(b.name));
   const q = quarterOf(today());
   const seePrivate = can(auth.me, 'private');
@@ -58,16 +67,23 @@ function Interviews() {
     <div className="page flat">
       <PageHead
         title="면담 일지"
-        desc={<>정기·학습·지도 면담을 별지 8 형식으로 남깁니다. 제목은 자동으로 붙고, 지도 면담은 비공개입니다 <ArtLink no={33} /> <ArtLink no={35} /></>}
-        right={<><FormLink no={8} label="별지 8 양식 · Word" />{!writing && <button className="btn primary" onClick={() => { setOpenId(null); setFlash(''); setWriting(true); }}>+ 새 면담 일지</button>}</>}
+        desc="정기 · 학습 · 지도 면담을 남깁니다. 지도 면담은 비공개입니다."
+        right={<>
+          {!writing && <button className="btn primary" onClick={() => { setOpenId(null); setFlash(''); setWriting(true); }}>+ 새 면담 일지</button>}
+          {/* 빈 별지 8 양식은 "⋯" (오더 M 2단계) */}
+          <div className="more">
+            <button className="btn icon" onClick={() => setMore(!more)} aria-label="더보기" aria-expanded={more}>⋯</button>
+            {more && <div className="more-menu" onMouseLeave={() => setMore(false)} onClick={() => setMore(false)}><Link href="/forms/8">빈 양식 (별지 8) · Word</Link></div>}
+          </div>
+        </>}
       />
 
       {/* 4차 검수: 큰 숫자 칸 3개 → 요약 한 줄 (목록이 첫 화면 안에 보이게) */}
-      <p className="summary-line iv-summary">
+      {!writing && <p className="summary-line iv-summary">
         <span title={noRegular.map(s => s.name).join(', ')}>이번 쿼터 정기 면담 남음 <b>{noRegular.length}</b>명</span>
         <span className={pendingGuidance.length ? 'over' : ''}>지도 면담 대기 <b>{pendingGuidance.length}</b>명</span>
         <span>기록 <b>{hub.records.filter(r => r.type === 'interview').length}</b>건{hiddenCount > 0 ? ` (비공개 ${hiddenCount}건은 권한자만)` : ''}</span>
-      </p>
+      </p>}
       {requests.length > 0 && !writing && (
         <section className="iv-requests">
           <h2>학생이 보낸 자기 평가 · 면담 신청 <span className="sd-count">{requests.length}</span></h2>
@@ -80,7 +96,7 @@ function Interviews() {
           ))}</ul>
         </section>
       )}
-      {pendingGuidance.length > 0 && (
+      {pendingGuidance.length > 0 && !writing && (
         <div className="row iv-guidance">{pendingGuidance.map(({ s, st }) => <button key={s.id} className="chip" onClick={() => { setOpenId(null); setSid(s.id); setNewKind('지도'); setWriting(true); }}>{s.name} · 지도 면담 {st.step}단계 쓰기</button>)}</div>
       )}
 
@@ -103,7 +119,7 @@ function Interviews() {
           }} />
         </div>
       ) : (
-        <div className="card" style={{ padding: 0 }}>
+        <div className="table-wrap">
           <div className="toolbar">
             <FilterChips label="종류" options={['전체', '정기', '학습', '지도'] as Kind[]} value={kind} onChange={setKind} />
           </div>
