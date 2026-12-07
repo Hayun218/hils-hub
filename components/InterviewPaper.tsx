@@ -46,7 +46,7 @@ export default function InterviewPaper({ record, studentId, initialKind, initial
   const lastInc = s && hub.records.filter(r => r.studentId === s.id && r.type === 'incident').sort((a, z) => z.date.localeCompare(a.date))[0];
   const step = record?.data.step ? Number(record.data.step) : st?.step || 1;
   const reason = String(record?.data.reason || lastInc?.data.reason || '사유');
-  const title = s ? interviewTitle(d.kind, s.name, d.date, { step, reason }) : '학생을 고르세요';
+  const title = s ? interviewTitle(d.kind, s.name, d.date, { step, reason, topics: d.topics }) : '학생을 고르세요';
   const lockedGuidance = !!record && readInterview(record.data).kind === '지도'; // 저장된 지도 면담: 종류 고정 (비공개가 풀리는 길을 막는다)
   const pickKind = (k: InterviewKind) => set({ kind: k, topics: k === d.kind ? d.topics : defaultTopics(k) }); // 정기로 바꾸면 주제 셋 다 다시 체크
   const toggleTopic = (t: InterviewTopic) => set({ topics: d.topics.includes(t) ? d.topics.filter(x => x !== t) : [...d.topics, t] });
