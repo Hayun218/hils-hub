@@ -51,7 +51,7 @@ export default function InterviewPaper({ record, studentId, initialKind, initial
   const lastInc = s && hub.records.filter(r => r.studentId === s.id && r.type === 'incident').sort((a, z) => z.date.localeCompare(a.date))[0];
   const step = record?.data.step ? Number(record.data.step) : st?.step || 1;
   const reason = String(record?.data.reason || lastInc?.data.reason || '사유');
-  const title = s ? interviewTitle(d.kind, s.name, d.date, { step, reason, topics: d.topics }) : '학생을 고르세요';
+  const title = s ? interviewTitle(d.kind, s.name, d.date, { step, reason, topics: d.topics }) : `${d.kind} 면담 일지`; // 학생 전에는 명사 제목 — "학생을 고르세요"는 칸 아래 한 곳만 (check U1 권장 6, 패턴 4-2)
   const lockedGuidance = !!record && readInterview(record.data).kind === '지도'; // 저장된 지도 면담: 종류 고정 (비공개가 풀리는 길을 막는다)
   const pickKind = (k: InterviewKind) => set({ kind: k, topics: k === d.kind ? d.topics : defaultTopics(k) }); // 정기로 바꾸면 주제 셋 다 다시 체크
   // 주제는 누른 순서와 상관없이 늘 교과 · 생활 · 진로 순 (제목 · 목록 · Word 같은 순서, 패턴 6-2)
