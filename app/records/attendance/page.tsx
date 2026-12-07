@@ -62,7 +62,8 @@ export default function AttendancePage() {
             <CountStrip items={[
               ...STATUSES.map(st => ({ label: st, n: count(st), tone: (st === '출석' ? 'ok' : st === '결석' ? 'danger' : 'caution') as Tone })).filter(x => x.n > 0),
               { label: '미기록', n: students.filter(s => !day[s.id]).length, tone: 'neutral' as Tone },
-            ]} />
+            ].filter(x => x.label !== '미기록' || x.n > 0)} />
+            {students.length > 0 && students.every(s => day[s.id]) && <span className="small muted">모두 기록함</span>}
           </div>
           <div className="table-wrap">
             <table className="t att-table">

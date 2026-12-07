@@ -45,13 +45,14 @@ function Life() {
       <PageHead
         title="생활 기록"
         desc={<>상점 · 벌점을 남깁니다. 벌점이 쿼터에 5점 쌓이면 지도 사유가 자동으로 생깁니다 <ArtLink no={33} /></>}
-        right={writing ? undefined : sheet === '상점·벌점' && !byStudent
-          ? <button className="btn primary" onClick={() => { setFlash(''); setAdding(!adding); }} aria-expanded={adding}>{adding ? '입력 닫기' : '+ 상점 · 벌점'}</button>
-          : sheet !== '상점·벌점' ? <button className="btn primary" onClick={() => { setFlash(''); setWriting(true); }}>+ 생활·훈육 기록지</button> : undefined}
+        right={writing ? undefined : sheet === '상점·벌점'
+          // 열려 있으면 줄 끝 "기록"이 주요라 머리는 보조 "닫기" (check 권장). 학생별 누적 탭에서도 남고, 누르면 기록 탭에서 열린다
+          ? <button className={`btn${adding && !byStudent ? '' : ' primary'}`} onClick={() => { setFlash(''); if (byStudent) { setByStudent(false); setAdding(true); } else setAdding(!adding); }} aria-expanded={adding && !byStudent}>{adding && !byStudent ? '닫기' : '+ 상점 · 벌점'}</button>
+          : <button className="btn primary" onClick={() => { setFlash(''); setWriting(true); }}>+ 생활·훈육 기록지</button>}
       />
 
       {!writing && <ListTabs
-        items={[{ key: '기록' }, { key: '학생별 누적', count: summary.length }, { key: '생활·훈육 기록지' }]}
+        items={[{ key: '기록' }, { key: '학생별 누적' }, { key: '생활·훈육 기록지' }]}
         value={sheet !== '상점·벌점' ? '생활·훈육 기록지' : byStudent ? '학생별 누적' : '기록'}
         onChange={v => { setSheet(v === '생활·훈육 기록지' ? '생활·훈육 기록지' : '상점·벌점'); setByStudent(v === '학생별 누적'); }}
       />}
