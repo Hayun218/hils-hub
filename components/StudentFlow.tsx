@@ -29,6 +29,18 @@ function DocRow({ s, no, title, desc }: { s: Student; no: number; title: string;
 }
 
 export function AdmissionDocs({ s }: { s: Student }) {
+  const hub = useHub();
+  const doneN = [9, 11].filter(no => hub.forms.some(x => x.studentId === s.id && x.formNo === no && x.status === '완료')).length;
+  // 둘 다 냈으면 한 줄로 접는다 (오더 M 2단계, check 목록 2 E-5)
+  if (doneN === 2) return (
+    <details className="sd-docs-fold">
+      <summary>입학 서류 <b>2 / 2</b> 제출</summary>
+      <table className="t sd-docs fit"><tbody>
+        <DocRow s={s} no={9} title="입학원서 · 학부모 질문지" desc="입학 원서 낼 때" />
+        <DocRow s={s} no={11} title="학부모 서약서 및 동의서" desc="정식 입학 전" />
+      </tbody></table>
+    </details>
+  );
   return (
     <table className="t sd-docs fit"><tbody>
       <DocRow s={s} no={9} title="입학원서 · 학부모 질문지" desc="입학 원서 낼 때" />
@@ -96,13 +108,18 @@ export default function StudentTop({ s }: { s: Student }) {
 
   return (
     <div className="stack" style={{ marginBottom: 16 }}>
-      <div className="card">
-        <button className="journey-btn" onClick={() => setOpen(!open)} aria-expanded={open} title="눌러서 전체 흐름 보기">
-          <div className="journey">
-            {JOURNEY.map((j, i) => <div key={j} className={`st ${i < ji ? 'done' : ''} ${i === ji ? 'now' : ''}`}>{j}</div>)}
-          </div>
-          <span className="tiny muted">{open ? '접기 ▴' : '전체 흐름 보기 ▾'}</span>
-        </button>
+      <div className={s.status === '재학' ? 'journey-line' : 'card'}>
+        {/* 재학생은 한 줄(재학 · 입학일), 누르면 흐름. 입학 진행 중 · 재학이 아닌 학생만 막대 (check 목록 2 E-3) */}
+        {s.status === '재학'
+          ? <button className="journey-mini" onClick={() => setOpen(!open)} aria-expanded={open}>
+              <b>재학</b>{s.admittedAt ? ` · ${s.admittedAt} 입학` : ''} <span className="muted">· 입학부터 졸업까지 흐름 {open ? '▴' : '▾'}</span>
+            </button>
+          : <button className="journey-btn" onClick={() => setOpen(!open)} aria-expanded={open} title="눌러서 전체 흐름 보기">
+              <div className="journey">
+                {JOURNEY.map((j, i) => <div key={j} className={`st ${i < ji ? 'done' : ''} ${i === ji ? 'now' : ''}`}>{j}</div>)}
+              </div>
+              <span className="tiny muted">{open ? '접기 ▴' : '전체 흐름 보기 ▾'}</span>
+            </button>}
         {open && (
           <div className="flow-steps">
             {flow.map(st => (

@@ -62,7 +62,7 @@ export function gradStatus(hub: HubState, s: Student): Record<string, GradResult
   // 담임 확인 + 제출 증빙: 확인하면 충족, 증빙만 있으면 진행
   const confirmed = (k: string, evidence = 0, label = '') =>
     ok(k) ? { status: '충족' as const, detail: `확인 ${checks[k].date || ''}`.trim() }
-      : evidence ? { status: '진행' as const, detail: `${label} ${evidence}건, 확인 전` } : { status: '미충족' as const, detail: '확인 전' };
+      : evidence ? { status: '진행' as const, detail: `${label} ${evidence}건, 확인 필요` } : { status: '미충족' as const, detail: '확인 필요' };
   const lv = (list: string[], cur: string | undefined, min: string): GradResult => {
     const i = list.indexOf(cur || ''), m = list.indexOf(min);
     if (i < 0) return { status: '미충족', detail: '레벨 없음' };

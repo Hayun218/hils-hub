@@ -13,13 +13,19 @@ import { backdropClose, PageHead, Badge, StatusBadge, ArtLink, ListTabs, FilterB
 import { optionLabel, pickable } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
 
-const STATUSES: (StudentStatus | '전체')[] = ['재학', '체험입학', '문의', '졸업', '퇴교', '전체'];
+// 탭은 셋 (오더 M 2단계, check 목록 2 D-1): 전체 = 재학 + 재학 아님(졸업 · 퇴교). 문의 · 체험입학은 입학 화면에서 보고,
+// 이름 검색으로만 명단에서도 찾아진다 (check R1: 탭 수가 맞게)
+type View = '재학' | '재학 아님' | '전체';
+const VIEWS: View[] = ['재학', '재학 아님', '전체'];
+const inView = (v: View, st: StudentStatus) => (v === '재학' ? st === '재학' : v === '재학 아님' ? st === '졸업' || st === '퇴교' : st === '재학' || st === '졸업' || st === '퇴교');
 
 export default function StudentsPage() {
   const hub = useHub();
   const auth = useAuth();
   const mine = auth.me?.teacherId;
-  const [status, setStatus] = useState<StudentStatus | '전체'>('재학');
+  const [status, setStatus] = useState<View>('재학');
+  const [more, setMore] = useState(false);
+  const [byHomeroom, setByHomeroom] = useState(false); // ⋯ 담임별 인원 (제35조)
   const [cls, setCls] = useState('전체');
   const [onlyMine, setOnlyMine] = useState(false);
   const [search, setSearch] = useState('');
@@ -29,7 +35,7 @@ export default function StudentsPage() {
   const router = useRouter();
 
   const list = useMemo(() => hub.students
-    .filter(s => status === '전체' || s.status === status)
+    .filter(s => inView(status, s.status) || (!!search && (s.status === '문의' || s.status === '체험입학')))
     .filter(s => cls === '전체' || s.classGroup === cls || (!s.classGroup && cls === s.schoolLevel))
     .filter(s => !onlyMine || (mine && s.homeroom === mine))
     .filter(s => !search || s.name.includes(search))
@@ -44,21 +50,33 @@ export default function StudentsPage() {
     <div className="page flat">
       <PageHead
         title="학생 명단"
-        desc={<>{schoolYear()}학년도 · 학년은 출생 연도 기준 참고 표기 (제20조 제5항). 줄을 누르면 학생 상세, 편집은 성별·담임·학적·비고를 바로 고칩니다.</>}
-        right={<><Link className="btn" href="/students/safety">안전 정보</Link><button className="btn" onClick={() => setExporting(true)}>명단 내보내기</button><button className="btn primary" onClick={() => setAdding(true)}>+ 학생 추가</button></>}
+        desc={<>{schoolYear()}학년도 · 줄을 누르면 학생 상세가 열립니다.</>}
+        right={<>
+          <button className="btn primary" onClick={() => setAdding(true)}>+ 학생 추가</button>
+          {/* 안전 정보 · 명단 내보내기 · 담임별 인원은 "⋯" (check D-2 · D-3) */}
+          <div className="more">
+            <button className="btn icon" onClick={() => setMore(!more)} aria-label="더보기" aria-expanded={more}>⋯</button>
+            {more && <div className="more-menu" onMouseLeave={() => setMore(false)} onClick={() => setMore(false)}>
+              <button onClick={() => setExporting(true)}>명단 내보내기</button>
+              <Link href="/students/safety">안전 정보</Link>
+              <button onClick={() => { setStatus('재학'); setByHomeroom(!byHomeroom); }}>{byHomeroom ? '담임별 인원 닫기' : '담임별 인원 (제35조)'}</button>
+            </div>}
+          </div>
+        </>}
       />
 
-      <ListTabs items={STATUSES.map(s => ({ key: s, count: s === '전체' ? hub.students.length : hub.students.filter(x => x.status === s).length }))} value={status} onChange={setStatus} />
+      <ListTabs items={VIEWS.map(v => ({ key: v, count: hub.students.filter(x => inView(v, x.status)).length }))} value={status} onChange={setStatus} />
 
       <FilterBar right={<input className="input" placeholder="이름 검색" value={search} onChange={e => setSearch(e.target.value)} aria-label="이름 검색" />}>
         <ClassFilter value={cls} onChange={setCls} />
         {mine && <label className="check small"><input type="checkbox" checked={onlyMine} onChange={e => setOnlyMine(e.target.checked)} /> 내 담임 학생만</label>}
       </FilterBar>
 
-      {status === '재학' && (
+      {/* 담임별 인원은 ⋯에서 열 때만. 담임 미지정은 할 일이라 있을 때만 한 줄 */}
+      {status === '재학' && (byHomeroom || noHomeroom > 0) && (
         <div className="summary-line">
-          <span className="summary-label">담임별 재학생 <Link href="/hakchik#art35">제35조</Link></span>
-          {homerooms.map(t => <span key={t.id}>{t.name} <b>{activeCount(t.id)}</b></span>)}
+          {byHomeroom && <><span className="summary-label">담임별 재학생 <Link href="/hakchik#art35">제35조</Link></span>
+            {homerooms.map(t => <span key={t.id}>{t.name} <b>{activeCount(t.id)}</b></span>)}</>}
           {noHomeroom > 0 && <span className="warn">담임 미지정 {noHomeroom}</span>}
         </div>
       )}
@@ -66,7 +84,7 @@ export default function StudentsPage() {
       <div className="card no-line" style={{ padding: 0, overflowX: 'auto' }}>
         <table className="t">
           <thead>
-            <tr><th>이름</th><th>반</th><th>학년</th><th>성별</th><th>담임</th><th>상태</th><th>비고</th><th /></tr>
+            <tr><th>이름</th><th>반</th><th>학년</th><th>담임</th><th>상태</th><th /></tr>
           </thead>
           <tbody>
             {list.map(s => (
@@ -78,22 +96,16 @@ export default function StudentsPage() {
                 </td>
                 <td className="small">{s.classGroup || s.schoolLevel}</td>
                 <td className="small">{gradeLabel(s.birthYear)}{!gradeLabel(s.birthYear).startsWith('만') && <span className="muted"> {age(s.birthYear)}세</span>}</td>
-                <td className="small">{s.gender || <span className="muted">-</span>}</td>
                 <td className="small">{s.homeroom ? hub.teacherName(s.homeroom) : s.status === '재학' ? <Badge tone="gold">미지정</Badge> : <span className="muted">-</span>}</td>
                 <td>
                   <StatusBadge s={s.status} />
                   {s.status === '퇴교' && s.leaveType && <span className="tiny muted"> {s.leaveType}</span>}
                   {s.statusDate && s.status !== '재학' && <div className="tiny muted">{s.statusDate}</div>}
                 </td>
-                <td className="small note-cell" title={[s.statusReason, s.note].filter(Boolean).join(' / ')}>
-                  {s.statusReason && <span>{s.statusReason}</span>}
-                  {s.statusReason && s.note && <span className="muted"> · </span>}
-                  {s.note && <span className="muted">{s.note}</span>}
-                </td>
                 <td className="chev-cell"><button className="btn sm ghost" onClick={e => { e.stopPropagation(); setEditing(s); }}>편집</button><span className="chev" aria-hidden>›</span></td>
               </tr>
             ))}
-            {list.length === 0 && <tr><td colSpan={8} className="empty-cell">조건에 맞는 학생이 없습니다. 반이나 상태를 바꿔 보세요.</td></tr>}
+            {list.length === 0 && <tr><td colSpan={6} className="empty-cell">조건에 맞는 학생이 없습니다. 반이나 상태를 바꿔 보세요.</td></tr>}
           </tbody>
         </table>
       </div>

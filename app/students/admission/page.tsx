@@ -5,21 +5,26 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useHub } from '@/lib/store';
 import { today, gradeLabel } from '@/lib/rules';
-import { NEXT_STEP, STAGES, advance, hold, stageOf } from '@/lib/admission';
-import { ListTabs, PageHead, backdropClose } from '@/components/ui';
+import { advance, hold, stageOf } from '@/lib/admission';
+import { Badge, ListTabs, PageHead, backdropClose } from '@/components/ui';
 import { toast } from '@/lib/toast';
 import type { AdmissionStage, Student } from '@/lib/types';
 
 const NEXT_LABEL: Partial<Record<AdmissionStage, string>> = { 문의: '상담 잡음', 상담: '체험 시작', 체험: '합격', 보류: '다시 진행' };
+// 탭은 셋 (오더 M 2단계, check 목록 2 C-1): 문의 · 상담 · 체험은 한 학생이 지나가는 단계라 "진행 중" 하나에 단계 배지로
+type View = '진행 중' | '합격' | '보류';
+const VIEW_OF = (st: AdmissionStage): View => (st === '합격' || st === '보류' ? st : '진행 중');
 const md = (d?: string) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : '');
 
 export default function AdmissionPage() {
   const hub = useHub();
-  const [stage, setStage] = useState<AdmissionStage>('문의');
+  const [view, setView] = useState<View>('진행 중');
   const [adding, setAdding] = useState(false);
   const rows = hub.students.map(s => ({ s, st: stageOf(s) })).filter((x): x is { s: Student; st: AdmissionStage } => !!x.st);
-  const count = (x: AdmissionStage) => rows.filter(r => r.st === x).length;
-  const shown = rows.filter(r => r.st === stage).sort((a, b) => (a.s.admission?.inquiredAt || '').localeCompare(b.s.admission?.inquiredAt || ''));
+  const count = (x: View) => rows.filter(r => VIEW_OF(r.st) === x).length;
+  const ORDER: AdmissionStage[] = ['체험', '상담', '문의', '합격', '보류'];
+  const shown = rows.filter(r => VIEW_OF(r.st) === view)
+    .sort((a, b) => ORDER.indexOf(a.st) - ORDER.indexOf(b.st) || (a.s.admission?.inquiredAt || '').localeCompare(b.s.admission?.inquiredAt || ''));
   const dateOf = (s: Student, st: AdmissionStage) => {
     const a = s.admission;
     return st === '상담' ? a?.consultAt : st === '체험' ? a?.trialFrom : st === '합격' ? a?.decidedAt : a?.inquiredAt;
@@ -35,19 +40,18 @@ export default function AdmissionPage() {
     <div className="page flat">
       <PageHead
         title="입학"
-        desc="문의부터 입학 처리까지 한 줄 목록으로 봅니다. 단계마다 할 일이 적혀 있고, 끝나면 다음 단계를 누릅니다. 합격한 학생은 입학 처리에서 반 · 담임을 정하고 재학으로 바꿉니다."
+        desc="문의부터 입학 처리까지. 줄마다 다음 할 일을 누릅니다."
         right={<button className="btn primary" onClick={() => setAdding(true)}>+ 문의 받기</button>}
       />
-      <ListTabs value={stage} onChange={setStage} items={STAGES.map(x => ({ key: x, label: x, count: count(x) }))} />
-      <p className="small muted adm-next">{NEXT_STEP[stage]}</p>
+      <ListTabs value={view} onChange={setView} items={(['진행 중', '합격', '보류'] as View[]).map(x => ({ key: x, count: count(x) }))} />
       <div className="table-wrap"><table className="t">
-        <thead><tr><th>이름</th><th>보호자 · 연락처</th><th>{stage === '문의' || stage === '보류' ? '문의한 날' : stage === '상담' ? '상담' : stage === '체험' ? '체험 시작' : '합격'}</th><th>메모</th><th /></tr></thead>
+        <thead><tr><th>이름</th><th>단계</th><th>보호자 · 연락처</th><th>메모</th><th /></tr></thead>
         <tbody>
           {shown.map(({ s, st }) => (
             <tr key={s.id}>
               <td><Link href={`/students/${s.id}`}><b>{s.name}</b></Link> <span className="tiny muted">{gradeLabel(s.birthYear)}{s.admission?.source ? ` · ${s.admission.source}` : ''}</span></td>
+              <td className="small"><Badge tone={st === '합격' ? 'green' : st === '보류' ? 'line' : 'gold'}>{st}</Badge> <span className="muted date">{md(dateOf(s, st))}</span></td>
               <td className="small">{[s.guardian, s.guardianPhone].filter(Boolean).join(' ') || <span className="muted">-</span>}</td>
-              <td className="small date">{md(dateOf(s, st)) || <span className="muted">-</span>}</td>
               <td className="small">{s.admission?.note || s.note || <span className="muted">-</span>}</td>
               <td className="adm-act">
                 {st !== '보류' && st !== '합격' && <button className="btn sm ghost" onClick={() => { hub.updateStudent(s.id, hold(s, today())); toast(`${s.name}: 보류`, 'ok'); }}>보류</button>}
@@ -57,10 +61,10 @@ export default function AdmissionPage() {
               </td>
             </tr>
           ))}
-          {shown.length === 0 && <tr><td colSpan={5} className="empty-cell">{stage === '문의' ? '새 문의가 없습니다. 전화 · 방문 문의가 오면 "+ 문의 받기"로 남기세요.' : `${stage} 단계인 학생이 없습니다.`}</td></tr>}
+          {shown.length === 0 && <tr><td colSpan={5} className="empty-cell">{view === '진행 중' ? '진행 중인 문의가 없습니다. 전화 · 방문 문의가 오면 "+ 문의 받기"로 남기세요.' : `${view}인 학생이 없습니다.`}</td></tr>}
         </tbody>
       </table></div>
-      {adding && <InquiryModal onClose={() => setAdding(false)} onSaved={() => { setAdding(false); setStage('문의'); }} />}
+      {adding && <InquiryModal onClose={() => setAdding(false)} onSaved={() => { setAdding(false); setView('진행 중'); }} />}
     </div>
   );
 }

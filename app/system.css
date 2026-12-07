@@ -1277,7 +1277,6 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .close-sheet > .spread { align-items: center; }
 .sd-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; } .sd-history .tiny { margin-right: 6px; }
 /* 입학: 단계별 할 일 한 줄 · 줄 끝 버튼 */
-.adm-next { margin: 12px 0 8px; }
 .adm-act { text-align: right; white-space: nowrap; }
 .adm-act .btn + .btn { margin-left: 8px; }
 /* 5차 검수 남은 것: 학생 명단 줄 전체 클릭 + 편집은 옅게(마우스 올릴 때) · 성적 왼쪽 목록 시작선 */
@@ -1543,3 +1542,41 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .sr-q:hover, .sr-q.on { color: var(--brand); border-color: var(--brand); }
 .more-menu > label { text-align: left; padding: 8px 12px; border-radius: 8px; font-size: 14px; color: var(--ink); cursor: pointer; }
 .more-menu > label:hover { background: var(--g10); }
+/* 졸업 요건 학생 기록 (오더 M 2단계): 교사 기입 지표는 지표 칸을 눌러 확인 · 메모, 읽기 전용 구역은 접힘 */
+button.rec-ind.teach { border: 0; background: none; padding: 4px 6px; margin: -4px -6px; text-align: left; font: inherit; cursor: pointer; border-radius: 8px; }
+button.rec-ind.teach:hover, button.rec-ind.teach.on { background: var(--cn-5, #F7F7F8); }
+button.rec-ind.teach .rec-ind-label { text-decoration: underline; text-decoration-color: var(--line-normal, #E1E2E4); text-underline-offset: 3px; }
+button.rec-ind.need .rec-ind-detail { color: var(--tone-caution-fg); font-weight: 600; }
+.rec-check-pop { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 12px 0 0; padding: 12px 0; border-top: 1px solid var(--table-line); border-bottom: 1px solid var(--table-line); }
+.rec-check-pop .rec-check-note { flex: 1 1 200px; height: var(--input-h-sm); }
+.rec-fold > summary { cursor: pointer; list-style: none; font: 700 var(--section-title-font); letter-spacing: var(--section-title-ls); color: var(--fg-primary); }
+.rec-fold > summary::-webkit-details-marker { display: none; }
+.rec-fold > summary::before { content: "▸"; display: inline-block; margin-right: 6px; color: var(--fg-tertiary); transition: transform .12s; }
+.rec-fold[open] > summary::before { transform: rotate(90deg); }
+.rec-fold > summary .rec-sec-sub { font-weight: 400; }
+.rec-fold .rec-auto { margin-top: 12px; }
+/* 졸업 요건 현황 표: 영역 묶음 줄 */
+table.grad tr.grad-areas th { height: 28px; font: 500 var(--t-caption1); color: var(--fg-tertiary); border-bottom: 0; text-align: center; }
+table.grad td button.grad-cell { text-decoration: underline; text-decoration-color: var(--line-normal, #E1E2E4); text-underline-offset: 4px; }
+/* 졸업 요건 현황 표 (check R1): 칸은 점 + 짧은 값 한 줄, 1300에서 15칸이 한 화면에 */
+.t.grad th { min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+.t.grad td { padding-left: 6px; padding-right: 6px; }
+.t.grad td .btn.sm { padding: 0 8px; white-space: nowrap; }
+/* 학생 기록 지표: 누르는 칸은 오른쪽 "›" (check R1 권장 3) */
+button.rec-ind.teach { position: relative; padding-right: 18px; }
+button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); color: var(--fg-tertiary); font-size: 16px; }
+/* 생기부 위 줄은 종이(900)와 같은 폭 · 같은 가운데 (manager 권장: 오른쪽 묶음이 종이 오른쪽 끝에) */
+.page.flat .paper-wrap > .paper-top.sr-top { align-self: center; width: 100%; max-width: 900px; }
+/* 학생 상세 (오더 M 2단계): 재학 한 줄, 이번 쿼터 줄 누르기, 입학 서류 접기 */
+.journey-line { margin: 0; }
+.journey-mini { border: 0; background: none; padding: 0; font: 400 var(--t-label1); color: var(--fg-secondary); cursor: pointer; text-align: left; }
+.journey-mini:hover .muted { color: var(--brand); }
+.journey-line .flow-steps { margin-top: 12px; }
+.sd-quarter a, .sd-quarter button { justify-content: flex-start; gap: 12px; min-height: 44px; }
+.sd-q-k { flex: 0 0 76px; color: var(--fg-tertiary); font: 400 var(--t-label1); }
+.sd-quarter .sd-q-v { flex: 1; min-width: 0; color: var(--fg-primary); font: 400 var(--t-label1); font-size: inherit; }
+.sd-quarter a > span[aria-hidden], .sd-quarter button > span[aria-hidden] { margin-left: auto; }
+.sd-docs-fold > summary { cursor: pointer; list-style: none; padding: 10px 0; font: 400 var(--t-label1); color: var(--fg-primary); border-bottom: 1px solid var(--line-secondary, #EEF0F3); }
+.sd-docs-fold > summary::-webkit-details-marker { display: none; }
+.sd-docs-fold > summary::after { content: " ▾"; color: var(--fg-tertiary); }
+.sd-docs-fold[open] > summary::after { content: " ▴"; }
