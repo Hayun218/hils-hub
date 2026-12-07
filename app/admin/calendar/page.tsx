@@ -51,7 +51,8 @@ export default function CalendarPage() {
   const redo = () => { const n = future[0]; if (!n) return; setFuture(future.slice(1)); setPast(p => [...p, list]); hub.setCalendar(n); };
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { closeEdit(); return; } // 고치기 창 안 입력 칸에서도 Esc로 닫는다 (check 권장)
+      // 고치기 창 안 입력 칸에서도 Esc로 닫는다. 새 일정 초안은 Esc = 버리기(제목을 적었어도, manager 결정 · 다른 창과 같게)
+      if (e.key === 'Escape') { if (draft) { setDraft(null); setEditId(null); } else closeEdit(); return; }
       if ((e.target as HTMLElement).closest('input, textarea, select')) return;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
@@ -61,6 +62,13 @@ export default function CalendarPage() {
     return () => window.removeEventListener('keydown', k);
   });
 
+  // 창 바깥(포스터 밖 · 다른 곳)을 누르면 닫는다 = 완료와 같다 (manager: 저장은 Enter · 완료 · 바깥 누르기)
+  useEffect(() => {
+    if (!editId) return;
+    const down = (ev: MouseEvent) => { if (!(ev.target as HTMLElement).closest('.cal-pop, .cal-line, .page-head')) closeEdit(); };
+    document.addEventListener('mousedown', down);
+    return () => document.removeEventListener('mousedown', down);
+  });
   const up = (id: string, p: Partial<CalendarEvent>) => {
     if (draft && draft.id === id) { setDraft({ ...draft, ...p }); return; }
     commit(list.map(e => (e.id === id ? { ...e, ...p } : e)));
@@ -98,10 +106,10 @@ export default function CalendarPage() {
                   <label>끝<input type="date" value={e.end || ''} onChange={x => up(e.id, { end: x.target.value || undefined })} /></label>
                   <label>구분<select value={e.kind} onChange={x => up(e.id, { kind: x.target.value as EventKind })}>{KINDS.map(k => <option key={k}>{k}</option>)}</select></label>
                 </div>
-                <label>일정<input value={e.title} onChange={x => up(e.id, { title: x.target.value })} onFocus={x => { if (draft?.id === e.id && e.title === '새 일정') x.target.select(); }} autoFocus /></label>
+                <label>일정<input value={e.title} onChange={x => up(e.id, { title: x.target.value })} onFocus={x => { if (draft?.id === e.id && e.title === '새 일정') x.target.select(); }} onKeyDown={x => { if (x.key === 'Enter' && !x.nativeEvent.isComposing) { x.preventDefault(); closeEdit(); } }} autoFocus /></label>
                 <label>비고<input value={e.note || ''} onChange={x => up(e.id, { note: x.target.value || undefined })} placeholder="귀가, 해당 학생 등" /></label>
                 <div className="cal-pop-actions">
-                  <button className="btn sm warn" onClick={() => { if (draft?.id === e.id) setDraft(null); else commit(list.filter(x => x.id !== e.id)); setEditId(null); }}>{draft?.id === e.id ? '취소' : '삭제'}</button>
+                  <button className={`btn sm${draft?.id === e.id ? '' : ' warn'}`} onClick={() => { if (draft?.id === e.id) setDraft(null); else commit(list.filter(x => x.id !== e.id)); setEditId(null); }}>{draft?.id === e.id ? '취소' : '삭제'}</button>
                   <button className="btn sm primary" onClick={closeEdit}>완료</button>
                 </div>
               </div>
