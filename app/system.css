@@ -403,6 +403,8 @@ table.t tr.t-add td.date .input { width: 140px; }
 table.t tr.t-add td.num .btn + .btn { margin-left: 8px; }
 .quick-merit-item { display: flex; align-items: center; gap: 8px; }
 .quick-merit-item .grow { flex: 1; min-width: 220px; }
+.cell-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.cell-badges > :not(.badge) { margin-left: 4px; }
 .field-err { margin: 4px 0 0; font: 400 var(--t-label2); color: var(--danger); }
 table.t tr.row-new td { background: var(--brand-weak); transition: background .6s; }
 .flat tr.clickable:hover td { background: var(--surface-tertiary); }

@@ -54,7 +54,8 @@ export default function InterviewPaper({ record, studentId, initialKind, initial
   const title = s ? interviewTitle(d.kind, s.name, d.date, { step, reason, topics: d.topics }) : '학생을 고르세요';
   const lockedGuidance = !!record && readInterview(record.data).kind === '지도'; // 저장된 지도 면담: 종류 고정 (비공개가 풀리는 길을 막는다)
   const pickKind = (k: InterviewKind) => set({ kind: k, topics: k === d.kind ? d.topics : defaultTopics(k) }); // 정기로 바꾸면 주제 셋 다 다시 체크
-  const toggleTopic = (t: InterviewTopic) => set({ topics: d.topics.includes(t) ? d.topics.filter(x => x !== t) : [...d.topics, t] });
+  // 주제는 누른 순서와 상관없이 늘 교과 · 생활 · 진로 순 (제목 · 목록 · Word 같은 순서, 패턴 6-2)
+  const toggleTopic = (t: InterviewTopic) => set({ topics: TOPICS.filter(x => (x === t ? !d.topics.includes(t) : d.topics.includes(x))) });
   const students = hub.students.filter(x => x.status === '재학' || x.status === '체험입학').sort((a, b) => a.name.localeCompare(b.name));
   const auto = (el: HTMLTextAreaElement | null) => { if (el) { el.style.height = 'auto'; el.style.height = `${Math.max(el.scrollHeight, 120)}px`; } };
   // 지도 면담은 지도 사유(별지 4)가 생긴 뒤 그 단계에 맞춰 한다 (제33조 제2항·제3항)

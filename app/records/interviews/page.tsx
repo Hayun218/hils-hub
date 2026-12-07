@@ -165,7 +165,8 @@ function Interviews() {
                 <tr key={r.id} className="row-link" onClick={() => { setOpenId(r.id); setFlash(''); setWriting(true); }}>
                   <td className="small date">{r.date}</td>
                   <td><b>{hub.students.find(x => x.id === r.studentId)?.name}</b></td>
-                  <td>{(() => { const m = readInterview(r.data); return <><Badge tone={m.kind === '지도' ? 'red' : m.kind === '신청' ? 'gold' : 'line'}>{m.kind}</Badge>{m.kind === '신청' && <span className="small muted"> {m.requester || '신청자 미상'}</span>}{m.topics.length > 0 && m.topics.length < 3 && <span className="small muted"> · {m.topics.join(' · ')}</span>}</>; })()}{r.private && <> <Badge tone="line">비공개</Badge></>}</td>
+                  {/* 배지 사이 4 · 배지와 글자 사이 8을 띄어쓰기 대신 한 줄 틀로 (manager 면담 목록, 패턴 6-1) */}
+                  <td>{(() => { const m = readInterview(r.data); return <span className="cell-badges"><Badge tone={m.kind === '지도' ? 'red' : m.kind === '신청' ? 'gold' : 'line'}>{m.kind}</Badge>{r.private && <Badge tone="line">비공개</Badge>}{m.kind === '신청' && <span className="small muted">{m.requester || '신청자 미상'}</span>}{m.topics.length > 0 && m.topics.length < 3 && <span className="small muted">{m.kind === '신청' ? '· ' : ''}{m.topics.join(' · ')}</span>}</span>; })()}</td>
                   <td className="small">{hub.teacherName(r.author)}</td>
                   <td className="chev">›</td>
                 </tr>
