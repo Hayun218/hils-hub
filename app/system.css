@@ -410,6 +410,7 @@ table.t tr.t-add td.num .btn + .btn { margin-left: 8px; }
 .cell-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .cell-badges > :not(.badge) { margin-left: 4px; }
 .field-err { margin: 4px 0 0; font: 400 var(--t-label2); color: var(--danger); }
+table.t tr.row-gone td { background: var(--surface-secondary); }
 table.t tr.row-new td { background: var(--brand-weak); transition: background .6s; }
 .flat tr.clickable:hover td { background: var(--surface-tertiary); }
 /* green 채움 버튼은 쓰지 않는다 (green은 큰 글자·아이콘에만): accent도 브랜드 채움 */
@@ -505,7 +506,6 @@ button.stu-req-line:hover { background: var(--surface-secondary); }
 .stu-req-status.tone-wait { color: var(--tone-caution-fg); }
 .stu-req-status.tone-ok { color: var(--tone-ok-fg); }
 .stu-req-status.tone-bad { color: var(--tone-danger-fg); }
-.stu-req-status.tone-none { color: var(--tone-neutral-fg); font-weight: 500; }
 .stu-req-win { max-width: 520px; }
 .stu-req-win .stu-seg { margin-bottom: 12px; } /* 학생 화면 구역용 음수 여백을 창에서는 쓰지 않음 (check: 안내 글이 탭 선과 겹침) */
 .stu-req-win .modal-actions { justify-content: flex-end; align-items: center; margin-top: 24px; }
