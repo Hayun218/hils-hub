@@ -380,10 +380,11 @@ export function HubProvider({ children }: { children: ReactNode }) {
       const last = Math.max(base, ...(state.certificates || []).filter(x => x.no.startsWith(prefix)).map(x => Number(x.no.slice(prefix.length)) || 0));
       const n = last + 1;
       const cert: CertificateIssue = { ...c, id: uid('cert'), no: `HILS-${year}-${String(n).padStart(4, '0')}`, issuedAt: new Date().toISOString() };
-      setState(x => ({ ...x, certificates: [...(x.certificates || []), cert], certRequests: c.requestId ? (x.certRequests || []).map(r => (r.id === c.requestId ? { ...r, status: '발급' as const, certificateId: cert.id } : r)) : x.certRequests }));
+      setState(x => ({ ...x, certificates: [...(x.certificates || []), cert], certRequests: c.requestId ? (x.certRequests || []).map(r => (r.id === c.requestId ? { ...r, status: '발급' as const, certificateId: cert.id, certNo: cert.no, decidedBy: c.issuedBy, decidedAt: cert.issuedAt } : r)) : x.certRequests }));
       return cert;
     },
-    saveCertRequest: (r) => setState(x => ({ ...x, certRequests: upsert(x.certRequests || [], r) })),
+    // 반려는 사유가 있어야 저장한다 (오더 C: 화면만이 아니라 저장 길에서도)
+    saveCertRequest: (r) => { if (r.status === '반려' && !r.note?.trim()) return; setState(x => ({ ...x, certRequests: upsert(x.certRequests || [], r) })); },
     updateFinance: (fn) => setState(x => ({ ...x, ...fn(financeOf(x)) })),
     setHomerooms: (map) => setState(x => ({ ...x, students: x.students.map(s => (map[s.id] !== undefined ? { ...s, homeroom: map[s.id] } : s)) })),
     cloud: {

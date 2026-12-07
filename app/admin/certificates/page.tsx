@@ -5,13 +5,14 @@ import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
-import { STAFF_KINDS, kindsFor, koDate } from '@/lib/certificates';
+import { STAFF_KINDS, canDecide, kindsFor, koDate, rejectRequest } from '@/lib/certificates';
 import type { CertKind, CertRequest } from '@/lib/types';
-import { PageHead, ListTabs, Badge } from '@/components/ui';
+import { PageHead, ListTabs, Badge, backdropClose } from '@/components/ui';
+import { toast } from '@/lib/toast';
 import CertIssue from '@/components/CertIssue';
 import { SchoolInfoPanel } from '@/components/StaffHR';
 
-type Tab = '신청' | '발급 대장' | '학교 정보';
+type Tab = '신청' | '발급 대장' | '학교 정보' | '내 신청';
 const TONE = { 신청: 'gold', 발급: 'green', 반려: 'line' } as const;
 
 export default function CertificatesPage() {
@@ -21,16 +22,18 @@ export default function CertificatesPage() {
   const [tab, setTab] = useState<Tab>('신청');
   const [issuing, setIssuing] = useState<Partial<CertRequest> | null>(null);
   const [more, setMore] = useState(false);
-  const reqs = [...(hub.certRequests || [])].sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
+  const [rejecting, setRejecting] = useState<CertRequest | null>(null);
+  const me = { role: auth.me?.role, admin };
+  // 관리자는 모든 신청, 교직원은 학생 신청 전부(오더 C: 교사 계정이면 누구나 확인 · 승인)
+  const reqs = [...(hub.certRequests || [])].filter(r => admin || r.studentId).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
   const pending = reqs.filter(r => r.status === '신청');
   const name = (r: { teacherId?: string; studentId?: string }) => (r.teacherId ? hub.teacherName(r.teacherId) : hub.students.find(s => s.id === r.studentId)?.name || '');
 
-  if (!admin) return <MyRequests />;
   return (
     <div className="page flat">
       <PageHead title="증명서"
-        desc="신청을 확인해 발급하거나 바로 발급합니다."
-        right={tab === '학교 정보' ? <button className="btn" onClick={() => setTab('신청')}>← 돌아가기</button> : <>
+        desc={admin ? '신청을 확인해 발급하거나 바로 발급합니다.' : '학생이 낸 증명서 신청을 확인해 승인(발급)하거나 반려합니다.'}
+        right={!admin ? undefined : tab === '학교 정보' ? <button className="btn" onClick={() => setTab('신청')}>← 돌아가기</button> : <>
           <button className="btn primary" onClick={() => setIssuing({})}>직접 발급</button>
           {/* 학교 정보(직인 · 주소 · 시작 번호)는 처음 한 번 넣는 설정이라 ⋯ (check 목록 4 L-1) */}
           <div className="more">
@@ -40,7 +43,9 @@ export default function CertificatesPage() {
             </div>}
           </div>
         </>} />
-      {tab !== '학교 정보' && <ListTabs items={[{ key: '신청' as Tab, label: '신청', count: pending.length }, { key: '발급 대장' as Tab, count: (hub.certificates || []).length }]} value={tab} onChange={setTab} />}
+      {tab !== '학교 정보' && <ListTabs items={admin
+        ? [{ key: '신청' as Tab, label: '신청', count: pending.length }, { key: '발급 대장' as Tab, count: (hub.certificates || []).length }]
+        : [{ key: '신청' as Tab, label: '학생 신청', count: pending.length }, { key: '내 신청' as Tab, label: '내 증명서 신청' }]} value={tab} onChange={setTab} />}
 
       {tab === '신청' && (reqs.length ? (
         <div className="card no-line" style={{ padding: 0, overflowX: 'auto' }}>
@@ -53,17 +58,19 @@ export default function CertificatesPage() {
                 <td>{r.kind}{r.year ? ` (${r.year})` : ''}</td>
                 <td className="small">{r.purpose}{r.submitTo ? ` · ${r.submitTo}` : ''}</td>
                 <td className="small">{r.requestedBy}</td>
-                <td><Badge tone={TONE[r.status]}>{r.status}</Badge>{r.note && <div className="tiny muted">{r.note}</div>}</td>
-                <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{r.status === '신청' && <>
-                  <button className="btn sm primary" onClick={() => setIssuing(r)}>발급</button>{' '}
-                  <button className="btn sm" onClick={() => { const note = prompt('반려 사유 (신청한 사람에게 보입니다)'); if (note !== null) hub.saveCertRequest({ ...r, status: '반려', note }); }}>반려</button>
+                <td><Badge tone={TONE[r.status]}>{r.status}</Badge>{r.certNo && <div className="tiny muted">{r.certNo}</div>}{r.note && <div className="tiny muted">사유: {r.note}</div>}{r.decidedBy && <div className="tiny muted">{r.decidedBy} · {r.decidedAt?.slice(5, 10).replace('-', '/')}</div>}</td>
+                <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{r.status === '신청' && canDecide(r, me) && <>
+                  <button className="btn sm primary" onClick={() => setIssuing(r)}>{r.studentId ? '승인 · 발급' : '발급'}</button>{' '}
+                  <button className="btn sm" onClick={() => setRejecting(r)}>반려</button>
                 </>}</td>
               </tr>
             ))}</tbody>
           </table>
         </div>
-      ) : <p className="rec-empty">아직 신청이 없습니다. 교직원은 마이페이지, 학생은 학생 화면에서 신청합니다.</p>)}
-      {tab === '발급 대장' && <Ledger />}
+      ) : <p className="rec-empty">{admin ? '아직 신청이 없습니다. 교직원은 마이페이지, 학생은 학생 화면에서 신청합니다.' : '아직 학생 신청이 없습니다. 학생은 학생 화면 "신청"에서 신청합니다.'}</p>)}
+      {tab === '발급 대장' && admin && <Ledger />}
+      {tab === '내 신청' && <MyRequests head={false} />}
+      {rejecting && <RejectDialog r={rejecting} by={auth.me?.name || ''} onClose={() => setRejecting(null)} />}
       {tab === '학교 정보' && <SchoolInfoPanel />}
       {issuing && <CertIssue init={issuing} onClose={() => setIssuing(null)} />}
     </div>
@@ -85,8 +92,34 @@ function Ledger() {
   ) : <p className="rec-empty">아직 발급한 증명서가 없습니다.</p>;
 }
 
+/** 반려: 화면 안 창에서 사유를 적어야 반려된다 (오더 C, prompt 없앰) */
+function RejectDialog({ r, by, onClose }: { r: CertRequest; by: string; onClose: () => void }) {
+  const hub = useHub();
+  const [note, setNote] = useState('');
+  const who = r.teacherId ? hub.teacherName(r.teacherId) : hub.students.find(s => s.id === r.studentId)?.name || '';
+  const save = () => {
+    const out = rejectRequest(r, note, by, new Date().toISOString());
+    if ('error' in out) { toast(out.error, 'error'); return; }
+    hub.saveCertRequest(out); toast('반려했습니다. 사유가 신청한 사람에게 보입니다', 'ok'); onClose();
+  };
+  return (
+    <div className="modal-bg" onClick={backdropClose(onClose)}>
+      <div className="modal" onClick={e => e.stopPropagation()}>
+        <h2>반려 <span className="small muted">· {who} · {r.kind}</span></h2>
+        <label className="field" style={{ marginTop: 12 }}>반려 사유 (신청한 사람에게 보입니다)
+          <textarea rows={3} value={note} onChange={e => setNote(e.target.value)} placeholder="예: 제출처를 정확히 적어 다시 신청해 주세요" autoFocus />
+        </label>
+        <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
+          <button className="btn" onClick={onClose}>취소</button>
+          <button className="btn primary" onClick={save} disabled={!note.trim()}>반려</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** 교직원 본인 신청 */
-function MyRequests() {
+function MyRequests({ head = true }: { head?: boolean }) {
   const hub = useHub();
   const auth = useAuth();
   const tid = auth.me?.teacherId;
@@ -100,8 +133,8 @@ function MyRequests() {
     setPurpose(''); setSubmitTo('');
   };
   return (
-    <div className="page flat">
-      <PageHead title="증명서 신청" desc="재직·경력증명서를 신청하면 관리자가 발급합니다." />
+    <div className={head ? 'page flat' : ''}>
+      {head && <PageHead title="증명서 신청" desc="재직·경력증명서를 신청하면 관리자가 발급합니다." />}
       {!tid ? <div className="callout">이 계정은 교직원 명단과 연결되어 있지 않습니다. 관리자에게 계정 · 권한에서 교사 연결을 부탁하세요.</div> : <>
         <div className="rec-add">
           <select className="input compact" value={kind} onChange={e => setKind(e.target.value as CertKind)}>{kinds.map(k => <option key={k}>{k}</option>)}</select>

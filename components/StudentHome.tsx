@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/auth';
 import type { CareerPlan, CareerTerm, CertKind, CertRequest, InterviewRequest, PlanItem, PresentType, StudyPlan, Submission, SubmissionKind } from '@/lib/types';
 import { mondayOf, planProgress } from '@/lib/studyPlan';
 import { toast } from '@/lib/toast';
+import { studentRequestBlock } from '@/lib/certificates';
 import StudentKpi, { rateWord, type MeKpi } from './StudentKpi';
 import { achievement, quarterRate } from '@/lib/quarterKpi';
 
@@ -270,7 +271,9 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
   const [ev, setEv] = useState({ good: mine?.good || '', hard: mine?.hard || '', ask: mine?.ask || '', wantDiagnosis: mine?.wantDiagnosis || '' });
   const [talk, setTalk] = useState('');
   const kinds = me.certKinds || [];
-  const [cert, setCert] = useState<{ kind: CertKind | ''; purpose: string }>({ kind: kinds[0] || '', purpose: '' });
+  const [cert, setCert] = useState<{ kind: CertKind | ''; purpose: string; submitTo: string }>({ kind: kinds[0] || '', purpose: '', submitTo: '' });
+  // 마구 신청 막기 (오더 C): 같은 종류 대기 중 · 대기 3건이면 이유 한 줄. 서버도 같은 규칙으로 다시 본다
+  const certBlock = cert.kind ? studentRequestBlock(me.certRequests, me.student.id, cert.kind) : null;
   const locked = mine?.status === '면담 완료';
   const talks = reqs.filter(r => r.kind === '면담 신청');
   return (
@@ -300,12 +303,17 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
       </section>
 
       {kinds.length > 0 && <section className="stu-block">
-        <div className="stu-row-head"><h2>증명서 신청</h2><span className="stu-meta">관리자가 발급하면 학교에서 받아요</span></div>
+        <div className="stu-row-head"><h2>증명서 신청</h2><span className="stu-meta">선생님이 승인하면 학교에서 받아요</span></div>
         <Field label="종류"><select value={cert.kind} onChange={e => setCert({ ...cert, kind: e.target.value as CertKind })}>{kinds.map(k => <option key={k}>{k}</option>)}</select></Field>
-        <Field label="용도" help="예: 학원 제출, 장학금 신청"><input value={cert.purpose} onChange={e => setCert({ ...cert, purpose: e.target.value })} /></Field>
-        <button className="stu-ghost" disabled={!cert.kind || !cert.purpose.trim()} onClick={async () => { if (await post({ action: 'certRequest', kind: cert.kind, purpose: cert.purpose })) { setCert({ ...cert, purpose: '' }); toast('증명서를 신청했어요', 'ok'); } }}>신청하기</button>
-        {(me.certRequests || []).length > 0 && <ul className="stu-rows">{(me.certRequests || []).map(r => (
-          <li key={r.id}><div><b>{r.kind}</b><small>{r.purpose}</small></div><em className={r.status === '발급' ? 's-충족' : r.status === '반려' ? 's-미충족' : 's-진행'}>{r.status}</em></li>
+        <Field label="용도" help="예: 장학금 신청"><input value={cert.purpose} onChange={e => setCert({ ...cert, purpose: e.target.value })} /></Field>
+        <Field label="제출처" help="예: ○○재단"><input value={cert.submitTo} onChange={e => setCert({ ...cert, submitTo: e.target.value })} /></Field>
+        {certBlock && <p className="stu-meta" role="status">{certBlock}</p>}
+        <button className="stu-ghost" disabled={!cert.kind || !cert.purpose.trim() || !cert.submitTo.trim() || !!certBlock} onClick={async () => { if (await post({ action: 'certRequest', kind: cert.kind, purpose: cert.purpose, submitTo: cert.submitTo })) { setCert({ ...cert, purpose: '', submitTo: '' }); toast('증명서를 신청했어요. 선생님이 승인하면 알려 드려요', 'ok'); } }}>신청하기</button>
+        {(me.certRequests || []).length > 0 && <ul className="stu-rows">{[...(me.certRequests || [])].sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)).map(r => (
+          <li key={r.id}>
+            <div><b>{r.kind}</b><small>{r.purpose}{r.submitTo ? ` · ${r.submitTo}` : ''}</small>{r.status === '반려' && r.note && <small>반려 사유: {r.note}</small>}</div>
+            <em className={r.status === '발급' ? 's-충족' : r.status === '반려' ? 's-미충족' : 's-진행'}>{r.status === '신청' ? '승인 대기' : r.status === '발급' ? `발급됨${r.certNo ? ` · ${r.certNo}` : ''}` : '반려됨'}</em>
+          </li>
         ))}</ul>}
       </section>}
     </>
