@@ -38,20 +38,20 @@ export default function AttendancePage() {
     <div className="page flat">
       <PageHead
         title="출석"
-        desc={<>등교 시간 이후 도착은 지각, 결석·조퇴는 보호자가 담임에게 미리 알립니다 <ArtLink no={31} label="제31조 제7항·제8항" /></>}
+        desc={<>날짜를 고르고 줄마다 출결을 누릅니다. 등교 시간 이후 도착은 지각 <ArtLink no={31} /></>}
       />
       <div className="tabs">
         <button className={tab === '일별' ? 'on' : ''} onClick={() => setTab('일별')}>일별 체크</button>
         <button className={tab === '월별' ? 'on' : ''} onClick={() => setTab('월별')}>월별 현황</button>
       </div>
 
-      <div className="card spread" style={{ marginBottom: 12 }}>
-        <div className="row">
-          <button className="btn sm" onClick={() => setDate(shift(date, -1))} aria-label="전날">←</button>
-          <input type="date" className="input" value={date} onChange={e => setDate(e.target.value)} aria-label="날짜" />
-          <button className="btn sm" onClick={() => setDate(shift(date, 1))} aria-label="다음날">→</button>
-          <span className="small muted">{DOW[dow]}요일{date === today() ? ' · 오늘' : ''}</span>
-        </div>
+      {/* 날짜 줄 (오더 M 2단계): 상자 없이 한 줄, 일별이면 오른쪽 끝에 주요 버튼 하나 */}
+      <div className="row att-date">
+        <button className="btn sm" onClick={() => setDate(shift(date, -1))} aria-label="전날">←</button>
+        <input type="date" className="input" value={date} onChange={e => setDate(e.target.value)} aria-label="날짜" />
+        <button className="btn sm" onClick={() => setDate(shift(date, 1))} aria-label="다음날">→</button>
+        <span className="small muted">{DOW[dow]}요일{date === today() ? ' · 오늘' : ''}</span>
+        {tab === '일별' && students.some(s => !day[s.id]) && <button className="btn primary" style={{ marginLeft: 'auto' }} onClick={() => students.forEach(s => { if (!day[s.id]) hub.setAttendance(date, s.id, { status: '출석' }); })}>미기록 모두 출석</button>}
       </div>
       <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={v => { setPicked(true); setCls(v); }} /></FilterBar>
 
@@ -62,9 +62,8 @@ export default function AttendancePage() {
               ...STATUSES.map(st => ({ label: st, n: count(st), tone: (st === '출석' ? 'ok' : st === '결석' ? 'danger' : 'caution') as Tone })),
               { label: '미기록', n: students.filter(s => !day[s.id]).length, tone: 'neutral' as Tone },
             ]} />
-            <button className="btn primary" style={{ marginLeft: 'auto' }} onClick={() => students.forEach(s => { if (!day[s.id]) hub.setAttendance(date, s.id, { status: '출석' }); })}>미기록 모두 출석</button>
           </div>
-          <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
+          <div className="table-wrap">
             <table className="t att-table">
               <thead><tr><th>이름</th><th>출결</th><th>사유 · 메모</th></tr></thead>
               <tbody>{students.map(s => <AttRow key={s.id} s={s} date={date} />)}</tbody>
