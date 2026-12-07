@@ -103,9 +103,10 @@ export function certBody(hub: HubState, c: { kind: CertKind; teacherId?: string;
     const y = String(c.year || today.slice(0, 4));
     const grades = hub.grades.filter(g => g.date.startsWith(y) && g.scores[s.id] && Object.values(g.scores[s.id]).some(v => String(v).trim()))
       .sort((a, b) => a.date.localeCompare(b.date));
-    if (!grades.length) missing.push(`${y}학년도 성적`);
+    // 성적이 0건인 학년도는 빈 성적증명서가 되므로 발급을 막는다 (check 권장, manager 2026-12-07)
+    const blocked = grades.length ? [] : [`${y}학년도 성적이 없습니다 — 반려하거나 성적을 입력한 뒤 발급하세요`];
     return {
-      title: c.kind, missing,
+      title: c.kind, missing, blocked,
       rows: [...base, ['학년도', `${y}학년도 (${gradeLabel(s.birthYear, Number(y))})`], ['용도', c.purpose]],
       table: { head: ['과목', '평가', '날짜', '결과'], body: grades.map(g => [g.subject, `${g.kind} · ${g.title}`, g.date, g.columns.map(k => `${k} ${g.scores[s.id][k] || '-'}`).join(' / ')]) },
       sentence: '위 학생의 성적이 위와 같음을 증명합니다.',

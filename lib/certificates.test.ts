@@ -109,3 +109,14 @@ test('승인 · 반려 권한: 학생 신청은 교직원 누구나, 교직원 �
   assert.equal(canDecide({ teacherId: 't1' }, { role: 'staff', admin: false }), false);
   assert.equal(canDecide({ teacherId: 't1' }, { role: 'staff', admin: true }), true);
 });
+
+test('성적증명서: 그 학년도 성적이 0건이면 발급을 막고, 있으면 막지 않는다', () => {
+  const h = hub([stu('a', '재학')]);
+  const empty = certBody(h, { kind: '성적증명서', studentId: 'a', purpose: 'x', year: 2027 }, '2027-03-16');
+  assert.equal(empty.blocked?.length, 1);
+  assert.match(empty.blocked![0], /2027학년도 성적이 없습니다/);
+  h.grades = [{ id: 'g1', subject: '가상 과목', kind: '단원평가', title: '가상 1단원', date: '2027-03-10', columns: ['점수'], scores: { a: { 점수: '90' } } }];
+  const ok = certBody(h, { kind: '성적증명서', studentId: 'a', purpose: 'x', year: 2027 }, '2027-03-16');
+  assert.deepEqual(ok.blocked, []);
+  assert.equal(ok.table?.body.length, 1);
+});

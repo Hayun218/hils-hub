@@ -48,9 +48,10 @@ export default function CertIssue({ init, onClose }: { init?: Partial<CertReques
     if (kind === '졸업예정증명서') {
       const st = hub.students.find(x => x.id === studentId)?.status;
       if (st !== '재학') { toast(`졸업예정증명서는 재학생만 발급합니다 (지금 ${st || '알 수 없음'})`, 'error'); return; }
-      if (body?.blocked?.length) { toast(`발급할 수 없습니다: ${body.blocked.join(', ')}`, 'error'); return; }
       if (!gradDate) { toast('졸업 예정일을 넣어 주세요', 'error'); return; }
     }
+    // 이대로는 낼 수 없는 이유(졸업예정 조건 · 성적 0건 성적증명서 등)가 있으면 어떤 종류든 막는다
+    if (body?.blocked?.length) { toast(`발급할 수 없습니다: ${body.blocked.join(', ')}`, 'error'); return; }
     if (init?.id && init.kind && kind !== init.kind) { toast('신청한 종류와 다릅니다', 'error'); return; }
     const c = hub.addCertificate({ kind, ...who, purpose: purpose.trim(), submitTo: init?.submitTo, year: kind === '성적증명서' ? year : undefined, expectedGradDate: kind === '졸업예정증명서' ? gradDate : undefined, issuedBy: auth.me?.name, requestId: init?.id });
     printCert({ ...hub, certificates: [...(hub.certificates || []), c] }, c, seal);
@@ -90,7 +91,7 @@ export default function CertIssue({ init, onClose }: { init?: Partial<CertReques
         </>}
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
           <button className="btn" onClick={onClose}>취소</button>
-          <button className="btn primary" onClick={issue} disabled={!body}>발급</button>
+          <button className="btn primary" onClick={issue} disabled={!body || !!body.blocked?.length}>발급</button>
         </div>
       </div>
     </div>
