@@ -16,6 +16,7 @@ import { stageOf } from '@/lib/admission';
 import { dueSoon, expiring } from '@/lib/recurring';
 import { leaveTodos } from '@/lib/staff';
 import { kpiTodos } from '@/lib/kpiTodos';
+import { isMoreHref } from '@/lib/menu';
 
 const prevMonth = (d: string) => { const x = new Date(`${d.slice(0, 7)}-01T00:00:00`); x.setMonth(x.getMonth() - 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
 
@@ -113,7 +114,11 @@ export default function Dashboard() {
 
   // 주기별 할 일(출석 · 진도 보고서 등)과 겹치지 않는, 지금 처리할 일만 (0건은 숨김)
   // 지금 처리할 일 = 오늘 할 것과 기다리는 것 (진도 보고서처럼 쿼터 단위 일은 아래 주기별 할 일에만)
-  const now = todos.filter(t => t.n > 0 && t.href !== '/reports');
+  const pending0 = todos.filter(t => t.n > 0 && t.href !== '/reports');
+  // 더보기 화면에 딸린 할 일(입학 · 월간 일지 · 정기 업무 · 문서 · 재무 · 교직원 …)은 "그 밖의 할 일"로 접는다 (오더 M, lib/menu.ts 표시 그대로).
+  // 빨간 할 일(지도 면담 · 가입 승인)은 어디 화면이든 앞에 둔다
+  const now = pending0.filter(t => t.tone === 'red' || !isMoreHref(t.href));
+  const other = pending0.filter(t => !now.includes(t));
   const dishes = lateDishes(hub.records, today);
 
   return (
@@ -142,6 +147,12 @@ export default function Dashboard() {
               {dishes.length > 0 && <li><span>오늘 저녁 설거지 (지각, 별표 8)</span><span className="small muted">{dishes.map(id => hub.students.find(s => s.id === id)?.name).join(', ')}</span></li>}
             </ul>
           ) : <p className="muted">지금 바로 처리할 일은 없어요. 아래 주기별 할 일을 확인하세요.</p>}
+          {other.length > 0 && (
+            <details className="todo-other">
+              <summary>그 밖의 할 일 <b>{other.reduce((a, t) => a + t.n, 0)}</b>건 <span className="muted">· {other.map(t => `${t.label} ${t.n}`).join(' · ')}</span></summary>
+              <ul className="todo">{other.map(t => <li key={t.label}><Link href={t.href}>{t.label}</Link><Badge tone={t.tone || 'line'}>{t.n}</Badge></li>)}</ul>
+            </details>
+          )}
           {pendingGuidance.length > 0 && (
             <p className="small muted" style={{ marginTop: 8 }}>지도 면담: {pendingGuidance.map(({ s, st }) => `${s.name}(${st.step}단계)`).join(', ')}</p>
           )}

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
-import type { Permission } from '@/lib/types';
+import { MENU, MORE_ID, accountsGroup, isGroup, splitMenu, type Group, type Leaf, type Node } from '@/lib/menu';
 import { today, QUARTER_LABEL, quarterOf } from '@/lib/rules';
 import AuthScreen, { ChangePasswordScreen } from './AuthScreen';
 import CloudBanner from './CloudBanner';
@@ -15,62 +15,7 @@ import { CLOUD } from '@/lib/supabase';
 import { exportAll } from '@/lib/exportData';
 import { toast } from '@/lib/toast';
 
-interface Leaf { href: string; label: string; badge?: string; perm?: Permission }
-interface Group { id: string; label: string; items: (Leaf | Group)[] }
-type Node = Leaf | Group;
-const isGroup = (n: Node): n is Group => 'items' in n;
-
-const MENU: Node[] = [
-  // 홈(대시보드)은 메뉴에 두지 않고 로고를 누르면 간다 (사용자 결정 2026-12-02)
-  {
-    id: 'students', label: '학생', items: [
-      // 매일 쓰는 것부터 (명단 → 출석 → 생활 기록 → 면담 → 학기 단위)
-      { href: '/students', label: '학생 명단' },
-      { href: '/students/admission', label: '입학' },
-      { href: '/records/attendance', label: '출석' },
-      { href: '/records/life', label: '생활 기록' },
-      { href: '/students/plans', label: '주간 계획' },
-      { href: '/students/kpi', label: '쿼터 KPI' },
-      { href: '/records/interviews', label: '면담 일지' },
-      { href: '/students/monthly', label: '월간 일지' },
-      { href: '/records/schoolrecord', label: '학교생활기록부' },
-      { href: '/students/graduation', label: '졸업 요건' },
-    ],
-  },
-  {
-    id: 'subjects', label: '교과', items: [
-      { href: '/subjects/roadmap', label: '교과 로드맵' },
-      { href: '/subjects/plans', label: '과목 운영안' },
-      { href: '/admin/timetable', label: '시간표' },
-      { href: '/records/diagnosis', label: '진단평가' },
-      { href: '/records/grades', label: '성적' },
-      { href: '/reports', label: '학습 진도 보고서' },
-    ],
-  },
-  {
-    id: 'admin', label: '행정', items: [
-      { href: '/admin/calendar', label: '학사일정' },
-      { href: '/admin/duty', label: '당번표' },
-      { href: '/admin/certificates', label: '증명서' },
-      { href: '/admin/routine', label: '정기 업무' },
-    ],
-  },
-  {
-    id: 'finance', label: '재무', items: [
-      // 모두가 쓰는 구입 신청을 먼저, 회계 권한 메뉴는 뒤에
-      { href: '/admin/accounting', label: '구입 신청' },
-      { href: '/admin/accounting/approve', label: '결재', perm: 'accounting' },
-      { href: '/admin/finance', label: '수납', perm: 'accounting' },
-      { href: '/admin/accounting/ledger', label: '회계 장부', perm: 'accounting' },
-    ],
-  },
-  {
-    id: 'rules', label: '학칙 · 서식', items: [
-      { href: '/hakchik', label: '학칙' },
-      { href: '/forms', label: '별지 서식' },
-    ],
-  },
-];
+// 메뉴 항목과 핵심 / 더보기 구분은 lib/menu.ts 한 곳 (오더 M)
 
 const OPEN_KEY = 'hils-hub-menu-v4';
 
@@ -153,19 +98,16 @@ export default function Shell({ children }: { children: ReactNode }) {
   const contains = (g: Group): boolean => g.items.some(n => (isGroup(n) ? contains(n) : on(n.href)));
   const isAdmin = can(auth.me, 'admin');
   const pending = auth.accounts.filter(a => a.status === '대기').length;
-  const menu: Node[] = isAdmin ? [...MENU, {
-    id: 'accounts', label: '계정', items: [
-      { href: '/admin/staff', label: '교직원' },
-      { href: '/admin/users', label: '계정 · 권한', badge: pending ? String(pending) : undefined },
-    ],
-  }] : MENU;
+  // 전체 메뉴(즐겨찾기 고르기 · 이름 찾기)와 보이는 메뉴(핵심 묶음 + 맨 끝 "더보기", lib/menu.ts splitMenu)
+  const fullMenu: Node[] = isAdmin ? [...MENU, accountsGroup(pending)] : MENU;
+  const menu: Node[] = splitMenu(fullMenu);
 
   // 권한이 없는 메뉴는 숨기고, 항목이 하나뿐인 그룹은 접기 없이 그 항목만 보인다
   const allowed = (ns: Node[]): Node[] => ns.flatMap((n): Node[] => {
     if (!isGroup(n)) return !n.perm || can(auth.me, n.perm) ? [n] : [];
     const items = allowed(n.items);
     if (!items.length) return [];
-    if (items.length === 1 && !isGroup(items[0])) return [{ ...(items[0] as Leaf), label: n.label }];
+    if (items.length === 1 && !isGroup(items[0]) && !n.keep) return [{ ...(items[0] as Leaf), label: n.label }];
     return [{ ...n, items } as Group];
   });
   const render = (nodes: Node[], depth: number): ReactNode => allowed(nodes).map(n => {
@@ -177,6 +119,8 @@ export default function Shell({ children }: { children: ReactNode }) {
         </Link>
       );
     }
+    // 더보기 안의 묶음(학생 · 교과 …)은 접지 않고 제목 아래 목록으로 (더보기 하나만 접힌다)
+    if (n.keep) return <div key={n.id} className="nav-more-group"><div className="nav-sub-title">{n.label}</div>{render(n.items, depth)}</div>;
     const isOpen = open[n.id] ?? contains(n);
     return (
       <div key={n.id} className={`nav-group-wrap d${depth}`}>
@@ -199,17 +143,17 @@ export default function Shell({ children }: { children: ReactNode }) {
   const leafLabel = (() => {
     let found = '';
     const walk = (ns: Node[]) => ns.forEach(n => { if (isGroup(n)) walk(n.items); else if (!found && on(n.href)) found = n.label; });
-    walk(menu);
+    walk(fullMenu);
     return found;
   })();
-  const SHORT: Record<string, string> = { students: '학생', subjects: '교과', admin: '행정', finance: '재무', rules: '학칙 · 서식', accounts: '계정' };
+  const SHORT: Record<string, string> = { students: '학생', subjects: '교과', admin: '행정', finance: '재무', rules: '학칙 · 서식', accounts: '계정', [MORE_ID]: '더보기' };
   const flat = (g: Group): ReactNode => allowed(g.items).map(n => isGroup(n)
     ? <div key={n.id} className="nav-sub-group"><div className="nav-sub-title">{n.label}</div>{flat(n)}</div>
     : <div key={n.href} className="nav-row"><Link href={n.href} className={`nav-leaf d1${on(n.href) ? ' on' : ''}`}><span>{n.label}</span>{n.badge && <span className="n">{n.badge}</span>}</Link>{star(n.href, n.label)}</div>);
   // 즐겨찾기: 메뉴 줄에 마우스를 올리면 ☆, 누르면 홈 왼쪽 "즐겨찾기"에 들어간다 (계정마다, 이 브라우저에 저장)
   const labelOf = new Map<string, string>();
   const walkLabels = (ns: Node[]) => ns.forEach(n => (isGroup(n) ? walkLabels(n.items) : labelOf.set(n.href, n.label)));
-  walkLabels(allowed(menu));
+  walkLabels(allowed(fullMenu));
   const favList = (favs ?? []).filter(h => labelOf.has(h));
   const star = (href: string, label: string) => {
     const onFav = favList.includes(href);
@@ -275,10 +219,14 @@ export default function Shell({ children }: { children: ReactNode }) {
                     const tab = e.currentTarget.querySelector<HTMLElement>(':scope > a');
                     if (tab && document.activeElement !== tab) { escTab.current = true; tab.focus(); }
                   }}>
-                  <Link href={firstHref(n)} className={topOn(n) ? 'on' : ''} aria-current={topOn(n) ? 'true' : undefined}>{label}{isGroup(n) && n.id === 'accounts' && pending ? <span className="n">{pending}</span> : null}</Link>
+                  <Link href={firstHref(n)} className={topOn(n) ? 'on' : ''} aria-current={topOn(n) ? 'true' : undefined}>{label}{isGroup(n) && pending && leaves.some(l => l.href === '/admin/users') ? <span className="n">{pending}</span> : null}</Link>
                   {/* 마우스를 올리면 그 묶음의 세부 메뉴가 작게 펼쳐진다 (왼쪽 메뉴를 접어도 바로 이동) */}
-                  {leaves.length > 1 && <div className="tab-menu" role="menu">
-                    {leaves.map(l => <Link key={l.href} role="menuitem" href={l.href} className={on(l.href) ? 'on' : ''} onClick={e => { (e.currentTarget as HTMLElement).blur(); setTabOpen(null); }}>{l.label}</Link>)}
+                  {leaves.length > 1 && <div className={`tab-menu${isGroup(n) && n.id === MORE_ID ? ' tab-menu-more' : ''}`} role="menu">
+                    {/* 더보기는 원래 묶음 제목(학생 · 교과 · 행정 · 재무 · 계정)별로 */}
+                    {(isGroup(n) && n.id === MORE_ID ? (allowed(n.items) as Group[]) : [{ id: key, label: '', items: leaves } as Group]).map(sec => <div key={sec.id} className="tab-menu-sec" role="group" aria-label={sec.label || undefined}>
+                      {sec.label && <div className="tab-menu-title" aria-hidden>{sec.label}</div>}
+                      {(allowed(sec.items) as Leaf[]).map(l => <Link key={l.href} role="menuitem" href={l.href} className={on(l.href) ? 'on' : ''} onClick={e => { (e.currentTarget as HTMLElement).blur(); setTabOpen(null); }}>{l.label}{l.badge && <span className="n">{l.badge}</span>}</Link>)}
+                    </div>)}
                   </div>}
                 </div>
               );
@@ -300,7 +248,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           {!current && <div className="nav-sub-head"><span>즐겨찾기</span></div>}
           {current ? flat(current) : favEdit ? <>
             {/* 즐겨찾기 고르기: 모든 메뉴를 묶음별로, ☆로 넣고 뺀다 */}
-            {allowed(menu).filter(isGroup).map(g => <div key={g.id} className="nav-sub-group"><div className="nav-sub-title">{g.label}</div>
+            {allowed(fullMenu).filter(isGroup).map(g => <div key={g.id} className="nav-sub-group"><div className="nav-sub-title">{g.label}</div>
               {allowed(g.items).filter((n): n is Leaf => !isGroup(n)).map(n => <div key={n.href} className="nav-row fav-pick"><span className="nav-leaf d1"><span>{n.label}</span></span>{star(n.href, n.label)}</div>)}</div>)}
             <button type="button" className="btn sm fav-done" onClick={() => setFavEdit(false)}>완료</button>
           </> : <>

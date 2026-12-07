@@ -1515,3 +1515,22 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .stu-kpi-lab { font: 500 var(--t-caption1); color: var(--fg-tertiary); margin-top: 4px; } /* 학생 고치기 칸 위 작은 이름표 (값이 차 있어도 무슨 칸인지) */
 .kpi-past { margin: -8px 0 16px; } /* 지난 쿼터 발표 평가 대기 한 줄 (K5 R1): 요약 줄 아래 8, 탭 위 16 */
 .kpi-modal .kpi-nofinal { color: var(--tone-caution-fg); white-space: nowrap; font: 500 var(--t-caption1); } /* 발표 평가 화면: 최종 값 없음 = 0%로 계산 */
+/* 오더 M 더보기: 위쪽 탭 메뉴는 원래 묶음(학생 · 교과 · 행정 · 재무 · 계정)을 칸으로. 다른 탭처럼 왼쪽에 맞춰 열고, 좁은 데스크톱은 2칸 */
+@media screen and (min-width: 1001px) {
+  .tab-menu.tab-menu-more { display: grid; grid-template-columns: repeat(3, 144px); align-items: start; gap: 8px 4px; }
+  @media (max-width: 1199px) { .tab-menu.tab-menu-more { grid-template-columns: repeat(2, 144px); } }
+  .tab-menu-sec { display: flex; flex-direction: column; min-width: 140px; }
+  .tab-menu-title { min-height: 28px; display: flex; align-items: center; padding: 0 12px; font: 600 var(--t-caption1); letter-spacing: var(--ls-caption1); color: var(--fg-tertiary); }
+  .tab-menu a .n { margin-left: 6px; }
+}
+/* 서랍 · 휴대폰: 더보기 하나만 접히고, 펼치면 묶음 제목 아래 목록 */
+.nav-more-group .nav-sub-title { min-height: 28px; display: flex; align-items: center; padding: 0 12px; margin-top: 8px; font: 600 var(--t-caption1); letter-spacing: var(--ls-caption1); color: var(--fg-tertiary); }
+/* 홈 "그 밖의 할 일" (오더 M): 더보기 화면에 딸린 할 일은 한 줄 요약으로 접고, 누르면 목록 */
+.todo-other { margin-top: 12px; }
+.todo-other summary { cursor: pointer; list-style: none; display: block; padding: 6px 0; font: 500 var(--t-label1); color: var(--fg-secondary); }
+.todo-other summary::-webkit-details-marker { display: none; }
+.todo-other summary::before { content: "▸"; display: inline-block; color: var(--fg-tertiary); margin-right: 6px; transition: transform .12s; }
+.todo-other[open] summary::before { transform: rotate(90deg); }
+.todo-other summary .muted { font-weight: 400; }
+.cadence-grid.two { grid-template-columns: 0.8fr 1.2fr; }
+@media (max-width: 900px) { .cadence-grid.two { grid-template-columns: 1fr; } }
