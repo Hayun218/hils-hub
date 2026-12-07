@@ -390,10 +390,13 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
     post({ action: 'selfEval', req: { part: 'ask', ask: v.ask ?? mine?.ask ?? '', wantDiagnosis: (v.wantDiagnosis ?? mine?.wantDiagnosis) || undefined } });
 
   // 신청 내역: 내가 낸 것 전부, 최근 것부터
-  type Row = { id: string; kind: string; text: string; at: string; status: string; note?: string; tone: 'ok' | 'wait' | 'bad'; edit?: 'ask' | 'diag' };
+  type Row = { id: string; kind: string; text: string; at: string; status: string; note?: string; tone: 'ok' | 'wait' | 'bad' | 'none'; edit?: 'ask' | 'diag' };
+  // 정기 면담 질문 · 진단은 쿼터마다 하나 → 쿼터 이름을 붙이고, 쿼터가 끝났는데 면담 기록이 없으면 "대기"가 아니라 "종료" (manager 13:24, 낱말은 오더 W)
+  const qOf = (p: string) => `${Number(p.slice(6))}쿼터`;
+  const evalState = (r: InterviewRequest): Pick<Row, 'status' | 'tone'> => r.status === '면담 완료' ? { status: '면담 완료', tone: 'ok' } : me.period && r.period < me.period ? { status: '종료', tone: 'none' } : { status: '대기', tone: 'wait' };
   const rows: Row[] = [
-    ...reqs.filter(r => r.kind === '자기 평가' && r.ask).map(r => ({ id: `${r.id}-a`, kind: '면담 신청(정기)', text: r.ask, at: r.createdAt, status: r.status === '면담 완료' ? '면담 완료' : '대기', tone: (r.status === '면담 완료' ? 'ok' : 'wait') as Row['tone'], edit: r.period === me.period && r.status !== '면담 완료' ? 'ask' as const : undefined })),
-    ...reqs.filter(r => r.kind === '자기 평가' && r.wantDiagnosis).map(r => ({ id: `${r.id}-d`, kind: '추가 진단평가 신청', text: r.wantDiagnosis!, at: r.createdAt, status: r.status === '면담 완료' ? '면담 완료' : '대기', tone: (r.status === '면담 완료' ? 'ok' : 'wait') as Row['tone'], edit: r.period === me.period && r.status !== '면담 완료' ? 'diag' as const : undefined })),
+    ...reqs.filter(r => r.kind === '자기 평가' && r.ask).map(r => ({ id: `${r.id}-a`, kind: `면담 신청(정기 · ${qOf(r.period)})`, text: r.ask, at: r.createdAt, ...evalState(r), edit: r.period === me.period && r.status !== '면담 완료' ? 'ask' as const : undefined })),
+    ...reqs.filter(r => r.kind === '자기 평가' && r.wantDiagnosis).map(r => ({ id: `${r.id}-d`, kind: `추가 진단평가 신청(${qOf(r.period)})`, text: r.wantDiagnosis!, at: r.createdAt, ...evalState(r), edit: r.period === me.period && r.status !== '면담 완료' ? 'diag' as const : undefined })),
     ...reqs.filter(r => r.kind === '면담 신청').map(r => ({ id: r.id, kind: '면담 신청(별도)', text: r.ask, at: r.createdAt, status: r.status === '면담 완료' ? '면담 완료' : '대기', tone: (r.status === '면담 완료' ? 'ok' : 'wait') as Row['tone'] })),
     ...(me.certRequests || []).map(r => ({ id: r.id, kind: '증명서 발급 신청', text: [r.kind, r.purpose].filter(Boolean).join(' · '), at: r.requestedAt, status: r.status === '신청' ? '대기' : r.status === '발급' ? '발급' : '반려', note: r.status === '반려' ? r.note : r.status === '발급' && r.certNo ? r.certNo : undefined, tone: (r.status === '발급' ? 'ok' : r.status === '반려' ? 'bad' : 'wait') as Row['tone'] })),
   ].sort((a, b) => b.at.localeCompare(a.at));
@@ -401,7 +404,7 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
   const lines: { key: string; name: string; desc: string; open: () => void; off?: string }[] = [
     { key: 'talk', name: '면담 신청', desc: '담임과 상담', open: () => setWin({ kind: '면담', mode: '정기' }) },
     { key: 'diag', name: '추가 진단평가 신청', desc: '학기당 1회', open: () => setWin({ kind: '진단' }),
-      off: semDiag ? `${semDiag.wantDiagnosis} · ${semDiag.status === '면담 완료' ? '면담 완료' : '대기'} (${mdOf(semDiag.createdAt)})` : undefined },
+      off: semDiag ? `${semDiag.wantDiagnosis} · ${evalState(semDiag).status} (${qOf(semDiag.period)})` : undefined },
     ...(kinds.length ? [{ key: 'cert', name: '증명서 발급 신청', desc: '재학 · 성적 등', open: () => setWin({ kind: '증명서' }) }] : []),
   ];
 
