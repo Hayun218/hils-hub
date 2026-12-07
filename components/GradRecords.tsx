@@ -3,7 +3,7 @@
 // 기록은 간결하게: 제목 · 날짜 · 파일 또는 링크 한 줄. 여기 쌓인 자료가 졸업 요건 현황(지표)에 자동 반영된다 (lib/graduation.ts).
 // 봉사·영어·수학·검정고시는 다른 화면의 기록을 읽기만 한다.
 import Link from 'next/link';
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useHub } from '@/lib/store';
 import { today, gradeLabel } from '@/lib/rules';
 import { TRACK_LABEL, gradStatus, gradSummary, itemsOf, readingCount, trackOf, volunteerHours, type GradStatus } from '@/lib/graduation';
@@ -34,6 +34,17 @@ export default function GradRecords({ students }: { students: Student[] }) {
   const [writing, setWriting] = useState<Submission | 'new' | null>(null);
   const [check, setCheck] = useState<string | null>(null); // 지표 칸에서 연 교사 기입 지표
   const s = students.find(x => x.id === sid) || students[0];
+  // 학생을 바꾸거나 독서록 쓰기를 열 때 그 내용의 맨 위가 보이게, 독서록에서 돌아오면 보던 자리로 (manager 2026-12-07)
+  const view = writing ? 'write' : `s-${s?.id}`;
+  const prev = useRef(view);
+  const backY = useRef(0);
+  useLayoutEffect(() => {
+    if (prev.current === view) return;
+    if (view === 'write') { backY.current = window.scrollY; window.scrollTo(0, 0); }
+    else if (prev.current === 'write') window.scrollTo(0, backY.current);
+    else { const top = document.querySelector('.rec-main')?.getBoundingClientRect().top ?? 0; if (top < 0) window.scrollBy(0, top - 80); }
+    prev.current = view;
+  }, [view]);
 
   if (!s) return <p className="muted">학생이 없습니다</p>;
   if (writing) return (

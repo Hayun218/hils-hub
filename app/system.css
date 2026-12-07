@@ -1565,3 +1565,5 @@ table.grad td button.grad-cell { text-decoration: underline; text-decoration-col
 /* 학생 기록 지표: 누르는 칸은 오른쪽 "›" (check R1 권장 3) */
 button.rec-ind.teach { position: relative; padding-right: 18px; }
 button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); color: var(--fg-tertiary); font-size: 16px; }
+/* 생기부 위 줄은 종이(900)와 같은 폭 · 같은 가운데 (manager 권장: 오른쪽 묶음이 종이 오른쪽 끝에) */
+.page.flat .paper-wrap > .paper-top.sr-top { align-self: center; width: 100%; max-width: 900px; }

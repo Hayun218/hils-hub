@@ -2,7 +2,7 @@
 // 학교생활기록부: 학교가 쓰던 학교생활세부사항기록부(학교생활기록부 Ⅱ)의 구성과 문체를 따른다. 모든 학교급에서 쓴다.
 // 작성 요령 · 가상 학생 예시는 항목 제목 옆 "?"(기본 접힘). 출결은 늘, 독서 · 교과 성적 · 검정고시는 기록을 처음 만들 때 학생 기록에서 채우고,
 // 서술 항목은 AI 초안(OpenAI GPT)으로 시작할 수 있다.
-import { useMemo, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useHub } from '@/lib/store';
 import { schoolYear, gradeLabel } from '@/lib/rules';
 import { downloadBlob } from '@/lib/formDocx';
@@ -20,6 +20,16 @@ export default function SchoolRecordPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [example, setExample] = useState(false);
   const [cls, setCls] = useState('전체');
+  // 목록 ↔ 편집 · 예시: 열 때는 문서 맨 위에서, 목록으로 돌아오면 보던 자리로 (manager 2026-12-07)
+  const listY = useRef(0);
+  const view = example ? 'example' : openId ? `doc-${openId}` : 'list';
+  const prevView = useRef(view);
+  useLayoutEffect(() => {
+    if (prevView.current === view) return;
+    if (prevView.current === 'list') listY.current = window.scrollY;
+    window.scrollTo(0, view === 'list' ? listY.current : 0);
+    prevView.current = view;
+  }, [view]);
   const students = hub.students.filter(s => s.status === '재학' && (cls === '전체' || s.classGroup === cls)).sort((a, b) => a.birthYear - b.birthYear || a.name.localeCompare(b.name));
   const docOf = (sid: string) => hub.schoolRecords.find(r => r.studentId === sid && r.year === year);
   // 처음 만들 때 한 번만 성적 · 독서록 · 검정고시 합격을 채운다. 그 뒤 지운 줄은 다시 생기지 않고, 다시 넣으려면 "⋯ 다시 가져오기" (check R1)
@@ -146,12 +156,14 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
   return (
     <div className="page flat">
       <div className="paper-wrap">
-        <div className="paper-top no-print">
+        <div className="paper-top sr-top no-print">
           <button className="btn sm" onClick={onBack}>← 목록</button>
           {/* 누구 것인지 위 줄에 (check A-2 ①) */}
           <span className="sr-who"><b>{s.name}</b> · {head.grade} · {d.year}학년도</span>
           <span style={{ flex: 1 }} />
           <div className="seg">{(['작성중', '검토', '확정'] as const).map(x => <button key={x} className={d.status === x ? 'on' : ''} onClick={() => up({ status: x })}>{x}</button>)}</div>
+          {/* 확정하면 다음 할 일은 내려받기: 그때만 주요 버튼으로 꺼낸다 (manager 권장) */}
+          {d.status === '확정' && <button className="btn sm primary" onClick={download}>Word 내려받기</button>}
           {/* Word · 인쇄 · 요령 · 예시 · 다시 가져오기는 "⋯" 하나 (check A-2 ②③④) */}
           <div className="more">
             <button className="btn sm icon" onClick={() => setMore(!more)} aria-label="더보기" aria-expanded={more}>⋯</button>
@@ -186,7 +198,7 @@ function ExampleSheet({ onBack }: { onBack: () => void }) {
   return (
     <div className="page flat">
       <div className="paper-wrap">
-        <div className="paper-top no-print">
+        <div className="paper-top sr-top no-print">
           <button className="btn sm" onClick={onBack}>← 돌아가기</button>
           <div className="callout gold small">가상 학생으로 쓴 작성 예시입니다. 실제 학생 기록이 아닙니다.</div>
         </div>
