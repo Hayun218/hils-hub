@@ -1,7 +1,7 @@
 'use client';
 // 학생 화면 "계획" 탭 맨 위의 쿼터 KPI 띠 (묶음 K4). 평소엔 접힌 띠(KPI당 한 줄), 써야 할 때만 펼친 채 나온다.
 // 저장은 /api/me { action: 'kpi', req } — 규칙 · 상태는 서버의 studentKpi가 정한다. 막대 없이 글자만, 상태 색은 tone 네 가지.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { today } from '@/lib/rules';
 import { periodLabel } from '@/lib/reports';
 import { mondayOf } from '@/lib/studyPlan';
@@ -29,11 +29,10 @@ export const rateWord = (r: number | null) => (r === null ? '아직 기록 없�
 const now = (x: KpiItem) => { const c = currentOf(x); return c === null ? '–' : String(c); };
 const nameOk = (x: KpiItem) => !x.name.trim().startsWith(EX.trim());
 
-export default function StudentKpi({ kpi, career, post, goPlan, children, pastNote, friday, onLogs }: {
+export default function StudentKpi({ kpi, career, post, goPlan, children, pastNote, friday }: {
   kpi: MeKpi; career: CareerPlan | null;
   post: (req: StudentKpiOp) => Promise<boolean>; goPlan: () => void;
   friday?: boolean; // 그 주 마지막 수업일부터: 이번 주 값 칸을 펼쳐 둔다
-  onLogs?: (logs: { itemId: string; value: number }[]) => void; // 평소 주: 이번 주 값은 계획의 저장 버튼 하나로 같이 저장 (manager 11:30)
   children?: React.ReactNode; // 쿼터 돌아보기 (오더 Q) — 띠 안, 지난 쿼터 위
   pastNote?: (period: string) => React.ReactNode; // 지난 쿼터의 돌아보기 · 선생님 피드백
 }) {
@@ -73,7 +72,7 @@ export default function StudentKpi({ kpi, career, post, goPlan, children, pastNo
       {!open && st === '검토 대기' && <div className="stu-kpi-acts"><span className="stu-sub">{k?.history.filter(h => h.text === '선생님께 보냄').slice(-1).map(h => `${md(h.at.slice(0, 10))} 보냄`)}</span><button className="stu-ghost" onClick={() => post({ op: 'recall' })}>다시 고치기</button></div>}
 
       {open && (st === '미작성' || st === '작성 중' || st === '돌려받음') && <Write kpi={kpi} career={career} post={post} goPlan={goPlan} />}
-      {open && st === '승인' && k && <Progress k={k} kpi={kpi} week={week} final={final} post={post} goPlan={goPlan} onLogs={onLogs} />}
+      {open && st === '승인' && k && <Progress k={k} kpi={kpi} week={week} final={final} post={post} goPlan={goPlan} />}
       {open && (st === '검토 대기' || st === '마감 제출' || st === '확정') && k && <Read k={k} />}
 
       {children}
@@ -194,23 +193,28 @@ function Write({ kpi, career, post, goPlan }: { kpi: MeKpi; career: CareerPlan |
 }
 
 /** 진행 중: 이번 주 "지금까지" 값 적기(한 번에 저장). 쿼터 끝 14일 전부터는 최종 값 + 자기 평가 + 마감 제출 */
-function Progress({ k, kpi, week, final, post, goPlan, onLogs }: {
+function Progress({ k, kpi, week, final, post, goPlan }: {
   k: QuarterKpi; kpi: MeKpi; week: string; final: boolean;
-  post: (r: StudentKpiOp) => Promise<boolean>; goPlan: () => void; onLogs?: (logs: { itemId: string; value: number }[]) => void;
+  post: (r: StudentKpiOp) => Promise<boolean>; goPlan: () => void;
 }) {
   const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(k.items.map(x => [x.id, x.log?.[week] !== undefined ? String(x.log[week]) : ''])));
   const dirty = k.items.filter(x => vals[x.id] !== '' && Number(vals[x.id]) !== x.log?.[week]);
-  const shared = !!onLogs && !final; // 평소 주: 자기 저장 버튼 없이 계획의 저장 하나로
-  const sig = dirty.map(x => `${x.id}:${vals[x.id]}`).join('|');
-  useEffect(() => { if (shared) onLogs!(dirty.map(x => ({ itemId: x.id, value: Number(vals[x.id]) }))); }, [sig, shared]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 평소 주: 줄마다 값 하나라 그 자리에서 저장한다(칸을 벗어나거나 Enter, +1 · −1은 누르면 바로) — 할 일 체크와 같은 규칙 (check Q R2)
+  const [saved, setSaved] = useState('');
+  const saveOne = async (x: KpiItem, raw?: string) => {
+    const v = raw ?? vals[x.id];
+    if (final || v === '' || Number(v) === x.log?.[week]) return;
+    if (await post({ op: 'log', itemId: x.id, week, value: Number(v) })) setSaved(x.id);
+  };
   const saveAll = async () => {
     for (const x of dirty) if (!(await post({ op: 'log', itemId: x.id, week, value: Number(vals[x.id]) }))) return false;
     return true;
   };
-  const bump = (x: KpiItem, d: number) => setVals(v => {
-    const base = v[x.id] !== '' ? Number(v[x.id]) : currentOf(x) ?? x.start;
-    return { ...v, [x.id]: String(Math.max(0, base + d)) };
-  });
+  const bump = (x: KpiItem, d: number) => {
+    const next = String(Math.max(0, (vals[x.id] !== '' ? Number(vals[x.id]) : currentOf(x) ?? x.start) + d));
+    setVals(v => ({ ...v, [x.id]: next })); setSaved('');
+    void saveOne(x, next);
+  };
   return (
     <div className="stu-kpi-open">
       {k.items.map(x => (
@@ -224,8 +228,11 @@ function Progress({ k, kpi, week, final, post, goPlan, onLogs }: {
                   <button type="button" className="stu-chip" onClick={() => bump(x, -1)} aria-label="하나 빼기">−1</button>
                   <button type="button" className="stu-chip" onClick={() => bump(x, 1)} aria-label="하나 더하기">+1</button></span>
               ) : (
-                <label>{final ? '최종' : '이번 주 지금까지'}<input type="number" inputMode="numeric" value={vals[x.id]} placeholder={now(x)} onChange={e => setVals(v => ({ ...v, [x.id]: e.target.value }))} /> {x.unit}</label>
+                <label>{final ? '최종' : '이번 주 지금까지'}<input type="number" inputMode="numeric" value={vals[x.id]} placeholder={now(x)}
+                  onChange={e => { setVals(v => ({ ...v, [x.id]: e.target.value })); setSaved(''); }}
+                  onBlur={() => saveOne(x)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void saveOne(x); } }} /> {x.unit}</label>
               )}
+              {!final && saved === x.id && <span className="stu-saved" role="status">저장됨</span>}
             </div></div>
         </div>
       ))}
@@ -240,8 +247,7 @@ function Progress({ k, kpi, week, final, post, goPlan, onLogs }: {
             if (!window.confirm(empty.length ? '최종 값을 안 적은 KPI가 있어요. 0%로 계산돼요. 그래도 제출할까요?' : '마감 제출할까요? 제출하면 고칠 수 없어요.')) return;
             if (await saveAll()) await post({ op: 'close' });
           }}>마감 제출</button>
-        </> : shared ? <span className="stu-sub">아래 이번 주 계획의 저장 버튼으로 함께 저장돼요{dirty.length ? ` · 고친 값 ${dirty.length}개` : ''}</span>
-          : <button className="stu-cta" disabled={!dirty.length} onClick={saveAll}>이번 주 실적 저장</button>}
+        </> : null}
       </div>
       <button type="button" className="stu-kpi-plan" onClick={goPlan}>이번 주 계획으로 가기</button>
     </div>

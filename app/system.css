@@ -1511,6 +1511,7 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .rf-sec { margin-top: 16px; }
 .rf-sec-h { margin: 0 0 8px; font: 600 var(--t-label1); color: var(--fg-primary); }
 .stu-fb-h { margin-top: 16px; }
+.stu-saved { margin-left: 8px; font: 500 var(--t-caption1); color: var(--fg-tertiary); }
 .stu-more { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
 .rf-weekly small { color: var(--fg-tertiary); }
 .rf-past { margin-top: 8px; display: grid; gap: 4px; }

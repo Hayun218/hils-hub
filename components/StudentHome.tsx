@@ -78,20 +78,29 @@ export default function StudentHome({ preview }: { preview?: { me: unknown; exit
     if (!r.ok) setErr(j.error || '불러오지 못했습니다'); else { setMe(j); setErr(''); }
   }, [call]);
   useEffect(() => { load(); }, [load]);
-  // 계획 탭: 이번 주 값(KPI 띠)은 계획의 저장 버튼 하나로 같이 저장한다
-  const kpiLogs = useRef<{ itemId: string; value: number }[]>([]);
   const friday = [0, 5, 6].includes(new Date(`${today()}T00:00:00`).getDay()); // 그 주 마지막 수업일(금)부터 "이번 주 마무리" 상태
   // 쿼터 돌아보기는 그 일만 하는 화면: 주소 #q-reflection이라 뒤로 가기로 닫힌다
   const [rfView, setRfView] = useState(false);
+  const rfGuard = useRef<(() => boolean) | null>(null); // 돌아보기 화면이 정한다: 나가도 되면 true (쓰는 중 자동 저장), 물어야 하면 false
   useEffect(() => {
-    const sync = () => setRfView(window.location.hash === '#q-reflection');
+    const sync = () => {
+      const on = window.location.hash === '#q-reflection';
+      // 뒤로 가기로 나가려는데 화면이 붙잡으면(제출한 글을 고침) 주소를 되돌리고 머문다
+      if (!on && rfGuard.current && !rfGuard.current()) { window.history.pushState(null, '', '#q-reflection'); return; }
+      if (!on) rfGuard.current = null;
+      setRfView(on);
+    };
     sync(); window.addEventListener('popstate', sync); window.addEventListener('hashchange', sync);
     return () => { window.removeEventListener('popstate', sync); window.removeEventListener('hashchange', sync); };
   }, []);
   const openReflection = () => { setTab('계획'); window.history.pushState(null, '', '#q-reflection'); setRfView(true); window.scrollTo(0, 0); };
-  const closeReflection = () => { if (window.location.hash === '#q-reflection') window.history.back(); else setRfView(false); };
+  const closeReflection = () => {
+    if (rfGuard.current && !rfGuard.current()) return;
+    rfGuard.current = null; // 이미 허락됨: popstate에서 다시 묻지 않게
+    if (window.location.hash === '#q-reflection') window.history.back(); else setRfView(false);
+  };
   const selfEval = me?.kpi ? (me.interviewRequests || []).find(r => r.kind === '자기 평가' && r.period === me.kpi!.period) : undefined;
-  // KPI 띠에 학생이 할 단계(쓰기 · 다시 보내기 · 마감 제출)가 있으면 그 버튼이 주요, 계획 저장은 보조 (주요 버튼은 화면에 하나)
+  // KPI 띠에 학생이 할 단계(쓰기 · 다시 보내기 · 마감 제출)가 있으면 그 버튼이 주요, 계획 저장은 보조 — 주요 버튼은 화면에 하나 (manager 11:42)
   const kpiAction = !!me?.kpi && (['미작성', '작성 중', '돌려받음'].includes(me.kpi.shown) || (me.kpi.shown === '승인' && me.kpi.window.finalOpen && !me.kpi.window.ended));
   const approvedKpi = me?.kpi?.current && ['승인', '마감 제출', '확정'].includes(me.kpi.current.status) ? me.kpi.current : null;
   const post = async (body: unknown) => {
@@ -129,18 +138,16 @@ export default function StudentHome({ preview }: { preview?: { me: unknown; exit
           {tab === '홈' && <Home me={me} go={setTab} />}
           {tab === '계획' && (rfView && me.kpi && me.reflection
             ? <QuarterReflection key={me.kpi.period} period={me.kpi.period} young={me.kpi.young} open={me.kpi.window.finalOpen && !me.kpi.window.ended}
-                mine={selfEval} metrics={me.reflection.metrics} back={closeReflection}
+                mine={selfEval} metrics={me.reflection.metrics} back={closeReflection} guard={rfGuard}
                 kpiItems={approvedKpi ? approvedKpi.items.map(x => ({ id: x.id, name: x.name })) : []} plans={me.studyPlans}
-                post={(req: SelfEvalReq) => post({ action: 'selfEval', req }).then(ok => { if (ok) toast(req.part === 'reflection' && req.submit ? '돌아보기를 제출했어요' : '저장했어요', 'ok'); return ok; })} />
+                post={(req: SelfEvalReq, quiet?: boolean) => post({ action: 'selfEval', req }).then(ok => { if (ok && !quiet) toast(req.part === 'reflection' && req.submit ? '돌아보기를 제출했어요' : '저장했어요', 'ok'); return ok; })} />
             : <>
-              {me.kpi && <StudentKpi kpi={me.kpi} career={me.careerPlan} friday={friday} onLogs={l => { kpiLogs.current = l; }}
+              {me.kpi && <StudentKpi kpi={me.kpi} career={me.careerPlan} friday={friday}
                 post={req => post({ action: 'kpi', req })} goPlan={() => document.getElementById('stu-plan')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
                 pastNote={p => { const r = me.reflection?.past.find(x => x.period === p)?.reflection; return r && <PastReflection r={r} />; }}>
                 {me.reflection && <ReflectionLine period={me.kpi.period} mine={selfEval} open={me.kpi.window.finalOpen && !me.kpi.window.ended} go={openReflection} />}
               </StudentKpi>}
-              <Study me={me} friday={friday} primary={!kpiAction} save={p => post({ action: 'study', plan: p })}
-                saveKpi={async () => { let bad = 0; for (const l of kpiLogs.current) if (!(await post({ action: 'kpi', req: { op: 'log', itemId: l.itemId, week: monday(), value: l.value } }))) bad++; kpiLogs.current = []; return bad; }}
-                hasKpiLogs={() => kpiLogs.current.length > 0} />
+              <Study me={me} friday={friday} primary={!kpiAction} kpiNote={!!approvedKpi && !kpiAction} save={p => post({ action: 'study', plan: p })} />
             </>)}
           {tab === '기록' && <Records me={me} upload={upload} remove={id => post({ action: 'removeSubmission', id })} open={openFile} />}
           {tab === '성장' && <Growth me={me} save={p => post({ action: 'career', plan: p })} />}
@@ -241,7 +248,7 @@ function KpiSummary({ kpi, go }: { kpi: MeKpi; go: () => void }) {
 
 /** 자기주도 학습 주간 계획: 월요일에 과목별 할 일(교재 · 분량)을 적고, 끝낼 때마다 체크(진도 체크) → 금요일에 돌아보기.
  *  담임 피드백은 읽기만. 교재 목록은 교과 로드맵의 내 학년 열에서 온다 */
-function Study({ me, save, saveKpi, hasKpiLogs, friday, primary }: { me: Me; save: (p: StudyPlan) => Promise<boolean>; saveKpi: () => Promise<number>; hasKpiLogs: () => boolean; friday: boolean; primary: boolean }) {
+function Study({ me, save, friday, primary, kpiNote }: { me: Me; save: (p: StudyPlan) => Promise<boolean>; friday: boolean; primary: boolean; kpiNote: boolean }) {
   const week = monday();
   const cur = me.studyPlans.find(p => p.week === week);
   const blank: StudyPlan = { id: uid(), studentId: me.student.id, week, items: [], goals: '', reading: '', reflection: '', updatedAt: '' };
@@ -264,21 +271,16 @@ function Study({ me, save, saveKpi, hasKpiLogs, friday, primary }: { me: Me; sav
   };
   const prog = planProgress(p);
   const unused = books.filter(b => !items.some(i => i.subject === b.subject));
-  // 저장 버튼은 하나: 계획 + (KPI 띠에서 고친) 이번 주 값. 금요일부터는 글만 "이번 주 마무리"
+  // 이 버튼은 계획 글(할 일 · 읽을 책 · 메모 · 돌아보기)만 저장한다. KPI 이번 주 값은 KPI 띠에서 그 자리 저장. 금요일부터 글만 "이번 주 마무리"
   const submit = async () => {
-    const hasPlan = items.some(i => i.subject || i.amount) || p.goals.trim() || p.reflection.trim() || p.reading.trim();
-    if (!hasPlan && !hasKpiLogs()) { setErr('할 일을 한 줄 이상 적어 주세요'); return; }
-    const okPlan = hasPlan ? await save(p) : true;
-    const bad = await saveKpi();
-    if (okPlan) setDirty(false);
-    if (okPlan && !bad) toast(friday ? '이번 주를 마무리했어요' : '저장했어요', 'ok');
-    else if (okPlan) toast(`계획은 저장됐어요. KPI 값 ${bad}개는 저장되지 않았어요 — 다시 눌러 주세요`, 'error');
+    if (!items.some(i => i.subject || i.amount) && !p.goals.trim() && !p.reflection.trim() && !p.reading.trim()) { setErr('할 일을 한 줄 이상 적어 주세요'); return; }
+    if (await save(p)) { setDirty(false); toast(friday ? '이번 주를 마무리했어요' : '저장했어요', 'ok'); }
   };
   return (
     <>
       <h1 className="stu-title" id="stu-plan">이번 주 계획</h1>
       <section className="stu-block">
-        {friday && <p className="stu-wrap-note">이번 주를 마무리해요: KPI 이번 주 값 → 할 일 체크 → 돌아보기</p>}
+        {friday && <p className="stu-wrap-note">{kpiNote ? '이번 주를 마무리해요: KPI 이번 주 값 → 할 일 체크 → 돌아보기' : '이번 주를 마무리해요: 할 일 체크 → 돌아보기'}</p>}
         <div className="stu-row-head"><h2>할 일</h2><span className="stu-meta">{week.slice(5).replace('-', '/')} 주{prog.total ? ` · ${prog.done}/${prog.total}` : ''}</span></div>
         <p className="stu-sub">과목마다 이번 주에 할 분량을 적고, 끝내면 체크해요.</p>
         {items.length > 0 && <ul className="plan-items">{items.map(i => (
