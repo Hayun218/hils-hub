@@ -8,7 +8,8 @@ import { schoolYear, gradeLabel } from '@/lib/rules';
 import { downloadBlob } from '@/lib/formDocx';
 import { EXAMPLE, EXAMPLE_STUDENT, GUIDE, LIMITS, SUBJECT_KINDS, attendanceOf, blankRecord, blankSubject, type Attendance } from '@/lib/schoolRecordModel';
 import type { HubState, SchoolRecordDoc, SchoolRecordSubject, SrActivity, SrSubjectKind, Student } from '@/lib/types';
-import { PageHead, Badge, ClassFilter, FilterBar, YearSelect } from '@/components/ui';
+import { PageHead, Badge, ClassFilter, ConfirmDialog, FilterBar, YearSelect } from '@/components/ui';
+import { undoToast } from '@/lib/toast';
 import { gedLine, gradeRows, readingRows } from '@/lib/schoolRecordFill';
 import CellInput from '@/components/CellInput';
 
@@ -141,11 +142,14 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
     if (!rows.length) { setErr('이 학년도 성적 입력에 새로 가져올 과목이 없습니다'); return; }
     up({ subjects: [...d.subjects, ...rows] });
   };
+  const [askFinal, setAskFinal] = useState(0); // 빈 서술 항목 수 (확정 확인 창)
   const fromReading = () => {
     const rows = readingRows(hub.submissions, s.id, d.year);
     if (!rows.length) { setErr(`${d.year}년에 제출한 독서록이 없습니다 (졸업 요건 · 학생 기록)`); return; }
-    if (d.reading.length && !confirm('독서활동상황을 독서록 목록으로 바꿀까요? 손으로 고친 내용은 사라집니다.')) return;
+    // 묻지 않고 바꾸고 알림에 되돌리기 (오더 U 패턴 5-1 · 5-2): 손으로 고친 목록이 있었으면 그대로 돌려놓는다
+    const prev = d.reading;
     up({ reading: rows });
+    if (prev.length) undoToast(`독서활동상황을 독서록 ${rows.length}건으로 바꿨습니다`, () => up({ reading: prev }));
   };
 
   const download = async () => {
@@ -164,11 +168,15 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
           <div className="seg">{(['작성중', '검토', '확정'] as const).map(x => <button key={x} className={d.status === x ? 'on' : ''} onClick={() => {
             // 확정은 Word 발급 기준이라 빈 서술 항목이 있으면 한 번 묻는다 (check 권장)
             const empty = [d.activities.autonomy.text, d.activities.club.text, d.activities.career.text, d.behavior].filter(t => !t.trim()).length;
-            if (x === '확정' && d.status !== '확정' && empty && !confirm(`서술 항목 ${empty}개가 비어 있습니다. 확정하면 잠깁니다. 확정할까요?`)) return;
+            // 브라우저 confirm 대신 화면 안 확인 창 (패턴 5-2)
+            if (x === '확정' && d.status !== '확정' && empty) { setAskFinal(empty); return; }
             up({ status: x });
           }}>{x}</button>)}</div>
           {/* 확정하면 다음 할 일은 내려받기: 그때만 주요 버튼으로 꺼낸다 (manager 권장) */}
           {d.status === '확정' && <button className="btn sm primary" onClick={download}>Word 내려받기</button>}
+          {askFinal > 0 && <ConfirmDialog title={`서술 항목 ${askFinal}개가 비어 있습니다. 확정할까요?`} ok="확정" onClose={() => setAskFinal(0)} onOk={() => { setAskFinal(0); up({ status: '확정' }); }}>
+            <p>확정하면 잠깁니다.</p>
+          </ConfirmDialog>}
           {/* Word · 인쇄 · 요령 · 예시 · 다시 가져오기는 "⋯" 하나 (check A-2 ②③④) */}
           <div className="more">
             <button className="btn sm icon" onClick={() => setMore(!more)} aria-label="더보기" aria-expanded={more}>⋯</button>
