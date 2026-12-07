@@ -9,6 +9,7 @@ import InterviewPaper from '@/components/InterviewPaper';
 import { openRequests } from '@/lib/interviewRequest';
 import { useSearchParams } from 'next/navigation';
 import { PageHead, Badge, FilterChips, Select, ConfirmDialog } from '@/components/ui';
+import { toast } from '@/lib/toast';
 import { TOPICS, matchInterview, readInterview } from '@/lib/interviewKind';
 import type { InterviewTopic } from '@/lib/types';
 
@@ -76,7 +77,7 @@ function Interviews() {
     <div className="page flat">
       <PageHead
         title="면담 일지"
-        desc="정기 · 학습 · 지도 면담을 남깁니다. 지도 면담은 비공개입니다."
+        desc="정기 · 신청 · 지도 면담을 남깁니다. 지도 면담은 비공개입니다."
         right={<>
           {!writing && <button className="btn primary" onClick={() => { setOpenId(null); setFlash(''); setWriting(true); }}>+ 새 면담 일지</button>}
           {/* 빈 별지 8 양식은 "⋯" (오더 M 2단계) */}
@@ -134,7 +135,7 @@ function Interviews() {
             {req.ask && <p>{req.kind === '면담 신청' ? '이야기하고 싶은 것' : '묻고 싶은 것'}: {req.ask}</p>}
           </div>}
           <InterviewPaper record={openRec} studentId={sid || undefined} key={`${sid}-${newKind || ''}-${fromReq || ''}`} initialKind={req ? (req.kind === '면담 신청' ? '신청' : '정기') : newKind} initialRequester={req?.kind === '면담 신청' ? '학생' : undefined} onDirty={v => { dirty.current = v; }} onSaved={(m, id) => {
-            setFlash(m); setOpenId(id);
+            setFlash(m); setOpenId(id); toast(m, 'ok');
             // 자기 평가 · 면담 신청에서 시작했으면 그 신청을 "면담 완료"로 (학생 화면에 보인다)
             if (req && req.status === '신청') hub.saveInterviewRequest({ ...req, status: '면담 완료', interviewId: id });
           }} />
@@ -143,7 +144,7 @@ function Interviews() {
         <div className="table-wrap">
           <div className="toolbar">
             <FilterChips label="종류" options={['전체', '정기', '신청', '지도'] as Kind[]} value={kind} onChange={setKind} />
-            <Select title="주제로 거르기" value={topic} onChange={setTopic} options={[{ value: '전체', label: '주제 전체' }, ...TOPICS.map(t => ({ value: t as Topic, label: t }))]} />
+            <Select label="주제" value={topic} onChange={setTopic} options={[{ value: '전체', label: '전체' }, ...TOPICS.map(t => ({ value: t as Topic, label: t }))]} />
           </div>
           <table className="t">
             <thead><tr><th>날짜</th><th>학생</th><th>구분</th><th>면담자</th><th /></tr></thead>

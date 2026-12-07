@@ -18,14 +18,14 @@ interface Draft { studentId: string; kind: InterviewKind; topics: InterviewTopic
 
 // 예전 "학습" 기록은 신청 + 주제 교과로 읽어 연다 (저장하면 새 값으로, lib/interviewKind.ts)
 const fromRecord = (r: StudentRecord): Draft => { const m = readInterview(r.data); return {
-  studentId: r.studentId, kind: m.kind, topics: m.topics, requester: m.requester || '교사', subject: m.subject || '영어', date: r.date, author: r.author,
+  studentId: r.studentId, kind: m.kind, topics: m.topics, requester: m.requester || '교사', subject: m.subject || '', date: r.date, author: r.author,
   place: String(r.data.place || ''), story: String(r.data.story || ''), guidance: String(r.data.guidance || r.data.summary || ''), promise: String(r.data.promise || ''), follow: String(r.data.follow || ''),
 }; };
 
 export default function InterviewPaper({ record, studentId, initialKind, initialRequester, onSaved, onDirty }: { record?: StudentRecord; studentId?: string; initialKind?: InterviewKind; initialRequester?: Requester; onDirty?: (dirty: boolean) => void; onSaved: (msg: string, id: string) => void }) {
   const hub = useHub();
   const auth = useAuth();
-  const blank = (): Draft => ({ studentId: studentId || '', kind: initialKind || '정기', topics: defaultTopics(initialKind || '정기'), requester: initialRequester || '교사', subject: '영어', date: today(), author: defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId, hub.students.find(x => x.id === studentId)?.homeroom, ...hub.teachers.filter(t => t.homeroomFor).map(t => t.id)), place: '', story: '', guidance: '', promise: '', follow: '' });
+  const blank = (): Draft => ({ studentId: studentId || '', kind: initialKind || '정기', topics: defaultTopics(initialKind || '정기'), requester: initialRequester || '교사', subject: '', date: today(), author: defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId, hub.students.find(x => x.id === studentId)?.homeroom, ...hub.teachers.filter(t => t.homeroomFor).map(t => t.id)), place: '', story: '', guidance: '', promise: '', follow: '' });
   const [d, setD] = useState<Draft>(record ? fromRecord(record) : blank());
   const base = useRef<Draft>(d); // 연 때(또는 저장한 때)의 글: 이것과 다르면 "적어 둔 글이 있음"
   useEffect(() => { const x = record ? fromRecord(record) : blank(); base.current = x; setD(x); }, [record?.id, studentId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -47,6 +47,7 @@ export default function InterviewPaper({ record, studentId, initialKind, initial
   const step = record?.data.step ? Number(record.data.step) : st?.step || 1;
   const reason = String(record?.data.reason || lastInc?.data.reason || '사유');
   const title = s ? interviewTitle(d.kind, s.name, d.date, { step, reason }) : '학생을 고르세요';
+  const lockedGuidance = !!record && readInterview(record.data).kind === '지도'; // 저장된 지도 면담: 종류 고정 (비공개가 풀리는 길을 막는다)
   const pickKind = (k: InterviewKind) => set({ kind: k, topics: k === d.kind ? d.topics : defaultTopics(k) }); // 정기로 바꾸면 주제 셋 다 다시 체크
   const toggleTopic = (t: InterviewTopic) => set({ topics: d.topics.includes(t) ? d.topics.filter(x => x !== t) : [...d.topics, t] });
   const students = hub.students.filter(x => x.status === '재학' || x.status === '체험입학').sort((a, b) => a.name.localeCompare(b.name));
@@ -88,7 +89,7 @@ export default function InterviewPaper({ record, studentId, initialKind, initial
             <th>구분</th>
             <td>
               <div className="paper-choices">
-                {INTERVIEW_KINDS.map(k => (
+                {lockedGuidance ? <span className="small">지도 <span className="muted">· 지도 면담은 종류를 바꿀 수 없습니다. 잘못 적었으면 지우고 다시 적어 주세요.</span></span> : INTERVIEW_KINDS.map(k => (
                   <button key={k} type="button" className={d.kind === k ? 'on' : ''} onClick={() => pickKind(k)} title={k === '지도' ? '지도 사유(별지 4)가 있을 때 그 단계에 맞춰 하는 면담 (제33조)' : k === '신청' ? '학생이나 교사가 따로 청한 면담' : '쿼터마다 하는 담임 개별 면담 (제35조)'}>{k}</button>
                 ))}
                 {d.kind === '신청' && <select value={d.requester} onChange={e => set({ requester: e.target.value as Requester })} aria-label="신청한 사람">
@@ -103,7 +104,7 @@ export default function InterviewPaper({ record, studentId, initialKind, initial
               <td colSpan={3}>
                 <div className="paper-choices">
                   {TOPICS.map(t => <label key={t} className={`chip${d.topics.includes(t) ? ' on' : ''}`}><input type="checkbox" className="sr-only" checked={d.topics.includes(t)} onChange={() => toggleTopic(t)} />{t}</label>)}
-                  {d.topics.includes('교과') && <select value={d.subject} onChange={e => set({ subject: e.target.value })} aria-label="과목">{SUBJECTS.map(x => <option key={x}>{x}</option>)}</select>}
+                  {d.topics.includes('교과') && <select value={d.subject} onChange={e => set({ subject: e.target.value })} aria-label="과목"><option value="">과목 (선택)</option>{SUBJECTS.map(x => <option key={x}>{x}</option>)}</select>}
                 </div>
               </td>
             </tr>

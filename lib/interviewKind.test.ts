@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { interviewData, interviewLabel, matchInterview, readInterview } from './interviewKind.ts';
+import { guardRecordPatch, interviewData, interviewLabel, matchInterview, readInterview } from './interviewKind.ts';
 import { interviewTitle } from './rules.ts';
 
 test('예전 "학습" 기록은 읽을 때 신청 + 주제 교과(신청자 미상), 과목은 그대로', () => {
@@ -36,4 +36,19 @@ test('제목: [신청] 학생 · 날짜, 예전 학습은 [학습] 그대로 읽
   assert.equal(interviewTitle('신청', '가상 학생', '2027-03-16'), '[신청] 가상 학생 · 2027-03-16');
   assert.equal(interviewTitle('정기', '가상 학생', '2027-03-16'), '[정기] 가상 학생 · 2027-03-16');
   assert.equal(interviewTitle('지도', '가상 학생', '2027-03-16', { step: 2, reason: '가상 사유' }), '[지도-2단계] 가상 학생 · 가상 사유 · 2027-03-16');
+});
+
+test('과목은 고르지 않으면 남기지 않는다 (정기 면담이 "영어"로 저장되던 것)', () => {
+  assert.deepEqual(interviewData({ kind: '정기', topics: ['교과', '생활', '진로'], subject: '' }), { kind: '정기', topics: '교과,생활,진로' });
+});
+
+test('저장 문지기: 지도였던 면담은 종류 · 비공개 유지, 지도로 바꾸면 비공개, 지도 사유는 늘 비공개', () => {
+  const rec = (type: string, kind: string, priv: boolean) => ({ id: 'x', studentId: 's', type, date: '2027-03-16', title: '', author: '', private: priv, data: { kind } }) as never;
+  const p1 = guardRecordPatch(rec('interview', '지도', true), { private: false, data: { kind: '정기', topics: '교과' } });
+  assert.equal(p1.private, true); assert.equal(p1.data?.kind, '지도');
+  const p2 = guardRecordPatch(rec('interview', '정기', false), { private: false, data: { kind: '지도' } });
+  assert.equal(p2.private, true);
+  const p3 = guardRecordPatch(rec('interview', '정기', false), { private: false, data: { kind: '신청' } });
+  assert.equal(p3.private, false);
+  assert.equal(guardRecordPatch(rec('incident', '', true), { private: false }).private, true);
 });

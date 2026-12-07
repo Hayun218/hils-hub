@@ -38,6 +38,18 @@ export function interviewData(m: { kind: InterviewKind; topics: InterviewTopic[]
 /** 새 면담의 기본값: 정기는 주제 셋 다 */
 export const defaultTopics = (kind: InterviewKind): InterviewTopic[] => (kind === '정기' ? [...TOPICS] : []);
 
+/** 기록 고치기 전 마지막 문지기 (store.updateRecord): 지도였던 면담은 kind 지도 · private true를 지킨다,
+ *  지도로 바꾸면 비공개가 된다, 지도 사유(incident)는 늘 비공개 (제38조 · CLAUDE.md "지도 면담은 항상 private") */
+export function guardRecordPatch(old: StudentRecord, patch: Partial<StudentRecord>): Partial<StudentRecord> {
+  if (old.type === 'incident') return { ...patch, private: true };
+  if (old.type !== 'interview') return patch;
+  const wasGuidance = readInterview(old.data).kind === '지도';
+  const toGuidance = patch.data?.kind === '지도';
+  if (wasGuidance) return { ...patch, private: true, data: { ...(patch.data || {}), kind: '지도' } };
+  if (toGuidance) return { ...patch, private: true };
+  return patch;
+}
+
 /** 목록 거르기 */
 export const matchInterview = (data: StudentRecord['data'], kind: '전체' | InterviewKind, topic: '전체' | InterviewTopic) => {
   const m = readInterview(data);

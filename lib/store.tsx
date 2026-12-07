@@ -21,6 +21,7 @@ import { dropStudents } from './quarterKpi';
 import { today, demeritsInQuarter, guidanceCount, quarterOf, setQuarterStarts, stageFor } from './rules';
 import { assignHomerooms } from './homeroom';
 import { toast } from '@/lib/toast';
+import { guardRecordPatch } from './interviewKind';
 
 const KEY = 'hils-hub-demo-v2';
 
@@ -308,7 +309,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
       setState(x => ({ ...x, records: [...x.records, ...created] }));
       return created;
     },
-    updateRecord: (id, patch) => setState(x => ({ ...x, records: x.records.map(r => (r.id === id ? { ...r, ...patch, data: { ...r.data, ...(patch.data || {}) } } : r)) })),
+    updateRecord: (id, patch) => setState(x => ({ ...x, records: x.records.map(r => { if (r.id !== id) return r; const p = guardRecordPatch(r, patch); return { ...r, ...p, data: { ...r.data, ...(p.data || {}) } }; }) })),
     removeRecord: (id) => setState(x => ({ ...x, records: x.records.filter(r => r.id !== id && r.data?.fromRecord !== id) })),
     addPurchase: (p) => setState(x => ({ ...x, purchases: [{ ...p, id: uid('p'), status: '신청' }, ...x.purchases] })),
     updatePurchase: (id, patch) => setState(x => ({ ...x, purchases: x.purchases.map(p => (p.id === id ? { ...p, ...patch } : p)) })),
