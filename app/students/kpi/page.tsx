@@ -126,7 +126,11 @@ function KpiPage() {
             return (
               <tr key={s.id} className="row-link" onClick={() => setOpenId(s.id)}>
                 <td><b>{s.name}</b> <span className="tiny muted">{[gradeLabel(s.birthYear), s.classGroup].filter(Boolean).join(' · ')}</span></td>
-                <td className="small" style={{ whiteSpace: 'nowrap' }}>{rf ? <>돌아보기 확인 <span className="muted">· KPI {STATUS_TEXT[st] || st}</span></> : st === '미작성' || st === '작성 안 함' ? <span className="muted">{STATUS_TEXT[st] || st}</span> : STATUS_TEXT[st] || st}</td>
+                <td className="small" style={{ whiteSpace: 'nowrap' }}>{(() => {
+                  // 끝난 쿼터에 승인 전으로 남은 장은 실제 상태 그대로 (manager 13:30: "작성 안 함"으로 뭉치지 않는다). 장이 없으면 "작성 안 함"
+                  const label = st === '작성 안 함' && k ? STATUS_TEXT[k.status] || k.status : STATUS_TEXT[st] || st;
+                  return rf ? <>돌아보기 확인 <span className="muted">· KPI {label}</span></> : st === '미작성' || st === '작성 안 함' ? <span className="muted">{label}</span> : label;
+                })()}</td>
                 <td className="small kpi-names">{k?.items.map(x => x.name).join(' · ')}</td>
                 <td className="num">{rate === null ? '' : `${Math.round(rate * 100)}%`}</td>
                 <td className="chev">›</td>
