@@ -1849,3 +1849,7 @@ table.t.t-2line td { height: var(--table-row-h-2); }
    그 줄 오른쪽에 상태 · 동작, 아래 내용까지 --page-head-gap. 항목 바로가기 줄도 본문 시작선. 종이(.paper · .sr-paper)의 위치 · 폭은 그대로 */
 .page.flat .paper-wrap > .paper-top { align-self: stretch; width: auto; max-width: none; min-height: var(--page-title-h); margin: 0 0 var(--page-head-gap); }
 .page.flat .paper-wrap > .sr-jump { align-self: stretch; max-width: none; margin: calc(var(--control-gap) - var(--page-head-gap)) 0 var(--control-gap); }
+/* #30 졸업 요건 학생 기록 탭 학생 목록: 글은 본문 시작선(280), 고른 줄 · hover 바탕만 바깥으로 12 (DESIGN 0.5 1.5-3) */
+@media screen and (min-width: 901px) { .rec-student { margin-left: -12px; } }
+/* #32 재무 청구 탭 "교육비 납입 증명서" 구역: 위 내용과 사이 --section-gap (전 12) */
+.page.flat .tuition-cert { margin-top: var(--section-gap); }
