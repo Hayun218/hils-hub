@@ -106,7 +106,9 @@ function Life() {
           {!byStudent && <div className="table-wrap">
             {sheet !== '상점·벌점' && <div className="toolbar"><FormLink no={4} label="빈 양식 (별지 4)" /></div>}
             {sheet === '상점·벌점' && incFor && <div className="callout gold small" style={{ marginBottom: 12 }}>{name(incFor)} 지도 사유가 생겼습니다. <Link href={`/records/interviews?student=${incFor}&kind=지도`}>지도 면담 쓰기 ›</Link></div>}
-            <table className="t">
+            {/* 칸 너비 고정: 입력 줄을 열어도 · 지운 자리 줄이 생겨도 머리가 움직이지 않게 (manager 13:50, 패턴 1-2) */}
+            <table className="t t-fixed life-table">
+              <colgroup><col className="c-date" /><col className="c-student" /><col className="c-kind" /><col /><col className="c-teacher" /><col className="c-act" /></colgroup>
               <thead><tr><th>날짜</th><th>학생</th><th>구분</th><th>내용</th><th>교사</th><th /></tr></thead>
               <tbody>
                 {sheet === '상점·벌점' && <QuickMerit studentId={params.get('student') || undefined} initialOpen={adding}
