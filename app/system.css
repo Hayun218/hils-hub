@@ -1277,7 +1277,6 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .close-sheet > .spread { align-items: center; }
 .sd-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; } .sd-history .tiny { margin-right: 6px; }
 /* 입학: 단계별 할 일 한 줄 · 줄 끝 버튼 */
-.adm-next { margin: 12px 0 8px; }
 .adm-act { text-align: right; white-space: nowrap; }
 .adm-act .btn + .btn { margin-left: 8px; }
 /* 5차 검수 남은 것: 학생 명단 줄 전체 클릭 + 편집은 옅게(마우스 올릴 때) · 성적 왼쪽 목록 시작선 */
