@@ -21,19 +21,23 @@ export function reflectionCheckPeriods(cal: CalendarEvent[], today: string): Set
 
 /** "지금 할 일" 한 줄 = (학생, 쿼터) 하나 */
 export interface KpiNowRow { sid: string; period: string; review: boolean; evaluate: boolean; reflection: boolean }
-/** 돌아보기 확인이 필요한가: 제출됨 + 확정 전 + 피드백 아직 없음 + 기간 안. KPI 상태와 무관 (manager 12:40).
- *  피드백을 남겼으면 빠진다 — 확정은 마감 제출 뒤 발표 평가 때 한 번에 (같은 학생이 2주 내내 떠 있지 않게) */
-export const reflectionNeedsCheck = (r: InterviewRequest, periods: Set<string>) =>
-  r.kind === '자기 평가' && periods.has(r.period) && reflectionSubmitted(r) && !r.confirmedAt && !r.feedback;
+/** 돌아보기 확인이 필요한가: 제출됨 + 확정 전 + 기간 안. KPI 상태와 무관 (manager 12:40).
+ *  이번 쿼터(끝 2주)는 피드백을 남기면 빠진다 — 같은 학생이 2주 내내 떠 있지 않게.
+ *  지난 쿼터(다음 쿼터 첫 주)는 피드백과 무관하게 확정 안 된 것 전부 — 쿼터마다 한 번은 반드시 닫게 (manager 13:00).
+ *  첫 주가 지나면 홈 · 이번 쿼터 목록에서는 빠지고, KPI 화면에서 그 쿼터를 고르면 지금 할 일에 남아 보인다(kpiNow의 leftover) */
+export const reflectionNeedsCheck = (r: InterviewRequest, periods: Set<string>, current: string) =>
+  r.kind === '자기 평가' && periods.has(r.period) && reflectionSubmitted(r) && !r.confirmedAt && (r.period !== current || !r.feedback);
 
 /** 교사 "지금 할 일" 목록 한 곳 (홈 배지 · KPI 화면 탭 · 지난 쿼터 줄이 모두 이것을 센다):
  *  이번 쿼터 = 검토 대기(쿼터가 끝나기 전) ∪ 마감 제출 ∪ 돌아보기 확인 / 지난 쿼터 = 마감 제출 ∪ 돌아보기 확인(다음 쿼터 첫 주까지) */
-export function kpiNow(list: QuarterKpi[], students: Student[], cal: CalendarEvent[], today: string, reqs: InterviewRequest[] = []): KpiNowRow[] {
+export function kpiNow(list: QuarterKpi[], students: Student[], cal: CalendarEvent[], today: string, reqs: InterviewRequest[] = [], leftover?: string): KpiNowRow[] {
   setQuarterStarts(cal);
   const period = `${today.slice(0, 4)}-Q${quarterOf(today)}`;
   const w = kpiWindow(cal, period, today);
   const ids = new Set(students.filter(s => s.status === '재학').map(s => s.id));
   const rfPeriods = reflectionCheckPeriods(cal, today);
+  // KPI 화면에서 지난 쿼터를 고르면(leftover): 첫 주가 지나도 그 쿼터의 확정 안 된 돌아보기를 지금 할 일에 (홈 수에는 넣지 않는다)
+  if (leftover && leftover < period) rfPeriods.add(leftover);
   const rows = new Map<string, KpiNowRow>();
   const row = (sid: string, p: string) => { const key = `${sid}|${p}`; if (!rows.has(key)) rows.set(key, { sid, period: p, review: false, evaluate: false, reflection: false }); return rows.get(key)!; };
   for (const k of list || []) {
@@ -41,7 +45,7 @@ export function kpiNow(list: QuarterKpi[], students: Student[], cal: CalendarEve
     if (k.status === '마감 제출') row(k.studentId, k.period).evaluate = true;
     if (k.status === '검토 대기' && k.period === period && !w.ended) row(k.studentId, k.period).review = true;
   }
-  for (const r of reqs || []) if (ids.has(r.studentId) && reflectionNeedsCheck(r, rfPeriods)) row(r.studentId, r.period).reflection = true;
+  for (const r of reqs || []) if (ids.has(r.studentId) && reflectionNeedsCheck(r, rfPeriods, period)) row(r.studentId, r.period).reflection = true;
   return [...rows.values()];
 }
 

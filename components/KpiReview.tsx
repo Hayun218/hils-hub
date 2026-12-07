@@ -13,7 +13,7 @@ import type { HubState, InterviewRequest } from '@/lib/types';
 import Link from 'next/link';
 import { useHub } from '@/lib/store';
 import { gradeLabel } from '@/lib/rules';
-import { periodLabel } from '@/lib/reports';
+import { periodLabel, periodOf } from '@/lib/reports';
 import { trackOf } from '@/lib/graduation';
 import { achievement, currentOf, exampleItems, missingFinal, kpiId, KPI_KINDS, PRESENT_GRADES, quarterRate, sameStartTarget, staffKpi, type PresentGrade, type StaffKpiOp } from '@/lib/quarterKpi';
 import type { KpiItem, KpiKind } from '@/lib/types';
@@ -45,6 +45,9 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
   const selfEval = (hub.interviewRequests || []).find(r => r.studentId === sid && r.kind === '자기 평가' && r.period === period);
   const sent = !!selfEval && reflectionSubmitted(selfEval);
   const young = ['초1', '초2'].includes(gl(s.birthYear));
+  // 끝난 쿼터(지난 쿼터를 고름): 제목은 그 쿼터 이름, KPI가 없거나 못 낸 장에 초안 안내 · "KPI 초안 넣기"는 내지 않는다 (manager 13:00 권장 ①)
+  const ended = period < periodOf(today());
+  const noDraft = ended && (!k || st === '작성 중' || st === '돌려받음');
   const metrics = metricsFor(hub as unknown as HubState, sid, period, today());
   const past = pastQuarters(hub.quarterKpis || [], hub.interviewRequests || [], sid, period);
   const [pastOpen, setPastOpen] = useState('');
@@ -84,7 +87,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
     const after = queue[pos + 1];
     // KPI는 저장됐다. 적어 둔 피드백을 함께 저장하지 않는 일이면 공통 묻는 창을 거쳐 넘어간다
     const go = () => (next && after ? onNext(after) : onClose());
-    if (fbDirty && !also) askDiscard(go); else go();
+    if (fbDirty && !also) askDiscard(go, next && after ? '다음 학생으로 넘어가면 방금 적은 글이 저장되지 않습니다.' : undefined); else go();
   };
   const set = (i: number, p: Partial<KpiItem>) => setItems(xs => xs.map((x, j) => (j === i ? { ...x, ...p } : x)));
   const same = sameStartTarget(items);
@@ -145,7 +148,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
 
         {/* 이번 쿼터 돌아보기: 제출된 것만 글을 보인다(쓰는 중은 아직 보낸 것이 아니다) */}
         <div className="kpi-self">
-          <h3 className="small">이번 쿼터 돌아보기 <span className="tiny muted">{!selfEval || (!sent && !selfEval.draft) ? '아직 안 씀' : !sent ? '아직 제출 전 (쓰는 중)' : selfEval.confirmedAt ? '확정됨' : selfEval.writtenBy ? '제출됨 · 선생님이 받아 적음' : '제출됨'}</span></h3>
+          <h3 className="small">{ended ? `${periodLabel(period)} 돌아보기` : '이번 쿼터 돌아보기'} <span className="tiny muted">{!selfEval || (!sent && !selfEval.draft) ? '아직 안 씀' : !sent ? '아직 제출 전 (쓰는 중)' : selfEval.confirmedAt ? '확정됨' : selfEval.writtenBy ? '제출됨 · 선생님이 받아 적음' : '제출됨'}</span></h3>
           {sent && selfEval && <>
             {Object.entries(selfEval.kpiNotes || {}).map(([id, t]) => <p key={id} className="small"><b>{nameOf(id)}</b> {t}</p>)}
             {selfEval.good && <p className="small"><b>잘한 것</b> {selfEval.good}</p>}
@@ -194,7 +197,8 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
           </span>
         </div>
         <p className="small muted" style={{ margin: '0 0 12px' }}>
-          {!k ? '아직 쓰지 않았습니다. 예시로 초안을 넣어 줄 수 있어요(학생이 고쳐서 보냅니다).'
+          {noDraft ? (!k ? '이 쿼터에는 KPI를 쓰지 않았습니다.' : `이 쿼터 KPI는 ${st === '작성 중' ? '쓰는 중' : '돌려보낸 채'} 끝났습니다.`)
+            : !k ? '아직 쓰지 않았습니다. 예시로 초안을 넣어 줄 수 있어요(학생이 고쳐서 보냅니다).'
             : st === '작성 중' ? '학생이 쓰는 중입니다.' : st === '돌려받음' ? `돌려보냄: ${k.returnNote || ''}`
             : st === '검토 대기' ? '학생이 보냈습니다. 칸을 고쳐서 승인할 수 있습니다.'
             : st === '승인' ? `진행 중 · 쿼터 달성률 ${pct(quarterRate(k))}`
@@ -202,9 +206,9 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
             : `확정 · 발표 ${k.presentation?.grade || ''}${k.presentation?.note ? ` · ${k.presentation.note}` : ''}`}
         </p>
 
-        {!rfOnly && kpiArea}
+        {!rfOnly && !noDraft && kpiArea}
         {reflArea}
-        {rfOnly && <div className="kpi-self">
+        {rfOnly && !noDraft && <div className="kpi-self">
           <button className="linklike small" aria-expanded={draftOpen} onClick={() => setDraftOpen(!draftOpen)}>KPI 초안 넣기 {draftOpen ? '▴' : '▾'}</button>
           {draftOpen && kpiArea}
         </div>}
@@ -246,7 +250,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
             <button className="btn primary" onClick={() => run({ op: 'approve', seen, ...(changed ? { items } : {}) }, changed ? '고쳐서 승인했습니다' : '승인했습니다')}>{changed ? '고쳐서 승인' : '승인'}</button>
           </>}
           {st === '검토 대기' && returning && <button className="btn primary" onClick={() => run({ op: 'return', note }, '돌려보냈습니다')}>돌려보내기</button>}
-          {(!k || st === '작성 중' || st === '돌려받음') && draftOpen && <button className={`btn${rfOnly ? '' : ' primary'}`} onClick={() => run({ op: 'draft', items }, '초안을 넣었습니다. 학생이 고쳐서 보냅니다', false)}>초안 넣기</button>}
+          {!noDraft && (!k || st === '작성 중' || st === '돌려받음') && draftOpen && <button className={`btn${rfOnly ? '' : ' primary'}`} onClick={() => run({ op: 'draft', items }, '초안을 넣었습니다. 학생이 고쳐서 보냅니다', false)}>초안 넣기</button>}
           {/* 대신 마감: 쿼터 끝 14일 전부터만, 한 번 묻는다(학생은 더 적을 수 없음) */}
           {st === '승인' && finalOpen && <button className="btn" onClick={() => setAskClose(true)}>대신 마감</button>}
           {st === '마감 제출' && <button className="btn primary" disabled={!grade} onClick={() => { if (!grade) return; run({ op: 'evaluate', grade, note }, sent ? '확정했습니다 (돌아보기 함께)' : '확정했습니다', true, sent ? () => saveRefl(r => confirmReflection(r, by, nowIso(), fb)) : undefined); }}>확인 · 확정</button>}

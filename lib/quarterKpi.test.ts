@@ -314,6 +314,11 @@ test('kpiNow: 홈 배지 = KPI 화면 지금 할 일(이번 쿼터) + 지난 쿼
   assert.equal(ids(same('2027-04-28')), 'a@2027-Q1,b@2027-Q1,c@2027-Q1');      // 다음 쿼터 첫 주: 지난 쿼터 줄로
   assert.equal(ids(same('2027-05-12')), 'a@2027-Q1');                         // 그 뒤: 돌아보기는 빠지고 발표 평가 대기만
   assert.equal(ids(same('2027-04-14', list, [rf('b', '2027-Q1', { feedback: '가상 피드백' })])), 'a@2027-Q1'); // 피드백을 남기면 빠짐
+  // 다음 쿼터 첫 주: 지난 쿼터 것은 피드백과 무관하게 확정 안 된 것 전부 (manager 13:00) — 피드백 있음 + KPI 쓰는 중인 c
+  const fbC = [rf('c', '2027-Q1', { feedback: '가상 피드백' })];
+  assert.equal(ids(same('2027-04-28', list, fbC)), 'a@2027-Q1,c@2027-Q1');
+  assert.equal(ids(same('2027-05-12', list, fbC)), 'a@2027-Q1');                        // 첫 주 뒤: 홈에서는 빠짐
+  assert.equal(ids(kpiNow(list, students, cal, '2027-05-12', fbC, '2027-Q1')), 'a@2027-Q1,c@2027-Q1'); // KPI 화면에서 그 쿼터를 고르면 남아 보임
   assert.equal(ids(same('2027-04-14', list, [rf('b', '2027-Q1', { confirmedAt: 't' })])), 'a@2027-Q1');     // 확정되면 빠짐
   assert.equal(ids(same('2027-04-14', list, reqs, [stu('b')])), 'b@2027-Q1');  // 담임 범위(넘긴 학생만)
   assert.equal(ids(same('2027-01-12', [sheet('a', '2027-Q1', '검토 대기')], [])), 'a@2027-Q1'); // 검토 대기도 같은 목록

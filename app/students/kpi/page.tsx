@@ -58,7 +58,9 @@ function KpiPage() {
   const sheet = (sid: string) => (hub.quarterKpis || []).find(x => x.id === kpiId(sid, period));
   // "지금 할 일" = 홈 할 일 배지와 같은 목록 한 곳(lib/kpiTodos kpiNow, manager 12:40): 검토 대기 ∪ 마감 제출 ∪ 돌아보기 확인(KPI 상태와 무관)
   const nowRows = kpiNow(hub.quarterKpis || [], students, hub.calendar || [], now, hub.interviewRequests || []);
-  const nowHere = new Map(nowRows.filter(x => x.period === period).map(x => [x.sid, x]));
+  // 지난 쿼터를 고르면 첫 주가 지나도 확정 안 된 돌아보기가 지금 할 일에 남는다 (manager 13:00, 홈 수에는 없음)
+  const hereRows = period < thisPeriod ? kpiNow(hub.quarterKpis || [], students, hub.calendar || [], now, hub.interviewRequests || [], period) : nowRows;
+  const nowHere = new Map(hereRows.filter(x => x.period === period).map(x => [x.sid, x]));
   const rows = students.map(s => { const k = sheet(s.id); const n = nowHere.get(s.id); return { s, k, st: shownStatus(k, win.ended), rf: !!n?.reflection, now: !!n }; });
   const inTabRow = (t: Tab, r: { st: ShownStatus; now: boolean }) => (t === '지금 할 일' ? r.now : inTab(t, r.st));
   const shown = rows.filter(r => inTabRow(tab, r));
