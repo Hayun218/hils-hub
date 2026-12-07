@@ -1535,3 +1535,7 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .cadence-grid.two { grid-template-columns: 0.8fr 1.2fr; }
 @media (max-width: 900px) { .cadence-grid.two { grid-template-columns: 1fr; } }
 .kpi-modal .kpi-head-side { display: inline-flex; gap: 12px; align-items: baseline; white-space: nowrap; } /* 검토 창 머리 오른쪽: 주간 계획 보기 · 1 / 20 */
+/* 정기 업무 빈 상태 (오더 M): 빈 표 대신 할 일 하나 + 예시 */
+.routine-empty { padding: 24px 0; border-top: 1px solid var(--table-line); }
+.routine-empty p { margin: 0 0 8px; }
+.routine-empty .row { flex-wrap: wrap; gap: 8px; margin-top: 12px; }

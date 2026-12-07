@@ -48,13 +48,21 @@ export default function RoutinePage() {
     <div className="page flat">
       <PageHead
         title="정기 업무"
-        desc="주기마다 돌아오는 일과 만료가 다가오는 보험 · 계약 · 점검을 모아 둡니다. 지난 것과 곧 다가오는 것은 홈에 뜹니다."
+        desc="매주 · 매월 · 쿼터 · 학기 · 매년 돌아오는 행정 일과 보험 · 계약 · 점검의 만료일을 적어 두면, 기한이 다가올 때 홈에서 알려 주는 화면입니다."
         right={<button className="btn primary" onClick={() => (view === '정기 업무' ? setEditTask('new') : setEditDoc('new'))}>{view === '정기 업무' ? '+ 정기 업무' : '+ 문서 · 계약'}</button>}
       />
       <ListTabs value={view} onChange={setView} items={[{ key: '정기 업무', count: tasks.length }, { key: '문서 · 계약', count: docs.length }]} />
 
       {view === '정기 업무' ? (
         <>
+          {tasks.length === 0 ? (
+            // 빈 상태: 빈 표 · 0 요약 대신 다음 행동 하나 (오더 M)
+            <div className="routine-empty">
+              <p><b>아직 정기 업무가 없습니다.</b></p>
+              <p className="small muted">처음이면 아래 예시를 눌러 넣어 보세요. 넣은 뒤에도 기한 · 담당을 고치거나 지울 수 있습니다. 직접 쓰려면 오른쪽 위 "+ 정기 업무".</p>
+              <div className="row">{SAMPLES.map(x => <button key={x.title} className="btn sm" onClick={() => hub.saveDuty({ ...x, id: hub.newId('duty') })}>{x.title}</button>)}</div>
+            </div>
+          ) : <>
           <p className="summary-line">
             <span className={late ? 'over' : ''}>지남 <b>{late}</b></span>
             <span>곧 <b>{soon}</b></span>
@@ -72,18 +80,18 @@ export default function RoutinePage() {
                   <td className="adm-act"><button className="btn sm" onClick={e => { e.stopPropagation(); done(t); }}>했음</button></td>
                 </tr>
               ))}
-              {tasks.length === 0 && <tr><td colSpan={6} className="empty-cell">아직 정기 업무가 없습니다. 오른쪽 위 "+ 정기 업무"로 넣거나 아래 예시에서 고르세요.</td></tr>}
             </tbody>
           </table></div>
-          {tasks.length === 0 && (
-            <div className="routine-samples">
-              <p className="small muted">자주 쓰는 예시 (누르면 바로 들어갑니다)</p>
-              <div className="row">{SAMPLES.map(x => <button key={x.title} className="btn sm" onClick={() => hub.saveDuty({ ...x, id: hub.newId('duty') })}>{x.title}</button>)}</div>
-            </div>
-          )}
+          </>}
         </>
       ) : (
         <>
+          {docs.length === 0 ? (
+            <div className="routine-empty">
+              <p><b>아직 문서 · 계약이 없습니다.</b></p>
+              <p className="small muted">화재보험 · 임대차 계약 · 차량 보험 · 소방 점검처럼 만료일이 있는 것을 오른쪽 위 "+ 문서 · 계약"으로 넣으면, 만료 전(기본 30일 전)부터 홈에 뜹니다.</p>
+            </div>
+          ) : <>
           <p className="summary-line">
             <span className={expired ? 'over' : ''}>만료 <b>{expired}</b></span>
             <span>곧 만료 <b>{closing}</b></span>
@@ -101,9 +109,9 @@ export default function RoutinePage() {
                   <td className="chev">›</td>
                 </tr>
               ))}
-              {docs.length === 0 && <tr><td colSpan={6} className="empty-cell">아직 문서가 없습니다. 화재보험 · 임대차 계약 · 차량 보험 · 소방 점검처럼 만료일이 있는 것을 "+ 문서 · 계약"으로 넣으세요.</td></tr>}
             </tbody>
           </table></div>
+          </>}
         </>
       )}
 
