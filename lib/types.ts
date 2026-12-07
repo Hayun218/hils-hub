@@ -298,7 +298,7 @@ export interface StageInfo { books: string; method: string; evaluation: string; 
 export interface StageRow extends Required<StageInfo> { name: string }
 export type TrackTarget = '전체' | '어니스트반' | '드림반' | '콜링반';
 /** 한 과목 안의 수업 갈래 (오더 R 보강, 하윤 2026-12-07): 예) 레벨별 진도 수업 · 공통 책 토론. levels가 있으면 레벨별로 나눈 갈래 */
-export interface Track extends Required<StageInfo> { id: string; name: string; target: TrackTarget[]; levels?: StageRow[] }
+export interface Track extends Required<StageInfo> { id: string; name: string; target: TrackTarget[]; levels?: StageRow[]; time?: string } // time: 시간 · 횟수 자유 글(예: 매일 50분). 시간표 · 주당 블록과 잇지 않는다
 export type ClassGroupName = '어니스트반' | '드림반' | '콜링반';
 /** 학교급 과정 안내 (교과 로드맵의 초등·중등·고등 탭): 이 과정의 목표, 학습 방법, 수업 운영, 평가 */
 export interface RoadmapGuide { goal: string; method: string; operation: string; evaluation: string }

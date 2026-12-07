@@ -58,6 +58,35 @@ export const addLevel = (rm: RoadmapDef, id: string) => edit(rm, id, t => ({ ...
 export const removeLevel = (rm: RoadmapDef, id: string, i: number) => edit(rm, id, t => ({ ...t, levels: (t.levels || []).filter((_, j) => j !== i) }));
 /** 레벨별로 나누기: 단계 줄 둘(이름은 비움)이 붙고 갈래 줄의 교재는 첫 단계 줄로 옮긴다 */
 export const splitTrack = (rm: RoadmapDef, id: string) => edit(rm, id, t => (t.levels ? t : { ...t, books: '', levels: [{ name: '', ...blank(), books: t.books }, { name: '', ...blank() }] }));
+/** 교재 줄 더하기 (manager 보강: "레벨별로 다름" 스위치 대신 한 줄에서 시작해 더하는 목록). 한 칸이면 그 교재가 첫 줄, 새 둘째 줄이 생긴다 */
+export const addBookRow = (rm: RoadmapDef, id: string) => edit(rm, id, t => (t.levels
+  ? { ...t, levels: [...t.levels, { name: '', ...blank() }] }
+  : { ...t, books: '', levels: [{ name: '', ...blank(), books: t.books }, { name: '', ...blank() }] }));
+/** 교재 줄 빼기: 하나만 남고 그 줄에 단계 이름 · 따로 적힌 방식 · 평가가 없으면 다시 교재 한 칸으로 */
+export function removeBookRow(rm: RoadmapDef, id: string, i: number): RoadmapDef {
+  return edit(rm, id, t => {
+    const levels = (t.levels || []).filter((_, j) => j !== i);
+    const only = levels[0];
+    if (levels.length === 1 && !only.name.trim() && !(['method', 'evaluation', 'pass'] as const).some(k => only[k].trim())) { const { levels: _, ...rest } = t; return { ...rest, books: only.books }; }
+    return { ...t, levels };
+  });
+}
+/** 교재를 한 줄로 합칠 때 들어갈 글 (미리 보여 주고 묻는다): "단계 이름: 교재"를 줄바꿈으로 */
+export const joinedBooks = (t: Track) => (t.levels || []).filter(l => l.books.trim()).map(l => (l.name.trim() ? `${l.name.trim()}: ${l.books.trim()}` : l.books.trim())).join('\n');
+/** 교재를 한 줄로 합치기: 모든 줄의 교재를 한 칸으로. 단계 줄에만 따로 적힌 방식 · 평가는 사라진다(부르는 쪽이 묻는다) */
+export const joinBooks = (rm: RoadmapDef, id: string) => edit(rm, id, t => { const { levels: _, ...rest } = t; return { ...rest, books: joinedBooks(t) }; });
+/** 단계 줄에만 따로 적힌 방식 · 평가 · 통과 기준이 있는가 */
+export const hasOwn = (t: Track) => (t.levels || []).some(l => (['method', 'evaluation', 'pass'] as const).some(k => l[k].trim()));
+/** 지도에 보일 수업 이름: 이름이 과목 이름과 같고 단계 줄이 모두 학년 이름이면 이름 대신 학년 범위(예: 초1 – 초6), 레벨 이름 줄이면 "n단계"를 붙인다 (check R1-2) */
+export function lessonLabel(rm: RoadmapDef, t: Track): { name: string; sub: string } {
+  const lv = t.levels || [];
+  const grades = lv.length > 0 && lv.every(l => isGradeName(l.name));
+  const range = grades ? (lv.length > 1 ? `${lv[0].name} – ${lv[lv.length - 1].name}` : lv[0].name) : '';
+  const same = t.name.trim() === rm.subject.trim();
+  if (same && grades) return { name: range, sub: t.time?.trim() || '' };
+  return { name: t.name.trim() || '이름 없는 수업', sub: [grades ? range : lv.length > 1 ? `${lv.length}단계` : '', t.time?.trim() || ''].filter(Boolean).join(' · ') };
+}
+
 /** 한 줄로 합치기에서 사라지는 글이 있는가 (단계 줄 이름 · 칸) */
 export const mergeLoses = (t: Track) => (t.levels || []).some((l, i) => (i > 0 && SHEET_KEYS.some(k => l[k].trim())) || l.name.trim() || (i === 0 && ['method', 'evaluation', 'pass'].some(k => l[k as SheetKey].trim())));
 /** 한 줄로 합치기: 첫 단계 줄의 교재만 갈래 줄로, 나머지 단계 줄은 버린다 (부르는 쪽이 mergeLoses면 먼저 묻는다) */
@@ -96,15 +125,16 @@ export function stageInfoFor(rm: RoadmapDef, col: string): Required<StageInfo> {
   return { books: join('books'), method: join('method'), evaluation: join('evaluation'), pass: join('pass') };
 }
 
-/** 주간 계획 교재 목록: 내 학년 이름 단계 줄 + 내 반이 대상인 공통 갈래. 레벨 이름 줄만 있는 갈래는 그 갈래의 모든 단계 교재 */
+/** 주간 계획 교재 목록: 내 반이 대상인 수업마다 — 교재 한 칸이면 그것, 줄이 여럿이면 내 학년 이름 줄(없으면 그 수업의 줄 전부) */
 export function booksFor(rm: RoadmapDef, col: string): string[] {
   if (!rm.tracks) { const b = (rm.stages?.[col]?.books || '').trim(); return b ? [b] : []; }
   const band = bandOf(col);
   const out: string[] = [];
   for (const t of rm.tracks.filter(x => inBand(x, band))) {
     if (!t.levels) { if (t.books.trim()) out.push(t.books.trim()); continue; }
+    // 단계 이름이 내 학년과 같은 줄이 있으면 그 줄, 없으면(단계 이름이 없거나 레벨 이름 · 다른 학년) 그 수업의 줄 전부 (manager 2026-12-07)
     const hit = t.levels.find(l => l.name.trim() === col);
-    const rows = hit ? [hit] : t.levels.filter(l => !isGradeName(l.name));
+    const rows = hit ? [hit] : t.levels;
     for (const l of rows) if (l.books.trim()) out.push(l.books.trim());
   }
   return [...new Set(out)];

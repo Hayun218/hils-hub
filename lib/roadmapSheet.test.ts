@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { RoadmapDef } from './types';
-import { visibleTracks, addLevel, addTrack, booksFor, deriveTracks, fillDown, inBand, isBlank, levelsIn, materialize, memoOf, mergeLoses, mergeTrack, removeLevel, setLevel, setTrack, splitTrack, stageInfoFor, toggleTarget, tracksOf } from './roadmapSheet.ts';
+import { addBookRow, joinBooks, joinedBooks, lessonLabel, removeBookRow, visibleTracks, addLevel, addTrack, booksFor, deriveTracks, fillDown, inBand, isBlank, levelsIn, materialize, memoOf, mergeLoses, mergeTrack, removeLevel, setLevel, setTrack, splitTrack, stageInfoFor, toggleTarget, tracksOf } from './roadmapSheet.ts';
 import { bookOptions } from './studyPlan.ts';
 
 // 가상 과목 · 가상 교재만
@@ -116,4 +116,43 @@ test('아래 빈 칸 채우기 · isBlank · memoOf', () => {
   const g = { ...base(), guides: { 초등: { goal: '', method: '가상 방법', operation: '', evaluation: '' } } };
   assert.equal(isBlank(g, '초등'), false);
   assert.deepEqual(memoOf(g, '초등'), [{ k: 'method', label: '학습 방법', v: '가상 방법' }]);
+});
+
+test('교재 줄 목록: 한 칸 → 더하기 → 줄마다 단계 이름(선택) → 빼서 하나 남으면 다시 한 칸, 한 줄로 합치기', () => {
+  let rm: RoadmapDef = addTrack(base(), '초등', 'tx');
+  rm = setTrack(rm, 'tx', { name: '가상 기초', time: '매일 50분', books: '가상 책 1' });
+  rm = addBookRow(rm, 'tx');
+  let t = tracksOf(rm).find(x => x.id === 'tx')!;
+  assert.deepEqual(t.levels!.map(l => [l.name, l.books]), [['', '가상 책 1'], ['', '']]);
+  assert.equal(t.books, '');
+  rm = setLevel(rm, 'tx', 1, { books: '가상 책 2' });
+  rm = removeBookRow(rm, 'tx', 0); // 이름 없는 한 줄만 남으면 한 칸으로
+  t = tracksOf(rm).find(x => x.id === 'tx')!;
+  assert.equal(t.levels, undefined);
+  assert.equal(t.books, '가상 책 2');
+  assert.equal(t.time, '매일 50분');
+  rm = addBookRow(rm, 'tx'); rm = setLevel(rm, 'tx', 0, { name: '가상 L1' }); rm = setLevel(rm, 'tx', 1, { name: '가상 L2', books: '가상 책 3' });
+  t = tracksOf(rm).find(x => x.id === 'tx')!;
+  assert.equal(joinedBooks(t), '가상 L1: 가상 책 2\n가상 L2: 가상 책 3');
+  t = tracksOf(joinBooks(rm, 'tx')).find(x => x.id === 'tx')!;
+  assert.equal(t.levels, undefined);
+  assert.equal(t.books, '가상 L1: 가상 책 2\n가상 L2: 가상 책 3');
+});
+
+test('주간 계획 교재 목록: 내 학년 이름 줄이 있으면 그 줄, 없으면(이름 없음 · 레벨 · 다른 학년) 그 수업의 줄 전부', () => {
+  let rm: RoadmapDef = addTrack({ ...base(), stages: {} }, '중등', 'tx');
+  rm = setTrack(rm, 'tx', { books: '가상 A' }); rm = addBookRow(rm, 'tx'); rm = setLevel(rm, 'tx', 1, { books: '가상 B' });
+  assert.deepEqual(booksFor(rm, '중2'), ['가상 A', '가상 B']); // 단계 이름 없음 → 전부
+  rm = setLevel(rm, 'tx', 0, { name: '중2' });
+  assert.deepEqual(booksFor(rm, '중2'), ['가상 A']); // 내 학년 줄
+  assert.deepEqual(booksFor(rm, '중3'), ['가상 A', '가상 B']); // 맞는 줄 없음 → 전부
+});
+
+test('지도 이름: 과목 이름 그대로인 학년 수업은 학년 범위로, 레벨 줄은 n단계, 시간 · 횟수는 옆에', () => {
+  const rm = base();
+  const t = tracksOf(rm).find(x => x.id === 't-중등')!;
+  assert.deepEqual(lessonLabel(rm, t), { name: '중1 – 중3', sub: '' });
+  const own = { ...t, name: '가상 수업', time: '매일 50분', levels: [{ name: '가상 A', books: '', method: '', evaluation: '', pass: '' }, { name: '가상 B', books: '', method: '', evaluation: '', pass: '' }] };
+  assert.deepEqual(lessonLabel(rm, own), { name: '가상 수업', sub: '2단계 · 매일 50분' });
+  assert.deepEqual(lessonLabel(rm, { ...own, levels: undefined }), { name: '가상 수업', sub: '매일 50분' });
 });

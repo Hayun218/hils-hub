@@ -4,7 +4,7 @@
 // 수업을 누르면 그 과목 줄 바로 아래에 수업 카드(항목 – 내용 양식)가, 과목 이름을 누르면 과목 카드가 펼쳐진다 — 지도는 위에 그대로 보인다.
 // 데이터는 lib/roadmapSheet.ts(tracks · 단계 줄 · 옮기기)를 그대로 쓴다. 화면만 바뀌었다.
 import { Fragment, useEffect } from 'react';
-import { BAND_CLASS, addTrack, visibleTracks } from '@/lib/roadmapSheet';
+import { BAND_CLASS, addTrack, lessonLabel, visibleTracks } from '@/lib/roadmapSheet';
 import type { Band } from '@/lib/roadmaps';
 import type { RoadmapDef, Track } from '@/lib/types';
 import { subjectKey, subjectKind } from '@/lib/rules';
@@ -93,12 +93,13 @@ export default function CurriculumMap({ groups, editable, open, setOpen, saveRm,
                   ))}
                   {placed.map(({ t, span, row }) => {
                     const on = open?.rid === rm!.id && open?.tid === t.id;
+                    const lb = lessonLabel(rm!, t); // 과목 이름 그대로인 학년 수업은 학년 범위로 (check R1-2), 시간 · 횟수는 옆에 흐리게
                     return (
                       <button key={`${t.id}-${span[0]}`} type="button" className={`cm-lesson${on ? ' on' : ''}${span[1] > span[0] ? ' wide' : ''}`}
                         style={{ gridColumn: `${span[0] + 2} / ${span[1] + 3}`, gridRow: row + 1 }}
                         onClick={() => setOpen(on ? null : { rid: rm!.id, tid: t.id })}>
-                        <span className="nm">{t.name.trim() || '이름 없는 수업'}</span>
-                        {t.levels && <span className="lv">{t.levels.length}단계</span>}
+                        <span className="nm">{lb.name}</span>
+                        {lb.sub && <span className="lv">{lb.sub}</span>}
                       </button>
                     );
                   })}
