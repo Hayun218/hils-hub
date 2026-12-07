@@ -390,8 +390,8 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
   const rows: Row[] = [
     ...reqs.filter(r => r.kind === '자기 평가' && r.ask).map(r => ({ id: `${r.id}-a`, kind: '면담 신청(정기)', text: r.ask, at: r.createdAt, status: r.status === '면담 완료' ? '면담 완료' : '대기', tone: (r.status === '면담 완료' ? 'ok' : 'wait') as Row['tone'], edit: r.period === me.period && r.status !== '면담 완료' ? 'ask' as const : undefined })),
     ...reqs.filter(r => r.kind === '자기 평가' && r.wantDiagnosis).map(r => ({ id: `${r.id}-d`, kind: '추가 진단평가 신청', text: r.wantDiagnosis!, at: r.createdAt, status: r.status === '면담 완료' ? '면담 완료' : '대기', tone: (r.status === '면담 완료' ? 'ok' : 'wait') as Row['tone'], edit: r.period === me.period && r.status !== '면담 완료' ? 'diag' as const : undefined })),
-    ...reqs.filter(r => r.kind === '면담 신청').map(r => ({ id: r.id, kind: '면담 신청(별도)', text: r.ask, at: r.createdAt, status: r.status === '면담 완료' ? '완료' : '대기', tone: (r.status === '면담 완료' ? 'ok' : 'wait') as Row['tone'] })),
-    ...(me.certRequests || []).map(r => ({ id: r.id, kind: '증명서 발급 신청', text: [r.kind, r.purpose].filter(Boolean).join(' · '), at: r.requestedAt, status: r.status === '신청' ? '대기' : r.status === '발급' ? '완료' : '반려', note: r.status === '반려' ? r.note : r.status === '발급' && r.certNo ? r.certNo : undefined, tone: (r.status === '발급' ? 'ok' : r.status === '반려' ? 'bad' : 'wait') as Row['tone'] })),
+    ...reqs.filter(r => r.kind === '면담 신청').map(r => ({ id: r.id, kind: '면담 신청(별도)', text: r.ask, at: r.createdAt, status: r.status === '면담 완료' ? '면담 완료' : '대기', tone: (r.status === '면담 완료' ? 'ok' : 'wait') as Row['tone'] })),
+    ...(me.certRequests || []).map(r => ({ id: r.id, kind: '증명서 발급 신청', text: [r.kind, r.purpose].filter(Boolean).join(' · '), at: r.requestedAt, status: r.status === '신청' ? '대기' : r.status === '발급' ? '발급' : '반려', note: r.status === '반려' ? r.note : r.status === '발급' && r.certNo ? r.certNo : undefined, tone: (r.status === '발급' ? 'ok' : r.status === '반려' ? 'bad' : 'wait') as Row['tone'] })),
   ].sort((a, b) => b.at.localeCompare(a.at));
 
   const lines: { key: string; name: string; desc: string; open: () => void; off?: string }[] = [
