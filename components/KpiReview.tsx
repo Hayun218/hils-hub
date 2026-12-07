@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { gradeLabel as gl, today } from '@/lib/rules';
-import { confirmReflection, metricsFor, pastQuarters, reflectionSubmitted, saveFeedback, unconfirmReflection, writeFor } from '@/lib/quarterReflection';
+import { confirmReflection, metricsFor, reflectionCloseHint, reflectionOnlyConfirm, pastQuarters, reflectionSubmitted, saveFeedback, unconfirmReflection, writeFor } from '@/lib/quarterReflection';
 import ReflectionMetrics from './ReflectionMetrics';
 import type { HubState, InterviewRequest } from '@/lib/types';
 import Link from 'next/link';
@@ -48,6 +48,10 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
   // 끝난 쿼터(지난 쿼터를 고름): 제목은 그 쿼터 이름, KPI가 없거나 못 낸 장에 초안 안내 · "KPI 초안 넣기"는 내지 않는다 (manager 13:00 권장 ①)
   const ended = period < periodOf(today());
   const noDraft = ended && (!k || st === '작성 중' || st === '돌려받음');
+  // 돌아보기 닫는 길 (lib/quarterReflection.ts): 끝난 쿼터는 KPI 상태와 무관하게 "돌아보기만 확인", 진행 중이면 할 일 안내 한 줄
+  const closeIn = { sent, confirmed: !!selfEval?.confirmedAt, status: k ? st : undefined, ended };
+  const onlyConfirm = !!selfEval && reflectionOnlyConfirm(closeIn);
+  const closeHint = reflectionCloseHint(closeIn);
   const metrics = metricsFor(hub as unknown as HubState, sid, period, today());
   const past = pastQuarters(hub.quarterKpis || [], hub.interviewRequests || [], sid, period);
   const [pastOpen, setPastOpen] = useState('');
@@ -180,7 +184,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
             <button className="btn sm" onClick={saveFb}>피드백 저장</button>
           </div>)}
         {/* KPI 진행 중: 교사가 지금 할 것은 피드백까지, 확정은 마감 제출 뒤 (manager 12:40) */}
-        {sent && selfEval && !selfEval.confirmedAt && st === '승인' && <p className="tiny muted kpi-hint">확정은 학생이 마감 제출한 뒤 발표 평가와 함께 합니다.</p>}
+        {closeHint && <p className="tiny muted kpi-hint">{closeHint}</p>}
 
     </>
   );
@@ -255,7 +259,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
           {st === '승인' && finalOpen && <button className="btn" onClick={() => setAskClose(true)}>대신 마감</button>}
           {st === '마감 제출' && <button className="btn primary" disabled={!grade} onClick={() => { if (!grade) return; run({ op: 'evaluate', grade, note }, sent ? '확정했습니다 (돌아보기 함께)' : '확정했습니다', true, sent ? () => saveRefl(r => confirmReflection(r, by, nowIso(), fb)) : undefined); }}>확인 · 확정</button>}
           {/* KPI 장이 없는데(또는 마감 전) 돌아보기만 낸 학생: 예외로 돌아보기만 확정 */}
-          {sent && selfEval && !selfEval.confirmedAt && (!k || st === '작성 중' || st === '돌려받음' || st === '검토 대기') && <button className={`btn${rfOnly ? ' primary' : ''}`} onClick={() => { saveRefl(r => confirmReflection(r, by, nowIso(), fb)); toast('돌아보기만 확인했습니다'); }}>돌아보기만 확인</button>}
+          {onlyConfirm && <button className={`btn${rfOnly ? ' primary' : ''}`} onClick={() => { saveRefl(r => confirmReflection(r, by, nowIso(), fb)); toast('돌아보기만 확인했습니다'); }}>돌아보기만 확인</button>}
           {st === '확정' && !returning && <button className="btn" onClick={() => setReturning(true)}>확정 풀기</button>}
           {st === '확정' && returning && <button className="btn primary" onClick={() => run({ op: 'reopen', reason: note }, selfEval?.confirmedAt ? '확정을 풀었습니다 (돌아보기도)' : '확정을 풀었습니다', false, selfEval?.confirmedAt ? () => saveRefl(unconfirmReflection) : undefined)}>사유 적고 확정 풀기</button>}
         </div>

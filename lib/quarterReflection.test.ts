@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { confirmReflection, kpiRows, metricsFor, withLiveKpi, pastQuarters, quarterMetrics, reflectionSubmitted, saveFeedback, unconfirmReflection, upsertSelfEval, writeFor, type SelfEvalCtx } from './quarterReflection.ts';
+import { confirmReflection, kpiRows, reflectionCloseHint, reflectionOnlyConfirm, metricsFor, withLiveKpi, pastQuarters, quarterMetrics, reflectionSubmitted, saveFeedback, unconfirmReflection, upsertSelfEval, writeFor, type SelfEvalCtx } from './quarterReflection.ts';
 import type { InterviewRequest, QuarterKpi } from './types';
 import { achievement, currentOf, kpiWindow, studentKpi } from './quarterKpi.ts';
 
@@ -178,4 +178,21 @@ test('KPI 숫자: 계획 탭 · 돌아보기 · 교사 점검 창이 같다 (최
   assert.equal(plan[1].now, 6); // 방금 저장한 최종 값
   assert.equal(stale.kpis[1].now, null); // 불러올 때 지표에는 없었다 — 그래서 학생 화면은 지금 장으로 다시 얹는다
   assert.deepEqual(kpiRows({ ...live, status: '작성 중' }, 's1', stale.weeks), []);
+});
+
+test('교사 창 돌아보기 닫는 길: 끝난 쿼터는 KPI 상태와 무관하게 "돌아보기만 확인", 진행 중이면 안내가 다르다', () => {
+  const o = (status: QuarterKpi['status'] | undefined, ended: boolean, extra: Partial<{ sent: boolean; confirmed: boolean }> = {}) => ({ sent: true, confirmed: false, status, ended, ...extra });
+  // 이번 쿼터: 진행 중 · 마감 제출 · 확정이면 없음 (확정은 발표 평가 때)
+  assert.equal(reflectionOnlyConfirm(o('승인', false)), false);
+  assert.equal(reflectionOnlyConfirm(o('마감 제출', false)), false);
+  assert.equal(reflectionOnlyConfirm(o(undefined, false)), true);
+  assert.equal(reflectionOnlyConfirm(o('검토 대기', false)), true);
+  // 끝난 쿼터: 어느 상태든
+  for (const st of [undefined, '작성 중', '돌려받음', '검토 대기', '승인', '마감 제출'] as const) assert.equal(reflectionOnlyConfirm(o(st, true)), true, String(st));
+  // 안 냈거나 이미 확정이면 없음
+  assert.equal(reflectionOnlyConfirm(o('승인', true, { sent: false })), false);
+  assert.equal(reflectionOnlyConfirm(o('승인', true, { confirmed: true })), false);
+  assert.equal(reflectionCloseHint(o('승인', true)), '쿼터가 끝났습니다. 대신 마감하고 발표 평가와 함께 확정하거나, 돌아보기만 확인할 수 있습니다.');
+  assert.equal(reflectionCloseHint(o('승인', false)), '확정은 학생이 마감 제출한 뒤 발표 평가와 함께 합니다.');
+  assert.equal(reflectionCloseHint(o(undefined, true)), null);
 });

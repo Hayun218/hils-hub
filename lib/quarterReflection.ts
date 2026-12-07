@@ -77,6 +77,19 @@ export function quarterMetrics(input: MetricsInput, sid: string, range: { start:
 /** 돌아보기가 제출됐는가: 제출 표시, 또는 옛 자기 평가(쓰는 중 표시 없이 잘한 것 · 어려운 것이 있음) */
 export const reflectionSubmitted = (r: Pick<InterviewRequest, 'submittedAt' | 'draft' | 'good' | 'hard'>) => !!r.submittedAt || (!r.draft && !!(r.good || r.hard));
 
+/** 교사 점검 창의 돌아보기 닫는 길 (manager 13:02 fix/q-past-close).
+ *  "돌아보기만 확인": 이번 쿼터는 KPI가 없거나 쓰는 중 · 돌려받음 · 검토 대기일 때(예외), 끝난 쿼터는 KPI 상태와 무관하게 — 학생은 더 마감 제출하지 않으니 교사가 닫을 길이 있어야 한다.
+ *  안내: KPI가 진행 중(승인)일 때 무엇을 하면 되는지 한 줄 */
+export interface ReflectionCloseIn { sent: boolean; confirmed: boolean; status?: QuarterKpi['status']; ended: boolean }
+export function reflectionOnlyConfirm(o: ReflectionCloseIn): boolean {
+  if (!o.sent || o.confirmed) return false;
+  return o.ended || !o.status || o.status === '작성 중' || o.status === '돌려받음' || o.status === '검토 대기';
+}
+export function reflectionCloseHint(o: ReflectionCloseIn): string | null {
+  if (!o.sent || o.confirmed || o.status !== '승인') return null;
+  return o.ended ? '쿼터가 끝났습니다. 대신 마감하고 발표 평가와 함께 확정하거나, 돌아보기만 확인할 수 있습니다.' : '확정은 학생이 마감 제출한 뒤 발표 평가와 함께 합니다.';
+}
+
 export interface SelfEvalCtx { sid: string; period: string; now: string; newId: string; finalOpen: boolean; kpiItemIds: string[]; young: boolean }
 export type SelfEvalReq =
   | { part: 'reflection'; good?: string; hard?: string; next?: string; kpiNotes?: Record<string, string>; submit?: boolean }
