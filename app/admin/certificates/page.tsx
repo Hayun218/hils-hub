@@ -20,6 +20,7 @@ export default function CertificatesPage() {
   const admin = can(auth.me, 'admin');
   const [tab, setTab] = useState<Tab>('신청');
   const [issuing, setIssuing] = useState<Partial<CertRequest> | null>(null);
+  const [more, setMore] = useState(false);
   const reqs = [...(hub.certRequests || [])].sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
   const pending = reqs.filter(r => r.status === '신청');
   const name = (r: { teacherId?: string; studentId?: string }) => (r.teacherId ? hub.teacherName(r.teacherId) : hub.students.find(s => s.id === r.studentId)?.name || '');
@@ -28,9 +29,18 @@ export default function CertificatesPage() {
   return (
     <div className="page flat">
       <PageHead title="증명서"
-        desc={<>교직원은 재직·경력증명서, 학생은 재학·졸업·수료·성적증명서를 신청하고 관리자가 발급합니다. 번호는 해마다 HILS-연도-0001부터 매겨지고 발급 대장에 남습니다.</>}
-        right={<button className="btn primary" onClick={() => setIssuing({})}>직접 발급</button>} />
-      <ListTabs items={[{ key: '신청' as Tab, label: '신청', count: pending.length }, { key: '발급 대장' as Tab, count: (hub.certificates || []).length }, { key: '학교 정보' as Tab }]} value={tab} onChange={setTab} />
+        desc="신청을 확인해 발급하거나 바로 발급합니다."
+        right={tab === '학교 정보' ? <button className="btn" onClick={() => setTab('신청')}>← 돌아가기</button> : <>
+          <button className="btn primary" onClick={() => setIssuing({})}>직접 발급</button>
+          {/* 학교 정보(직인 · 주소 · 시작 번호)는 처음 한 번 넣는 설정이라 ⋯ (check 목록 4 L-1) */}
+          <div className="more">
+            <button className="btn icon" onClick={() => setMore(!more)} aria-label="더보기" aria-expanded={more}>⋯</button>
+            {more && <div className="more-menu" onMouseLeave={() => setMore(false)} onClick={() => setMore(false)}>
+              <button onClick={() => setTab('학교 정보')}>학교 정보 <span className="tiny muted">· 직인 · 주소 · 시작 번호</span></button>
+            </div>}
+          </div>
+        </>} />
+      {tab !== '학교 정보' && <ListTabs items={[{ key: '신청' as Tab, label: '신청', count: pending.length }, { key: '발급 대장' as Tab, count: (hub.certificates || []).length }]} value={tab} onChange={setTab} />}
 
       {tab === '신청' && (reqs.length ? (
         <div className="card no-line" style={{ padding: 0, overflowX: 'auto' }}>
@@ -52,7 +62,7 @@ export default function CertificatesPage() {
             ))}</tbody>
           </table>
         </div>
-      ) : <p className="rec-empty">아직 신청이 없습니다. 교직원은 이 화면에서, 학생은 학생 화면에서 신청합니다.</p>)}
+      ) : <p className="rec-empty">아직 신청이 없습니다. 교직원은 마이페이지, 학생은 학생 화면에서 신청합니다.</p>)}
       {tab === '발급 대장' && <Ledger />}
       {tab === '학교 정보' && <SchoolInfoPanel />}
       {issuing && <CertIssue init={issuing} onClose={() => setIssuing(null)} />}
