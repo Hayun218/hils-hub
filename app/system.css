@@ -1829,3 +1829,19 @@ button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; to
 .page-head h1 .page-refs .chip.art-ref { margin: 0; }
 /* 상태 아래 작은 글(번호 · 사유 · 정한 사람)이 한 줄 더 있는 표: 모든 줄 --table-row-h-2 한 값 (오더 Y #9, 증명서 신청 63 → 64) */
 table.t.t-2line td { height: var(--table-row-h-2); }
+
+/* ── 오더 Y 학생 화면 (#19 ~ #25): 입력 · 단추 40 한 값(52 안 씀), 줄 시작 · 끝은 본문 선(안쪽 0) ── */
+.stu-cta { height: var(--btn-h); padding: var(--btn-pad); border-radius: var(--btn-radius); font: 600 var(--btn-font); }
+.stu :is(.stu-field, .stu-goals) :is(input, select) { min-height: var(--input-h); height: var(--input-h); padding-top: 0; padding-bottom: 0; }
+.stu :is(.stu-field, .stu-goals) textarea { min-height: var(--input-h); padding-top: 8px; padding-bottom: 8px; }
+.stu-file { min-height: var(--input-h); }
+.stu-goals .del { height: var(--input-h); }
+.plan-items input[type=checkbox] { margin: 0; }
+.plan-items .plan-x { justify-self: end; width: auto; min-width: 32px; padding: 0; text-align: right; }
+.stu-req-line { padding-left: 0; padding-right: 0; }
+/* #24 학생 화면 기록 · 성장 안 탭 = 교직원 화면 안 탭과 같은 알약(.tabs 값), 아래 내용까지 --control-gap. 창 안 면담 구분(radiogroup)은 그대로 */
+.stu-seg[role=tablist] { gap: 4px; border-bottom: 0; margin-bottom: calc(var(--control-gap) - var(--section-gap)); }
+.stu-seg[role=tablist] button { height: 36px; padding: 0 14px; border-radius: 18px; font: 600 var(--t-label1); }
+.stu-seg[role=tablist] button:hover:not(.on) { background: var(--surface-tertiary); color: var(--fg-primary); }
+.stu-seg[role=tablist] button.on { background: var(--brand-weak-nav, rgba(18,64,70,.12)); color: var(--brand); font-weight: 700; }
+.stu-seg[role=tablist] button.on::after { display: none; }
