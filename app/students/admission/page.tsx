@@ -75,7 +75,7 @@ export default function AdmissionPage() {
               <td className="small">{s.admission?.note || s.note || <span className="muted">-</span>}</td>
               <td className="adm-act">
                 {VIEW_OF(st) !== view
-                  ? <span className="small muted">{st} 탭으로 옮김</span>
+                  ? <span className="small muted">{VIEW_OF(st)} 탭으로 옮김</span>
                   : <>
                     {st !== '보류' && st !== '합격' && <button className="btn sm ghost" disabled={cool === s.id} onClick={() => change(s, hold(s, today()))}>보류</button>}
                     {st === '합격'
