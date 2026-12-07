@@ -21,6 +21,17 @@ test('옮기기: 예전 stages → 학교급마다 갈래 하나(이름 = 과목
   assert.equal(base().tracks, undefined); // 보기만으로는 저장하지 않는다
 });
 
+test('옮길 때 모든 단계 줄에서 같은 방식 · 평가는 갈래 줄로 한 번만, stageInfoFor · booksFor 결과는 그대로', () => {
+  const rm: RoadmapDef = { ...base(), stages: { 중1: { books: '가상 A', method: '같은 방식', evaluation: '같은 평가' }, 중2: { books: '가상 B', method: '같은 방식', evaluation: '같은 평가' }, 중3: { books: '', method: '같은 방식', evaluation: '다른 평가' } } };
+  const t = deriveTracks(rm)[1];
+  assert.equal(t.method, '같은 방식');
+  assert.deepEqual(t.levels!.map(l => l.method), ['', '', '']);
+  assert.equal(t.evaluation, ''); // 하나라도 다르면 올리지 않는다
+  assert.deepEqual(t.levels!.map(l => l.evaluation), ['같은 평가', '같은 평가', '다른 평가']);
+  const m = materialize(rm);
+  for (const col of rm.cols) { assert.deepEqual(stageInfoFor(m, col), stageInfoFor(rm, col), col); assert.deepEqual(booksFor(m, col), booksFor(rm, col), col); }
+});
+
 test('처음 고칠 때만 tracks가 생기고 stages · cols · items는 그대로', () => {
   const before = base();
   const rm = setLevel(before, 't-중등', 0, { books: '바뀐 교재' });

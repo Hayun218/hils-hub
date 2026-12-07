@@ -18,13 +18,20 @@ const full = (s?: Partial<StageInfo>): Required<StageInfo> => ({ books: s?.books
 /** 학년 이름(초1 · 중2 · 고3 · 예비초)인가: 학년 단계 줄은 그 학교급 탭에서만 보인다 */
 export const isGradeName = (n: string) => /^(예비초|[초중고]\d)$/.test(n.trim());
 
-/** 예전 stages → 학교급마다 갈래 하나 (이름 = 과목, 대상 = 그 반, 단계 줄 = 그 학교급 열). 값 손실 없음 */
+/** 예전 stages → 학교급마다 갈래 하나 (이름 = 과목, 대상 = 그 반, 단계 줄 = 그 학교급 열). 값 손실 없음.
+ *  수업 방식 · 평가 · 통과 기준이 모든 단계 줄에서 글자까지 같으면 갈래 줄(공통)로 한 번만 올리고 단계 칸은 비운다 (check R3-2: 같은 글이 줄마다 반복되지 않게).
+ *  단계 칸이 비면 갈래 줄 값을 쓰므로(levelValue) stageInfoFor · booksFor 결과는 같다 */
 export function deriveTracks(rm: RoadmapDef): Track[] {
   const bands = [...new Set(rm.cols.map(bandOf))] as Band[];
-  return bands.map(b => ({
-    id: `t-${b}`, name: rm.subject, target: [BAND_CLASS[b]], ...blank(),
-    levels: rm.cols.filter(c => bandOf(c) === b).map(c => ({ name: c, ...full(rm.stages?.[c]) })),
-  }));
+  return bands.map(b => {
+    let levels: StageRow[] = rm.cols.filter(c => bandOf(c) === b).map(c => ({ name: c, ...full(rm.stages?.[c]) }));
+    const common = blank();
+    if (levels.length > 1) for (const k of ['method', 'evaluation', 'pass'] as const) {
+      const vals = new Set(levels.map(l => l[k]));
+      if (vals.size === 1 && levels[0][k].trim()) { common[k] = levels[0][k]; levels = levels.map(l => ({ ...l, [k]: '' })); }
+    }
+    return { id: `t-${b}`, name: rm.subject, target: [BAND_CLASS[b]], ...common, levels };
+  });
 }
 export const tracksOf = (rm: RoadmapDef): Track[] => rm.tracks ?? deriveTracks(rm);
 /** 처음 고칠 때 한 번 tracks로 옮긴다 (이미 있으면 그대로) */

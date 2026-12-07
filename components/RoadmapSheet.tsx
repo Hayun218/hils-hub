@@ -16,6 +16,8 @@ const COLS: { k: SheetKey; label: string; ph: string }[] = [
   { k: 'evaluation', label: '평가 방법', ph: '예) 단원평가' },
   { k: 'pass', label: '통과 기준', ph: '예) 80점 이상이면 다음 단계' },
 ];
+/** 단계 칸 예시에 갈래 줄 공통 값을 앞부분만 (긴 글이 빈 칸 높이를 키우지 않게, check R3-2) */
+const short = (v: string) => { const one = v.trim().split('\n')[0]; return one.length > 14 ? `${one.slice(0, 14)}…` : one; };
 const SHORT: Record<string, string> = { 전체: '전체', 어니스트반: '어니스트', 드림반: '드림', 콜링반: '콜링' };
 
 export default function RoadmapSheet({ rm, band, editable, onChange, onEditGrid, newId }: {
@@ -107,7 +109,7 @@ export default function RoadmapSheet({ rm, band, editable, onChange, onEditGrid,
             return (
               <td key={c.k}>{editable ? <>
                 <CellInput className="ghost" value={l[c.k]} data-k={c.k} aria-label={`${l.name || `${i + 1}번째 단계`} ${c.label}`}
-                  placeholder={c.k !== 'books' && t[c.k].trim() ? `공통: ${t[c.k]}` : ''}
+                  placeholder={c.k !== 'books' && t[c.k].trim() ? `공통: ${short(t[c.k])}` : ''}
                   onFocus={() => setFocus(id)} onBlur={() => setTimeout(() => setFocus(f => (f === id ? null : f)), 150)}
                   onKeyDown={e => keys(e, () => onChange(fillDown(rm, t.id, i, c.k)))}
                   onChange={e => onChange(setLevel(rm, t.id, i, { [c.k]: e.target.value }))} />
@@ -138,7 +140,7 @@ export default function RoadmapSheet({ rm, band, editable, onChange, onEditGrid,
 
       <div className="table-wrap sheet-wrap">
         <table className="t sheet-table" ref={tableRef}>
-          <thead><tr><th className="sheet-name">수업</th><th className="sheet-target">대상</th>{COLS.map(c => <th key={c.k}>{c.label}</th>)}{editable && <th className="sheet-x" />}</tr></thead>
+          <thead><tr><th className="sheet-name">수업</th><th className="sheet-target">대상</th>{COLS.map(c => <th key={c.k} className={`sheet-c-${c.k}`}>{c.label}</th>)}{editable && <th className="sheet-x" />}</tr></thead>
           <tbody>
             {tracks.flatMap(trackRows)}
             {tracks.length === 0 && <tr><td colSpan={editable ? 7 : 6} className="empty-cell">{band}에 아직 수업이 없습니다.{editable && ' 아래 “+ 수업 추가”로 더하세요.'}</td></tr>}

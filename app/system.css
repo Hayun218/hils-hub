@@ -1587,20 +1587,28 @@ button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; to
 .sheet { display: flex; flex-direction: column; gap: 16px; padding-top: 8px; }
 .sheet-label { font-size: 12.5px; font-weight: 700; color: var(--fg-tertiary, var(--muted)); margin-bottom: 4px; }
 .sheet-goal .goal { font-size: 16px; font-weight: 600; }
-.sheet-table { table-layout: fixed; min-width: 820px; }
-.sheet-table th.sheet-name, .sheet-table td.sheet-name { width: 116px; }
-.sheet-table th.sheet-target, .sheet-table td.sheet-target { width: 84px; }
-.sheet-table th.sheet-x, .sheet-table td.sheet-x { width: 36px; text-align: right; }
+.sheet-table { table-layout: fixed; min-width: 720px; }
+.sheet-table th.sheet-name, .sheet-table td.sheet-name { width: 104px; }
+.sheet-table th.sheet-target, .sheet-table td.sheet-target { width: 64px; }
+/* 내용 칸: 긴 글(교재 · 수업 방식)에 폭을 더 준다 — 교재안 실제 글 기준 교재 120자 · 방식 138자, 평가 40자 안팎 · 통과 기준은 짧음 (check R3-2) */
+.sheet-table th.sheet-c-books, .sheet-table th.sheet-c-method { width: 25%; }
+.sheet-table th.sheet-c-evaluation, .sheet-table th.sheet-c-pass { width: 12%; }
+.sheet-table th.sheet-x, .sheet-table td.sheet-x { width: 32px; text-align: right; }
 .sheet .t.sheet-table td, .sheet .t.sheet-table th { vertical-align: top; }
 .sheet-table td { padding-top: 6px; padding-bottom: 6px; position: relative; }
 .sheet-table textarea.cell-input.ghost { margin-left: -8px; font-size: 14px; }
 .sheet-table textarea.cell-input.ghost.track { font-weight: 700; }
 .sheet-table tr.sheet-level td { border-top-color: transparent; }
-.sheet-table tr.sheet-level td.sheet-name { padding-left: 20px; position: relative; }
-.sheet-table tr.sheet-level td.sheet-name::before { content: ''; position: absolute; left: 6px; top: 10px; bottom: 10px; border-left: 2px solid var(--line); }
-.sheet-hint { display: block; padding-top: 2px; font-size: 14px; color: var(--fg-tertiary, var(--muted)); }
+/* 단계 줄: 칸 왼쪽 끝에 가는 세로 선, 이름 글자는 그 오른쪽으로 14 들여서 (첫 칸은 안쪽 여백 0이라 입력 칸 여백으로 들인다, check R3-1) */
+.sheet-table tr.sheet-level td.sheet-name { position: relative; }
+.sheet-table tr.sheet-level td.sheet-name::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; border-left: 2px solid var(--line); }
+.sheet-table tr.sheet-level textarea.cell-input.ghost.level { margin-left: 6px; width: calc(100% - 6px); }
+.sheet-table tr.sheet-level .ghost-read.level { padding-left: 14px; }
+.sheet-hint { display: block; padding-top: 6px; font-size: 14px; line-height: 1.6; color: var(--fg-tertiary, var(--muted)); }
+/* × · ⋯ 단추가 마지막 칸 밖으로 8 나가 표 상자에 가로 스크롤이 생기던 것 (check R3-2) */
+.sheet-table th.sheet-x, .sheet-table td.sheet-x { padding-left: 0; padding-right: 0; }
 .sheet-table textarea.cell-input.ghost.level { font-size: 13px; color: var(--fg-secondary, var(--ink)); }
-.sheet-table tr.sheet-level-add td { padding: 0 0 8px 20px; border-top-color: transparent; }
+.sheet-table tr.sheet-level-add td { padding: 0 0 8px 14px; border-top-color: transparent; }
 .sheet-targets .linklike { text-align: left; padding-top: 6px; }
 .more-menu.left { left: 0; right: auto; min-width: 160px; }
 .sheet-fill { display: block; margin: 2px 0 0 -4px; border: 0; background: var(--deep10, #e8f0f0); color: var(--deep); font: inherit; font-size: 12px; border-radius: 6px; padding: 2px 8px; cursor: pointer; }
