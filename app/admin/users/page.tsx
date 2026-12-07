@@ -45,12 +45,12 @@ export default function UsersPage() {
     <div className="page flat">
       <PageHead
         title="계정 · 권한"
-        desc={<>교직원 가입 신청을 승인하고 권한을 줍니다 (승인 대기 {pending}명, 제35조 역할에 맞춰). 학생 계정은 관리자가 아이디와 첫 비밀번호로 만들고, 학생은 첫 로그인 때 비밀번호를 바꿉니다.</>}
         right={auth.cloud && <button className="btn primary" onClick={() => setCreating({ role: tab === '학생' ? 'student' : 'staff' })}>+ {tab} 계정 만들기</button>}
       />
       <ListTabs items={[{ key: '교직원' as const, count: staff.length }, { key: '학생' as const, count: studentAccounts.length }]} value={tab} onChange={setTab} />
 
       {tab === '학생' ? <StudentAccounts onCreate={(studentId, name) => setCreating({ role: 'student', studentId, name })} /> : <>
+      {pending > 0 && <p className="summary-line"><span className="over">승인 대기 <b>{pending}</b>명</span></p>}
       <div className="card no-line" style={{ padding: 0, overflowX: 'auto' }}>
         <table className="t">
           <thead>

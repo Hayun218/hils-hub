@@ -50,7 +50,6 @@ export default function StudentsPage() {
     <div className="page flat">
       <PageHead
         title="학생 명단"
-        desc={<>{schoolYear()}학년도 · 줄을 누르면 학생 상세가 열립니다.</>}
         right={<>
           <button className="btn primary" onClick={() => setAdding(true)}>+ 학생 추가</button>
           {/* 안전 정보 · 명단 내보내기 · 담임별 인원은 "⋯" (check D-2 · D-3) */}

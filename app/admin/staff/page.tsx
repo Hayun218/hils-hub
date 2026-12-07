@@ -35,7 +35,7 @@ export default function StaffPage() {
     <div className="page wide flat">
       <PageHead
         title="교직원"
-        desc={<>역할·담임·과목·운영 영역(정·부)과 인사(재직 상태·입사일), 재직·경력증명서 발급을 관리합니다 <ArtLink no={35} /></>}
+        refs={<ArtLink no={35} />}
         right={<>
           <button className="btn" onClick={() => { const t = hub.addTeacher({ name: '', subjects: [], areas: [], role: '교사' }); setFresh(t.id); setDetail(t.id); }}>+ 교직원 추가</button>
           <button className="btn primary" onClick={() => setPreview(assignHomerooms(hub.students, hub.teachers))}>담임 다시 배정 (제35조)</button>

@@ -73,7 +73,7 @@ function Life() {
     <div className="page wide flat">
       <PageHead
         title="생활 기록"
-        desc={<>상점 · 벌점을 남깁니다. 벌점이 쿼터에 5점 쌓이면 지도 사유가 자동으로 생깁니다 <ArtLink no={33} /></>}
+        refs={<ArtLink no={33} />}
         // 상점 · 벌점은 머리 단추 없이 표 맨 위 "+ 상점 · 벌점" 줄에서 (check U1 반드시 1). 기록지는 종이 서식이라 머리 단추 그대로
         right={writing || sheet === '상점·벌점' ? undefined : <button className="btn primary" onClick={() => { setFlash(''); setWriting(true); }}>+ 생활·훈육 기록지</button>}
       />
@@ -88,6 +88,7 @@ function Life() {
         {dishes.length > 0 && <span>오늘 저녁 설거지 <b>{dishes.length}</b>명 ({dishes.map(name).join(', ')})</span>}
         <span className={summary.some(x => x.g) ? 'over' : ''}>{QUARTER_LABEL[q]} 지도 사유 대상 <b>{summary.filter(x => x.g).length}</b>명</span>
         <span>{q}쿼터 상점 합계 <b>{summary.reduce((a, x) => a + x.m, 0)}</b>점</span>
+        <span>벌점이 쿼터에 5점 쌓이면 지도 사유 자동</span>
       </p>
 
       {writing ? (

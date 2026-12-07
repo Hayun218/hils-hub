@@ -126,7 +126,7 @@ export default function CalendarPage() {
       <LandscapePage />
       <div className="no-print">
         <PageHead title="학사일정"
-          desc={img ? '지난 학년도 원본입니다 (보기만).' : '줄을 누르면 고칩니다. 빨간 글씨는 휴일·방학입니다.'}
+          desc={img ? '지난 학년도 원본입니다 (보기만).' : undefined}
           right={<>
             {/* 주요는 "+ 일정" 하나, 인쇄 · 디자인 변경 · 새 학년도는 ⋯ (오더 M 2단계, check 목록 4 J-1) */}
             {!img && <button className="btn primary" onClick={addMain}>+ 일정</button>}

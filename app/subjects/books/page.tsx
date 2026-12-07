@@ -9,7 +9,7 @@ import { can } from '@/lib/permissions';
 import { schoolYear } from '@/lib/rules';
 import { newerEdition, storeLinks } from '@/lib/books';
 import type { BookEdition, Textbook, TextbookUse } from '@/lib/types';
-import { Badge, PageHead, FilterChips } from '@/components/ui';
+import { ArtLink, Badge, PageHead, FilterChips } from '@/components/ui';
 import CellInput from '@/components/CellInput';
 
 const USES: TextbookUse[] = ['주교재', '부교재', '필독서', '검정고시', '참고'];
@@ -71,7 +71,7 @@ export default function BooksPage() {
     <div className="page wide flat">
       <PageHead
         title="교재"
-        desc={<>교과 로드맵의 교과·학년(레벨)별로 쓰는 교재를 소개합니다. 학년도가 바뀌면 한 번씩 최신판을 자동으로 확인하고 구매 링크를 잡습니다. 과목 운영안의 교재 칸과 함께 씁니다 (제21조).</>}
+        refs={<ArtLink no={21} />}
         right={<><Link className="btn" href="/subjects/roadmap">← 교과 로드맵</Link>{editable && <button className="btn primary" onClick={() => setAdding(true)}>+ 교재 추가</button>}</>}
       />
       <div className="row" style={{ marginBottom: 12 }}>

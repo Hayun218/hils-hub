@@ -19,10 +19,10 @@ export default function SafetyPage() {
       <PageHead
         back={{ href: '/students', label: '학생 명단' }}
         title="안전 정보"
-        desc="현장 학습 · 비상시에 쓰는 한 장입니다. 교직원만 봅니다. 인쇄물은 행사 뒤 회수해 파기합니다."
         right={<button className="btn primary" onClick={() => window.print()}>인쇄</button>}
       />
       <div className="no-print"><FilterChips label="반" options={CLASS_OPTIONS as readonly string[]} value={cls} onChange={setCls} /></div>
+      <p className="summary-line no-print"><span>교직원만 봅니다 · 인쇄물은 행사 뒤 회수해 파기</span></p>
       {missing > 0 && <p className="summary-line no-print"><span className="over">연락처가 비어 있는 학생 <b>{missing}</b>명 · 학생 상세 "정보 수정"에서 채우세요</span></p>}
       <table className="t safety-sheet">
         <thead><tr><th>이름</th><th>반 · 학년</th><th>보호자</th><th>비상 연락</th><th>알레르기</th><th>복용 약 · 건강</th></tr></thead>

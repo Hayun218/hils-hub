@@ -197,7 +197,7 @@ export default function TimetablePage() {
       <LandscapePage />
       <PageHead
         title="시간표"
-        desc={<>학칙 기준(75분 블록, 휴식 15분, 별표 5 시간)으로 자동 생성한 뒤 직접 고칩니다. 학칙과 다르게 고칠 수 있지만 권장하지 않으며, 다른 곳은 아래 학칙 검사에 표시됩니다 <ArtLink no={26} /> <Link className="chip" href="/hakchik#bp5">별표 5</Link></>}
+        refs={<><ArtLink no={26} /> <Link className="chip art-ref" href="/hakchik#bp5">별표 5</Link></>}
         right={<>
           {/* 시간표가 있을 때만 보관 · 인쇄 · 다시 만들기 (없을 때 주요 동작은 아래 빈 상태의 "자동 생성" 하나) */}
           {blocks.length > 0 && <>

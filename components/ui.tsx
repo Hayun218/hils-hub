@@ -2,12 +2,14 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { fieldChanged, isWritingField, rebase } from '@/lib/discard';
 
-export function PageHead({ title, desc, right, back }: { title: string; desc?: ReactNode; right?: ReactNode; back?: { href: string; label: string } }) {
+// 화면 머리 = 제목 한 줄 + (있으면) 오른쪽 단추. 설명 줄은 두지 않는다 (오더 Y, 하윤 2026-12-07).
+// refs = 제목 오른쪽 옆 작은 글자 링크(조문 · 별표, 칩 모양 없음). desc는 상태를 보이는 몇 곳(학생 상세 · 지난 학년도 원본 · 별지 근거)만
+export function PageHead({ title, desc, right, back, refs }: { title: string; desc?: ReactNode; right?: ReactNode; back?: { href: string; label: string }; refs?: ReactNode }) {
   return (
     <div className="page-head">
       <div>
         {back && <Link className="page-back" href={back.href}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 7l-5 5 5 5" /></svg>{back.label}</Link>}
-        <h1>{title}</h1>
+        <h1>{title}{refs && <span className="page-refs">{refs}</span>}</h1>
         {desc && <p>{desc}</p>}
       </div>
       {right && <div className="row">{right}</div>}

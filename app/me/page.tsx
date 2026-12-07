@@ -36,7 +36,7 @@ export default function MyPage() {
 
   return (
     <div className="page flat">
-      <PageHead title="마이페이지" desc="내 계정 정보와 비밀번호, 내 증명서 신청을 봅니다." right={<button className="btn" onClick={auth.logout}>로그아웃</button>} />
+      <PageHead title="마이페이지" right={<button className="btn" onClick={auth.logout}>로그아웃</button>} />
 
       <section className="me-sec">
         <h2>내 정보</h2>

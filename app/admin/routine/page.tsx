@@ -48,7 +48,6 @@ export default function RoutinePage() {
     <div className="page flat">
       <PageHead
         title="정기 업무"
-        desc="매주 · 매월 · 쿼터 · 학기 · 매년 돌아오는 행정 일과 보험 · 계약 · 점검의 만료일을 적어 두면, 기한이 다가올 때 홈에서 알려 주는 화면입니다."
         right={<button className="btn primary" onClick={() => (view === '정기 업무' ? setEditTask('new') : setEditDoc('new'))}>{view === '정기 업무' ? '+ 정기 업무' : '+ 문서 · 계약'}</button>}
       />
       <ListTabs value={view} onChange={setView} items={[{ key: '정기 업무', count: tasks.length }, { key: '문서 · 계약', count: docs.length }]} />

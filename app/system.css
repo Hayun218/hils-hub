@@ -1824,3 +1824,6 @@ button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; to
 .page.flat > :is(.filter-bar, .report-bar, .filter-chips, .summary-line, .count-strip) { margin-top: 0; margin-bottom: var(--control-gap); }
 .page.flat > .filter-chips { display: flex; }
 .page.flat > .card.report-settings { margin-bottom: var(--control-gap); } /* 학습 진도 보고서 위 "보고서 설정" 줄 → 탭까지 16 (전 12) */
+/* 제목 오른쪽 옆 조문 링크: 작은 글자 링크 (칩 모양 없음, 오더 Y #2 · #5) */
+.page-head h1 .page-refs { display: inline-flex; gap: 8px; margin-left: 12px; font: 500 var(--t-label2); letter-spacing: var(--ls-label2); }
+.page-head h1 .page-refs .chip.art-ref { margin: 0; }

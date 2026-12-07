@@ -15,7 +15,7 @@ export default function ApprovePage() {
   const toBuy = hub.purchases.filter(p => p.status === '승인').length;
   return (
     <div className="page flat">
-      <PageHead title="결재" desc="신청을 확인하거나 반려하고, 확인한 물품을 산 뒤 구입 완료로 바꿉니다." />
+      <PageHead title="결재" />
       <div className="tabs">
         <button className={tab === '결재' ? 'on' : ''} onClick={() => setTab('결재')}>결재 {waiting || ''}</button>
         <button className={tab === '구입 처리' ? 'on' : ''} onClick={() => setTab('구입 처리')}>구입 처리 {toBuy || ''}</button>

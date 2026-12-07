@@ -33,7 +33,6 @@ export default function HakchikPage() {
       <PageHead
         title="HILS 교육 방향성"
         right={<EditButton />}
-        desc={<>학교의 변하지 않는 기준. 문서 번호 HILS-EDU-001 · 버전 {version} · 조문의 <b>제○조, 별표, 별지</b>를 누르면 해당 위치나 서식으로 이동합니다.</>}
       />
       <div className="doc-layout">
         <Toc items={toc} />

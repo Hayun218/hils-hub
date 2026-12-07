@@ -88,7 +88,7 @@ export default function FormWorkspace({ no, md }: { no: number; md: string }) {
     <div className="page flat">
       <PageHead
         title={`별지 ${no} · ${f.title}`}
-        desc={<>근거 {f.articles.map(a => <ArtLink key={a} no={a} />)} · {f.when} · 작성자 {f.writer}</>}
+        refs={<>{f.articles.map(a => <ArtLink key={a} no={a} />)}</>}
         right={<>
           {f.original
             ? f.original.map(o => <a key={o.href} className="btn" href={o.href} download={o.filename}>{o.label}</a>)

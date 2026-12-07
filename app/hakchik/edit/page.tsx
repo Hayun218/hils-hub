@@ -77,7 +77,7 @@ export default function HakchikEditPage() {
     <div className="page flat">
       <PageHead
         title="학칙 편집"
-        desc={<>왼쪽에서 원문(마크다운)을 고치면 오른쪽에 바로 보입니다. 조문 제목은 <code>### 제N조(제목)</code> 형식을 지켜야 링크와 목차가 작동합니다. 개정 승인은 <ArtLink no={5} /> 절차를 따릅니다.</>}
+        refs={<ArtLink no={5} />}
         right={<>
           <Link className="btn" href="/hakchik" onClick={e => { if (dirty && !confirm('저장하지 않은 변경이 있습니다. 나갈까요?')) e.preventDefault(); }}>취소</Link>
           <button className="btn primary" onClick={save} disabled={!dirty || saving || !editable}>{saving ? '저장 중…' : '저장'}</button>
