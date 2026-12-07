@@ -18,6 +18,7 @@ export default function QuickMerit({ onSaved, studentId }: { onSaved: (m: string
   const [idx, setIdx] = useState(0);
   const item = items[Math.min(idx, items.length - 1)];
   const [pts, setPts] = useState<number | null>(null);
+  const [editPts, setEditPts] = useState(false); // 점수는 항목(별표 8)이 정한다, 바꿀 때만 칸을 연다 (check 목록 3 G-2)
   const [date, setDate] = useState(today());
   const points = pts ?? item.points;
   const students = hub.students.filter(x => x.status === '재학').sort((a, b) => a.name.localeCompare(b.name));
@@ -36,7 +37,7 @@ export default function QuickMerit({ onSaved, studentId }: { onSaved: (m: string
     onSaved(`${s.name} ${kind === 'merit' ? '상점' : '벌점'} ${points}점${item.action ? ` · 즉시 조치: ${item.action}` : ''}${inc ? ` · 지도 사유 ${inc}건이 생겼습니다` : ''}. 학생에게 그 자리에서 이유를 말해 주세요.`);
     // 지도 사유가 생기면 지도 면담 쓰기로 바로 갈 수 있게 (토스트 대신 화면 안 안내 + 링크)
     if (inc) toast(`${s.name} 지도 사유가 생겼습니다 · 면담 일지에서 지도 면담을 쓰세요`, 'ok');
-    setPts(null);
+    setPts(null); setEditPts(false);
   };
 
   return (
@@ -49,7 +50,9 @@ export default function QuickMerit({ onSaved, studentId }: { onSaved: (m: string
       <select className="input grow" value={idx} onChange={e => { setIdx(Number(e.target.value)); setPts(null); }} aria-label="기준">
         {items.map((i, n) => <option key={i.label} value={n}>[{i.area}] {i.label} · {i.points}점{i.action ? ` · ${i.action}` : ''}</option>)}
       </select>
-      <input className="input" style={{ width: 64 }} type="number" min={1} max={5} value={points} onChange={e => setPts(Number(e.target.value))} aria-label="점수" />
+      {editPts
+        ? <input className="input" style={{ width: 64 }} type="number" min={1} max={5} value={points} onChange={e => setPts(Number(e.target.value))} aria-label="점수" autoFocus />
+        : <button type="button" className="linklike tiny" onClick={() => setEditPts(true)}>점수 바꾸기</button>}
       <input className="input" type="date" value={date} onChange={e => setDate(e.target.value)} aria-label="날짜" />
       <button className="btn primary" onClick={save} disabled={!sid}>기록</button>
     </div>
