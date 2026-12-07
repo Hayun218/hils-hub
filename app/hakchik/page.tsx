@@ -34,6 +34,7 @@ export default function HakchikPage() {
         title="HILS 교육 방향성"
         right={<EditButton />}
       />
+      <p className="summary-line"><span>문서 번호 HILS-EDU-001{version ? ` · 버전 ${version}` : ''}</span></p>
       <div className="doc-layout">
         <Toc items={toc} />
         <article className="doc">{nodes}</article>

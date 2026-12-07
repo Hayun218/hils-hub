@@ -126,7 +126,6 @@ export default function CalendarPage() {
       <LandscapePage />
       <div className="no-print">
         <PageHead title="학사일정"
-          desc={img ? '지난 학년도 원본입니다 (보기만).' : undefined}
           right={<>
             {/* 주요는 "+ 일정" 하나, 인쇄 · 디자인 변경 · 새 학년도는 ⋯ (오더 M 2단계, check 목록 4 J-1) */}
             {!img && <button className="btn primary" onClick={addMain}>+ 일정</button>}
@@ -139,11 +138,12 @@ export default function CalendarPage() {
               </div>}
             </div>
           </>} />
-        <div className="spread" style={{ marginBottom: 16 }}>
+      </div>
+      {img && <p className="summary-line no-print"><span>지난 학년도 원본입니다 (보기만).</span></p>}
+      <div className="spread no-print cal-year-bar">
           <YearSelect value={year} onChange={y => { closeEdit(); setYear(y); }} years={years} suffix={y => (!dataYears.includes(y) ? ' · 지난 원본' : '')} />
           {/* 되돌리기는 고친 것이 있을 때만 (J-3) */}
           {(past.length > 0 || future.length > 0) && <span className="xl-tools"><button onClick={undo} disabled={!past.length} title="되돌리기 (⌘Z)">↶</button><button onClick={redo} disabled={!future.length} title="다시 실행 (⌘⇧Z)">↷</button></span>}
-        </div>
       </div>
 
       {img ? (

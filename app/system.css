@@ -690,7 +690,7 @@ table.t td { vertical-align: middle; }
 .seg { padding: 4px; gap: 0; }
 .seg button { min-height: 32px; padding: 0 16px; }
 /* 밑줄 탭 아래 여백은 하나로 20 */
-.list-tabs, .tabs { margin-bottom: 20px; }
+.list-tabs, .tabs { margin-bottom: var(--control-gap); } /* 오더 Y: 20 → 16 (재무 탭 → 내용 등) */
 /* 배지: 높이 22 · 0 8 */
 .badge { min-height: 22px; padding: 0 8px; display: inline-flex; align-items: center; }
 /* 표: 머리 40 · 줄 52 · 칸 16, 첫 · 끝 칸 바깥 0 (본문 시작선과 맞춤) */
@@ -1752,7 +1752,7 @@ button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; to
 .cm-lesson.on { background: var(--deep); color: #fff; }
 .cm-lesson.on .lv { color: rgba(255,255,255,.75); }
 .cm-row.open { border-bottom: 0; }
-.cur-add-subj { margin-top: 12px; align-self: flex-start; }
+.cur-add-subj { margin-top: var(--control-gap); align-self: flex-start; }
 .cur-prop-note { display: flex; align-items: center; gap: 8px; margin: -12px 0 16px; }
 /* 카드: 지도 과목 줄 바로 아래 (지도는 위에 그대로) */
 .lc { margin: 4px 0 12px var(--cm-subj, 168px); padding: 16px 20px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: var(--shadow-md, 0 4px 16px rgba(0,0,0,.06)); max-width: 960px; }
@@ -1853,3 +1853,8 @@ table.t.t-2line td { height: var(--table-row-h-2); }
 @media screen and (min-width: 901px) { .rec-student { margin-left: -12px; } }
 /* #32 재무 청구 탭 "교육비 납입 증명서" 구역: 위 내용과 사이 --section-gap (전 12) */
 .page.flat .tuition-cert { margin-top: var(--section-gap); }
+/* 오더 Y 2라운드 B: 시간표 · 당번표 · 학사일정 위쪽 줄(기간 · 보기 상자 · 학칙 검사 · 단축키 안내 · 학년도)도 --control-gap 한 값 */
+.page.flat > :is(.period-bar, .tt-bar, .tt-checks, .tt-help, .cal-year-bar, .duty-settings) { margin-top: 0; margin-bottom: var(--control-gap); }
+.page.flat > .card.tt-bar { padding-bottom: 0; }
+.page.flat > .no-print:has(> .page-head) > .page-head { margin-bottom: var(--page-head-gap); }
+.page.flat > :is(.edit-bar, .no-print:has(> .filter-chips)) { margin-top: 0; margin-bottom: var(--control-gap); } /* 학칙 편집 위 줄 · 거르기 칩 감싼 줄 → 아래까지 16 */

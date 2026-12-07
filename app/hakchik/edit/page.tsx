@@ -83,9 +83,10 @@ export default function HakchikEditPage() {
           <button className="btn primary" onClick={save} disabled={!dirty || saving || !editable}>{saving ? '저장 중…' : '저장'}</button>
         </>}
       />
-      {!editable && orig !== null && <div className="callout red" style={{ marginBottom: 12 }}>로컬 개발 서버(npm run dev)에서만 저장할 수 있습니다.</div>}
+      <p className="summary-line"><span>조문 제목은 <code>### 제N조(제목)</code> 형식을 지켜야 링크와 목차가 작동합니다</span><span>개정 승인은 <ArtLink no={5} /> 절차</span></p>
+      {!editable && orig !== null && <div className="callout red edit-bar">로컬 개발 서버(npm run dev)에서만 저장할 수 있습니다.</div>}
 
-      <div className="card" style={{ marginBottom: 12 }}>
+      <div className="card edit-bar">
         <div className="row" style={{ alignItems: 'flex-end' }}>
           <label className="check"><input type="checkbox" checked={logRev} onChange={e => setLogRev(e.target.checked)} /> 개정 이력에 남기기 (제5조 제4항)</label>
           {logRev && <>
