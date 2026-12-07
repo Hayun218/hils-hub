@@ -110,6 +110,15 @@ export function booksFor(rm: RoadmapDef, col: string): string[] {
   return [...new Set(out)];
 }
 
+/** 예전 데이터에서 저절로 만든 빈 갈래인가 (이름 = 과목, 단계 줄이 모두 학년 이름, 적힌 글 없음) — 교육과정 지도에서는 보이지 않는다.
+ *  손으로 만든 수업(이름이 비었거나 다른 이름)은 비어 있어도 보인다 */
+export function isAutoBlank(rm: RoadmapDef, t: Track): boolean {
+  return t.name === rm.subject && !!t.levels && t.levels.every(l => isGradeName(l.name))
+    && SHEET_KEYS.every(k => !t[k].trim()) && t.levels.every(l => SHEET_KEYS.every(k => !l[k].trim()));
+}
+/** 교육과정 지도에 보일 수업 */
+export const visibleTracks = (rm: RoadmapDef) => tracksOf(rm).filter(t => !isAutoBlank(rm, t));
+
 /** 이 학교급에 적힌 것이 하나도 없는가 (목표 · 과정 메모 · 보이는 갈래의 칸) — 과목 목록에서 흐리게 */
 export function isBlank(rm: RoadmapDef, band: Band): boolean {
   const g = rm.guides?.[band];

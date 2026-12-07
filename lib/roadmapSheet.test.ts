@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { RoadmapDef } from './types';
-import { addLevel, addTrack, booksFor, deriveTracks, fillDown, inBand, isBlank, levelsIn, materialize, memoOf, mergeLoses, mergeTrack, removeLevel, setLevel, setTrack, splitTrack, stageInfoFor, toggleTarget, tracksOf } from './roadmapSheet.ts';
+import { visibleTracks, addLevel, addTrack, booksFor, deriveTracks, fillDown, inBand, isBlank, levelsIn, materialize, memoOf, mergeLoses, mergeTrack, removeLevel, setLevel, setTrack, splitTrack, stageInfoFor, toggleTarget, tracksOf } from './roadmapSheet.ts';
 import { bookOptions } from './studyPlan.ts';
 
 // 가상 과목 · 가상 교재만
@@ -96,6 +96,14 @@ test('대상: 전체 ↔ 반, 비울 수 없음, 학교급 탭 거르기 · 학�
   const mixed = { id: 'm', name: '', target: ['전체' as const], books: '', method: '', evaluation: '', pass: '', levels: [{ name: '초5', books: '', method: '', evaluation: '', pass: '' }, { name: '레벨 A', books: '', method: '', evaluation: '', pass: '' }] };
   assert.deepEqual(levelsIn(mixed, '중등').map(x => x.l.name), ['레벨 A']);
   assert.deepEqual(levelsIn(mixed, '초등').map(x => x.l.name), ['초5', '레벨 A']);
+});
+
+test('지도: 예전 데이터의 빈 학년 갈래는 숨기고, 글이 있거나 손으로 만든 수업은 보인다', () => {
+  const empty: RoadmapDef = { ...base(), stages: {} };
+  assert.deepEqual(visibleTracks(empty), []);
+  assert.deepEqual(visibleTracks(base()).map(t => t.id), ['t-중등']); // 중등만 글이 있다
+  const added = addTrack(empty, '중등', 'tx'); // 이름 없는 새 수업은 보인다
+  assert.deepEqual(visibleTracks(added).map(t => t.id), ['tx']);
 });
 
 test('아래 빈 칸 채우기 · isBlank · memoOf', () => {

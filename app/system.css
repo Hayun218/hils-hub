@@ -1583,35 +1583,59 @@ button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; to
 .att-date { margin: 0 0 12px; gap: 8px; flex-wrap: wrap; } /* 출석 날짜 줄 (오더 M 2단계) */
 .cal-add button:focus-visible { opacity: 1; } /* 달 줄 + 일정: 마우스를 올리거나 키보드로 갈 때만 (check 목록 4 J-2) */
 
-/* ── 교과 로드맵 "과목 한 장" (오더 R + 보강): 목표 한 줄 + 표 하나(줄 = 수업 갈래, 레벨별로 나누면 단계 줄이 들여쓰기로) ── */
-.sheet { display: flex; flex-direction: column; gap: 16px; padding-top: 8px; }
-.sheet-label { font-size: 12.5px; font-weight: 700; color: var(--fg-tertiary, var(--muted)); margin-bottom: 4px; }
-.sheet-goal .goal { font-size: 16px; font-weight: 600; }
-.sheet-table { table-layout: fixed; min-width: 720px; }
-.sheet-table th.sheet-name, .sheet-table td.sheet-name { width: 104px; }
-.sheet-table th.sheet-target, .sheet-table td.sheet-target { width: 64px; }
-/* 내용 칸: 긴 글(교재 · 수업 방식)에 폭을 더 준다 — 교재안 실제 글 기준 교재 120자 · 방식 138자, 평가 40자 안팎 · 통과 기준은 짧음 (check R3-2) */
-.sheet-table th.sheet-c-books, .sheet-table th.sheet-c-method { width: 25%; }
-.sheet-table th.sheet-c-evaluation, .sheet-table th.sheet-c-pass { width: 12%; }
-.sheet-table th.sheet-x, .sheet-table td.sheet-x { width: 32px; text-align: right; }
-.sheet .t.sheet-table td, .sheet .t.sheet-table th { vertical-align: top; }
-.sheet-table td { padding-top: 6px; padding-bottom: 6px; position: relative; }
-.sheet-table textarea.cell-input.ghost { margin-left: -8px; font-size: 14px; }
-.sheet-table textarea.cell-input.ghost.track { font-weight: 700; }
-.sheet-table tr.sheet-level td { border-top-color: transparent; }
-/* 단계 줄: 칸 왼쪽 끝에 가는 세로 선, 이름 글자는 그 오른쪽으로 14 들여서 (첫 칸은 안쪽 여백 0이라 입력 칸 여백으로 들인다, check R3-1) */
-.sheet-table tr.sheet-level td.sheet-name { position: relative; }
-.sheet-table tr.sheet-level td.sheet-name::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; border-left: 2px solid var(--line); }
-.sheet-table tr.sheet-level textarea.cell-input.ghost.level { margin-left: 6px; width: calc(100% - 6px); }
-.sheet-table tr.sheet-level .ghost-read.level { padding-left: 14px; }
-.sheet-hint { display: block; padding-top: 6px; font-size: 14px; line-height: 1.6; color: var(--fg-tertiary, var(--muted)); }
-/* × · ⋯ 단추가 마지막 칸 밖으로 8 나가 표 상자에 가로 스크롤이 생기던 것 (check R3-2) */
-.sheet-table th.sheet-x, .sheet-table td.sheet-x { padding-left: 0; padding-right: 0; }
-.sheet-table textarea.cell-input.ghost.level { font-size: 13px; color: var(--fg-secondary, var(--ink)); }
-.sheet-table tr.sheet-level-add td { padding: 0 0 8px 14px; border-top-color: transparent; }
-.sheet-targets .linklike { text-align: left; padding-top: 6px; }
-.more-menu.left { left: 0; right: auto; min-width: 160px; }
-.sheet-fill { display: block; margin: 2px 0 0 -4px; border: 0; background: var(--deep10, #e8f0f0); color: var(--deep); font: inherit; font-size: 12px; border-radius: 6px; padding: 2px 8px; cursor: pointer; }
-.sheet-tools { display: flex; gap: 16px; margin-top: -8px; }
-.sheet-fold > summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--ink); padding: 8px 0; }
-.sheet-grid { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; overflow-x: auto; }
+/* ── 교과 로드맵 "교육과정 지도" + 수업 카드 (오더 R 방향 전환 2026-12-07): 줄 = 과목, 칸 = 어니스트 · 드림 · 콜링 ── */
+.cm { --cm-subj: 168px; display: flex; flex-direction: column; min-width: 720px; }
+.cm-row { display: grid; grid-template-columns: var(--cm-subj) repeat(3, minmax(0, 1fr)); column-gap: 8px; row-gap: 4px; padding: 6px 0; border-top: 1px solid var(--line); position: relative; }
+.cm-head { border-top: 0; padding: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--fg-secondary, var(--ink)); }
+.cm-head > div span { margin-left: 6px; font-weight: 400; color: var(--fg-tertiary, var(--muted)); }
+.cm-group { padding: 16px 0 4px; font-size: 12.5px; font-weight: 700; color: var(--fg-tertiary, var(--muted)); }
+.cm-subj { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; min-height: 36px; }
+.cm-subj .linklike { font: inherit; color: var(--fg-primary, var(--ink)); text-decoration: none; }
+.cm-subj .linklike:hover, .cm-subj .linklike.on { color: var(--deep); text-decoration: underline; text-underline-offset: 4px; }
+.cm-row.none .cm-subj { font-weight: 500; }
+.cm-cell { position: relative; border-radius: 8px; min-height: 36px; z-index: 0; }
+.cm-cell .cm-add { position: absolute; right: 4px; bottom: 4px; border: 0; background: none; font: inherit; font-size: 12.5px; color: var(--deep); padding: 4px 8px; border-radius: 6px; cursor: pointer; opacity: 0; z-index: 2; }
+.cm-cell.empty .cm-add { inset: 0; width: 100%; text-align: center; }
+.cm-cell:hover { background: var(--g10, #f5f6f6); }
+.cm-cell:hover .cm-add, .cm-cell .cm-add:focus-visible { opacity: 1; }
+.cm-lesson { z-index: 1; align-self: start; display: flex; align-items: baseline; gap: 6px; min-width: 0; text-align: left; border: 1px solid transparent; background: var(--deep10, #e8f0f0); color: var(--deep); font: inherit; font-size: 14px; font-weight: 600; padding: 6px 10px; border-radius: 8px; cursor: pointer; margin-right: 64px; }
+.cm-lesson.wide { margin-right: 64px; }
+.cm-lesson .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-lesson .lv { flex: none; font-size: 12px; font-weight: 400; color: var(--fg-tertiary, var(--muted)); }
+.cm-lesson:hover { border-color: var(--deep); }
+.cm-lesson.on { background: var(--deep); color: #fff; }
+.cm-lesson.on .lv { color: rgba(255,255,255,.75); }
+.cm-row.open { border-bottom: 0; }
+.cur-add-subj { margin-top: 12px; align-self: flex-start; }
+.cur-prop-note { display: flex; align-items: center; gap: 8px; margin: -12px 0 16px; }
+/* 카드: 지도 과목 줄 바로 아래 (지도는 위에 그대로) */
+.lc { margin: 4px 0 12px var(--cm-subj, 168px); padding: 16px 20px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: var(--shadow-md, 0 4px 16px rgba(0,0,0,.06)); max-width: 960px; }
+.lc-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.lc-head h3 { margin: 0; font-size: 17px; font-weight: 700; }
+.lc-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 16px; padding: 10px 0; border-top: 1px solid var(--line-weak, #f0f1f1); }
+.lc-row:first-of-type { border-top: 0; }
+.lc-l { font-size: 13.5px; font-weight: 700; color: var(--fg-secondary, var(--ink)); padding-top: 8px; }
+.lc-l small { display: block; font-weight: 400; font-size: 12px; color: var(--fg-tertiary, var(--muted)); margin-top: 2px; }
+.lc .lc-in { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 14px; line-height: 1.6; background: #fff; resize: none; }
+.lc .lc-in:focus { outline: none; border-color: var(--deep); box-shadow: 0 0 0 3px var(--deep10, #e8f0f0); }
+.lc .lc-in.one { height: 38px; }
+.lc-read { padding: 7px 0; font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
+.lc-targets { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 3px; }
+.lc-targets .chip input { display: none; }
+.lc-levels { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.lc-level { display: grid; grid-template-columns: 140px minmax(0, 1fr) 28px; gap: 8px; align-items: start; }
+.lc-level b { padding-top: 8px; font-size: 14px; }
+.lc-own { margin: 4px 36px 4px 148px; padding: 8px 10px; border-left: 2px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.lc-own-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px; align-items: start; }
+.lc-own-row > span { padding-top: 9px; color: var(--fg-secondary, var(--ink)); }
+.lc-tools { display: flex; gap: 16px; align-items: center; margin-top: 8px; }
+.lc-tools label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.lc-foot { display: flex; justify-content: flex-end; padding-top: 8px; border-top: 1px solid var(--line-weak, #f0f1f1); margin-top: 4px; }
+.lc-fold > summary { cursor: pointer; padding: 10px 0; font-size: 14px; font-weight: 600; border-top: 1px solid var(--line-weak, #f0f1f1); }
+.lc-grid { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; overflow-x: auto; padding-bottom: 8px; }
+@media screen and (max-width: 760px) {
+  .cur-page .cm-wrap { overflow-x: auto; }
+  .lc { position: fixed; inset: 0; z-index: 60; margin: 0; border-radius: 0; max-width: none; overflow-y: auto; }
+  .lc-row { grid-template-columns: 1fr; gap: 4px; }
+  .lc-own { margin-left: 0; }
+}
