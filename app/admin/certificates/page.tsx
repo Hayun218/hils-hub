@@ -1,7 +1,7 @@
 'use client';
 // 증명서 발급 (행정관리): 교직원(재직·경력)·학생(재학·졸업·수료·성적) 증명서를 신청받아 관리자가 발급한다.
 // 관리자: 신청 처리 · 직접 발급 · 발급 대장 · 학교 정보(기관명·주소·연혁·직인). 교직원: 본인 증명서 신청과 처리 상태.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
@@ -32,7 +32,6 @@ export default function CertificatesPage() {
   return (
     <div className="page flat">
       <PageHead title="증명서"
-        desc={admin ? '신청을 확인해 발급하거나 바로 발급합니다.' : '학생이 낸 증명서 신청을 확인해 승인(발급)하거나 반려합니다.'}
         right={!admin ? undefined : tab === '학교 정보' ? <button className="btn" onClick={() => setTab('신청')}>← 돌아가기</button> : <>
           <button className="btn primary" onClick={() => setIssuing({})}>직접 발급</button>
           {/* 학교 정보(직인 · 주소 · 시작 번호)는 처음 한 번 넣는 설정이라 ⋯ (check 목록 4 L-1) */}
@@ -96,8 +95,12 @@ function Ledger() {
 function RejectDialog({ r, by, onClose }: { r: CertRequest; by: string; onClose: () => void }) {
   const hub = useHub();
   const [note, setNote] = useState('');
+  const [err, setErr] = useState('');
+  const noteRef = useRef<HTMLTextAreaElement>(null);
   const who = r.teacherId ? hub.teacherName(r.teacherId) : hub.students.find(s => s.id === r.studentId)?.name || '';
   const save = () => {
+    // 빠진 칸 = 단추는 늘 눌리고 칸 아래 한 줄 + 포커스 (패턴 4-1, check 학적 권장)
+    if (!note.trim()) { setErr('반려 사유를 적으세요'); noteRef.current?.focus(); return; }
     const out = rejectRequest(r, note, by, new Date().toISOString());
     if ('error' in out) { toast(out.error, 'error'); return; }
     hub.saveCertRequest(out); toast('반려했습니다. 사유가 신청한 사람에게 보입니다', 'ok'); onClose();
@@ -107,11 +110,12 @@ function RejectDialog({ r, by, onClose }: { r: CertRequest; by: string; onClose:
       <div className="modal" onClick={e => e.stopPropagation()}>
         <h2>반려 <span className="small muted">· {who} · {r.kind}</span></h2>
         <label className="field" style={{ marginTop: 12 }}>반려 사유 (신청한 사람에게 보입니다)
-          <textarea rows={3} value={note} onChange={e => setNote(e.target.value)} placeholder="예: 제출처를 정확히 적어 다시 신청해 주세요" autoFocus />
+          <textarea ref={noteRef} rows={3} value={note} onChange={e => { setNote(e.target.value); setErr(''); }} aria-invalid={!!err} placeholder="예: 제출처를 정확히 적어 다시 신청해 주세요" autoFocus />
+          {err && <span className="field-err" role="alert">{err}</span>}
         </label>
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
           <button className="btn" onClick={onClose}>취소</button>
-          <button className="btn primary" onClick={save} disabled={!note.trim()}>반려</button>
+          <button className="btn primary" onClick={save}>반려</button>
         </div>
       </div>
     </div>
