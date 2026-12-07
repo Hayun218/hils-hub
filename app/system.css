@@ -1537,3 +1537,9 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .nav-sep { height: 1px; margin: 6px 12px; background: var(--line-tertiary, #EEF0F3); }
 .tab-menu .nav-sep { margin: 4px 8px; }
 .nav-leaf.sec:not(.on), .tab-menu a.sec:not(.on) { color: var(--fg-tertiary); }
+/* 학교생활기록부 편집 (오더 M 2단계): 위 줄에 누구 것인지, 항목 제목 옆 "?" = 그 항목 작성 요령 · 예시 */
+.sr-who { font: 500 var(--t-label1); color: var(--fg-secondary); white-space: nowrap; }
+.sr-q { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-left: 8px; padding: 0; vertical-align: 2px; border: 1px solid var(--line-normal, #E1E2E4); border-radius: 50%; background: none; color: var(--fg-tertiary); font: 600 12px/1 var(--font-ui); cursor: pointer; }
+.sr-q:hover, .sr-q.on { color: var(--brand); border-color: var(--brand); }
+.more-menu > label { text-align: left; padding: 8px 12px; border-radius: 8px; font-size: 14px; color: var(--ink); cursor: pointer; }
+.more-menu > label:hover { background: var(--g10); }

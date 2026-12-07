@@ -1,6 +1,6 @@
 'use client';
 // 학교생활기록부: 학교가 쓰던 학교생활세부사항기록부(학교생활기록부 Ⅱ)의 구성과 문체를 따른다. 모든 학교급에서 쓴다.
-// 항목마다 작성 요령과 가상 학생 예시를 함께 보여 준다. 출결·독서·교과 성적·검정고시는 학생 기록에서 가져오고,
+// 작성 요령 · 가상 학생 예시는 항목 제목 옆 "?"(기본 접힘). 출결은 늘, 독서 · 교과 성적 · 검정고시는 기록을 처음 만들 때 학생 기록에서 채우고,
 // 서술 항목은 AI 초안(OpenAI GPT)으로 시작할 수 있다.
 import { useMemo, useState, type ReactNode } from 'react';
 import { useHub } from '@/lib/store';
@@ -9,6 +9,7 @@ import { downloadBlob } from '@/lib/formDocx';
 import { EXAMPLE, EXAMPLE_STUDENT, GUIDE, LIMITS, SUBJECT_KINDS, attendanceOf, blankRecord, blankSubject, type Attendance } from '@/lib/schoolRecordModel';
 import type { HubState, SchoolRecordDoc, SchoolRecordSubject, SrActivity, SrSubjectKind, Student } from '@/lib/types';
 import { PageHead, Badge, ClassFilter, FilterBar, YearSelect } from '@/components/ui';
+import { gedLine, gradeRows, readingRows } from '@/lib/schoolRecordFill';
 import CellInput from '@/components/CellInput';
 
 const TONE = { 작성중: 'gold', 검토: 'orange', 확정: 'green' } as const;
@@ -21,40 +22,45 @@ export default function SchoolRecordPage() {
   const [cls, setCls] = useState('전체');
   const students = hub.students.filter(s => s.status === '재학' && (cls === '전체' || s.classGroup === cls)).sort((a, b) => a.birthYear - b.birthYear || a.name.localeCompare(b.name));
   const docOf = (sid: string) => hub.schoolRecords.find(r => r.studentId === sid && r.year === year);
+  // 처음 만들 때 한 번만 성적 · 독서록 · 검정고시 합격을 채운다. 그 뒤 지운 줄은 다시 생기지 않고, 다시 넣으려면 "⋯ 다시 가져오기" (check R1)
   const open = (s: Student) => {
-    const d = docOf(s.id) || blankRecord(s.id, year, hub.newId('sr'));
-    if (!docOf(s.id)) hub.saveSchoolRecord(d);
-    setOpenId(d.id);
+    const cur = docOf(s.id);
+    if (cur) { setOpenId(cur.id); return; }
+    const d = blankRecord(s.id, year, hub.newId('sr'));
+    const filled: SchoolRecordDoc = { ...d, subjects: gradeRows(hub.grades, s.id, year, []), reading: readingRows(hub.submissions, s.id, year), special: gedLine(hub.gedExams, s.id, year) };
+    hub.saveSchoolRecord(filled);
+    setOpenId(filled.id);
   };
   if (example) return <ExampleSheet onBack={() => setExample(false)} />;
   const doc = hub.schoolRecords.find(r => r.id === openId);
-  if (doc) return <RecordSheet doc={doc} onBack={() => setOpenId(null)} />;
-
+  if (doc) return <RecordSheet doc={doc} onBack={() => setOpenId(null)} onExample={() => setExample(true)} />;
   const filledOf = (d: SchoolRecordDoc) =>
     [d.activities.autonomy.text, d.activities.club.text, d.activities.career.text, d.behavior].filter(x => x.trim()).length
     + d.subjects.filter(x => x.detail.trim()).length + (d.reading.length ? 1 : 0) + (d.volunteer.length ? 1 : 0);
+  // 열어 보기만 해서 생긴 빈 기록(작성중 · 0개 항목)은 미작성으로 센다
+  const stateOf = (d?: SchoolRecordDoc) => (!d || (d.status === '작성중' && filledOf(d) === 0) ? '미작성' : d.status);
+  const st = (x: SchoolRecordDoc['status']) => students.filter(s => stateOf(docOf(s.id)) === x).length;
 
   return (
     <div className="page flat">
-      <PageHead title="학교생활기록부" desc="학년도마다 학생별로 한 부. 학교가 쓰던 학교생활세부사항기록부(학교생활기록부 Ⅱ)의 8개 항목을 그대로 따르고, 항목마다 작성 요령과 예시를 함께 봅니다." />
-      <div className="row" style={{ marginBottom: 12 }}>
+      {/* 단순화 (오더 M 2단계, check 목록 1 A-1): 설명 한 줄, 작성 예시는 편집 화면 "⋯"로, 표는 상태 한 칸 + 줄 누르기 */}
+      <PageHead title="학교생활기록부" desc="학년도마다 학생별로 한 부 씁니다. 학생을 누르면 열립니다." />
+      <div className="report-bar">
         <YearSelect value={year} onChange={setYear} years={[schoolYear() + 1, schoolYear(), schoolYear() - 1]} />
-        <span style={{ flex: 1 }} />
-        <button className="btn" onClick={() => setExample(true)}>작성 예시 보기 (가상 학생)</button>
+        <p className="summary-line"><span>작성중 <b>{st('작성중')}</b></span><span>검토 <b>{st('검토')}</b></span><span>확정 <b>{st('확정')}</b> / {students.length}</span></p>
       </div>
       <FilterBar><ClassFilter value={cls} onChange={setCls} /></FilterBar>
-      <div className="card" style={{ padding: 0 }}>
+      <div className="table-wrap">
         <table className="t">
-          <thead><tr><th>이름</th><th>반</th><th>학년</th><th>작성</th><th>상태</th><th /></tr></thead>
+          <thead><tr><th>이름</th><th>반</th><th>학년</th><th>상태</th><th /></tr></thead>
           <tbody>
             {students.map(s => {
               const d = docOf(s.id);
               return (
-                <tr key={s.id} className="clickable" onClick={() => open(s)}>
+                <tr key={s.id} className="row-link" onClick={() => open(s)}>
                   <td><b>{s.name}</b></td><td className="small">{s.classGroup}</td><td className="small">{gradeLabel(s.birthYear, year)}</td>
-                  <td className="small">{d ? `${filledOf(d)}개 항목` : '-'}</td>
-                  <td>{d ? <Badge tone={TONE[d.status]}>{d.status}</Badge> : <Badge tone="line">미작성</Badge>}</td>
-                  <td style={{ textAlign: 'right' }}><span className="small muted">{d ? '열기 →' : '작성 →'}</span></td>
+                  <td>{d && stateOf(d) !== '미작성' ? <><Badge tone={TONE[d.status]}>{d.status}</Badge>{d.status === '작성중' && <span className="tiny muted"> {filledOf(d)}개 항목</span>}</> : <span className="small muted">미작성</span>}</td>
+                  <td className="chev">›</td>
                 </tr>
               );
             })}
@@ -81,13 +87,16 @@ function contextOf(hub: HubState, s: Student, year: number) {
 type Draft = (section: string, limit: number, existing: string, apply: (t: string) => void) => void;
 interface Head { name: string; gender: string; grade: string; classGroup: string; admittedAt: string; homeroom: string }
 
-function RecordSheet({ doc: d, onBack }: { doc: SchoolRecordDoc; onBack: () => void }) {
+function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBack: () => void; onExample: () => void }) {
   const hub = useHub();
   const s = hub.students.find(x => x.id === d.studentId)!;
   const up = (p: Partial<SchoolRecordDoc>) => hub.saveSchoolRecord({ ...d, ...p, updatedAt: new Date().toISOString() });
   const att = attendanceOf(hub, s.id, d.year);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState('');
+  const [more, setMore] = useState(false);
+  const [guideAll, setGuideAll] = useState(false); // 작성 요령 · 예시는 기본으로 끈다. 항목 제목 옆 "?" 또는 ⋯ 메뉴
+
   const ctx = useMemo(() => contextOf(hub, s, d.year), [hub, s, d.year]);
   const head: Head = {
     name: s.name, gender: s.gender || '', grade: gradeLabel(s.birthYear, d.year), classGroup: s.classGroup || s.schoolLevel,
@@ -115,35 +124,19 @@ function RecordSheet({ doc: d, onBack }: { doc: SchoolRecordDoc; onBack: () => v
     } catch { setErr('AI 서버에 연결하지 못했습니다'); }
     setBusy(null);
   };
+  // 성적 · 독서록 · 검정고시는 기록을 처음 만들 때 채운다(목록의 open). 다시 가져오기는 "⋯" (check 목록 1 A-2 ④)
+  const gedText = gedLine(hub.gedExams, s.id, d.year);
   const fromGrades = () => {
-    const y = String(d.year);
-    const bySub = new Map<string, { sem: string; xs: number[] }>();
-    hub.grades.filter(g => g.date.startsWith(y) && g.scores[s.id] && g.kind !== '검정고시 진단평가').forEach(g => {
-      const v = Number(g.scores[s.id][g.columns[0]]);
-      if (Number.isNaN(v)) return;
-      const sem = Number(g.date.slice(5, 7)) <= 6 ? '1' : '2';
-      const k = `${sem}|${g.subject}`;
-      const cur = bySub.get(k) || { sem, xs: [] };
-      cur.xs.push(g.max ? (v / g.max) * 100 : v);
-      bySub.set(k, cur);
-    });
-    const rows = [...bySub.entries()].filter(([k]) => !d.subjects.some(x => `${x.semester}|${x.subject}` === k))
-      .map(([k, v]) => ({ ...blankSubject('일반', v.sem), area: k.split('|')[1], subject: k.split('|')[1], score: (v.xs.reduce((a, b) => a + b, 0) / v.xs.length).toFixed(0) }));
-    if (!rows.length) { setErr('이 학년도 성적 입력에 가져올 과목이 없습니다'); return; }
+    const rows = gradeRows(hub.grades, s.id, d.year, d.subjects);
+    if (!rows.length) { setErr('이 학년도 성적 입력에 새로 가져올 과목이 없습니다'); return; }
     up({ subjects: [...d.subjects, ...rows] });
   };
   const fromReading = () => {
-    const list = hub.submissions.filter(x => x.studentId === s.id && x.kind === '독서록' && x.date.startsWith(String(d.year)));
-    if (!list.length) { setErr(`${d.year}년에 제출한 독서록이 없습니다 (졸업 요건 · 과제)`); return; }
-    const groups = new Map<string, string[]>();
-    list.forEach(x => {
-      const k = `${x.content?.category || '공통'}|${Number(x.date.slice(5, 7)) <= 6 ? '1' : '2'}`;
-      groups.set(k, [...(groups.get(k) || []), `${x.title}${x.author ? `(${x.author})` : ''}`]);
-    });
-    up({ reading: [...groups.entries()].map(([k, books]) => ({ area: k.split('|')[0], semester: k.split('|')[1], books: books.join(', ') })) });
+    const rows = readingRows(hub.submissions, s.id, d.year);
+    if (!rows.length) { setErr(`${d.year}년에 제출한 독서록이 없습니다 (졸업 요건 · 학생 기록)`); return; }
+    if (d.reading.length && !confirm('독서활동상황을 독서록 목록으로 바꿀까요? 손으로 고친 내용은 사라집니다.')) return;
+    up({ reading: rows });
   };
-  const gedText = hub.gedExams.filter(g => g.studentId === s.id && g.status === '합격' && g.date.startsWith(String(d.year)))
-    .map(g => `${g.date.replace(/-/g, '.')}. ${g.level === '초졸' ? '초등학교' : g.level === '중졸' ? '중학교' : '고등학교'} 졸업학력 검정고시 합격`).join('\n');
 
   const download = async () => {
     const { schoolRecordDocx } = await import('@/lib/schoolRecord');
@@ -155,21 +148,33 @@ function RecordSheet({ doc: d, onBack }: { doc: SchoolRecordDoc; onBack: () => v
       <div className="paper-wrap">
         <div className="paper-top no-print">
           <button className="btn sm" onClick={onBack}>← 목록</button>
-          <div className="seg">{(['작성중', '검토', '확정'] as const).map(x => <button key={x} className={d.status === x ? 'on' : ''} onClick={() => up({ status: x })}>{x}</button>)}</div>
+          {/* 누구 것인지 위 줄에 (check A-2 ①) */}
+          <span className="sr-who"><b>{s.name}</b> · {head.grade} · {d.year}학년도</span>
           <span style={{ flex: 1 }} />
-          <button className="btn sm" onClick={download}>Word</button>
-          <button className="btn sm" onClick={() => window.print()}>인쇄</button>
+          <div className="seg">{(['작성중', '검토', '확정'] as const).map(x => <button key={x} className={d.status === x ? 'on' : ''} onClick={() => up({ status: x })}>{x}</button>)}</div>
+          {/* Word · 인쇄 · 요령 · 예시 · 다시 가져오기는 "⋯" 하나 (check A-2 ②③④) */}
+          <div className="more">
+            <button className="btn sm icon" onClick={() => setMore(!more)} aria-label="더보기" aria-expanded={more}>⋯</button>
+            {more && (
+              <div className="more-menu" onMouseLeave={() => setMore(false)} onClick={() => setMore(false)}>
+                <button onClick={download}>Word로 내려받기</button>
+                <button onClick={() => window.print()}>인쇄</button>
+                <hr />
+                <button onClick={() => setGuideAll(!guideAll)}>{guideAll ? '작성 요령 모두 접기' : '작성 요령 · 예시 모두 보기'}</button>
+                <button onClick={onExample}>작성 예시 보기 (가상 학생)</button>
+                {d.status !== '확정' && <>
+                  <hr />
+                  <button onClick={fromGrades}>성적 입력에서 다시 가져오기</button>
+                  <button onClick={fromReading}>독서록에서 다시 가져오기</button>
+                  {gedText && !d.special.includes(gedText) && <button onClick={() => up({ special: [d.special, gedText].filter(Boolean).join('\n') })}>검정고시 합격 넣기</button>}
+                  <label style={{ cursor: 'pointer' }}>{busy === '성적표' ? '읽는 중…' : '성적표 파일에서 읽기 (AI)'}<input type="file" accept="image/*,application/pdf" hidden onChange={e => { importGrades(e.target.files?.[0]); e.target.value = ''; }} /></label>
+                </>}
+              </div>
+            )}
+          </div>
         </div>
         {err && <div className="callout red small no-print" style={{ width: '100%', maxWidth: 900, marginBottom: 8 }}>{err}</div>}
-        <Sheet d={d} head={head} att={att} up={up} ro={d.status === '확정'} busy={busy} draft={draft}
-          tools={{
-            special: gedText ? <button className="btn sm" onClick={() => up({ special: [d.special, gedText].filter(Boolean).join('\n') })}>검정고시 합격 가져오기</button> : null,
-            subjects: <>
-              <button className="btn sm" onClick={fromGrades}>성적 입력에서 가져오기</button>
-              <label className="btn sm" style={{ cursor: 'pointer' }}>{busy === '성적표' ? '읽는 중…' : '성적표 불러오기 (AI)'}<input type="file" accept="image/*,application/pdf" hidden onChange={e => { importGrades(e.target.files?.[0]); e.target.value = ''; }} /></label>
-            </>,
-            reading: <button className="btn sm" onClick={fromReading}>독서록에서 가져오기</button>,
-          }} />
+        <Sheet d={d} head={head} att={att} up={up} ro={d.status === '확정'} busy={busy} draft={draft} guideAll={guideAll} />
       </div>
     </div>
   );
@@ -182,7 +187,7 @@ function ExampleSheet({ onBack }: { onBack: () => void }) {
     <div className="page flat">
       <div className="paper-wrap">
         <div className="paper-top no-print">
-          <button className="btn sm" onClick={onBack}>← 목록</button>
+          <button className="btn sm" onClick={onBack}>← 돌아가기</button>
           <div className="callout gold small">가상 학생으로 쓴 작성 예시입니다. 실제 학생 기록이 아닙니다.</div>
         </div>
         <Sheet d={EXAMPLE} head={EXAMPLE_STUDENT} att={att} up={() => {}} ro busy={null} draft={() => {}} example />
@@ -192,35 +197,29 @@ function ExampleSheet({ onBack }: { onBack: () => void }) {
 }
 
 /** 기록부 본문. 편집과 예시(읽기 전용)를 같이 그린다 */
-function Sheet({ d, head, att, up, ro, busy, draft, tools = {}, example = false }: {
+function Sheet({ d, head, att, up, ro, busy, draft, guideAll = false, example = false }: {
   d: SchoolRecordDoc; head: Head; att: Attendance; up: (p: Partial<SchoolRecordDoc>) => void; ro: boolean;
-  busy: string | null; draft: Draft; tools?: Partial<Record<'special' | 'subjects' | 'reading', ReactNode>>; example?: boolean;
+  busy: string | null; draft: Draft; guideAll?: boolean; example?: boolean;
 }) {
-  const [guide, setGuide] = useState(!example);
   const a = d.activities;
   const setAct = (k: keyof typeof a, p: Partial<SrActivity>) => up({ activities: { ...a, [k]: { ...a[k], ...p } } });
-  const show = guide && !example;
-  const hint = (k: keyof typeof GUIDE, ex?: ReactNode) => (show ? <Hint text={GUIDE[k]} ex={ex} /> : null);
+  // 작성 요령 · 예시: 기본은 접고, 항목 제목 옆 "?"로 그 항목 것만 (예시 화면에는 없다)
+  const hint = (k: keyof typeof GUIDE, ex?: ReactNode) => (example ? null : <Hint text={GUIDE[k]} ex={ex} />);
+  const sec = { all: guideAll };
   let acc = 0;
   return (
     <div className="paper sr-paper">
-      <div className="spread no-print" style={{ marginBottom: 6 }}>
-        <span className="tiny muted">{example ? '' : '칸을 눌러 바로 씁니다. 확정하면 잠깁니다.'}</span>
-        {!example && <label className="check tiny"><input type="checkbox" checked={guide} onChange={e => setGuide(e.target.checked)} /> 작성 요령·예시 보기</label>}
-      </div>
       <h1 className="paper-title sr-title">학교생활세부사항기록부</h1>
       <div className="paper-sub">(학교생활기록부 Ⅱ) · {d.year}학년도 · HILS</div>
       <table className="paper-table center sr-head"><thead><tr><th>학년도</th><th>학년</th><th>반</th><th>담임성명</th></tr></thead>
         <tbody><tr><td>{d.year}</td><td>{head.grade}</td><td>{head.classGroup}</td><td>{head.homeroom}</td></tr></tbody></table>
 
-      <Sec n={1} title="인적·학적사항">
+      <Sec n={1} title="인적·학적사항" {...sec} help={hint('special')}>
         <table className="paper-table"><tbody>
           <tr><th>성명</th><td>{head.name}</td><th>성별</th><td>{head.gender}</td></tr>
           <tr><th>학적사항</th><td colSpan={3}>{head.admittedAt ? `${head.admittedAt.replace(/-/g, '.')}. 입학` : '입학일 없음 (학생 명단에서 입력)'}</td></tr>
           <tr><th>특기사항</th><td colSpan={3}><AutoText value={d.special} onChange={v => up({ special: v })} ro={ro} ph="예) 2027.05.15. 고등학교 졸업학력 검정고시 합격" /></td></tr>
         </tbody></table>
-        {!ro && tools.special && <div className="row no-print">{tools.special}</div>}
-        {hint('special')}
       </Sec>
 
       <Sec n={2} title="출결상황" note="출석 화면에서 자동">
@@ -235,22 +234,19 @@ function Sheet({ d, head, att, up, ro, busy, draft, tools = {}, example = false 
             <td><CellInput value={d.attendanceNote} onChange={e => up({ attendanceNote: e.target.value })} disabled={ro} placeholder={att.perfect ? '개근' : ''} aria-label="출결 특기사항" /></td>
           </tr></tbody>
         </table>
-        {hint('attendance')}
       </Sec>
 
-      <Sec n={3} title="수상경력">
+      <Sec n={3} title="수상경력" {...sec} help={hint('awards', <Mini rows={EXAMPLE.awards.map(x => `${x.semester}학기 · ${x.name} · ${x.grade} · ${x.date} · ${x.target}`)} />)}>
         <Rows ro={ro} rows={d.awards} onChange={awards => up({ awards })} blank={() => ({ semester: '1', name: '', grade: '', date: '', org: 'HILS', target: '' })}
           cols={[{ k: 'semester', label: '학기', w: 48 }, { k: 'name', label: '수상명' }, { k: 'grade', label: '등급(위)', w: 90 }, { k: 'date', label: '수상연월일', w: 100, ph: '2027.06.18.' }, { k: 'org', label: '수여기관', w: 80 }, { k: 'target', label: '참가대상(참가인원)', w: 130, ph: '중고등학생 (14)' }]} />
-        {hint('awards', <Mini rows={EXAMPLE.awards.map(x => `${x.semester}학기 · ${x.name} · ${x.grade} · ${x.date} · ${x.target}`)} />)}
       </Sec>
 
-      <Sec n={4} title="자격증 및 인증 취득상황">
+      <Sec n={4} title="자격증 및 인증 취득상황" {...sec} help={hint('certificates')}>
         <Rows ro={ro} rows={d.certificates} onChange={certificates => up({ certificates })} blank={() => ({ kind: '', name: '', number: '', date: '', issuer: '' })}
           cols={[{ k: 'kind', label: '구분', w: 110 }, { k: 'name', label: '명칭 또는 종류' }, { k: 'number', label: '번호 또는 내용', w: 120 }, { k: 'date', label: '취득연월일', w: 100 }, { k: 'issuer', label: '발급기관', w: 110 }]} />
-        {hint('certificates')}
       </Sec>
 
-      <Sec n={5} title="창의적 체험활동상황">
+      <Sec n={5} title="창의적 체험활동상황" {...sec} help={example ? null : <>{hint('activities', <><b>자율활동</b><p>{EXAMPLE.activities.autonomy.text}</p><b>동아리활동</b><p>{EXAMPLE.activities.club.text}</p><b>진로활동</b> (희망분야: {EXAMPLE.activities.career.hope})<p>{EXAMPLE.activities.career.text}</p></>)}{hint('volunteer', <Mini rows={EXAMPLE.volunteer.map(v => `${v.period} · ${v.place} · ${v.content} · ${v.hours}시간`)} />)}</>}>
         <table className="paper-table sr-act">
           <thead><tr><th style={{ width: 92 }}>영역</th><th style={{ width: 56 }}>시간</th><th>특기사항</th></tr></thead>
           <tbody>
@@ -261,38 +257,41 @@ function Sheet({ d, head, att, up, ro, busy, draft, tools = {}, example = false 
               top={<label className="sr-inline">희망분야 <CellInput value={a.career.hope || ''} onChange={e => setAct('career', { hope: e.target.value })} disabled={ro} placeholder="예) 교육학" /></label>} />
           </tbody>
         </table>
-        {hint('activities', <><b>자율활동</b><p>{EXAMPLE.activities.autonomy.text}</p><b>동아리활동</b><p>{EXAMPLE.activities.club.text}</p><b>진로활동</b> (희망분야: {EXAMPLE.activities.career.hope})<p>{EXAMPLE.activities.career.text}</p></>)}
         <h3 className="sr-sub">&lt;봉사활동 실적&gt;</h3>
         <Rows ro={ro} rows={d.volunteer} onChange={volunteer => up({ volunteer })} blank={() => ({ period: '', place: '(학교)', content: '', hours: '' })}
           cols={[{ k: 'period', label: '일자 또는 기간', w: 190, ph: '2027.03.06. – 2027.06.26.' }, { k: 'place', label: '장소 또는 주관기관명', w: 150, ph: '(학교) / (개인) 기관명' }, { k: 'content', label: '활동내용' }, { k: 'hours', label: '시간', w: 50 }]}
           extra={{ label: '누계시간', w: 60, value: r => { acc += Number(r.hours) || 0; return String(acc); } }} />
-        {hint('volunteer', <Mini rows={EXAMPLE.volunteer.map(v => `${v.period} · ${v.place} · ${v.content} · ${v.hours}시간`)} />)}
       </Sec>
 
-      <Sec n={6} title="교과학습발달상태">
-        {!ro && tools.subjects && <div className="row no-print" style={{ marginBottom: 6 }}>{tools.subjects}</div>}
-        {hint('subjects')}
-        {SUBJECT_KINDS.map(kind => <SubjectBlock key={kind} kind={kind} d={d} up={up} ro={ro} busy={busy} draft={draft} guide={show} />)}
+      <Sec n={6} title="교과학습발달상태" {...sec} help={example ? null : <>{hint('subjects')}{hint('detail', <>{EXAMPLE.subjects.filter(x => x.kind === '일반' && x.detail).map((x, i) => <p key={i}>({x.semester}학기) {x.subject}: {x.detail}</p>)}</>)}</>}>
+        {SUBJECT_KINDS.map(kind => <SubjectBlock key={kind} kind={kind} d={d} up={up} ro={ro} busy={busy} draft={draft} />)}
       </Sec>
 
-      <Sec n={7} title="독서활동상황">
-        {!ro && tools.reading && <div className="row no-print" style={{ marginBottom: 6 }}>{tools.reading}</div>}
+      <Sec n={7} title="독서활동상황" note="독서록에서 자동" {...sec} help={hint('reading', <Mini rows={EXAMPLE.reading.map(r => `${r.area} (${r.semester}학기) ${r.books}`)} />)}>
         <Rows ro={ro} rows={d.reading} onChange={reading => up({ reading })} blank={() => ({ area: '공통', semester: '1', books: '' })}
           cols={[{ k: 'area', label: '과목 또는 영역', w: 110, ph: '공통·문학·신앙' }, { k: 'semester', label: '학기', w: 48 }, { k: 'books', label: '독서 활동 상황 (책 제목(지은이), …)', area: true }]} />
-        {hint('reading', <Mini rows={EXAMPLE.reading.map(r => `${r.area} (${r.semester}학기) ${r.books}`)} />)}
       </Sec>
 
-      <Sec n={8} title="행동특성 및 종합의견">
+      <Sec n={8} title="행동특성 및 종합의견" {...sec} help={hint('behavior', <p>{EXAMPLE.behavior}</p>)}>
         <TextBox value={d.behavior} onChange={v => up({ behavior: v })} limit={LIMITS.behavior} ro={ro} busy={busy} draft={draft} section="행동특성 및 종합의견" />
-        {hint('behavior', <p>{EXAMPLE.behavior}</p>)}
       </Sec>
       {!example && <p className="tiny muted no-print">AI 초안은 학생 이름을 &apos;학생&apos;으로 바꾸고 비공개 기록(지도 사유·지도 면담)은 빼고 보냅니다. 초안은 반드시 교사가 사실과 맞는지 확인하고 고칩니다. 글자 수 한도는 해당 학년도 기재요령으로 확인하세요.</p>}
     </div>
   );
 }
 
-function Sec({ n, title, note, children }: { n: number; title: string; note?: string; children: ReactNode }) {
-  return <section className="paper-sec sr-sec"><h2>{n}. {title}{note && <span className="tiny muted" style={{ fontWeight: 400, marginLeft: 8 }}>{note}</span>}</h2>{children}</section>;
+function Sec({ n, title, note, children, help, all }: { n: number; title: string; note?: string; children: ReactNode; help?: ReactNode; all?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const show = !!help && (open || all);
+  return (
+    <section className="paper-sec sr-sec">
+      <h2>{n}. {title}{note && <span className="tiny muted" style={{ fontWeight: 400, marginLeft: 8 }}>{note}</span>}
+        {help && <button type="button" className={`sr-q no-print${show ? ' on' : ''}`} aria-expanded={show} title="작성 요령 · 예시" aria-label={`${title} 작성 요령`} onClick={() => setOpen(!show)}>?</button>}
+      </h2>
+      {show && help}
+      {children}
+    </section>
+  );
 }
 
 /** 작성 요령 + 예시 펼치기 */
@@ -321,7 +320,8 @@ function TextBox({ value, onChange, limit, ro, busy, draft, section }: { value: 
       <textarea className="paper-area sr" rows={rows} value={value} onChange={e => onChange(e.target.value)} aria-label={section} />
       <div className="sr-foot no-print">
         <span className={value.length > limit ? 'over' : ''}>{value.length} / {limit}자</span>
-        {!ro && <button className="btn sm" disabled={!!busy} onClick={() => draft(section, limit, value, onChange)}>{busy === section ? '쓰는 중…' : 'AI 초안'}</button>}
+        {/* AI 초안은 빈 칸일 때만 (check A-2 ⑤) */}
+        {!ro && !value.trim() && <button className="btn sm" disabled={!!busy} onClick={() => draft(section, limit, value, onChange)}>{busy === section ? '쓰는 중…' : 'AI 초안'}</button>}
       </div>
     </>
   );
@@ -372,7 +372,7 @@ function Rows<T extends object>({ cols, rows, onChange, ro, blank, extra }: {
   );
 }
 
-function SubjectBlock({ kind, d, up, ro, busy, draft, guide }: { kind: SrSubjectKind; d: SchoolRecordDoc; up: (p: Partial<SchoolRecordDoc>) => void; ro: boolean; busy: string | null; draft: Draft; guide: boolean }) {
+function SubjectBlock({ kind, d, up, ro, busy, draft }: { kind: SrSubjectKind; d: SchoolRecordDoc; up: (p: Partial<SchoolRecordDoc>) => void; ro: boolean; busy: string | null; draft: Draft }) {
   const idx = d.subjects.map((x, i) => [x, i] as const).filter(([x]) => x.kind === kind);
   if (ro && !idx.length) return null;
   const set = (i: number, p: Partial<SchoolRecordSubject>) => up({ subjects: d.subjects.map((y, j) => (j === i ? { ...y, ...p } : y)) });
@@ -381,7 +381,6 @@ function SubjectBlock({ kind, d, up, ro, busy, draft, guide }: { kind: SrSubject
   const cols: [keyof SchoolRecordSubject, string, number?][] = art
     ? [['semester', '학기', 44], ['area', '교과', 70], ['subject', '과목'], ['units', '단위수', 54], ['achievement', '성취도', 70], ['note', '비고', 80]]
     : [['semester', '학기', 44], ['area', '교과', 64], ['subject', '과목'], ['units', '단위수', 50], ['score', '원점수/과목평균 (표준편차)', 130], ['achievement', '성취도 (수강자수)', 80], ['rank', kind === '진로 선택' ? '성취도별 분포비율' : '석차등급', kind === '진로 선택' ? 150 : 64], ['note', '비고', 56]];
-  const exList = EXAMPLE.subjects.filter(x => x.kind === kind && x.detail);
   const editCol = ro ? 0 : 1;
   return (
     <div className="sr-block">
@@ -411,7 +410,6 @@ function SubjectBlock({ kind, d, up, ro, busy, draft, guide }: { kind: SrSubject
           </td></tr></tbody>
         </table>
       )}
-      {guide && kind === '일반' && <Hint text={GUIDE.detail} ex={<>{exList.map((x, i) => <p key={i}>({x.semester}학기) {x.subject}: {x.detail}</p>)}</>} />}
     </div>
   );
 }
