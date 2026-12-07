@@ -1580,3 +1580,4 @@ button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; to
 .sd-docs-fold > summary::-webkit-details-marker { display: none; }
 .sd-docs-fold > summary::after { content: " ▾"; color: var(--fg-tertiary); }
 .sd-docs-fold[open] > summary::after { content: " ▴"; }
+.att-date { margin: 0 0 12px; gap: 8px; flex-wrap: wrap; } /* 출석 날짜 줄 (오더 M 2단계) */

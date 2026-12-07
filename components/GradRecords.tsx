@@ -96,7 +96,8 @@ export default function GradRecords({ students }: { students: Student[] }) {
             const body = <>
               <span className="rec-ind-mark">{MARK[st[i.key].status]}</span>
               <span className="rec-ind-label">{i.label}</span>
-              <span className="rec-ind-detail">{need ? '확인 필요' : st[i.key].detail}</span>
+              {/* 누르는 칸(교사 기입)만 "확인 필요", 자동 칸은 기록이 없으면 "기록 없음" (manager 권장: 같은 말이 두 색으로) */}
+              <span className="rec-ind-detail">{need ? '확인 필요' : st[i.key].detail === '확인 필요' ? '기록 없음' : st[i.key].detail}</span>
             </>;
             return teacher
               ? <button key={i.key} type="button" className={`rec-ind teach g-${st[i.key].status}${need ? ' need' : ''}${check === i.key ? ' on' : ''}`} aria-expanded={check === i.key} title={`${i.target[t]} · 눌러서 확인`} onClick={() => setCheck(check === i.key ? null : i.key)}>{body}</button>

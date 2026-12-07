@@ -112,7 +112,8 @@ export default function StudentTop({ s }: { s: Student }) {
         {/* 재학생은 한 줄(재학 · 입학일), 누르면 흐름. 입학 진행 중 · 재학이 아닌 학생만 막대 (check 목록 2 E-3) */}
         {s.status === '재학'
           ? <button className="journey-mini" onClick={() => setOpen(!open)} aria-expanded={open}>
-              <b>재학</b>{s.admittedAt ? ` · ${s.admittedAt} 입학` : ''} <span className="muted">· 입학부터 졸업까지 흐름 {open ? '▴' : '▾'}</span>
+              {/* "재학"은 이름 옆 배지에 있으니 여기서는 입학일만 (manager 권장) */}
+              {s.admittedAt ? `${s.admittedAt} 입학 · ` : ''}<span className="muted">입학부터 졸업까지 흐름 {open ? '▴' : '▾'}</span>
             </button>
           : <button className="journey-btn" onClick={() => setOpen(!open)} aria-expanded={open} title="눌러서 전체 흐름 보기">
               <div className="journey">

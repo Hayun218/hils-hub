@@ -9,7 +9,7 @@ import { can } from '@/lib/permissions';
 import { today, QUARTER_LABEL, accumulation, demeritsInQuarter, guidanceCount, lateDishes, meritsInQuarter, quarterOf, stageFor } from '@/lib/rules';
 import LifePaper, { type Sheet } from '@/components/LifePaper';
 import QuickMerit from '@/components/QuickMerit';
-import { PageHead, ArtLink, Badge, FormLink } from '@/components/ui';
+import { PageHead, ArtLink, Badge, FormLink, ListTabs } from '@/components/ui';
 
 export default function LifePage() {
   return <Suspense><Life /></Suspense>;
@@ -22,6 +22,10 @@ function Life() {
   const [sheet, setSheet] = useState<Sheet>(params.get('sheet') === 'incident' ? '생활·훈육 기록지' : '상점·벌점');
   const [flash, setFlash] = useState('');
   const [writing, setWriting] = useState(params.get('sheet') === 'incident' && !!params.get('student'));
+  // 탭 셋 (check 목록 3 G-3): 기록(날짜순) · 학생별 누적 · 생활 · 훈육 기록지. 두 표를 나란히 두지 않는다
+  const [byStudent, setByStudent] = useState(false);
+  // 상점 · 벌점 입력 줄은 주요 버튼을 눌렀을 때만 (G-1). 학생 상세에서 오면 열려 있다
+  const [adding, setAdding] = useState(!!params.get('student') && params.get('sheet') !== 'incident');
   const q = quarterOf(today());
   const lastIncident = hub.records.filter(r => r.type === 'incident').at(-1); // 방금 쓴 지도 사유 (기록 순서상 마지막)
   const active = hub.students.filter(s => s.status === '재학');
@@ -40,14 +44,20 @@ function Life() {
     <div className="page wide flat">
       <PageHead
         title="생활 기록"
-        desc={<>벌점이 쿼터에 5점 쌓이거나 제32조 행동이면 지도 사유가 자동으로 생깁니다. <ArtLink no={31} /> <ArtLink no={33} /></>}
-        right={<FormLink no={4} label="별지 4 양식" />}
+        desc={<>상점 · 벌점을 남깁니다. 벌점이 쿼터에 5점 쌓이면 지도 사유가 자동으로 생깁니다 <ArtLink no={33} /></>}
+        right={writing ? undefined : sheet === '상점·벌점' && !byStudent
+          ? <button className="btn primary" onClick={() => { setFlash(''); setAdding(!adding); }} aria-expanded={adding}>{adding ? '입력 닫기' : '+ 상점 · 벌점'}</button>
+          : sheet !== '상점·벌점' ? <button className="btn primary" onClick={() => { setFlash(''); setWriting(true); }}>+ 생활·훈육 기록지</button> : undefined}
       />
 
-      {!writing && <div className="tabs">{(['상점·벌점', '생활·훈육 기록지'] as Sheet[]).map(x => <button key={x} className={sheet === x ? 'on' : ''} onClick={() => setSheet(x)}>{x === '생활·훈육 기록지' ? '생활·훈육 기록지 (별지 4)' : x}</button>)}</div>}
+      {!writing && <ListTabs
+        items={[{ key: '기록' }, { key: '학생별 누적', count: summary.length }, { key: '생활·훈육 기록지' }]}
+        value={sheet !== '상점·벌점' ? '생활·훈육 기록지' : byStudent ? '학생별 누적' : '기록'}
+        onChange={v => { setSheet(v === '생활·훈육 기록지' ? '생활·훈육 기록지' : '상점·벌점'); setByStudent(v === '학생별 누적'); }}
+      />}
 
       <p className="summary-line">
-        <span>오늘 저녁 설거지 <b>{dishes.length}</b>명{dishes.length ? ` (${dishes.map(name).join(', ')})` : ''}</span>
+        {dishes.length > 0 && <span>오늘 저녁 설거지 <b>{dishes.length}</b>명 ({dishes.map(name).join(', ')})</span>}
         <span className={summary.some(x => x.g) ? 'over' : ''}>{QUARTER_LABEL[q]} 지도 사유 대상 <b>{summary.filter(x => x.g).length}</b>명</span>
         <span>{q}쿼터 상점 합계 <b>{summary.reduce((a, x) => a + x.m, 0)}</b>점</span>
       </p>
@@ -64,10 +74,10 @@ function Life() {
           <LifePaper sheet="생활·훈육 기록지" onSheet={() => {}} studentId={params.get('student') || undefined} onSaved={setFlash} />
         </div>
       ) : (
-        <div className="grid life-grid">
-          <div className="card" style={{ padding: 0 }}>
-            {sheet !== '상점·벌점' && <div className="spread toolbar"><span /><button className="btn primary" onClick={() => { setFlash(''); setWriting(true); }}>+ 생활·훈육 기록지</button></div>}
-            {sheet === '상점·벌점' && <div style={{ padding: '0 0 12px' }}><QuickMerit onSaved={setFlash} studentId={params.get('student') || undefined} />{flash && <div className="callout gold small" style={{ marginTop: 8 }}>{flash}{/지도 사유 \d+건이 생겼습니다/.test(flash) && (() => { const sid = hub.records.filter(r => r.type === 'incident').slice(-1)[0]?.studentId; return sid ? <> <Link href={`/records/interviews?student=${sid}&kind=지도`}>지도 면담 쓰기 ›</Link></> : null; })()}</div>}</div>}
+        <>
+          {!byStudent && <div className="table-wrap">
+            {sheet !== '상점·벌점' && <div className="toolbar"><FormLink no={4} label="빈 양식 (별지 4)" /></div>}
+            {sheet === '상점·벌점' && (adding || flash) && <div style={{ padding: '0 0 12px' }}>{adding && <QuickMerit onSaved={setFlash} studentId={params.get('student') || undefined} />}{flash && <div className="callout gold small" style={{ marginTop: 8 }}>{flash}{/지도 사유 \d+건이 생겼습니다/.test(flash) && (() => { const sid = hub.records.filter(r => r.type === 'incident').slice(-1)[0]?.studentId; return sid ? <> <Link href={`/records/interviews?student=${sid}&kind=지도`}>지도 면담 쓰기 ›</Link></> : null; })()}</div>}</div>}
             <table className="t">
               <thead><tr><th>날짜</th><th>학생</th><th>구분</th><th>내용</th><th>교사</th><th /></tr></thead>
               <tbody>
@@ -78,20 +88,20 @@ function Life() {
                     <td><Badge tone={r.type === 'merit' ? 'green' : r.type === 'demerit' ? 'orange' : 'red'}>{r.type === 'merit' ? `상점 +${r.data.points}` : r.type === 'demerit' ? `벌점 ${r.data.points}` : '지도 사유'}</Badge>{r.private && <> <Badge tone="line">비공개</Badge></>}</td>
                     <td className="small">{r.title}{r.data.action ? ` · ${r.data.action}` : ''}</td>
                     <td className="small">{hub.teacherName(r.author)}</td>
-                    <td className="num"><button className="btn sm ghost-danger" onClick={() => {
+                    <td className="num"><button className="rec-del" title="지우기" aria-label={`${name(r.studentId)} ${r.title} 지우기`} onClick={() => {
                       const linked = hub.records.filter(x => x.data?.fromRecord === r.id).length;
                       if (!confirm(`${name(r.studentId)} · ${r.title} 기록을 지울까요?${linked ? `\n이 벌점으로 생긴 지도 사유 ${linked}건도 같이 지웁니다.` : ''}`)) return;
                       hub.removeRecord(r.id); toast('기록을 지웠습니다', 'ok');
-                    }}>지우기</button></td>
+                    }}>×</button></td>
                   </tr>
                 ))}
-                {recent.length === 0 && <tr><td colSpan={6} className="empty-cell">아직 상점 · 벌점 기록이 없습니다. 위에서 학생과 항목을 골라 남기세요.</td></tr>}
+                {recent.length === 0 && <tr><td colSpan={6} className="empty-cell">{sheet === '상점·벌점' ? '아직 상점 · 벌점 기록이 없습니다. 위 오른쪽 “+ 상점 · 벌점”으로 남기세요.' : '아직 생활 · 훈육 기록지가 없습니다.'}</td></tr>}
               </tbody>
             </table>
-          </div>
+          </div>}
 
-          <div className="card" style={{ padding: 0 }}>
-            <div style={{ padding: '0 0 4px' }}><h3 style={{ margin: 0 }}>{q}쿼터 누적과 결과 <span className="tiny muted">별표 8 제4호</span></h3></div>
+          {byStudent && <div className="table-wrap">
+            <p className="tiny muted" style={{ margin: '0 0 8px' }}>{q}쿼터 누적과 결과 · 별표 8 제4호</p>
             <table className="t small">
               <thead><tr><th>이름</th><th className="num">상점</th><th className="num">벌점</th><th>결과</th></tr></thead>
               <tbody>
@@ -109,8 +119,8 @@ function Life() {
                 {summary.length === 0 && <tr><td colSpan={4} className="empty-cell">이번 쿼터 상점 · 벌점이 쌓이면 학생별 합계가 여기에 나옵니다.</td></tr>}
               </tbody>
             </table>
-          </div>
-        </div>
+          </div>}
+        </>
       )}
     </div>
   );

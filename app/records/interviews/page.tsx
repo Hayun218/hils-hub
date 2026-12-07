@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { Suspense, useState } from 'react';
+import { Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
@@ -8,7 +8,7 @@ import { today, guidanceCount, quarterOf, stageFor } from '@/lib/rules';
 import InterviewPaper from '@/components/InterviewPaper';
 import { openRequests } from '@/lib/interviewRequest';
 import { useSearchParams } from 'next/navigation';
-import { PageHead, ArtLink, Badge, FormLink, FilterChips } from '@/components/ui';
+import { PageHead, Badge, FilterChips } from '@/components/ui';
 
 type Kind = '전체' | '정기' | '학습' | '지도';
 
@@ -27,6 +27,16 @@ function Interviews() {
   const [fromReq, setFromReq] = useState<string | null>(null); // 학생 자기 평가 · 면담 신청에서 시작한 면담
   const [openId, setOpenId] = useState<string | null>(null);
   const [writing, setWriting] = useState(params.get('new') === '1' || !!params.get('student'));
+  const [more, setMore] = useState(false);
+  const [pick, setPick] = useState<null | '정기' | '지도'>(null); // 요약 줄에서 누른 "남은 학생" 목록 (check 목록 3 H-2 · 3)
+  // 목록 ↔ 쓰기: 열면 맨 위, 목록으로 돌아오면 보던 자리 (생기부와 같은 규칙)
+  const listY = useRef(0);
+  const prevW = useRef(writing);
+  useLayoutEffect(() => {
+    if (prevW.current === writing) return;
+    if (writing) { listY.current = window.scrollY; window.scrollTo(0, 0); } else window.scrollTo(0, listY.current);
+    prevW.current = writing;
+  }, [writing]);
   const active = hub.students.filter(s => s.status === '재학' || s.status === '체험입학').sort((a, b) => a.name.localeCompare(b.name));
   const q = quarterOf(today());
   const seePrivate = can(auth.me, 'private');
@@ -37,7 +47,6 @@ function Interviews() {
     .filter(r => kind === '전체' || r.data.kind === kind)
     .sort((a, b) => b.date.localeCompare(a.date));
   const openRec = openId ? hub.records.find(r => r.id === openId) : undefined;
-  const hiddenCount = hub.records.filter(r => r.type === 'interview' && r.private).length - hub.records.filter(r => r.type === 'interview' && r.private && (seePrivate || (mine && r.author === mine))).length;
 
   const noRegular = hub.students.filter(s => s.status === '재학' && !hub.records.some(r => r.studentId === s.id && r.type === 'interview' && r.data.kind === '정기' && quarterOf(r.date) === q && r.date.startsWith(today().slice(0, 4))));
   const pendingGuidance = hub.students.filter(s => s.status === '재학').flatMap(s => {
@@ -58,16 +67,37 @@ function Interviews() {
     <div className="page flat">
       <PageHead
         title="면담 일지"
-        desc={<>정기·학습·지도 면담을 별지 8 형식으로 남깁니다. 제목은 자동으로 붙고, 지도 면담은 비공개입니다 <ArtLink no={33} /> <ArtLink no={35} /></>}
-        right={<><FormLink no={8} label="별지 8 양식 · Word" />{!writing && <button className="btn primary" onClick={() => { setOpenId(null); setFlash(''); setWriting(true); }}>+ 새 면담 일지</button>}</>}
+        desc="정기 · 학습 · 지도 면담을 남깁니다. 지도 면담은 비공개입니다."
+        right={<>
+          {!writing && <button className="btn primary" onClick={() => { setOpenId(null); setFlash(''); setWriting(true); }}>+ 새 면담 일지</button>}
+          {/* 빈 별지 8 양식은 "⋯" (오더 M 2단계) */}
+          <div className="more">
+            <button className="btn icon" onClick={() => setMore(!more)} aria-label="더보기" aria-expanded={more}>⋯</button>
+            {more && <div className="more-menu" onMouseLeave={() => setMore(false)} onClick={() => setMore(false)}><Link href="/forms/8">빈 양식 (별지 8) · Word</Link></div>}
+          </div>
+        </>}
       />
 
       {/* 4차 검수: 큰 숫자 칸 3개 → 요약 한 줄 (목록이 첫 화면 안에 보이게) */}
-      <p className="summary-line iv-summary">
-        <span title={noRegular.map(s => s.name).join(', ')}>이번 쿼터 정기 면담 남음 <b>{noRegular.length}</b>명</span>
-        <span className={pendingGuidance.length ? 'over' : ''}>지도 면담 대기 <b>{pendingGuidance.length}</b>명</span>
-        <span>기록 <b>{hub.records.filter(r => r.type === 'interview').length}</b>건{hiddenCount > 0 ? ` (비공개 ${hiddenCount}건은 권한자만)` : ''}</span>
-      </p>
+      {/* 요약과 할 일을 한 줄로 (check 목록 3 H-2 · 3): 수를 누르면 남은 학생, 학생을 누르면 바로 쓰기. 기록 건수는 표가 바로 아래라 뺌 */}
+      {!writing && <p className="summary-line iv-summary">
+        <span>이번 쿼터 정기 면담 남음 {noRegular.length
+          ? <button type="button" className="linklike" aria-expanded={pick === '정기'} onClick={() => setPick(pick === '정기' ? null : '정기')}><b>{noRegular.length}</b>명 {pick === '정기' ? '▴' : '▾'}</button>
+          : <b>0</b>}</span>
+        <span className={pendingGuidance.length ? 'over' : ''}>지도 면담 대기 {pendingGuidance.length
+          ? <button type="button" className="linklike" onClick={() => {
+              if (pendingGuidance.length === 1) { setOpenId(null); setFlash(''); setSid(pendingGuidance[0].s.id); setNewKind('지도'); setWriting(true); return; }
+              setPick(pick === '지도' ? null : '지도');
+            }}><b>{pendingGuidance.length}</b>명{pendingGuidance.length === 1 ? ` · ${pendingGuidance[0].s.name} ${pendingGuidance[0].st.step}단계 쓰기 ›` : pick === '지도' ? ' ▴' : ' ▾'}</button>
+          : <b>0</b>}</span>
+      </p>}
+      {!writing && pick && (
+        <div className="row iv-guidance">
+          {pick === '정기'
+            ? noRegular.map(s => <button key={s.id} className="chip" onClick={() => { setOpenId(null); setFlash(''); setSid(s.id); setNewKind(undefined); setPick(null); setWriting(true); }}>{s.name} 쓰기</button>)
+            : pendingGuidance.map(({ s, st }) => <button key={s.id} className="chip" onClick={() => { setOpenId(null); setFlash(''); setSid(s.id); setNewKind('지도'); setPick(null); setWriting(true); }}>{s.name} · 지도 면담 {st.step}단계 쓰기</button>)}
+        </div>
+      )}
       {requests.length > 0 && !writing && (
         <section className="iv-requests">
           <h2>학생이 보낸 자기 평가 · 면담 신청 <span className="sd-count">{requests.length}</span></h2>
@@ -79,9 +109,6 @@ function Interviews() {
             </li>
           ))}</ul>
         </section>
-      )}
-      {pendingGuidance.length > 0 && (
-        <div className="row iv-guidance">{pendingGuidance.map(({ s, st }) => <button key={s.id} className="chip" onClick={() => { setOpenId(null); setSid(s.id); setNewKind('지도'); setWriting(true); }}>{s.name} · 지도 면담 {st.step}단계 쓰기</button>)}</div>
       )}
 
       {writing ? (
@@ -103,24 +130,23 @@ function Interviews() {
           }} />
         </div>
       ) : (
-        <div className="card" style={{ padding: 0 }}>
+        <div className="table-wrap">
           <div className="toolbar">
             <FilterChips label="종류" options={['전체', '정기', '학습', '지도'] as Kind[]} value={kind} onChange={setKind} />
           </div>
           <table className="t">
-            <thead><tr><th>날짜</th><th>학생</th><th>구분</th><th>제목</th><th>면담자</th><th /></tr></thead>
+            <thead><tr><th>날짜</th><th>학생</th><th>구분</th><th>면담자</th><th /></tr></thead>
             <tbody>
               {all.map(r => (
                 <tr key={r.id} className="row-link" onClick={() => { setOpenId(r.id); setFlash(''); setWriting(true); }}>
                   <td className="small date">{r.date}</td>
                   <td><b>{hub.students.find(x => x.id === r.studentId)?.name}</b></td>
                   <td><Badge tone={r.data.kind === '지도' ? 'red' : r.data.kind === '학습' ? 'gold' : 'line'}>{String(r.data.kind || '')}</Badge>{r.private && <> <Badge tone="line">비공개</Badge></>}</td>
-                  <td className="small">{r.title}</td>
                   <td className="small">{hub.teacherName(r.author)}</td>
                   <td className="chev">›</td>
                 </tr>
               ))}
-              {all.length === 0 && <tr><td colSpan={6} className="empty-cell">아직 면담 일지가 없습니다. 위 오른쪽 “+ 새 면담 일지”로 첫 기록을 남기세요.</td></tr>}
+              {all.length === 0 && <tr><td colSpan={5} className="empty-cell">아직 면담 일지가 없습니다. 위 오른쪽 “+ 새 면담 일지”로 첫 기록을 남기세요.</td></tr>}
             </tbody>
           </table>
         </div>

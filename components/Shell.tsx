@@ -68,6 +68,16 @@ export default function Shell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey);
   });
   useEffect(() => { setDrawer(false); setTabOpen(null); }, [path]);
+  // 화면 안 "⋯" · "기록 쓰기 ▾" 메뉴(.more)는 Esc로 닫는다: 열린 메뉴의 단추를 한 번 눌러 그 화면의 상태로 닫고 포커스를 단추에 (check 권장)
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const btn = document.querySelector<HTMLButtonElement>('.main .more > button[aria-expanded="true"]');
+      if (btn) { btn.click(); btn.focus(); }
+    };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, []);
   useEffect(() => {
     if (!drawer) return;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawer(false); };
