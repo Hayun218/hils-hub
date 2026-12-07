@@ -113,8 +113,9 @@ function Interviews() {
           <h2>학생이 보낸 자기 평가 · 면담 신청 <span className="sd-count">{requests.length}</span></h2>
           <ul>{requests.map(r => (
             <li key={r.id}>
-              <div><b>{nameOf(r.studentId)}</b> <span className="tiny muted">{r.kind} · {r.createdAt.slice(5, 10).replace('-', '/')}{r.wantDiagnosis ? ` · 추가 진단평가(${r.wantDiagnosis}) 신청` : ''}</span>
-                <p className="small clamp-2">{r.kind === '면담 신청' ? r.ask : [r.good && `잘한 것: ${r.good}`, r.hard && `어려운 것: ${r.hard}`].filter(Boolean).join(' / ')}</p></div>
+              {/* 자기 평가 장은 쿼터 이름으로 ("1쿼터 정기 면담 질문"): 지난 쿼터 것이 남아 있어도 지금 쿼터 것과 구분, 학생 신청 내역의 "면담 신청(정기 · 1쿼터)"와 같은 사실 (manager 13:45) */}
+              <div><b>{nameOf(r.studentId)}</b> <span className="tiny muted">{r.kind === '면담 신청' ? '면담 신청(별도)' : `${r.period.slice(0, 4) === today().slice(0, 4) ? '' : `${r.period.slice(0, 4)}학년도 `}${Number(r.period.slice(6))}쿼터 ${r.ask || r.wantDiagnosis ? '정기 면담 질문' : '돌아보기'}`} · {r.createdAt.slice(5, 10).replace('-', '/')}{r.wantDiagnosis ? ` · 추가 진단평가(${r.wantDiagnosis}) 신청` : ''}</span>
+                <p className="small clamp-2">{r.kind === '면담 신청' ? r.ask : [r.ask && `질문: ${r.ask}`, r.good && `잘한 것: ${r.good}`, r.hard && `어려운 것: ${r.hard}`].filter(Boolean).join(' / ')}</p></div>
               <button className="btn sm" onClick={() => { setOpenId(null); setSid(r.studentId); setNewKind(undefined); setFromReq(r.id); setWriting(true); }}>면담 쓰기</button>
             </li>
           ))}</ul>
