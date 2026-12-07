@@ -1583,17 +1583,24 @@ button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; to
 .att-date { margin: 0 0 12px; gap: 8px; flex-wrap: wrap; } /* 출석 날짜 줄 (오더 M 2단계) */
 .cal-add button:focus-visible { opacity: 1; } /* 달 줄 + 일정: 마우스를 올리거나 키보드로 갈 때만 (check 목록 4 J-2) */
 
-/* ── 교과 로드맵 "과목 한 장" (오더 R): 목표 한 줄 + 단계 표 하나, 칸은 글처럼 보이다 누르면 바로 적는다 ── */
+/* ── 교과 로드맵 "과목 한 장" (오더 R + 보강): 목표 한 줄 + 표 하나(줄 = 수업 갈래, 레벨별로 나누면 단계 줄이 들여쓰기로) ── */
 .sheet { display: flex; flex-direction: column; gap: 16px; padding-top: 8px; }
 .sheet-label { font-size: 12.5px; font-weight: 700; color: var(--fg-tertiary, var(--muted)); margin-bottom: 4px; }
 .sheet-goal .goal { font-size: 16px; font-weight: 600; }
-.sheet-table { table-layout: fixed; min-width: 720px; }
-.sheet-table th.sheet-stage, .sheet-table td.sheet-stage { width: 96px; }
+.sheet-table { table-layout: fixed; min-width: 860px; }
+.sheet-table th.sheet-name, .sheet-table td.sheet-name { width: 130px; }
+.sheet-table th.sheet-target, .sheet-table td.sheet-target { width: 110px; }
 .sheet-table th.sheet-x, .sheet-table td.sheet-x { width: 36px; text-align: right; }
-.sheet .t.sheet-table td, .sheet .t.sheet-table th { vertical-align: top; } .sheet-table td { padding-top: 6px; padding-bottom: 6px; position: relative; }
+.sheet .t.sheet-table td, .sheet .t.sheet-table th { vertical-align: top; }
+.sheet-table td { padding-top: 6px; padding-bottom: 6px; position: relative; }
 .sheet-table textarea.cell-input.ghost { margin-left: -8px; font-size: 14px; }
-.sheet-table textarea.cell-input.ghost.stage { font-weight: 700; }
-.sheet-table textarea.cell-input.ghost.same:not(:focus), .sheet-table .ghost-read.same { color: var(--fg-quaternary, #b5b8bd); } /* 위 줄과 같은 값은 흐리게 */
+.sheet-table textarea.cell-input.ghost.track { font-weight: 700; }
+.sheet-table tr.sheet-level td { border-top-color: transparent; }
+.sheet-table tr.sheet-level td.sheet-name { padding-left: 16px; }
+.sheet-table textarea.cell-input.ghost.level { font-size: 13px; color: var(--fg-secondary, var(--ink)); }
+.sheet-table tr.sheet-level-add td { padding: 0 0 8px 16px; border-top-color: transparent; }
+.sheet-targets .linklike { text-align: left; padding-top: 6px; }
+.more-menu.left { left: 0; right: auto; min-width: 160px; }
 .sheet-fill { display: block; margin: 2px 0 0 -4px; border: 0; background: var(--deep10, #e8f0f0); color: var(--deep); font: inherit; font-size: 12px; border-radius: 6px; padding: 2px 8px; cursor: pointer; }
 .sheet-tools { display: flex; gap: 16px; margin-top: -8px; }
 .sheet-fold > summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--ink); padding: 8px 0; }

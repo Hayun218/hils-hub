@@ -1,79 +1,113 @@
-// 교과 로드맵 "과목 한 장" (오더 R, 2026-12-07): 학교급마다 단계 줄 × 교재 · 수업 방식 · 평가 방법 · 통과 기준.
-// 단계 줄은 기본으로 그 학교급의 보고서 열(cols: 초1 … 고3)이고 값은 stages[열]에 그대로 쓴다(학생 주간 계획 교재 목록 · 비교 보기 · 교재안이 그대로 읽음).
-// 단계 이름을 바꾸거나 줄을 더하고 빼는 순간에만 그 학교급의 줄을 stageRows[학교급]로 옮겨 따로 갖는다(materialize).
-// 이때 보고서 격자(cols · items) · 학생 진도(progress) · stages는 한 글자도 바꾸지 않는다.
-import type { RoadmapDef, StageInfo, StageRow } from './types';
+// 교과 로드맵 "과목 한 장" (오더 R + 보강, 하윤 2026-12-07): 한 과목 = 수업 갈래 여러 개.
+// 표의 줄 = 갈래(수업 이름 · 대상 반 · 교재 · 수업 방식 · 평가 방법 · 통과 기준). 갈래를 "레벨별로 나누기" 하면 그 아래 단계 줄이 붙고
+// 교재는 단계 줄에서, 수업 방식 · 평가 · 통과 기준은 갈래 줄 값이 공통(단계 줄에 적으면 그것이 우선)이다.
+//
+// 저장: RoadmapDef.tracks(선택). 아직 없으면 예전 stages를 학교급마다 갈래 하나(이름 = 과목, 대상 = 그 반, 학년 단계 줄)로 보여 주고(derive),
+// 처음 고치는 순간 그 모양 그대로 tracks로 옮긴다(materialize). 그 뒤로 다른 화면(주간 계획 교재 목록 · 과목 운영안 · 비교)은 tracks를 읽는다
+// (stageInfoFor) — 예전 stages 값이 새 값처럼 나가지 않게. 보고서 격자(cols · rowLabels · items) · 학생 진도는 건드리지 않는다.
+import type { ClassGroupName, RoadmapDef, StageInfo, StageRow, Track, TrackTarget } from './types';
 import { bandOf, type Band } from './roadmaps.ts';
 
 export type SheetKey = keyof Required<StageInfo>;
 export const SHEET_KEYS: SheetKey[] = ['books', 'method', 'evaluation', 'pass'];
+export const BAND_CLASS: Record<Band, ClassGroupName> = { 초등: '어니스트반', 중등: '드림반', 고등: '콜링반' };
+export const TARGETS: TrackTarget[] = ['전체', '어니스트반', '드림반', '콜링반'];
 
 const blank = (): Required<StageInfo> => ({ books: '', method: '', evaluation: '', pass: '' });
-const full = (s?: Partial<StageInfo>): Required<StageInfo> => ({ ...blank(), ...s, pass: s?.pass ?? '' });
+const full = (s?: Partial<StageInfo>): Required<StageInfo> => ({ books: s?.books ?? '', method: s?.method ?? '', evaluation: s?.evaluation ?? '', pass: s?.pass ?? '' });
+/** 학년 이름(초1 · 중2 · 고3 · 예비초)인가: 학년 단계 줄은 그 학교급 탭에서만 보인다 */
+export const isGradeName = (n: string) => /^(예비초|[초중고]\d)$/.test(n.trim());
 
-/** 이 학교급의 단계 줄 (따로 가진 줄이 있으면 그것, 없으면 그 학교급 열 + stages) */
-export function sheetRows(rm: RoadmapDef, band: Band): (Required<StageInfo> & { name: string })[] {
-  const own = rm.stageRows?.[band];
-  if (own) return own.map(r => ({ ...full(r), name: r.name }));
-  return rm.cols.filter(c => bandOf(c) === band).map(c => ({ ...full(rm.stages?.[c]), name: c }));
+/** 예전 stages → 학교급마다 갈래 하나 (이름 = 과목, 대상 = 그 반, 단계 줄 = 그 학교급 열). 값 손실 없음 */
+export function deriveTracks(rm: RoadmapDef): Track[] {
+  const bands = [...new Set(rm.cols.map(bandOf))] as Band[];
+  return bands.map(b => ({
+    id: `t-${b}`, name: rm.subject, target: [BAND_CLASS[b]], ...blank(),
+    levels: rm.cols.filter(c => bandOf(c) === b).map(c => ({ name: c, ...full(rm.stages?.[c]) })),
+  }));
 }
+export const tracksOf = (rm: RoadmapDef): Track[] => rm.tracks ?? deriveTracks(rm);
+/** 처음 고칠 때 한 번 tracks로 옮긴다 (이미 있으면 그대로) */
+export const materialize = (rm: RoadmapDef): RoadmapDef => (rm.tracks ? rm : { ...rm, tracks: deriveTracks(rm) });
 
-/** 단계 줄을 따로 갖게 한다 (이미 있으면 그대로). stages · cols는 건드리지 않는다 */
-export function materialize(rm: RoadmapDef, band: Band): RoadmapDef {
-  if (rm.stageRows?.[band]) return rm;
-  return { ...rm, stageRows: { ...rm.stageRows, [band]: sheetRows(rm, band).map(r => ({ ...r })) } };
-}
+/** 이 학교급 탭에 보일 갈래: 대상이 전체이거나 그 반 */
+export const inBand = (t: Track, band: Band) => t.target.includes('전체') || t.target.includes(BAND_CLASS[band]);
+/** 갈래의 단계 줄 중 이 학교급 탭에 보일 것 (학년 이름 줄은 그 학교급만, 레벨 이름 줄은 늘) — 원래 순서 번호와 함께 */
+export const levelsIn = (t: Track, band: Band) => (t.levels || []).map((l, i) => ({ l, i })).filter(({ l }) => !isGradeName(l.name) || bandOf(l.name) === band);
 
-const withRows = (rm: RoadmapDef, band: Band, f: (rows: StageRow[]) => StageRow[]): RoadmapDef => {
-  const m = materialize(rm, band);
-  return { ...m, stageRows: { ...m.stageRows, [band]: f([...(m.stageRows![band] as StageRow[])]) } };
+const edit = (rm: RoadmapDef, id: string, f: (t: Track) => Track | null): RoadmapDef => {
+  const m = materialize(rm);
+  return { ...m, tracks: m.tracks!.flatMap(t => (t.id === id ? (f(t) ? [f(t)!] : []) : [t])) };
 };
-
-/** 칸 하나 고치기: 따로 가진 줄이 없으면 stages[열]에 쓴다 (기존 저장 자리 그대로) */
-export function setCell(rm: RoadmapDef, band: Band, i: number, key: SheetKey, value: string): RoadmapDef {
-  if (rm.stageRows?.[band]) return withRows(rm, band, rows => rows.map((r, j) => (j === i ? { ...r, [key]: value } : r)));
-  const col = sheetRows(rm, band)[i]?.name;
-  if (!col) return rm;
-  return { ...rm, stages: { ...rm.stages, [col]: { ...full(rm.stages?.[col]), [key]: value } } };
+export const setTrack = (rm: RoadmapDef, id: string, p: Partial<Track>) => edit(rm, id, t => ({ ...t, ...p }));
+export const setLevel = (rm: RoadmapDef, id: string, i: number, p: Partial<StageRow>) =>
+  edit(rm, id, t => ({ ...t, levels: (t.levels || []).map((l, j) => (j === i ? { ...l, ...p } : l)) }));
+export const addTrack = (rm: RoadmapDef, band: Band, id: string) => {
+  const m = materialize(rm);
+  return { ...m, tracks: [...m.tracks!, { id, name: '', target: [BAND_CLASS[band]], ...blank() }] };
+};
+export const removeTrack = (rm: RoadmapDef, id: string) => edit(rm, id, () => null);
+export const addLevel = (rm: RoadmapDef, id: string) => edit(rm, id, t => ({ ...t, levels: [...(t.levels || []), { name: '', ...blank() }] }));
+export const removeLevel = (rm: RoadmapDef, id: string, i: number) => edit(rm, id, t => ({ ...t, levels: (t.levels || []).filter((_, j) => j !== i) }));
+/** 레벨별로 나누기: 단계 줄 둘(이름은 비움)이 붙고 갈래 줄의 교재는 첫 단계 줄로 옮긴다 */
+export const splitTrack = (rm: RoadmapDef, id: string) => edit(rm, id, t => (t.levels ? t : { ...t, books: '', levels: [{ name: '', ...blank(), books: t.books }, { name: '', ...blank() }] }));
+/** 한 줄로 합치기에서 사라지는 글이 있는가 (단계 줄 이름 · 칸) */
+export const mergeLoses = (t: Track) => (t.levels || []).some((l, i) => (i > 0 && SHEET_KEYS.some(k => l[k].trim())) || l.name.trim() || (i === 0 && ['method', 'evaluation', 'pass'].some(k => l[k as SheetKey].trim())));
+/** 한 줄로 합치기: 첫 단계 줄의 교재만 갈래 줄로, 나머지 단계 줄은 버린다 (부르는 쪽이 mergeLoses면 먼저 묻는다) */
+export const mergeTrack = (rm: RoadmapDef, id: string) => edit(rm, id, t => { const { levels, ...rest } = t; return { ...rest, books: t.books || levels?.[0]?.books || '' }; });
+export function toggleTarget(rm: RoadmapDef, id: string, x: TrackTarget): RoadmapDef {
+  return edit(rm, id, t => {
+    let next = t.target.includes(x) ? t.target.filter(v => v !== x) : [...t.target.filter(v => (x === '전체' ? false : v !== '전체')), x];
+    if (!next.length) next = t.target; // 대상이 하나도 없게는 두지 않는다
+    return { ...t, target: next };
+  });
 }
 
-/** 아래 빈 칸 채우기: i번 줄의 값을 그 아래 줄들 중 비어 있는 칸에만 (적어 둔 칸은 그대로) */
-export function fillDown(rm: RoadmapDef, band: Band, i: number, key: SheetKey): RoadmapDef {
-  const rows = sheetRows(rm, band);
-  const v = rows[i]?.[key];
-  if (!v?.trim()) return rm;
-  let next = rm;
-  rows.forEach((r, j) => { if (j > i && !r[key].trim()) next = setCell(next, band, j, key, v); });
-  return next;
+/** 단계 줄의 실제 값: 비어 있으면 갈래 줄의 공통 값 (교재는 단계 줄 것만) */
+export const levelValue = (t: Track, l: Required<StageInfo>, k: SheetKey) => (l[k].trim() || k === 'books' ? l[k] : t[k]);
+
+/** 아래 빈 칸 채우기: 같은 갈래의 i번 단계 줄 값을 그 아래 빈 칸에만 */
+export function fillDown(rm: RoadmapDef, id: string, i: number, k: SheetKey): RoadmapDef {
+  const t = tracksOf(rm).find(x => x.id === id);
+  const v = t?.levels?.[i]?.[k];
+  if (!t || !v?.trim()) return rm;
+  return edit(rm, id, x => ({ ...x, levels: x.levels!.map((l, j) => (j > i && !l[k].trim() ? { ...l, [k]: v } : l)) }));
 }
 
-export function renameRow(rm: RoadmapDef, band: Band, i: number, name: string): RoadmapDef {
-  return withRows(rm, band, rows => rows.map((r, j) => (j === i ? { ...r, name } : r)));
-}
-export function addRow(rm: RoadmapDef, band: Band, at: number, name = ''): RoadmapDef {
-  return withRows(rm, band, rows => { rows.splice(at, 0, { name, ...blank() }); return rows; });
-}
-export function removeRow(rm: RoadmapDef, band: Band, i: number): RoadmapDef {
-  return withRows(rm, band, rows => rows.filter((_, j) => j !== i));
-}
-/** 단계 줄을 처음(학년 열)으로: 따로 가진 줄을 버린다. stages에 남은 학년 값이 다시 보인다 */
-export function resetRows(rm: RoadmapDef, band: Band): RoadmapDef {
-  if (!rm.stageRows?.[band]) return rm;
-  const { [band]: _drop, ...rest } = rm.stageRows;
-  return { ...rm, stageRows: Object.keys(rest).length ? rest : undefined };
-}
-
-/** 학생 학년 열(예: 중2)의 단계 정보: 따로 가진 줄 중 같은 이름이 있으면 그것, 없으면 stages[열] (주간 계획 교재 목록) */
+/** 학생 학년 열(예: 중2)의 정보 (주간 계획 교재 목록 · 과목 운영안 · 비교 · 미정 칸).
+ *  tracks가 없으면 예전 stages[열]. 있으면 그 반이 대상인 갈래에서: 같은 이름 단계 줄 → 공통 갈래 줄 값을 모아 쓴다. 예전 stages는 쓰지 않는다 */
 export function stageInfoFor(rm: RoadmapDef, col: string): Required<StageInfo> {
-  const row = rm.stageRows?.[bandOf(col)]?.find(r => r.name === col);
-  return row ? full(row) : full(rm.stages?.[col]);
+  if (!rm.tracks) return full(rm.stages?.[col]);
+  const band = bandOf(col);
+  const parts: Required<StageInfo>[] = [];
+  for (const t of rm.tracks.filter(x => inBand(x, band))) {
+    if (!t.levels) { parts.push(full(t)); continue; }
+    const hit = t.levels.find(l => l.name.trim() === col);
+    if (hit) parts.push({ books: hit.books, method: levelValue(t, full(hit), 'method'), evaluation: levelValue(t, full(hit), 'evaluation'), pass: levelValue(t, full(hit), 'pass') });
+  }
+  const join = (k: SheetKey) => [...new Set(parts.map(p => p[k].trim()).filter(Boolean))].join(' · ');
+  return { books: join('books'), method: join('method'), evaluation: join('evaluation'), pass: join('pass') };
 }
 
-/** 이 학교급에 적힌 것이 하나도 없는가 (목표 · 단계 칸 · 과정 메모) — 과목 목록에서 흐리게 */
+/** 주간 계획 교재 목록: 내 학년 이름 단계 줄 + 내 반이 대상인 공통 갈래. 레벨 이름 줄만 있는 갈래는 그 갈래의 모든 단계 교재 */
+export function booksFor(rm: RoadmapDef, col: string): string[] {
+  if (!rm.tracks) { const b = (rm.stages?.[col]?.books || '').trim(); return b ? [b] : []; }
+  const band = bandOf(col);
+  const out: string[] = [];
+  for (const t of rm.tracks.filter(x => inBand(x, band))) {
+    if (!t.levels) { if (t.books.trim()) out.push(t.books.trim()); continue; }
+    const hit = t.levels.find(l => l.name.trim() === col);
+    const rows = hit ? [hit] : t.levels.filter(l => !isGradeName(l.name));
+    for (const l of rows) if (l.books.trim()) out.push(l.books.trim());
+  }
+  return [...new Set(out)];
+}
+
+/** 이 학교급에 적힌 것이 하나도 없는가 (목표 · 과정 메모 · 보이는 갈래의 칸) — 과목 목록에서 흐리게 */
 export function isBlank(rm: RoadmapDef, band: Band): boolean {
   const g = rm.guides?.[band];
   if (g && [g.goal, g.method, g.operation, g.evaluation].some(v => v?.trim())) return false;
-  return sheetRows(rm, band).every(r => SHEET_KEYS.every(k => !r[k].trim()));
+  return tracksOf(rm).filter(t => inBand(t, band)).every(t => SHEET_KEYS.every(k => !t[k].trim()) && levelsIn(t, band).every(({ l }) => SHEET_KEYS.every(k => !l[k].trim())));
 }
 
 /** 예전 과정 칸(학습 방법 · 수업 운영 · 평가) 중 글이 있는 것 — 표 아래 "과정 메모"로 접어 보인다 */

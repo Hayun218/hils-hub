@@ -1,57 +1,116 @@
 'use client';
-// 교과 로드맵 "과목 한 장" (오더 R): 목표 한 줄 + 표 하나(단계 | 교재 | 수업 방식 | 평가 방법 | 통과 기준).
-// 칸을 누르면 그 자리에서 적고(따로 편집 모드 없음, 바로 저장), Tab은 옆 칸, Enter는 아래 칸(Shift+Enter 줄바꿈).
-// 위 줄과 같은 값은 흐리게 보이고, 적은 칸에 들어가 있으면 "아래 빈 칸 채우기"로 여섯 번 치지 않는다.
-// 단계 이름 바꾸기 · 줄 더하기 · 빼기는 그 학교급의 단계 줄만 따로 갖게 할 뿐 보고서 격자(cols)는 건드리지 않는다 (lib/roadmapSheet.ts).
+// 교과 로드맵 "과목 한 장" (오더 R + 보강): 목표 한 줄 + 표 하나. 줄 = 수업 갈래(수업 | 대상 | 교재 | 수업 방식 | 평가 방법 | 통과 기준).
+// 갈래를 "레벨별로 나누기" 하면 그 아래 단계 줄이 들여쓰기로 붙고 교재는 단계 줄에서 적는다(방식 · 평가 · 통과 기준은 갈래 줄이 공통, 단계 줄에 적으면 우선).
+// 칸을 누르면 그 자리에서 적고 바로 저장. Tab은 내용 칸만 옆 → 다음 줄(이름 · 대상 · 메뉴 · × 는 Tab 순서에서 뺌, 눌러서만),
+// Enter는 같은 열 아래 칸(Shift+Enter 줄바꿈), ⌘/Ctrl+D는 아래 빈 칸 채우기. 커리큘럼 내용 · 갈래 · 레벨 이름은 넣지 않는다(빈 틀).
 import { useRef, useState } from 'react';
 import { bandSlice, type Band } from '@/lib/roadmaps';
-import { BAND_CLASS } from '@/lib/curriculum';
-import { addRow, fillDown, memoOf, removeRow, renameRow, resetRows, setCell, sheetRows, type SheetKey } from '@/lib/roadmapSheet';
-import type { RoadmapDef, RoadmapGuide } from '@/lib/types';
+import { BAND_CLASS, TARGETS, addLevel, addTrack, fillDown, inBand, levelsIn, memoOf, mergeLoses, mergeTrack, removeLevel, removeTrack, setLevel, setTrack, splitTrack, toggleTarget, tracksOf, type SheetKey } from '@/lib/roadmapSheet';
+import type { RoadmapDef, RoadmapGuide, Track } from '@/lib/types';
 import RoadmapView from './Roadmap';
 import CellInput from './CellInput';
 
 const COLS: { k: SheetKey; label: string; ph: string }[] = [
   { k: 'books', label: '교재', ph: '예) 교재 이름 · 권' },
-  { k: 'method', label: '수업 방식', ph: '예) 함께 읽기 → 혼자 풀기 → 채점' },
+  { k: 'method', label: '수업 방식', ph: '예) 읽기 → 질문 만들기 → 토론' },
   { k: 'evaluation', label: '평가 방법', ph: '예) 단원평가' },
-  { k: 'pass', label: '통과 기준', ph: '예) 단원평가 80점 이상이면 다음 단계' },
+  { k: 'pass', label: '통과 기준', ph: '예) 80점 이상이면 다음 단계' },
 ];
+const SHORT: Record<string, string> = { 전체: '전체', 어니스트반: '어니스트', 드림반: '드림', 콜링반: '콜링' };
 
-export default function RoadmapSheet({ rm, band, editable, onChange, onEditGrid }: {
-  rm: RoadmapDef; band: Band; editable: boolean; onChange: (rm: RoadmapDef) => void; onEditGrid: () => void;
+export default function RoadmapSheet({ rm, band, editable, onChange, onEditGrid, newId }: {
+  rm: RoadmapDef; band: Band; editable: boolean; onChange: (rm: RoadmapDef) => void; onEditGrid: () => void; newId: () => string;
 }) {
   const g: RoadmapGuide = { goal: '', method: '', operation: '', evaluation: '', ...rm.guides?.[band] };
   const setGuide = (p: Partial<RoadmapGuide>) => onChange({ ...rm, guides: { ...rm.guides, [band]: { ...g, ...p } } });
-  const rows = sheetRows(rm, band);
-  const own = !!rm.stageRows?.[band];
+  const tracks = tracksOf(rm).filter(t => inBand(t, band));
   const memo = memoOf(rm, band);
   const slice = bandSlice(rm, band);
   const tableRef = useRef<HTMLTableElement>(null);
-  const [focus, setFocus] = useState<{ r: number; k: SheetKey } | null>(null);
+  const [focus, setFocus] = useState<string | null>(null); // 지금 들어가 있는 단계 칸 (채우기 버튼)
+  const [menu, setMenu] = useState<string | null>(null);
 
-  /** Enter: 같은 칸 아래 줄로 */
-  const down = (r: number, k: SheetKey) => {
-    const el = tableRef.current?.querySelector<HTMLTextAreaElement>(`[data-r="${r + 1}"][data-k="${k}"]`);
-    el?.focus();
+  /** Enter: 같은 열의 다음 칸으로 (표 안 순서) */
+  const down = (el: HTMLTextAreaElement) => {
+    const all = [...(tableRef.current?.querySelectorAll<HTMLTextAreaElement>(`textarea[data-k="${el.dataset.k}"]`) || [])];
+    all[all.indexOf(el) + 1]?.focus();
   };
-  const cell = (r: number, k: SheetKey, ph: string) => {
-    const v = rows[r][k];
-    const same = r > 0 && !!v.trim() && v === rows[r - 1][k];
-    if (!editable) return <div className={`ghost-read${same ? ' same' : ''}`}>{v || <span className="undecided">-</span>}</div>;
-    const emptyBelow = rows.some((x, j) => j > r && !x[k].trim());
-    const isFocus = focus?.r === r && focus.k === k;
-    return <>
-      <CellInput className={`ghost${same ? ' same' : ''}`} value={v} data-r={r} data-k={k} aria-label={`${rows[r].name || `${r + 1}번째 단계`} ${COLS.find(c => c.k === k)!.label}`}
-        placeholder={r === 0 ? ph : ''}
-        onFocus={() => setFocus({ r, k })}
-        onBlur={() => setTimeout(() => setFocus(f => (f?.r === r && f.k === k ? null : f)), 150)}
-        onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); down(r, k); } }}
-        onChange={e => onChange(setCell(rm, band, r, k, e.target.value))} />
-      {isFocus && v.trim() && emptyBelow && (
-        <button type="button" className="sheet-fill" onMouseDown={e => e.preventDefault()} onClick={() => onChange(fillDown(rm, band, r, k))}>↓ 아래 빈 칸 채우기</button>
-      )}
-    </>;
+  const keys = (e: React.KeyboardEvent<HTMLTextAreaElement>, fill?: () => void) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); down(e.currentTarget); }
+    if (fill && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); fill(); }
+  };
+  const read = (v: string, ph = '-') => <div className="ghost-read">{v || <span className="undecided">{ph}</span>}</div>;
+  const nameCell = (v: string, ph: string, set: (s: string) => void, cls: string) => (editable
+    ? <CellInput className={`ghost ${cls}`} value={v} placeholder={ph} tabIndex={-1} aria-label={ph} onChange={e => set(e.target.value)} />
+    : <div className={`ghost-read ${cls}`}>{v || <span className="undecided">{ph}</span>}</div>);
+
+  const trackRows = (t: Track, ti: number) => {
+    const split = !!t.levels;
+    const levels = levelsIn(t, band);
+    const first = ti === 0;
+    return [
+      <tr key={t.id} className={`sheet-track${split ? ' split' : ''}`}>
+        <td className="sheet-name">{nameCell(t.name, '수업 이름', v => onChange(setTrack(rm, t.id, { name: v })), 'track')}</td>
+        <td className="sheet-target">
+          {editable
+            // 대상은 고른 것만 글자로, 누르면 네 가지 고르기 (전체 / 어니스트 · 드림 · 콜링, 여럿 가능)
+            ? <div className="more sheet-targets">
+                <button type="button" tabIndex={-1} className="linklike small" aria-expanded={menu === `${t.id}-target`} onClick={() => setMenu(menu === `${t.id}-target` ? null : `${t.id}-target`)}>{t.target.map(x => SHORT[x]).join(' · ')} ▾</button>
+                {menu === `${t.id}-target` && <div className="more-menu left" onMouseLeave={() => setMenu(null)}>
+                  {TARGETS.map(x => <label key={x}><input type="checkbox" checked={t.target.includes(x)} onChange={() => onChange(toggleTarget(rm, t.id, x))} /> {x}</label>)}
+                </div>}
+              </div>
+            : <span className="small">{t.target.map(x => SHORT[x]).join(' · ')}</span>}
+        </td>
+        {COLS.map(c => (
+          <td key={c.k}>{split && c.k === 'books'
+            ? <span className="tiny muted">단계별 ↓</span>
+            : editable
+              ? <CellInput className="ghost" value={t[c.k]} data-k={c.k} aria-label={`${t.name || '수업'} ${c.label}${split ? ' (공통)' : ''}`}
+                  placeholder={split ? '모든 단계 공통' : first ? c.ph : ''} onKeyDown={e => keys(e)} onChange={e => onChange(setTrack(rm, t.id, { [c.k]: e.target.value }))} />
+              : read(t[c.k])}
+          </td>
+        ))}
+        {editable && <td className="sheet-x">
+          <div className="more">
+            <button type="button" tabIndex={-1} className="rec-del" aria-label={`${t.name || '이 수업'} 메뉴`} aria-expanded={menu === t.id} onClick={() => setMenu(menu === t.id ? null : t.id)}>⋯</button>
+            {menu === t.id && <div className="more-menu" onMouseLeave={() => setMenu(null)} onClick={() => setMenu(null)}>
+              {split
+                ? <button onClick={() => { if (mergeLoses(t) && !confirm('한 줄로 합치면 단계 줄 이름과 둘째 줄부터 적은 글이 사라집니다(첫 줄 교재는 남김). 합칠까요?')) return; onChange(mergeTrack(rm, t.id)); }}>한 줄로 합치기</button>
+                : <button onClick={() => onChange(splitTrack(rm, t.id))}>레벨별로 나누기 <span className="tiny muted">· 단계마다 교재가 다를 때</span></button>}
+              <button className="danger" onClick={() => { const has = t.name.trim() || ['books', 'method', 'evaluation', 'pass'].some(k => t[k as SheetKey].trim()) || (t.levels || []).length; if (has && !confirm(`${t.name || '이'} 수업을 뺄까요? 적어 둔 글도 사라집니다.`)) return; onChange(removeTrack(rm, t.id)); }}>이 수업 빼기</button>
+            </div>}
+          </div>
+        </td>}
+      </tr>,
+      ...levels.map(({ l, i }) => (
+        <tr key={`${t.id}-${i}`} className="sheet-level">
+          <td className="sheet-name">{nameCell(l.name, '단계 이름', v => onChange(setLevel(rm, t.id, i, { name: v })), 'level')}</td>
+          <td />
+          {COLS.map(c => {
+            const id = `${t.id}-${i}-${c.k}`;
+            const below = (t.levels || []).some((x, j) => j > i && !x[c.k].trim());
+            return (
+              <td key={c.k}>{editable ? <>
+                <CellInput className="ghost" value={l[c.k]} data-k={c.k} aria-label={`${l.name || `${i + 1}번째 단계`} ${c.label}`}
+                  placeholder={c.k !== 'books' && t[c.k].trim() ? `공통: ${t[c.k]}` : ''}
+                  onFocus={() => setFocus(id)} onBlur={() => setTimeout(() => setFocus(f => (f === id ? null : f)), 150)}
+                  onKeyDown={e => keys(e, () => onChange(fillDown(rm, t.id, i, c.k)))}
+                  onChange={e => onChange(setLevel(rm, t.id, i, { [c.k]: e.target.value }))} />
+                {focus === id && l[c.k].trim() && below && (
+                  <button type="button" tabIndex={-1} className="sheet-fill" title="⌘/Ctrl + D" onMouseDown={e => e.preventDefault()} onClick={() => onChange(fillDown(rm, t.id, i, c.k))}>↓ 아래 빈 칸 채우기</button>
+                )}
+              </> : read(c.k === 'books' || l[c.k].trim() ? l[c.k] : t[c.k])}</td>
+            );
+          })}
+          {editable && <td className="sheet-x">
+            <button type="button" tabIndex={-1} className="rec-del" title="이 단계 줄 빼기" aria-label={`${l.name || `${i + 1}번째`} 단계 줄 빼기`}
+              onClick={() => { const has = ['books', 'method', 'evaluation', 'pass'].some(k => l[k as SheetKey].trim()); if (has && !confirm(`${l.name || '이'} 단계 줄을 뺄까요? 적어 둔 칸도 사라집니다.`)) return; onChange(removeLevel(rm, t.id, i)); }}>×</button>
+          </td>}
+        </tr>
+      )),
+      ...(split && editable ? [<tr key={`${t.id}-add`} className="sheet-level-add"><td colSpan={7}><button type="button" tabIndex={-1} className="linklike small" onClick={() => onChange(addLevel(rm, t.id))}>+ 단계 줄</button></td></tr>] : []),
+    ];
   };
 
   return (
@@ -60,38 +119,19 @@ export default function RoadmapSheet({ rm, band, editable, onChange, onEditGrid 
         <div className="sheet-label">{band} 과정 목표 <span className="lvl-sub">{BAND_CLASS[band]}</span></div>
         {editable
           ? <CellInput className="ghost goal" value={g.goal} onChange={e => setGuide({ goal: e.target.value })} placeholder="이 과정을 마치면 학생이 할 수 있는 것" />
-          : <div className="ghost-read goal">{g.goal || <span className="undecided">이 과정을 마치면 학생이 할 수 있는 것</span>}</div>}
+          : read(g.goal, '이 과정을 마치면 학생이 할 수 있는 것')}
       </div>
 
       <div className="table-wrap sheet-wrap">
         <table className="t sheet-table" ref={tableRef}>
-          <thead><tr><th className="sheet-stage">단계</th>{COLS.map(c => <th key={c.k}>{c.label}</th>)}{editable && <th className="sheet-x" />}</tr></thead>
+          <thead><tr><th className="sheet-name">수업</th><th className="sheet-target">대상</th>{COLS.map(c => <th key={c.k}>{c.label}</th>)}{editable && <th className="sheet-x" />}</tr></thead>
           <tbody>
-            {rows.map((row, r) => (
-              <tr key={r}>
-                <td className="sheet-stage">
-                  {editable
-                    ? <CellInput className="ghost stage" value={row.name} placeholder="단계 이름" aria-label={`${r + 1}번째 단계 이름`}
-                        onChange={e => onChange(renameRow(rm, band, r, e.target.value))} title="학년 대신 레벨 이름으로 바꿀 수 있습니다" />
-                    : <b>{row.name}</b>}
-                </td>
-                {COLS.map(c => <td key={c.k}>{cell(r, c.k, c.ph)}</td>)}
-                {editable && <td className="sheet-x">
-                  <button type="button" className="rec-del" title="이 단계 줄 빼기" aria-label={`${row.name || `${r + 1}번째`} 단계 줄 빼기`}
-                    onClick={() => { const has = COLS.some(c => row[c.k].trim()); if (has && !confirm(`${row.name || '이'} 단계 줄을 뺄까요? 적어 둔 칸도 이 표에서 빠집니다.`)) return; onChange(removeRow(rm, band, r)); }}>×</button>
-                </td>}
-              </tr>
-            ))}
-            {rows.length === 0 && <tr><td colSpan={editable ? 6 : 5} className="empty-cell">{band} 단계가 없습니다.{editable && ' 아래 “+ 단계 줄”로 더하세요.'}</td></tr>}
+            {tracks.flatMap(trackRows)}
+            {tracks.length === 0 && <tr><td colSpan={editable ? 7 : 6} className="empty-cell">{band}에 아직 수업이 없습니다.{editable && ' 아래 “+ 수업 추가”로 더하세요.'}</td></tr>}
           </tbody>
         </table>
       </div>
-      {editable && (
-        <div className="sheet-tools">
-          <button type="button" className="linklike small" onClick={() => onChange(addRow(rm, band, rows.length))}>+ 단계 줄</button>
-          {own && <button type="button" className="linklike small muted" onClick={() => { if (confirm(`${band} 단계 줄을 처음(학년)으로 되돌릴까요? 레벨 줄에 적은 글은 사라지고, 학년 줄에 적어 두었던 값이 다시 보입니다.`)) onChange(resetRows(rm, band)); }}>학년 줄로 되돌리기</button>}
-        </div>
-      )}
+      {editable && <div className="sheet-tools"><button type="button" className="linklike small" onClick={() => onChange(addTrack(rm, band, newId()))}>+ 수업 추가</button></div>}
 
       {/* 예전 과정 칸(학습 방법 · 수업 운영 · 평가)에 글이 있으면 잃지 않게 접어서 (비어 있으면 이 구역은 없다) */}
       {memo.length > 0 && (
@@ -101,7 +141,7 @@ export default function RoadmapSheet({ rm, band, editable, onChange, onEditGrid 
             {memo.map(m => (
               <div key={m.k}>
                 <dt>{m.label}</dt>
-                <dd>{editable ? <CellInput className="ghost" value={g[m.k]} onChange={e => setGuide({ [m.k]: e.target.value })} /> : <div className="ghost-read">{g[m.k]}</div>}</dd>
+                <dd>{editable ? <CellInput className="ghost" value={g[m.k]} onChange={e => setGuide({ [m.k]: e.target.value })} /> : read(g[m.k])}</dd>
               </div>
             ))}
           </dl>

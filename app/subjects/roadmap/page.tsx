@@ -13,7 +13,7 @@ import { isBlank } from '@/lib/roadmapSheet';
 import ArchiveBar from '@/components/ArchiveBar';
 import { schoolYear } from '@/lib/rules';
 import type { RoadmapDef as RD } from '@/lib/types';
-import { SubjectKindBadge, ListTabs } from '@/components/ui';
+import { SubjectKindBadge, ListTabs, Badge } from '@/components/ui';
 import RoadmapCompare from '@/components/RoadmapCompare';
 import { applyKeyProposal } from '@/lib/curriculumPresets';
 import { BAND_CLASS, STANDARD_SUBJECTS, newSubjectRoadmap, sortSubjects, withCurrentStages } from '@/lib/curriculum';
@@ -93,7 +93,7 @@ export default function TemplatePage() {
       <header className="page-head cur-head">
         <div>
           <h1>교과 로드맵</h1>
-          <p>과목을 고르고 단계마다 교재 · 수업 방식 · 평가를 적습니다. 적으면 바로 저장됩니다.</p>
+          <p>과목을 고르고 수업마다 교재 · 수업 방식 · 평가를 적습니다. 적으면 바로 저장됩니다.</p>
         </div>
         <div className="cur-head-tools">
           <div className="seg">
@@ -123,7 +123,7 @@ export default function TemplatePage() {
                 <Link href="/subjects/books">교재</Link>
                 <hr />
                 <div className="more-archive">
-                  <ArchiveBar kind="roadmaps" year={schoolYear()} years={[schoolYear() + 1, schoolYear()]} label={y => `${y}학년도 교과 로드맵`} current={hub.roadmaps}
+                  <ArchiveBar saveLabel="지금 로드맵 보관하기" openLabel="보관함 열기" kind="roadmaps" year={schoolYear()} years={[schoolYear() + 1, schoolYear()]} label={y => `${y}학년도 교과 로드맵`} current={hub.roadmaps}
                     onRestore={d => hub.setRoadmaps(d as RD[])}
                     renderView={d => <div className="stack">{(d as RD[]).map(r => <RoadmapView key={r.id} rm={r} />)}</div>} />
                 </div>
@@ -175,11 +175,12 @@ export default function TemplatePage() {
           {rm && (
             <section className="cur-main">
               <div className="cur-main-head">
-                <h2>{subjectKey(rm.subject)} {subjectKind(rm.subject) === '코어' && <SubjectKindBadge kind="코어" />}</h2>
+                {/* 제안을 고칠 때는 표시 하나 (check 권장: 현행 · 제안이 똑같이 생김) */}
+                <h2>{subjectKey(rm.subject)} {subjectKind(rm.subject) === '코어' && <SubjectKindBadge kind="코어" />}{ver === '제안' && <> <Badge tone="gold">제안</Badge> <span className="tiny muted">현행은 그대로</span></>}</h2>
                 {editing && <button className="btn sm primary" onClick={() => setEditing(false)}>편집 끝내기</button>}
               </div>
 
-              {!editing && <RoadmapSheet rm={rm} band={band} editable={editable} onChange={saveRm} onEditGrid={() => setEditing(true)} />}
+              {!editing && <RoadmapSheet rm={rm} band={band} editable={editable} onChange={saveRm} onEditGrid={() => setEditing(true)} newId={() => hub.newId('tr')} />}
 
               {editing && (
                 <div className="cur-edit">

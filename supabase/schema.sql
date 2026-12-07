@@ -154,7 +154,7 @@ create table if not exists report_templates (
   title text not null,
   elem_subjects text[] not null default '{}',
   sec_subjects text[] not null default '{}',
-  roadmaps jsonb not null default '[]',         -- 현행: [{id, subject, title, level, cols, rowLabels, rows, items, guides, stages{열: {books, method, evaluation, pass}}, stageRows{학교급: [{name, books, method, evaluation, pass}]}, blocks{반: [1–4쿼터 주당 블록]}, inReport}]
+  roadmaps jsonb not null default '[]',         -- 현행: [{id, subject, title, level, cols, rowLabels, rows, items, guides, stages{열: {books, method, evaluation, pass}}, tracks[{id, name, target[전체|반], books, method, evaluation, pass, levels[{name, books, method, evaluation, pass}]}], blocks{반: [1–4쿼터 주당 블록]}, inReport}]
   roadmap_proposal jsonb                        -- 제안: 같은 모양. 채택하면 roadmaps로 옮기고 지난 현행은 archives에 보관
 );
 

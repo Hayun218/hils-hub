@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { RoadmapDef } from './types';
-import { addRow, fillDown, isBlank, materialize, memoOf, removeRow, renameRow, resetRows, setCell, sheetRows, stageInfoFor } from './roadmapSheet.ts';
+import { addLevel, addTrack, booksFor, deriveTracks, fillDown, inBand, isBlank, levelsIn, materialize, memoOf, mergeLoses, mergeTrack, removeLevel, setLevel, setTrack, splitTrack, stageInfoFor, toggleTarget, tracksOf } from './roadmapSheet.ts';
+import { bookOptions } from './studyPlan.ts';
 
+// 가상 과목 · 가상 교재만
 const base = (): RoadmapDef => ({
   id: 'rm-eng', subject: '영어', title: 'ENGLISH', level: '전체',
   cols: ['초5', '초6', '중1', '중2', '중3'], rowLabels: [{ label: '영역', r: [0, 0] }], rows: 1,
@@ -10,72 +12,89 @@ const base = (): RoadmapDef => ({
   stages: { 중1: { books: '가상 교재 A', method: '함께 읽기', evaluation: '' }, 중2: { books: '', method: '', evaluation: '단어 시험' } },
 });
 
-test('기본 단계 줄 = 그 학교급 열 + stages (통과 기준은 빈 값)', () => {
-  const rows = sheetRows(base(), '중등');
-  assert.deepEqual(rows.map(r => r.name), ['중1', '중2', '중3']);
-  assert.equal(rows[0].books, '가상 교재 A');
-  assert.equal(rows[1].evaluation, '단어 시험');
-  assert.equal(rows[2].pass, '');
+test('옮기기: 예전 stages → 학교급마다 갈래 하나(이름 = 과목, 대상 = 그 반, 학년 단계 줄), 값 손실 없음', () => {
+  const t = deriveTracks(base());
+  assert.deepEqual(t.map(x => [x.name, x.target, x.levels!.map(l => l.name)]), [['영어', ['어니스트반'], ['초5', '초6']], ['영어', ['드림반'], ['중1', '중2', '중3']]]);
+  assert.equal(t[1].levels![0].books, '가상 교재 A');
+  assert.equal(t[1].levels![1].evaluation, '단어 시험');
+  assert.equal(t[1].levels![2].pass, '');
+  assert.equal(base().tracks, undefined); // 보기만으로는 저장하지 않는다
 });
 
-test('따로 가진 줄이 없으면 칸은 stages[열]에 쓰고 cols · items · stageRows는 그대로', () => {
-  const rm = setCell(base(), '중등', 2, 'pass', '단원평가 80점');
-  assert.equal(rm.stages!.중3.pass, '단원평가 80점');
-  assert.equal(rm.stages!.중1.books, '가상 교재 A'); // 다른 칸 그대로
-  assert.equal(rm.stageRows, undefined);
-  assert.deepEqual(rm.cols, base().cols);
-  assert.deepEqual(rm.items, base().items);
-});
-
-test('옮기기(materialize): 단계 이름을 바꾸면 그 학교급 줄만 따로, stages · cols · items · 다른 학교급은 그대로', () => {
+test('처음 고칠 때만 tracks가 생기고 stages · cols · items는 그대로', () => {
   const before = base();
-  const rm = renameRow(before, '중등', 0, '레벨 1');
-  assert.deepEqual(rm.stageRows!.중등!.map(r => r.name), ['레벨 1', '중2', '중3']);
-  assert.equal(rm.stageRows!.중등![0].books, '가상 교재 A'); // 값을 잃지 않는다
+  const rm = setLevel(before, 't-중등', 0, { books: '바뀐 교재' });
+  assert.equal(rm.tracks!.length, 2);
+  assert.equal(rm.tracks![1].levels![0].books, '바뀐 교재');
   assert.deepEqual(rm.stages, before.stages);
   assert.deepEqual(rm.cols, before.cols);
   assert.deepEqual(rm.items, before.items);
-  assert.equal(rm.stageRows!.초등, undefined);
-  assert.deepEqual(sheetRows(rm, '초등').map(r => r.name), ['초5', '초6']);
-  // 옮긴 뒤 칸은 stageRows에 쓰고 stages는 그대로
-  const r2 = setCell(rm, '중등', 0, 'method', '레벨별 읽기');
-  assert.equal(r2.stageRows!.중등![0].method, '레벨별 읽기');
-  assert.equal(r2.stages!.중1.method, '함께 읽기');
-  assert.equal(materialize(r2, '중등'), r2); // 두 번 옮기지 않는다
+  assert.equal(materialize(rm), rm);
 });
 
-test('레벨 줄 3개로: 줄 빼기 · 더하기, 되돌리면 학년 값이 다시 보인다', () => {
-  let rm = removeRow(base(), '중등', 2);
-  rm = renameRow(rm, '중등', 0, 'A');
-  rm = renameRow(rm, '중등', 1, 'B');
-  rm = addRow(rm, '중등', 2, 'C');
-  assert.deepEqual(sheetRows(rm, '중등').map(r => [r.name, r.books]), [['A', '가상 교재 A'], ['B', ''], ['C', '']]);
-  const back = resetRows(rm, '중등');
-  assert.equal(back.stageRows, undefined);
-  assert.deepEqual(sheetRows(back, '중등').map(r => r.name), ['중1', '중2', '중3']);
+test('갈래가 생긴 뒤 다른 화면은 tracks를 읽는다: 예전 stages 값이 새 값처럼 나가지 않는다', () => {
+  let rm: RoadmapDef = setLevel(base(), 't-중등', 0, { name: '레벨 1', books: '레벨 교재' });
+  // 중1 줄이 레벨로 바뀌었으면 중1 학년 값은 비고(예전 "가상 교재 A"가 나가지 않음), 교재 목록에는 그 갈래의 레벨 줄 교재
+  assert.equal(stageInfoFor(rm, '중1').books, '');
+  assert.deepEqual(booksFor(rm, '중1'), ['레벨 교재']);
+  // 공통 갈래(대상 드림반)를 더하면 중1 · 중2 모두에 보인다
+  rm = addTrack(rm, '중등', 'tx');
+  rm = setTrack(rm, 'tx', { name: '가상 공통 수업', books: '가상 공통 책', method: '가상 토론' });
+  assert.deepEqual(booksFor(rm, '중2'), ['가상 공통 책']); // 중2 줄이 있으면 그 줄(빈 교재) + 공통
+  assert.match(stageInfoFor(rm, '중2').method, /가상 토론/);
+  assert.deepEqual(booksFor(rm, '초5'), []); // 초등 대상이 아님
 });
 
-test('아래 빈 칸 채우기: 적어 둔 칸은 그대로', () => {
-  const rm = fillDown(setCell(base(), '중등', 2, 'method', '직접 적음'), '중등', 0, 'method');
-  assert.deepEqual(sheetRows(rm, '중등').map(r => r.method), ['함께 읽기', '함께 읽기', '직접 적음']);
+test('주간 계획 교재 목록: 갈래가 없을 때는 예전과 같다 (전 · 후 비교)', () => {
+  assert.deepEqual(bookOptions([base()], '중1'), [{ subject: '영어', book: '가상 교재 A' }]);
+  assert.deepEqual(bookOptions([base()], '중2'), []);
+  // 아무것도 안 바꾸고 옮기기만 해도 목록이 같다
+  assert.deepEqual(bookOptions([materialize(base())], '중1'), [{ subject: '영어', book: '가상 교재 A' }]);
+  assert.deepEqual(stageInfoFor(materialize(base()), '중2'), stageInfoFor(base(), '중2'));
+});
+
+test('레벨별로 나누기 · 한 줄로 합치기 · 단계 줄 더하기 · 빼기, 단계 줄 빈 칸은 갈래 줄 공통 값', () => {
+  let rm: RoadmapDef = addTrack(base(), '중등', 'tx');
+  rm = setTrack(rm, 'tx', { books: '가상 책', method: '공통 방식' });
+  rm = splitTrack(rm, 'tx');
+  let t = tracksOf(rm).find(x => x.id === 'tx')!;
+  assert.equal(t.books, '');
+  assert.deepEqual(t.levels!.map(l => l.books), ['가상 책', '']);
+  rm = addLevel(rm, 'tx');
+  rm = setLevel(rm, 'tx', 2, { name: '가상 레벨 C' });
+  rm = removeLevel(rm, 'tx', 1);
+  t = tracksOf(rm).find(x => x.id === 'tx')!;
+  assert.deepEqual(t.levels!.map(l => l.name), ['', '가상 레벨 C']);
+  assert.equal(mergeLoses(t), true); // 레벨 이름이 사라진다 → 묻는다
+  rm = mergeTrack(rm, 'tx');
+  t = tracksOf(rm).find(x => x.id === 'tx')!;
+  assert.equal(t.levels, undefined);
+  assert.equal(t.books, '가상 책');
+  assert.equal(mergeLoses(tracksOf(splitTrack(rm, 'tx')).find(x => x.id === 'tx')!), false); // 막 나눈 것은 잃을 것 없음
+});
+
+test('대상: 전체 ↔ 반, 비울 수 없음, 학교급 탭 거르기 · 학년 줄은 그 학교급만', () => {
+  let rm: RoadmapDef = addTrack(base(), '고등', 'tx');
+  assert.equal(inBand(tracksOf(rm).find(x => x.id === 'tx')!, '고등'), true);
+  rm = toggleTarget(rm, 'tx', '콜링반'); // 하나뿐이면 못 뺀다
+  assert.deepEqual(tracksOf(rm).find(x => x.id === 'tx')!.target, ['콜링반']);
+  rm = toggleTarget(rm, 'tx', '전체');
+  const t = tracksOf(rm).find(x => x.id === 'tx')!;
+  assert.deepEqual(t.target, ['전체']);
+  assert.equal(inBand(t, '초등'), true);
+  const mixed = { id: 'm', name: '', target: ['전체' as const], books: '', method: '', evaluation: '', pass: '', levels: [{ name: '초5', books: '', method: '', evaluation: '', pass: '' }, { name: '레벨 A', books: '', method: '', evaluation: '', pass: '' }] };
+  assert.deepEqual(levelsIn(mixed, '중등').map(x => x.l.name), ['레벨 A']);
+  assert.deepEqual(levelsIn(mixed, '초등').map(x => x.l.name), ['초5', '레벨 A']);
+});
+
+test('아래 빈 칸 채우기 · isBlank · memoOf', () => {
+  const rm = fillDown(base(), 't-중등', 0, 'method');
+  assert.deepEqual(tracksOf(rm)[1].levels!.map(l => l.method), ['함께 읽기', '함께 읽기', '함께 읽기']);
   const b = base();
-  assert.equal(fillDown(b, '중등', 1, 'books'), b); // 빈 값에서 채우기는 아무것도 안 함
-  assert.deepEqual(sheetRows(fillDown(base(), '중등', 1, 'books'), '중등').map(r => r.books), ['가상 교재 A', '', '']);
-});
-
-test('stageInfoFor: 학생 학년 열은 같은 이름 줄이 있으면 그 줄, 없으면 stages (주간 계획 교재 목록)', () => {
-  assert.equal(stageInfoFor(base(), '중1').books, '가상 교재 A');
-  const rm = setCell(renameRow(base(), '중등', 1, '중2'), '중등', 0, 'books', '바뀐 교재');
-  assert.equal(stageInfoFor(rm, '중1').books, '바뀐 교재');
-  const lv = renameRow(base(), '중등', 0, '레벨 1');
-  assert.equal(stageInfoFor(lv, '중1').books, '가상 교재 A'); // 레벨로 바꿔도 학년 값은 stages에 남아 있다
-});
-
-test('isBlank · memoOf', () => {
+  assert.equal(fillDown(b, 't-중등', 1, 'books'), b);
   assert.equal(isBlank(base(), '초등'), true);
   assert.equal(isBlank(base(), '중등'), false);
   const g = { ...base(), guides: { 초등: { goal: '', method: '가상 방법', operation: '', evaluation: '' } } };
   assert.equal(isBlank(g, '초등'), false);
   assert.deepEqual(memoOf(g, '초등'), [{ k: 'method', label: '학습 방법', v: '가상 방법' }]);
-  assert.deepEqual(memoOf(base(), '중등'), []);
 });
