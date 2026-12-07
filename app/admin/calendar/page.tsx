@@ -5,7 +5,8 @@ import { LandscapePage, usePrintFit } from '@/components/usePrintFit';
 import { useHub } from '@/lib/store';
 import { fmtRange, type EventKind } from '@/lib/calendar';
 import type { CalendarEvent } from '@/lib/types';
-import { ArtLink, PageHead, YearSelect } from '@/components/ui';
+import { PageHead, YearSelect } from '@/components/ui';
+import { today } from '@/lib/rules';
 
 const KINDS: EventKind[] = ['학사', '방학', '휴일', '행사', '검정고시', '상담'];
 const THEMES = [
@@ -22,6 +23,7 @@ export default function CalendarPage() {
   const theme = hub.calendarTheme || 'green';
   const [editId, setEditId] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  const [more, setMore] = useState(false);
   // 학년도: 데이터가 있는 해는 편집 목록, 원본 이미지만 있는 해는 이미지로 (자료가 없는 해는 뺀다)
   const dataYears = [...new Set(list.map(e => Number(e.start.slice(0, 4))))];
   const [images, setImages] = useState<{ year: number; image?: string; pdf?: string }[]>([]);
@@ -58,10 +60,12 @@ export default function CalendarPage() {
   });
 
   const up = (id: string, p: Partial<CalendarEvent>) => commit(list.map(e => (e.id === id ? { ...e, ...p } : e)));
-  const add = (m: number) => {
-    const e: CalendarEvent = { id: hub.newId('ev'), start: `${year}-${String(m).padStart(2, '0')}-01`, title: '새 일정', kind: '행사' };
+  const add = (m: number, day?: string) => {
+    const e: CalendarEvent = { id: hub.newId('ev'), start: day || `${year}-${String(m).padStart(2, '0')}-01`, title: '새 일정', kind: '행사' };
     commit([...list, e]); setEditId(e.id);
   };
+  // 머리 주요 "+ 일정" (check 목록 4 J-1): 보는 학년도가 올해면 오늘 날짜, 아니면 3월 1일에 만들고 바로 고치기. 달은 날짜로 정해진다
+  const addMain = () => { const t = today(); if (t.startsWith(String(year))) add(Number(t.slice(5, 7)), t); else add(3); };
   const ofMonth = (m: number) => list.filter(e => Number(e.start.slice(5, 7)) === m && e.start.startsWith(String(year))).sort((a, b) => a.start.localeCompare(b.start));
   const half = (ms: number[]) => ms.map(m => (
     <div key={m} className="cal-row">
@@ -98,17 +102,23 @@ export default function CalendarPage() {
       <LandscapePage />
       <div className="no-print">
         <PageHead title="학사일정"
-          desc={<>{img ? '지난 학년도 원본입니다 (보기만).' : '줄을 누르면 고칩니다. 빨간 글씨는 휴일·방학입니다.'} <ArtLink no={24} /> <ArtLink no={27} /></>}
+          desc={img ? '지난 학년도 원본입니다 (보기만).' : '줄을 누르면 고칩니다. 빨간 글씨는 휴일·방학입니다.'}
           right={<>
-            {!img && <button className="btn" onClick={() => setPicking(true)}>디자인 변경</button>}
-            <button className="btn primary" onClick={() => window.print()}>인쇄</button>
+            {/* 주요는 "+ 일정" 하나, 인쇄 · 디자인 변경 · 새 학년도는 ⋯ (오더 M 2단계, check 목록 4 J-1) */}
+            {!img && <button className="btn primary" onClick={addMain}>+ 일정</button>}
+            <div className="more">
+              <button className="btn icon" onClick={() => setMore(!more)} aria-label="더보기" aria-expanded={more}>⋯</button>
+              {more && <div className="more-menu" onMouseLeave={() => setMore(false)} onClick={() => setMore(false)}>
+                <button onClick={() => window.print()}>인쇄</button>
+                {!img && <button onClick={() => setPicking(true)}>디자인 변경</button>}
+                <button onClick={startNext}>+ {nextYear}학년도 시작 <span className="tiny muted">· 작년 일정 복사</span></button>
+              </div>}
+            </div>
           </>} />
         <div className="spread" style={{ marginBottom: 16 }}>
-          <div className="row">
-            <YearSelect value={year} onChange={y => { setYear(y); setEditId(null); }} years={years} suffix={y => (!dataYears.includes(y) ? ' · 지난 원본' : '')} />
-            <button className="btn sm" onClick={startNext} title="작년 일정을 복사해 새 학년도 시작">+ {nextYear}학년도</button>
-          </div>
-          <span className="xl-tools"><button onClick={undo} disabled={!past.length} title="되돌리기 (⌘Z)">↶</button><button onClick={redo} disabled={!future.length} title="다시 실행 (⌘⇧Z)">↷</button></span>
+          <YearSelect value={year} onChange={y => { setYear(y); setEditId(null); }} years={years} suffix={y => (!dataYears.includes(y) ? ' · 지난 원본' : '')} />
+          {/* 되돌리기는 고친 것이 있을 때만 (J-3) */}
+          {(past.length > 0 || future.length > 0) && <span className="xl-tools"><button onClick={undo} disabled={!past.length} title="되돌리기 (⌘Z)">↶</button><button onClick={redo} disabled={!future.length} title="다시 실행 (⌘⇧Z)">↷</button></span>}
         </div>
       </div>
 
