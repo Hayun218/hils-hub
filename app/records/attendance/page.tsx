@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { today, gradeLabel } from '@/lib/rules';
@@ -20,6 +20,7 @@ const shift = (d: string, n: number) => {
 
 export default function AttendancePage() {
   const hub = useHub();
+  const hubRef = useRef(hub); hubRef.current = hub; // 되돌리기 때 그 순간의 출결을 읽는다
   const [date, setDate] = useState(today());
   const [tab, setTab] = useState<'일별' | '월별'>('일별');
   const auth = useAuth();
@@ -56,7 +57,8 @@ export default function AttendancePage() {
           // 여러 줄 한꺼번에 바꾸기 → 알림에 되돌리기 (오더 U 패턴 5, check 1차 (6))
           const ids = students.filter(s => !day[s.id]).map(s => s.id);
           ids.forEach(id => hub.setAttendance(date, id, { status: '출석' }));
-          undoToast(`${ids.length}명을 출석으로 기록했습니다`, () => ids.forEach(id => hub.setAttendance(date, id, null)));
+          // 되돌릴 때는 아직 이 단추가 넣은 그대로(출석 · 메모 없음)인 줄만 미기록으로 — 그 뒤 손댄 줄은 건너뜀 (check U1 권장 3)
+          undoToast(`${ids.length}명을 출석으로 기록했습니다`, () => ids.forEach(id => { const now = hubRef.current.attendance[date]?.[id]; if (now?.status === '출석' && !now.note) hub.setAttendance(date, id, null); }));
         }}>미기록 모두 출석</button>}
       </div>
       <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={v => { setPicked(true); setCls(v); }} /></FilterBar>
@@ -118,7 +120,8 @@ function AttRow({ s, date }: { s: Student; date: string }) {
             }}>{st}</button>
           ))}
         </div>
-        {e && <button type="button" className="btn sm ghost att-clear" onClick={clear} aria-label={`${s.name} 출결 지우기`}>지우기</button>}
+        {/* 출결이 없어도 자리를 비워 둔다: 생길 때 사유 칸이 오른쪽으로 밀리지 않게 (check U1 권장 7) */}
+        <button type="button" className="btn sm ghost att-clear" onClick={clear} aria-label={`${s.name} 출결 지우기`} style={e ? undefined : { visibility: 'hidden' }} tabIndex={e ? undefined : -1} aria-hidden={e ? undefined : true}>지우기</button>
         </div>
       </td>
       <td className={`att-note${e && e.status !== '출석' ? '' : ' empty'}`}>
