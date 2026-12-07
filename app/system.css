@@ -660,6 +660,12 @@ table.t td { vertical-align: middle; }
 .nav a.nav-leaf.d1, .nav a.nav-leaf.d2 { padding-left: 12px; } /* 하위 메뉴도 들여쓰지 않는다: 글자 시작선 하나 */
 .nav .n { padding: 0 8px; min-height: 22px; display: inline-flex; align-items: center; border-radius: 6px; }
 .flat :is(.page-head, .dash-head) p { margin-top: 4px; max-width: 720px; }
+/* 제목 줄은 늘 --page-title-h(단추 높이) 한 칸, 글자는 그 가운데. 머리 오른쪽 단추 줄은 제목 줄과 같은 칸에 맞춰
+   단추 유무 · 설명 유무와 상관없이 제목 y가 같다 (오더 Y, manager: 단추 있는 화면 127 · 없는 화면 119). 설명은 제목 줄 바로 아래 */
+.flat :is(.page-head, .dash-head) { align-items: flex-start; }
+.flat :is(.page-head, .dash-head) h1 { min-height: var(--page-title-h); display: flex; align-items: center; }
+.flat :is(.page-head, .dash-head) h1 + p { margin-top: 0; }
+.flat :is(.page-head, .dash-head) > .row { min-height: var(--page-title-h); align-items: center; }
 /* 구역 = 제목 + 내용, 위 선 없이 여백만 */
 .flat .card:not(:where(.poster, .tt-card, .duty-sheet, .print-sheet, .stat)) { border-top: 0; padding: 0; margin-bottom: var(--section-gap); }
 .flat .card:not(:where(.poster, .tt-card, .duty-sheet, .print-sheet, .stat)):last-child { margin-bottom: 0; }
@@ -1220,7 +1226,7 @@ table.t td { height: var(--table-row-h); padding: 0 var(--table-cell-pad); }
   .sd-side { padding-left: 0; border-left: 0; }
 }
 /* 교과 로드맵 머리도 공통 머리와 같은 간격 · 글자 (4차 검수) */
-.page.flat .page-head.cur-head { margin-bottom: var(--page-head-gap, 32px); align-items: flex-end; }
+.page.flat .page-head.cur-head { margin-bottom: var(--page-head-gap, 32px); align-items: flex-start; }
 .page.flat .page-head.cur-head h1 { font: 700 var(--page-title-font); letter-spacing: var(--page-title-ls); color: var(--fg-primary); margin: 0; }
 .page.flat .page-head.cur-head p { font: 400 var(--page-desc-font); letter-spacing: var(--page-desc-ls); color: var(--cn-50); margin: 6px 0 0; }
 /* 조문 · 별지 참조 (4차 검수): 알약 대신 글자 링크. 문장 안에서 머리 높이를 흔들지 않는다 */
