@@ -8,9 +8,13 @@ import { today, guidanceCount, quarterOf, stageFor } from '@/lib/rules';
 import InterviewPaper from '@/components/InterviewPaper';
 import { openRequests } from '@/lib/interviewRequest';
 import { useSearchParams } from 'next/navigation';
-import { PageHead, Badge, FilterChips } from '@/components/ui';
+import { PageHead, Badge, FilterChips, Select, ConfirmDialog } from '@/components/ui';
+import { toast } from '@/lib/toast';
+import { TOPICS, matchInterview, readInterview } from '@/lib/interviewKind';
+import type { InterviewTopic } from '@/lib/types';
 
-type Kind = '전체' | '정기' | '학습' | '지도';
+type Kind = '전체' | '정기' | '신청' | '지도';
+type Topic = '전체' | InterviewTopic;
 
 export default function InterviewsPage() {
   return <Suspense><Interviews /></Suspense>;
@@ -20,6 +24,10 @@ function Interviews() {
   const hub = useHub();
   const auth = useAuth();
   const [kind, setKind] = useState<Kind>('전체');
+  const [topic, setTopic] = useState<Topic>('전체');
+  const dirty = useRef(false); // 쓰는 중인 면담 일지에 적어 둔 글이 있는가
+  const [askLeave, setAskLeave] = useState(false);
+  const leave = () => { dirty.current = false; setWriting(false); setOpenId(null); setFromReq(null); }; // 주제로 거르기 (진로 상담만 모아 보기)
   const params = useSearchParams();
   const [sid, setSid] = useState(params.get('student') || '');
   const [newKind, setNewKind] = useState<'지도' | undefined>(params.get('kind') === '지도' ? '지도' : undefined);
@@ -44,7 +52,7 @@ function Interviews() {
 
   const all = hub.records.filter(r => r.type === 'interview')
     .filter(r => !r.private || seePrivate || (mine && r.author === mine))
-    .filter(r => kind === '전체' || r.data.kind === kind)
+    .filter(r => matchInterview(r.data, kind, topic))
     .sort((a, b) => b.date.localeCompare(a.date));
   const openRec = openId ? hub.records.find(r => r.id === openId) : undefined;
 
@@ -69,7 +77,7 @@ function Interviews() {
     <div className="page flat">
       <PageHead
         title="면담 일지"
-        desc="정기 · 학습 · 지도 면담을 남깁니다. 지도 면담은 비공개입니다."
+        desc="정기 · 신청 · 지도 면담을 남깁니다. 지도 면담은 비공개입니다."
         right={<>
           {!writing && <button className="btn primary" onClick={() => { setOpenId(null); setFlash(''); setWriting(true); }}>+ 새 면담 일지</button>}
           {/* 빈 별지 8 양식은 "⋯" (오더 M 2단계) */}
@@ -116,7 +124,8 @@ function Interviews() {
       {writing ? (
         <div className="paper-wrap">
           <div className="paper-top no-print">
-            <button className="btn sm" onClick={() => { setWriting(false); setOpenId(null); setFromReq(null); }}>← 목록</button>
+            <button className="btn sm" onClick={() => (dirty.current ? setAskLeave(true) : leave())}>← 목록</button>
+            {askLeave && <ConfirmDialog title="적어 둔 글이 사라집니다. 목록으로 갈까요?" ok="목록으로" danger onOk={leave} onClose={() => setAskLeave(false)}><p className="small">저장하려면 취소하고 아래 저장 버튼을 누르세요.</p></ConfirmDialog>}
             {flash && <span className="callout gold small">{flash}</span>}
           </div>
           {req && !openRec && <div className="callout small iv-from-req">
@@ -125,8 +134,8 @@ function Interviews() {
             {req.hard && <p>어려운 것 · 못 지킨 것: {req.hard}</p>}
             {req.ask && <p>{req.kind === '면담 신청' ? '이야기하고 싶은 것' : '묻고 싶은 것'}: {req.ask}</p>}
           </div>}
-          <InterviewPaper record={openRec} studentId={sid || undefined} key={`${sid}-${newKind || ''}-${fromReq || ''}`} initialKind={newKind} onSaved={(m, id) => {
-            setFlash(m); setOpenId(id);
+          <InterviewPaper record={openRec} studentId={sid || undefined} key={`${sid}-${newKind || ''}-${fromReq || ''}`} initialKind={req ? (req.kind === '면담 신청' ? '신청' : '정기') : newKind} initialRequester={req?.kind === '면담 신청' ? '학생' : undefined} onDirty={v => { dirty.current = v; }} onSaved={(m, id) => {
+            setFlash(m); setOpenId(id); toast(m, 'ok');
             // 자기 평가 · 면담 신청에서 시작했으면 그 신청을 "면담 완료"로 (학생 화면에 보인다)
             if (req && req.status === '신청') hub.saveInterviewRequest({ ...req, status: '면담 완료', interviewId: id });
           }} />
@@ -134,7 +143,8 @@ function Interviews() {
       ) : (
         <div className="table-wrap">
           <div className="toolbar">
-            <FilterChips label="종류" options={['전체', '정기', '학습', '지도'] as Kind[]} value={kind} onChange={setKind} />
+            <FilterChips label="종류" options={['전체', '정기', '신청', '지도'] as Kind[]} value={kind} onChange={setKind} />
+            <Select label="주제" value={topic} onChange={setTopic} options={[{ value: '전체', label: '전체' }, ...TOPICS.map(t => ({ value: t as Topic, label: t }))]} />
           </div>
           <table className="t">
             <thead><tr><th>날짜</th><th>학생</th><th>구분</th><th>면담자</th><th /></tr></thead>
@@ -143,7 +153,7 @@ function Interviews() {
                 <tr key={r.id} className="row-link" onClick={() => { setOpenId(r.id); setFlash(''); setWriting(true); }}>
                   <td className="small date">{r.date}</td>
                   <td><b>{hub.students.find(x => x.id === r.studentId)?.name}</b></td>
-                  <td><Badge tone={r.data.kind === '지도' ? 'red' : r.data.kind === '학습' ? 'gold' : 'line'}>{String(r.data.kind || '')}</Badge>{r.private && <> <Badge tone="line">비공개</Badge></>}</td>
+                  <td>{(() => { const m = readInterview(r.data); return <><Badge tone={m.kind === '지도' ? 'red' : m.kind === '신청' ? 'gold' : 'line'}>{m.kind}</Badge>{m.kind === '신청' && <span className="small muted"> {m.requester || '신청자 미상'}</span>}{m.topics.length > 0 && m.topics.length < 3 && <span className="small muted"> · {m.topics.join(' · ')}</span>}</>; })()}{r.private && <> <Badge tone="line">비공개</Badge></>}</td>
                   <td className="small">{hub.teacherName(r.author)}</td>
                   <td className="chev">›</td>
                 </tr>

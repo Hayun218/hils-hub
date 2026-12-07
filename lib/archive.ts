@@ -23,6 +23,7 @@ import { parseForm } from './formTemplate';
 import { formToDocx } from './formDocx';
 import { FORMS } from './forms';
 import { periodLabel, periodOf, gradesFor } from './reports';
+import { readInterview } from './interviewKind';
 import { gradeLabel, today } from './rules';
 
 const csv = (rows: (string | number | undefined)[][]) =>
@@ -90,7 +91,7 @@ export async function studentArchive(s: Student, hub: HubState, mode: ArchiveMod
 
   // 면담 일지: 정기·학습·지도 모두 비공개 폴더에 한 건씩 (학교 보관용에만, 제38조 제2항)
   for (const r of talk ? recs.filter(x => x.type === 'interview') : []) {
-    const name = `면담일지_${r.date}_${safe(String(r.data.kind || ''))}.docx`;
+    const name = `면담일지_${r.date}_${safe(readInterview(r.data).kind)}.docx`;
     talk!.file(name, await interviewDocx(s, r, tname));
   }
 

@@ -140,7 +140,7 @@ export function backdropClose(onClose: () => void) {
   };
 }
 
-/** 화면 안 확인 창 (브라우저 기본 confirm 대신). 본문은 긴 미리보기도 담는다. Esc · 바깥 누르기 = 취소 */
+/** 화면 안 확인 창 (브라우저 기본 confirm 대신). 본문은 긴 미리보기도 담는다. Esc · 바깥 누르기 = 취소, 포커스는 "취소"(Enter로 되돌릴 수 없는 일이 일어나지 않게) */
 export function ConfirmDialog({ title, children, ok, danger, onOk, onClose }: { title: string; children?: ReactNode; ok: string; danger?: boolean; onOk: () => void; onClose: () => void }) {
   return (
     <div className="modal-bg" onClick={e => { if (e.target === e.currentTarget) onClose(); }} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
@@ -148,8 +148,8 @@ export function ConfirmDialog({ title, children, ok, danger, onOk, onClose }: { 
         <h2>{title}</h2>
         {children && <div className="confirm-body">{children}</div>}
         <div className="row confirm-acts">
-          <button className="btn" onClick={onClose}>취소</button>
-          <button className={`btn ${danger ? 'warn' : 'primary'}`} onClick={() => { onOk(); onClose(); }} autoFocus>{ok}</button>
+          <button className="btn" onClick={onClose} autoFocus>취소</button>
+          <button className={`btn ${danger ? 'warn' : 'primary'}`} onClick={() => { onOk(); onClose(); }}>{ok}</button>
         </div>
       </div>
     </div>

@@ -163,7 +163,10 @@ export type RecordType =
   | 'incident' // 지도 사유 (별지 4)
   | 'interview'; // 면담 일지 (별지 8)
 
-export type InterviewKind = '정기' | '학습' | '지도';
+/** 면담 종류 (오더 I 2026-12-07): 정기 · 신청 · 지도. 예전 '학습'은 저장 값에만 남고 읽을 때 신청 + 주제 교과(lib/interviewKind.ts) */
+export type InterviewKind = '정기' | '신청' | '지도';
+/** 면담 주제 (여러 개, data.topics = "교과,생활"): 지도 면담에는 없다 */
+export type InterviewTopic = '교과' | '생활' | '진로';
 export type IncidentReason = '제32조 행동' | '전자기기' | '벌점 누적' | '기타';
 
 export interface StudentRecord {
