@@ -62,8 +62,9 @@ export default function StudentPage() {
         right={<>
           <StatusBadge s={s.status} />
           {s.status === '문의' && <button className="btn" onClick={() => hub.updateStudent(s.id, { status: '체험입학' })}>체험 입학 시작</button>}
-          {s.status === '체험입학' && <Link className="btn" href={`/forms/2?new=1&student=${s.id}`}>체험 입학 진단 (별지 2)</Link>}
-          {s.status === '체험입학' && <button className="btn primary" onClick={() => setAdmitting(true)}>입학 처리</button>}
+          {/* 체험 중에는 진단(주마다)이 주요, 합격 뒤에는 입학 처리가 주요 (check 권장) */}
+          {s.status === '체험입학' && <Link className={`btn${s.admission?.stage === '합격' ? '' : ' primary'}`} href={`/forms/2?new=1&student=${s.id}`}>체험 입학 진단 (별지 2)</Link>}
+          {s.status === '체험입학' && <button className={`btn${s.admission?.stage === '합격' ? ' primary' : ''}`} onClick={() => setAdmitting(true)}>입학 처리</button>}
           {s.status === '재학' && <div className="more">
             <button className="btn primary" onClick={() => { setWrite(!write); setMore(false); }} aria-expanded={write}>기록 쓰기 ▾</button>
             {write && <div className="more-menu" onMouseLeave={() => setWrite(false)} onClick={() => setWrite(false)}>
@@ -120,7 +121,7 @@ export default function StudentPage() {
               <dt>보호자</dt><dd>{[s.guardian, s.guardianPhone].filter(Boolean).join(' · ') || <span className="muted">-</span>}</dd>
               <dt>비상 연락</dt><dd>{s.emergencyContact || <span className="muted">-</span>}</dd>
               {(s.allergy || s.medication) && <><dt>건강</dt><dd className="sd-health">{[s.allergy && `알레르기: ${s.allergy}`, s.medication].filter(Boolean).join(' · ')}</dd></>}
-              <dt>레벨</dt><dd>영어 {s.enLevel || '-'} · 수학 {s.mathLevel || '-'}</dd>
+              {(s.enLevel || s.mathLevel) && <><dt>레벨</dt><dd>{[s.enLevel && `영어 ${s.enLevel}`, s.mathLevel && `수학 ${s.mathLevel}`].filter(Boolean).join(' · ')}</dd></>}
               <dt>기록 동의</dt><dd>{s.consent ? <Badge tone="green">동의</Badge> : <Badge tone="red">미동의</Badge>}</dd>
               <dt>전자기기</dt><dd>{s.devicesSubmitted ? <Badge tone="green">제출</Badge> : <Badge tone="line">미제출</Badge>}</dd>
               {s.admittedAt && <><dt>입학일</dt><dd>{s.admittedAt}</dd></>}

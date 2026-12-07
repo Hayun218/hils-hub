@@ -84,7 +84,8 @@ export default function StudentsPage() {
       <div className="card no-line" style={{ padding: 0, overflowX: 'auto' }}>
         <table className="t">
           <thead>
-            <tr><th>이름</th><th>반</th><th>학년</th><th>담임</th><th>상태</th><th /></tr>
+            {/* 재학 탭에서는 상태가 모두 재학이라 상태 칸을 뺀다 (manager 권장) */}
+            <tr><th>이름</th><th>반</th><th>학년</th><th>담임</th>{status !== '재학' && <th>상태</th>}<th /></tr>
           </thead>
           <tbody>
             {list.map(s => (
@@ -93,19 +94,21 @@ export default function StudentsPage() {
                   <Link href={`/students/${s.id}`} style={{ fontWeight: 600 }}>{s.name}</Link>
                   {!s.boarding && <span className="tiny muted"> · 통학</span>}
                   {s.gedThisQuarter && <> <Badge tone="gold">검정고시</Badge></>}
+                  {/* 검색으로 나온 입학 진행 중 학생: 관리는 입학 화면에서 (check 권장) */}
+                  {(s.status === '문의' || s.status === '체험입학') && <> <Link className="tiny" href="/students/admission" onClick={e => e.stopPropagation()}>입학 화면에서 관리 ›</Link></>}
                 </td>
                 <td className="small">{s.classGroup || s.schoolLevel}</td>
                 <td className="small">{gradeLabel(s.birthYear)}{!gradeLabel(s.birthYear).startsWith('만') && <span className="muted"> {age(s.birthYear)}세</span>}</td>
                 <td className="small">{s.homeroom ? hub.teacherName(s.homeroom) : s.status === '재학' ? <Badge tone="gold">미지정</Badge> : <span className="muted">-</span>}</td>
-                <td>
+                {status !== '재학' && <td>
                   <StatusBadge s={s.status} />
                   {s.status === '퇴교' && s.leaveType && <span className="tiny muted"> {s.leaveType}</span>}
                   {s.statusDate && s.status !== '재학' && <div className="tiny muted">{s.statusDate}</div>}
-                </td>
+                </td>}
                 <td className="chev-cell"><button className="btn sm ghost" onClick={e => { e.stopPropagation(); setEditing(s); }}>편집</button><span className="chev" aria-hidden>›</span></td>
               </tr>
             ))}
-            {list.length === 0 && <tr><td colSpan={6} className="empty-cell">조건에 맞는 학생이 없습니다. 반이나 상태를 바꿔 보세요.</td></tr>}
+            {list.length === 0 && <tr><td colSpan={status === '재학' ? 5 : 6} className="empty-cell">조건에 맞는 학생이 없습니다. 반이나 상태를 바꿔 보세요.</td></tr>}
           </tbody>
         </table>
       </div>
