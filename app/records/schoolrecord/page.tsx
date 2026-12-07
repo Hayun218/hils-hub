@@ -1,8 +1,8 @@
 'use client';
 // 학교생활기록부: 학교가 쓰던 학교생활세부사항기록부(학교생활기록부 Ⅱ)의 구성과 문체를 따른다. 모든 학교급에서 쓴다.
-// 작성 요령 · 가상 학생 예시는 항목 제목 옆 "?"(기본 접힘). 출결은 늘, 독서 · 교과 성적 · 검정고시는 작성중이고 빈 칸이면 열 때 학생 기록에서 채우고,
+// 작성 요령 · 가상 학생 예시는 항목 제목 옆 "?"(기본 접힘). 출결은 늘, 독서 · 교과 성적 · 검정고시는 기록을 처음 만들 때 학생 기록에서 채우고,
 // 서술 항목은 AI 초안(OpenAI GPT)으로 시작할 수 있다.
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useHub } from '@/lib/store';
 import { schoolYear, gradeLabel } from '@/lib/rules';
 import { downloadBlob } from '@/lib/formDocx';
@@ -22,19 +22,24 @@ export default function SchoolRecordPage() {
   const [cls, setCls] = useState('전체');
   const students = hub.students.filter(s => s.status === '재학' && (cls === '전체' || s.classGroup === cls)).sort((a, b) => a.birthYear - b.birthYear || a.name.localeCompare(b.name));
   const docOf = (sid: string) => hub.schoolRecords.find(r => r.studentId === sid && r.year === year);
+  // 처음 만들 때 한 번만 성적 · 독서록 · 검정고시 합격을 채운다. 그 뒤 지운 줄은 다시 생기지 않고, 다시 넣으려면 "⋯ 다시 가져오기" (check R1)
   const open = (s: Student) => {
-    const d = docOf(s.id) || blankRecord(s.id, year, hub.newId('sr'));
-    if (!docOf(s.id)) hub.saveSchoolRecord(d);
-    setOpenId(d.id);
+    const cur = docOf(s.id);
+    if (cur) { setOpenId(cur.id); return; }
+    const d = blankRecord(s.id, year, hub.newId('sr'));
+    const filled: SchoolRecordDoc = { ...d, subjects: gradeRows(hub.grades, s.id, year, []), reading: readingRows(hub.submissions, s.id, year), special: gedLine(hub.gedExams, s.id, year) };
+    hub.saveSchoolRecord(filled);
+    setOpenId(filled.id);
   };
   if (example) return <ExampleSheet onBack={() => setExample(false)} />;
   const doc = hub.schoolRecords.find(r => r.id === openId);
   if (doc) return <RecordSheet doc={doc} onBack={() => setOpenId(null)} onExample={() => setExample(true)} />;
-  const st = (x: SchoolRecordDoc['status']) => students.filter(s => docOf(s.id)?.status === x).length;
-
   const filledOf = (d: SchoolRecordDoc) =>
     [d.activities.autonomy.text, d.activities.club.text, d.activities.career.text, d.behavior].filter(x => x.trim()).length
     + d.subjects.filter(x => x.detail.trim()).length + (d.reading.length ? 1 : 0) + (d.volunteer.length ? 1 : 0);
+  // 열어 보기만 해서 생긴 빈 기록(작성중 · 0개 항목)은 미작성으로 센다
+  const stateOf = (d?: SchoolRecordDoc) => (!d || (d.status === '작성중' && filledOf(d) === 0) ? '미작성' : d.status);
+  const st = (x: SchoolRecordDoc['status']) => students.filter(s => stateOf(docOf(s.id)) === x).length;
 
   return (
     <div className="page flat">
@@ -54,7 +59,7 @@ export default function SchoolRecordPage() {
               return (
                 <tr key={s.id} className="row-link" onClick={() => open(s)}>
                   <td><b>{s.name}</b></td><td className="small">{s.classGroup}</td><td className="small">{gradeLabel(s.birthYear, year)}</td>
-                  <td>{d ? <><Badge tone={TONE[d.status]}>{d.status}</Badge>{d.status === '작성중' && <span className="tiny muted"> {filledOf(d)}개 항목</span>}</> : <span className="small muted">미작성</span>}</td>
+                  <td>{d && stateOf(d) !== '미작성' ? <><Badge tone={TONE[d.status]}>{d.status}</Badge>{d.status === '작성중' && <span className="tiny muted"> {filledOf(d)}개 항목</span>}</> : <span className="small muted">미작성</span>}</td>
                   <td className="chev">›</td>
                 </tr>
               );
@@ -119,16 +124,8 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
     } catch { setErr('AI 서버에 연결하지 못했습니다'); }
     setBusy(null);
   };
-  // 성적 · 독서록 · 검정고시는 작성중이고 그 칸이 비어 있으면 열 때 자동으로 채운다(출결처럼). 다시 가져오기는 "⋯" (check 목록 1 A-2 ④)
+  // 성적 · 독서록 · 검정고시는 기록을 처음 만들 때 채운다(목록의 open). 다시 가져오기는 "⋯" (check 목록 1 A-2 ④)
   const gedText = gedLine(hub.gedExams, s.id, d.year);
-  useEffect(() => {
-    if (d.status !== '작성중') return;
-    const p: Partial<SchoolRecordDoc> = {};
-    if (!d.subjects.length) { const r = gradeRows(hub.grades, s.id, d.year, d.subjects); if (r.length) p.subjects = r; }
-    if (!d.reading.length) { const r = readingRows(hub.submissions, s.id, d.year); if (r.length) p.reading = r; }
-    if (!d.special.trim() && gedText) p.special = gedText;
-    if (Object.keys(p).length) up(p);
-  }, [d.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const fromGrades = () => {
     const rows = gradeRows(hub.grades, s.id, d.year, d.subjects);
     if (!rows.length) { setErr('이 학년도 성적 입력에 새로 가져올 과목이 없습니다'); return; }
@@ -225,7 +222,7 @@ function Sheet({ d, head, att, up, ro, busy, draft, guideAll = false, example = 
         </tbody></table>
       </Sec>
 
-      <Sec n={2} title="출결상황" note="출석 화면에서 자동" {...sec} help={hint('attendance')}>
+      <Sec n={2} title="출결상황" note="출석 화면에서 자동">
         <table className="paper-table center sr-att">
           <thead>
             <tr><th rowSpan={2}>수업일수</th><th colSpan={3}>결석일수</th><th colSpan={3}>지각</th><th colSpan={3}>조퇴</th><th colSpan={3}>결과</th><th rowSpan={2}>특기사항</th></tr>
