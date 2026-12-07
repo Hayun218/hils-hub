@@ -23,7 +23,7 @@ export default function DiscardAskHost() {
       const btn = (e.target as HTMLElement | null)?.closest?.('button');
       if (!btn || btn.dataset.discardOk || btn.closest('.confirm-dialog')) return;
       const bg = btn.closest<HTMLElement>('.modal-bg');
-      if (!bg || !isCloseButton(btn.innerText, btn.getAttribute('aria-label')) || !typedSinceOpen(bg)) return;
+      if (!bg || !isCloseButton(btn.innerText, btn.getAttribute('aria-label'), btn.hasAttribute('data-close')) || !typedSinceOpen(bg)) return;
       e.preventDefault(); e.stopPropagation();
       setAsk({ go: () => { btn.dataset.discardOk = '1'; btn.click(); delete btn.dataset.discardOk; } });
     };
@@ -36,8 +36,11 @@ export default function DiscardAskHost() {
   if (!ask) return null;
   const stay = () => { setAsk(null); const f = lastField; if (f?.isConnected) setTimeout(() => f.focus(), 0); };
   return (
-    <ConfirmDialog title="적어 둔 내용이 사라집니다" ok="버리고 닫기" cancel="계속 쓰기" danger onClose={stay} onOk={() => { setAsk(null); ask.go(); }}>
-      <p>저장하지 않은 글이 있습니다. 닫을까요?</p>
-    </ConfirmDialog>
+    // 화면 가운데 (아래 창과 위쪽이 겹쳐 보이지 않게, check 권장 1)
+    <div className="discard-ask">
+      <ConfirmDialog title="적어 둔 내용이 사라집니다" ok="버리고 닫기" cancel="계속 쓰기" danger onClose={stay} onOk={() => { setAsk(null); ask.go(); }}>
+        <p>닫으면 방금 적은 글이 저장되지 않습니다.</p>
+      </ConfirmDialog>
+    </div>
   );
 }

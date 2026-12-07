@@ -4,6 +4,9 @@
 //  - 열 때부터 값이 차 있는 고치기 창을 그냥 닫으면: 같은 값이라 안 묻는다
 //  - 고쳤다가 원래 값으로 되돌리면: 안 묻는다
 //  - 글 칸만 본다(글 · 숫자 · 날짜 · 메일 · 전화 · 주소). 고르기(select) · 체크 · 라디오는 다시 고르기 쉬워 묻지 않는다 (dev 결정)
+//  - 칸을 고치는 순간 저장하는 창(교직원 상세)은 창에 data-autosave를 둔다 → 묻지 않는다 (버릴 것이 없다, check 12:42)
+//  - 창을 닫지 않고 저장하는 단추가 있으면 저장 성공 때 rebase(창)로 기준 값을 지금 값으로 다시 잡는다(components/ui.tsx rebaseOpenValues)
+//  - 창을 닫는 단추: 글자 "닫기 · 취소 · × · ✕", aria-label "닫기", 또는 data-close 표시 (그 밖의 글자 "돌아가기" 등은 data-close를 단다)
 
 /** 묻는 대상 칸인가 */
 export function isWritingField(tag: string, type: string | null | undefined): boolean {
@@ -20,8 +23,13 @@ export function fieldChanged(value: string, openValue: string | undefined): bool
   return value !== openValue;
 }
 
-/** 창을 닫는 단추인가 (닫기 · 취소 · ×). 묻는 창 자체의 단추는 부르는 쪽이 뺀다 */
-export function isCloseButton(text: string, ariaLabel?: string | null): boolean {
+/** 창을 닫는 단추인가 (닫기 · 취소 · × · ✕ · aria-label 닫기 · data-close). 묻는 창 자체의 단추는 부르는 쪽이 뺀다 */
+export function isCloseButton(text: string, ariaLabel?: string | null, dataClose?: boolean): boolean {
   const t = text.replace(/\s+/g, ' ').trim();
-  return ['닫기', '취소', '×', '✕'].includes(t) || ariaLabel === '닫기';
+  return !!dataClose || ['닫기', '취소', '×', '✕'].includes(t) || ariaLabel === '닫기';
+}
+
+/** 저장한 뒤: 창 안 글 칸의 기준 값을 지금 값으로 (다음 닫기에서 묻지 않게) */
+export function rebase(fields: { value: string; dataset: { openValue?: string } }[]): void {
+  for (const f of fields) f.dataset.openValue = f.value;
 }

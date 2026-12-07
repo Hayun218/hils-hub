@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { fieldChanged, isWritingField } from '@/lib/discard';
+import { fieldChanged, isWritingField, rebase } from '@/lib/discard';
 
 export function PageHead({ title, desc, right, back }: { title: string; desc?: ReactNode; right?: ReactNode; back?: { href: string; label: string } }) {
   return (
@@ -135,8 +135,14 @@ export const DISCARD_EVENT = 'hils-discard-ask';
 export type DiscardAsk = { go: () => void };
 /** 창 안 글 칸 중 연 뒤 고친 것이 있는가 (규칙 lib/discard.ts, 처음 포커스 때 값은 components/DiscardAsk.tsx가 data-open-value에 적는다) */
 export function typedSinceOpen(root: HTMLElement) {
+  if (root.closest('[data-autosave]') || root.querySelector('[data-autosave]')) return false; // 칸을 고치는 순간 저장하는 창
   return [...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('textarea, input')]
     .some(i => isWritingField(i.tagName, i.getAttribute('type')) && fieldChanged(i.value, i.dataset.openValue));
+}
+/** 창을 닫지 않고 저장한 뒤 부른다: 창 안 글 칸의 기준 값을 지금 값으로 (el = 창 안 아무 요소) */
+export function rebaseOpenValues(el: Element | null | undefined) {
+  const root = el?.closest('.modal-bg');
+  if (root) rebase([...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('textarea, input')]);
 }
 /** 창 바깥 누르기(Esc도 Shell이 이것으로 보낸다): 고친 글이 있으면 화면 안 창으로 묻고 닫는다 */
 export function backdropClose(onClose: () => void) {

@@ -1670,6 +1670,7 @@ button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; to
 }
 /* 화면 안 확인 창 (ConfirmDialog) */
 .confirm-dialog { max-width: 480px; }
+.discard-ask > .modal-bg { align-items: center; z-index: 60; }
 .confirm-body { margin-top: 8px; color: var(--fg-secondary); }
 .confirm-body pre { white-space: pre-wrap; font: inherit; font-size: 13.5px; background: var(--surface-secondary); border-radius: 8px; padding: 10px 12px; max-height: 280px; overflow: auto; margin: 8px 0 0; }
 .confirm-acts { justify-content: flex-end; margin-top: 16px; }
