@@ -407,7 +407,8 @@ table.t.t-fixed tr.t-add .input { width: 100%; min-width: 0; }
 table.t tr.t-add-open td { padding-top: 0; padding-bottom: 0; }
 .row-add { width: 100%; height: 48px; padding: 0; border: 0; background: none; color: var(--brand); font: 600 var(--t-body2); text-align: left; cursor: pointer; }
 .row-add:hover, .row-add:focus-visible { background: var(--surface-tertiary); }
-table.t tr.t-add .field-err { white-space: nowrap; }
+table.t tr.t-add .field > .field-err { display: block; }
+.field-err { white-space: nowrap; }
 table.t tr.t-add td { vertical-align: middle; background: var(--surface-secondary); }
 table.t tr.t-add .input { width: 100%; min-width: 0; }
 table.t tr.t-add td.date .input { width: 140px; }
