@@ -13,6 +13,7 @@ import { backdropClose, ConfirmDialog } from './ui';
 import StudentKpi, { rateWord, type MeKpi } from './StudentKpi';
 import { achievement, quarterRate } from '@/lib/quarterKpi';
 import { QuarterReflection, ReflectionLine, type MeSelfEval } from './StudentReflection';
+import { upsertRequest } from '@/lib/interviewRequest';
 import { upsertSelfEval, withLiveKpi, type QuarterMetrics, type SelfEvalReq } from '@/lib/quarterReflection';
 
 type Me = {
@@ -65,6 +66,12 @@ export default function StudentHome({ preview }: { preview?: { me: unknown; exit
       // 오더 Q 흐름(주간 마무리 · 쿼터 돌아보기 · 정기 면담 전에)도 이 창 안에서만 가짜로 저장한다
       if (b?.action === 'selfEval' && pm.kpi) {
         const out = upsertSelfEval((pm.interviewRequests || []) as InterviewRequest[], b.req, { sid: pm.student.id, period: pm.kpi.period, now: new Date().toISOString(), newId: `pv-${uid()}`, finalOpen: pm.kpi.window.finalOpen && !pm.kpi.window.ended, kpiItemIds: (pm.kpi.current?.items || []).map(x => x.id), young: pm.kpi.young });
+        if ('error' in out) return no(out.error);
+        pm.interviewRequests = out; return ok();
+      }
+      // 별도 면담 신청(오더 X 신청 탭 확인용): 서버와 같은 규칙(대기 3건까지)으로 이 창 안에서만
+      if (b?.action === 'interviewRequest' && pm.kpi) {
+        const out = upsertRequest((pm.interviewRequests || []) as InterviewRequest[], b.request, pm.student.id, pm.kpi.period, `${today()}${new Date().toISOString().slice(10)}`, `pv-${uid()}`); // 미리보기 날짜(DEMO_TODAY) 기준
         if ('error' in out) return no(out.error);
         pm.interviewRequests = out; return ok();
       }
@@ -415,10 +422,10 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
             <thead><tr><th>종류</th><th>내용</th><th>신청일</th><th>상태</th><th /></tr></thead>
             <tbody>{rows.map(r => (
               <tr key={r.id}>
-                <td>{r.kind}</td>
+                <td className="kind">{r.kind}</td>
                 <td className="txt">{r.text}{r.note && <small>{r.status === '반려' ? `반려 사유: ${r.note}` : r.note}</small>}</td>
                 <td className="num">{mdOf(r.at)}</td>
-                <td><em className={r.tone === 'ok' ? 's-충족' : r.tone === 'bad' ? 's-미충족' : 's-진행'}>{r.status}</em></td>
+                <td className="st"><em className={r.tone === 'ok' ? 's-충족' : r.tone === 'bad' ? 's-미충족' : 's-진행'}>{r.status}</em></td>
                 <td className="acts">{r.edit && <>
                   <button type="button" className="linklike" onClick={() => setWin(r.edit === 'ask' ? { kind: '면담', mode: '정기' } : { kind: '진단' })}>수정</button>
                   <button type="button" className="linklike" onClick={() => setAskCancel(r.edit!)}>취소</button>
@@ -458,7 +465,7 @@ function TalkWin({ q, mine, locked, openTalks, initial, saveAsk, post, onClose }
       if (locked) { setErr(`${q}쿼터 정기 면담이 끝났어요. 별도 면담으로 신청해요`); return; }
       if (await saveAsk({ ask: text })) { toast(editing ? '고쳤어요' : '신청했어요', 'ok'); onClose(); }
     } else {
-      if (full) { setErr('기다리는 면담 신청이 3개 있어요. 담임 선생님과 먼저 이야기해요'); return; }
+      if (full) return; // 까닭은 창 안내 줄이 이미 빨갛게 말한다 (같은 말 두 번 내지 않음)
       if (await post({ action: 'interviewRequest', request: { kind: '면담 신청', ask: text } })) { toast('신청했어요', 'ok'); onClose(); }
     }
   };
@@ -469,7 +476,7 @@ function TalkWin({ q, mine, locked, openTalks, initial, saveAsk, post, onClose }
         <div className="stu-seg" role="radiogroup" aria-label="면담 구분">{(['정기', '별도'] as const).map(m => (
           <button key={m} type="button" role="radio" aria-checked={mode === m} className={mode === m ? 'on' : ''} onClick={() => switchTo(m)}>{m} 면담</button>
         ))}</div>
-        <p className="stu-meta">{mode === '정기' ? (locked ? `${q}쿼터 정기 면담이 끝났어요. 별도 면담으로 신청해요.` : `${q}쿼터 정기 면담 때 담임이 봐요.`) : full ? '기다리는 면담 신청이 3개 있어요. 담임 선생님과 먼저 이야기해요.' : '정기 면담과 따로 담임과 이야기해요.'}</p>
+        <p className={full ? 'stu-err stu-err-line' : 'stu-meta'} role={full ? 'alert' : undefined}>{mode === '정기' ? (locked ? `${q}쿼터 정기 면담이 끝났어요. 별도 면담으로 신청해요.` : `${q}쿼터 정기 면담 때 담임이 봐요.`) : full ? '기다리는 면담 신청이 3개 있어요. 담임 선생님과 먼저 이야기해요.' : '정기 면담과 따로 담임과 이야기해요.'}</p>
         <Field label="상담 내용"><textarea rows={4} value={text} autoFocus disabled={mode === '정기' && locked} onChange={e => { setText(e.target.value); setErr(''); }} placeholder="예: 영어 레벨이 너무 어려워요" /></Field>
         {err && <p className="stu-err stu-err-line" role="alert">{err}</p>}
         <div className="row modal-actions">

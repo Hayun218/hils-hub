@@ -488,9 +488,14 @@ button.stu-req-line:hover { background: var(--surface-secondary); }
 .stu-req-note { margin-right: auto; white-space: normal; }
 @media screen and (max-width: 760px) {
   .stu-req-table thead { display: none; }
-  .stu-req-table tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 12px 0; border-bottom: 1px solid var(--line-secondary); }
-  .stu-req-table td { padding: 0; border: 0; }
-  .stu-req-table td.txt { grid-column: 1 / -1; }
+  /* 휴대폰: 한 신청 = 세 줄 (종류 · 상태 / 내용 / 신청일 · 수정 · 취소) */
+  .stu-req-table tr { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "kind st" "txt txt" "date acts"; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--line-secondary); }
+  .stu-req-table td { height: auto; min-height: 0; padding: 0; border: 0; }
+  .stu-req-table td.kind { grid-area: kind; color: var(--fg-tertiary); }
+  .stu-req-table td.st { grid-area: st; text-align: right; }
+  .stu-req-table td.txt { grid-area: txt; width: auto; }
+  .stu-req-table td.num { grid-area: date; color: var(--fg-tertiary); }
+  .stu-req-table td.acts { grid-area: acts; }
 }
 .stu-rows li { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding: 8px 0; border-top: 1px solid var(--line-secondary); }
 .stu-rows li:first-child { border-top: 0; }
