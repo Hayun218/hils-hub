@@ -11,21 +11,22 @@ import { periodOf, periodLabel } from '@/lib/reports';
 import { trackOf } from '@/lib/graduation';
 import { exampleItems, kpiId, kpiWindow, quarterRate, shownStatus, staffKpi } from '@/lib/quarterKpi';
 import type { QuarterKpi, ShownStatus } from '@/lib/types';
-import { CLASS_OPTIONS, CountStrip, FilterBar, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
+import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
 import KpiReview from '@/components/KpiReview';
 import { toast } from '@/lib/toast';
 
-type Tab = '검토 대기' | '안 씀 · 쓰는 중' | '진행 중' | '발표 평가 대기' | '전체';
-const TABS: Tab[] = ['검토 대기', '안 씀 · 쓰는 중', '진행 중', '발표 평가 대기', '전체'];
-/** 탭 ↔ 화면 상태 (진행 중 = 승인, 발표 평가 대기 = 마감 제출, 미작성 = 장 없음 · 작성 중 · 돌려받음) */
+// 탭 3 + 전체 (오더 M 2단계, check 목록 3 I-2): "지금 할 일" = 교사가 손댈 것(검토 대기 + 발표 평가 대기). 수는 탭에만
+type Tab = '지금 할 일' | '안 씀 · 쓰는 중' | '진행 중' | '전체';
+const TABS: Tab[] = ['지금 할 일', '안 씀 · 쓰는 중', '진행 중', '전체'];
+/** 탭 ↔ 화면 상태 (진행 중 = 승인, 지금 할 일 = 검토 대기 · 마감 제출, 미작성 = 장 없음 · 작성 중 · 돌려받음) */
 const inTab = (t: Tab, s: ShownStatus) =>
-  t === '전체' || (t === '검토 대기' && s === '검토 대기') || (t === '진행 중' && s === '승인') || (t === '발표 평가 대기' && s === '마감 제출')
+  t === '전체' || (t === '지금 할 일' && (s === '검토 대기' || s === '마감 제출')) || (t === '진행 중' && s === '승인')
   || (t === '안 씀 · 쓰는 중' && (s === '미작성' || s === '작성 중' || s === '돌려받음'));
 /** 요약 · 탭 · 줄이 같은 말을 쓴다: 안 씀 · 쓰는 중 · 돌려보냄 · 진행 중 · 발표 평가 대기 */
 const STATUS_TEXT: Partial<Record<ShownStatus, string>> = { 미작성: '안 씀', '작성 중': '쓰는 중', 승인: '진행 중', '마감 제출': '발표 평가 대기', 돌려받음: '돌려보냄' };
 
 /** 홈 할 일에서 들어올 때 맞는 탭으로 연다 (?tab=review · missing · evaluate · notClosed) */
-const TAB_PARAM: Record<string, Tab> = { review: '검토 대기', missing: '안 씀 · 쓰는 중', evaluate: '발표 평가 대기', notClosed: '진행 중' };
+const TAB_PARAM: Record<string, Tab> = { review: '지금 할 일', missing: '안 씀 · 쓰는 중', evaluate: '지금 할 일', notClosed: '진행 중' };
 
 export default function Page() {
   return <Suspense><KpiPage /></Suspense>;
@@ -46,15 +47,15 @@ function KpiPage() {
   const myId = auth.me?.teacherId;
   const hasMine = !!myId && hub.students.some(s => s.status === '재학' && s.homeroom === myId);
   const [cls, setCls] = useState(hasMine ? '내 담임' : '전체');
-  const [tab, setTab] = useState<Tab>(TAB_PARAM[params.get('tab') || ''] || '검토 대기');
+  const [tab, setTab] = useState<Tab>(TAB_PARAM[params.get('tab') || ''] || '지금 할 일');
   const [openId, setOpenId] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
 
   const students = hub.students
     .filter(s => s.status === '재학' && (cls === '전체' || (cls === '내 담임' ? s.homeroom === myId : s.classGroup === cls)))
     .sort((a, b) => b.birthYear - a.birthYear || a.name.localeCompare(b.name));
   const sheet = (sid: string) => (hub.quarterKpis || []).find(x => x.id === kpiId(sid, period));
   const rows = students.map(s => { const k = sheet(s.id); return { s, k, st: shownStatus(k, win.ended) }; });
-  const n = (st: ShownStatus) => rows.filter(r => r.st === st).length;
   const shown = rows.filter(r => inTab(tab, r.st));
   const isCurrent = period === thisPeriod;
   // 지난 쿼터에 발표 평가를 기다리는 장 (홈 할 일 "발표 평가"에 같이 세는 것): 이번 쿼터를 볼 때 요약 아래 한 줄로 알린다
@@ -85,24 +86,22 @@ function KpiPage() {
     <div className="page flat">
       <PageHead
         title="쿼터 KPI"
-        desc="학생이 쿼터마다 KPI(셀 수 있는 목표 1~3개)를 쓰고 담임이 검토해 승인합니다. 매주 학생이 지금 값을 적고, 쿼터 끝에 마감하면 발표 평가로 확정합니다."
-        right={isCurrent && !win.ended && <span className="kpi-fill"><button className="btn" onClick={fillExamples}>반 전체에 기본 틀 넣기</button><span className="tiny muted">예시 틀이에요. 학생이 고쳐서 보냅니다</span></span>}
+        desc="학생이 쓴 쿼터 KPI를 검토 · 승인하고, 쿼터 끝에 발표 평가로 확정합니다."
+        right={isCurrent && !win.ended && (
+          // 쿼터 첫 주에 한 번 쓰는 일괄 도구라 "⋯" (I-3)
+          <div className="more">
+            <button className="btn icon" onClick={() => setMore(!more)} aria-label="더보기" aria-expanded={more}>⋯</button>
+            {more && <div className="more-menu" onMouseLeave={() => setMore(false)} onClick={() => setMore(false)}>
+              <button onClick={fillExamples}>반 전체에 기본 틀 넣기 <span className="tiny muted">· 안 쓴 학생에게 예시 틀</span></button>
+            </div>}
+          </div>
+        )}
       />
       <div className="period-bar">
         <Select label="쿼터" value={period} onChange={v => { setPeriod(v); setOpenId(null); }} options={periods.map(p => ({ value: p, label: `${periodLabel(p)}${p === thisPeriod ? ' (이번)' : ''}` }))} />
-        <CountStrip items={[
-          { label: '검토 대기', n: n('검토 대기'), tone: 'caution' },
-          { label: '돌려보냄', n: n('돌려받음'), tone: 'neutral' },
-          { label: '진행 중', n: n('승인'), tone: 'ok' },
-          { label: '발표 평가 대기', n: n('마감 제출'), tone: 'caution' },
-          { label: '확정', n: n('확정'), tone: 'ok' },
-          { label: '쓰는 중', n: n('작성 중'), tone: 'neutral' },
-          { label: '안 씀', n: n('미작성'), tone: 'neutral' },
-          ...(win.ended ? [{ label: '작성 안 함', n: n('작성 안 함'), tone: 'danger' as const }] : []),
-        ]} />
       </div>
       {isCurrent && pastFirst && (
-        <p className="summary-line kpi-past">지난 쿼터 발표 평가 대기 {pastWaiting.length} · <button className="linklike" onClick={() => { setPeriod(pastFirst); setTab('발표 평가 대기'); setOpenId(null); }}>{periodLabel(pastFirst)} 보기</button></p>
+        <p className="summary-line kpi-past">지난 쿼터 발표 평가 대기 {pastWaiting.length} · <button className="linklike" onClick={() => { setPeriod(pastFirst); setTab('지금 할 일'); setOpenId(null); }}>{periodLabel(pastFirst)} 보기</button></p>
       )}
       <ListTabs value={tab} onChange={setTab} items={TABS.map(t => ({ key: t, count: rows.filter(r => inTab(t, r.st)).length }))} />
       <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} /></FilterBar>
@@ -122,7 +121,10 @@ function KpiPage() {
               </tr>
             );
           })}
-          {shown.length === 0 && <tr><td colSpan={5} className="empty-cell">{rows.length ? '이 상태의 학생이 없습니다.' : '조건에 맞는 학생이 없습니다. 반을 바꿔 보세요.'}</td></tr>}
+          {/* 빈 상태는 다음 할 일로 (I-5) */}
+          {shown.length === 0 && <tr><td colSpan={5} className="empty-cell">{!rows.length ? '조건에 맞는 학생이 없습니다. 반을 바꿔 보세요.'
+            : tab === '지금 할 일' ? (() => { const left = rows.filter(r => inTab('안 씀 · 쓰는 중', r.st)).length; return <>검토할 KPI가 없습니다.{left > 0 && <> <button type="button" className="linklike" onClick={() => setTab('안 씀 · 쓰는 중')}>안 쓴 학생 {left}명 ›</button></>}</>; })()
+            : '이 상태의 학생이 없습니다.'}</td></tr>}
         </tbody>
       </table></div>
 
