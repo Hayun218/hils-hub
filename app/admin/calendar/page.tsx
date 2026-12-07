@@ -24,6 +24,8 @@ export default function CalendarPage() {
   const [editId, setEditId] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [more, setMore] = useState(false);
+  // 새 일정은 저장 전 초안 (check R1): "완료"나 닫을 때 제목을 적었으면 저장, "새 일정" 그대로 · 비었으면 버린다
+  const [draft, setDraft] = useState<CalendarEvent | null>(null);
   // 학년도: 데이터가 있는 해는 편집 목록, 원본 이미지만 있는 해는 이미지로 (자료가 없는 해는 뺀다)
   const dataYears = [...new Set(list.map(e => Number(e.start.slice(0, 4))))];
   const [images, setImages] = useState<{ year: number; image?: string; pdf?: string }[]>([]);
@@ -41,7 +43,7 @@ export default function CalendarPage() {
     setYear(prev + 1);
   };
   const sheetRef = useRef<HTMLDivElement>(null);
-  usePrintFit(sheetRef, { onBefore: () => setEditId(null) });
+  usePrintFit(sheetRef, { onBefore: () => closeEdit() });
   const [past, setPast] = useState<CalendarEvent[][]>([]);
   const [future, setFuture] = useState<CalendarEvent[][]>([]);
   const commit = (next: CalendarEvent[]) => { setPast(p => [...p.slice(-49), list]); setFuture([]); hub.setCalendar(next); };
@@ -49,30 +51,44 @@ export default function CalendarPage() {
   const redo = () => { const n = future[0]; if (!n) return; setFuture(future.slice(1)); setPast(p => [...p, list]); hub.setCalendar(n); };
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { closeEdit(); return; } // 고치기 창 안 입력 칸에서도 Esc로 닫는다 (check 권장)
       if ((e.target as HTMLElement).closest('input, textarea, select')) return;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
       if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
-      if (e.key === 'Escape') setEditId(null);
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   });
 
-  const up = (id: string, p: Partial<CalendarEvent>) => commit(list.map(e => (e.id === id ? { ...e, ...p } : e)));
-  const add = (m: number, day?: string) => {
-    const e: CalendarEvent = { id: hub.newId('ev'), start: day || `${year}-${String(m).padStart(2, '0')}-01`, title: '새 일정', kind: '행사' };
-    commit([...list, e]); setEditId(e.id);
+  const up = (id: string, p: Partial<CalendarEvent>) => {
+    if (draft && draft.id === id) { setDraft({ ...draft, ...p }); return; }
+    commit(list.map(e => (e.id === id ? { ...e, ...p } : e)));
   };
+  /** 고치기 창 닫기: 초안이면 제목을 적었을 때만 저장 */
+  const closeEdit = () => {
+    if (draft) {
+      const t = draft.title.trim();
+      if (t && t !== '새 일정') commit([...list, { ...draft, title: t }]);
+      setDraft(null);
+    }
+    setEditId(null);
+  };
+  const add = (m: number, day?: string) => {
+    if (draft) closeEdit();
+    const e: CalendarEvent = { id: hub.newId('ev'), start: day || `${year}-${String(m).padStart(2, '0')}-01`, title: '새 일정', kind: '행사' };
+    setDraft(e); setEditId(e.id);
+  };
+  const events = draft ? [...list, draft] : list;
   // 머리 주요 "+ 일정" (check 목록 4 J-1): 보는 학년도가 올해면 오늘 날짜, 아니면 3월 1일에 만들고 바로 고치기. 달은 날짜로 정해진다
   const addMain = () => { const t = today(); if (t.startsWith(String(year))) add(Number(t.slice(5, 7)), t); else add(3); };
-  const ofMonth = (m: number) => list.filter(e => Number(e.start.slice(5, 7)) === m && e.start.startsWith(String(year))).sort((a, b) => a.start.localeCompare(b.start));
+  const ofMonth = (m: number) => events.filter(e => Number(e.start.slice(5, 7)) === m && e.start.startsWith(String(year))).sort((a, b) => a.start.localeCompare(b.start));
   const half = (ms: number[]) => ms.map(m => (
     <div key={m} className="cal-row">
       <div className="cal-m">{m}월</div>
       <ul className="cal-ev">
         {ofMonth(m).map(e => (
-          <li key={e.id} className={`cal-line${red(e.kind) ? ' holiday' : ''}${editId === e.id ? ' editing' : ''}`} onClick={() => setEditId(editId === e.id ? null : e.id)} title="눌러서 고치기">
+          <li key={e.id} className={`cal-line${red(e.kind) ? ' holiday' : ''}${editId === e.id ? ' editing' : ''}`} onClick={() => { if (editId === e.id) closeEdit(); else { if (draft) closeEdit(); setEditId(e.id); } }} title="눌러서 고치기">
             <span className="d">{fmtRange(e)}</span>
             <span className="t">{e.title}{e.note && <em> ({e.note})</em>}</span>
             {editId === e.id && (
@@ -82,11 +98,11 @@ export default function CalendarPage() {
                   <label>끝<input type="date" value={e.end || ''} onChange={x => up(e.id, { end: x.target.value || undefined })} /></label>
                   <label>구분<select value={e.kind} onChange={x => up(e.id, { kind: x.target.value as EventKind })}>{KINDS.map(k => <option key={k}>{k}</option>)}</select></label>
                 </div>
-                <label>일정<input value={e.title} onChange={x => up(e.id, { title: x.target.value })} autoFocus /></label>
+                <label>일정<input value={e.title} onChange={x => up(e.id, { title: x.target.value })} onFocus={x => { if (draft?.id === e.id && e.title === '새 일정') x.target.select(); }} autoFocus /></label>
                 <label>비고<input value={e.note || ''} onChange={x => up(e.id, { note: x.target.value || undefined })} placeholder="귀가, 해당 학생 등" /></label>
                 <div className="cal-pop-actions">
-                  <button className="btn sm warn" onClick={() => { commit(list.filter(x => x.id !== e.id)); setEditId(null); }}>삭제</button>
-                  <button className="btn sm primary" onClick={() => setEditId(null)}>완료</button>
+                  <button className="btn sm warn" onClick={() => { if (draft?.id === e.id) setDraft(null); else commit(list.filter(x => x.id !== e.id)); setEditId(null); }}>{draft?.id === e.id ? '취소' : '삭제'}</button>
+                  <button className="btn sm primary" onClick={closeEdit}>완료</button>
                 </div>
               </div>
             )}
@@ -116,7 +132,7 @@ export default function CalendarPage() {
             </div>
           </>} />
         <div className="spread" style={{ marginBottom: 16 }}>
-          <YearSelect value={year} onChange={y => { setYear(y); setEditId(null); }} years={years} suffix={y => (!dataYears.includes(y) ? ' · 지난 원본' : '')} />
+          <YearSelect value={year} onChange={y => { closeEdit(); setYear(y); }} years={years} suffix={y => (!dataYears.includes(y) ? ' · 지난 원본' : '')} />
           {/* 되돌리기는 고친 것이 있을 때만 (J-3) */}
           {(past.length > 0 || future.length > 0) && <span className="xl-tools"><button onClick={undo} disabled={!past.length} title="되돌리기 (⌘Z)">↶</button><button onClick={redo} disabled={!future.length} title="다시 실행 (⌘⇧Z)">↷</button></span>}
         </div>
