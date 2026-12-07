@@ -133,7 +133,7 @@ export type StudentKpiOp =
   | { op: 'save'; items: KpiItem[] }
   | { op: 'send'; items?: KpiItem[] }
   | { op: 'recall' }
-  | { op: 'log'; itemId: string; week: string; value: number }
+  | { op: 'log'; itemId: string; week: string; value: number | null } // null = 그 주 값 지움 (없는 것과 0은 다르다)
   | { op: 'close' };
 export interface StudentCtx { sid: string; period: string; calling: boolean; now: string; week: string; finalOpen: boolean; range: { start: string; end: string } }
 
@@ -172,8 +172,14 @@ export function studentKpi(list: QuarterKpi[], req: StudentKpiOp, ctx: StudentCt
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(req.week))) return { error: '주를 알 수 없어요' };
     if (req.week > ctx.week) return { error: '아직 오지 않은 주예요' };
     if (!weekInQuarter(req.week, ctx.range)) return { error: '이번 쿼터의 주가 아니에요' };
+    if (req.value === null) { // 칸을 비우면 그 주에 적은 값을 지운다 (오더 Q R4)
+      const { [req.week]: _gone, ...rest } = item.log || {};
+      return put({ ...cur, items: cur.items.map(x => (x.id === item.id ? { ...x, log: rest } : x)), updatedAt: ctx.now });
+    }
     const value = Number(req.value);
     if (typeof req.value !== 'number' || !Number.isFinite(value)) return { error: '숫자로 적어 주세요' };
+    // "지금까지" 값(센 수 · 비율)은 줄이는 목표여도 0 아래로 내려가지 않는다
+    if (value < 0) return { error: '0 이상인 숫자로 적어 주세요' };
     return put({ ...cur, items: cur.items.map(x => (x.id === item.id ? { ...x, log: { ...x.log, [req.week]: value } } : x)), updatedAt: ctx.now });
   }
   if (req.op === 'close') {

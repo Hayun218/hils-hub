@@ -61,7 +61,8 @@ export default function StudentHome({ preview }: { preview?: { me: unknown; exit
       }
       if (b?.action === 'study') { pm.studyPlans = [b.plan, ...pm.studyPlans.filter(x => x.week !== b.plan.week)]; return ok(); }
       if (b?.action === 'kpi' && b.req?.op === 'log' && pm.kpi?.current) {
-        pm.kpi.current = { ...pm.kpi.current, items: pm.kpi.current.items.map(x => (x.id === b.req.itemId ? { ...x, log: { ...x.log, [b.req.week]: b.req.value } } : x)) }; return ok();
+        if (b.req.value !== null && b.req.value < 0) return no('0 이상인 숫자로 적어 주세요');
+        pm.kpi.current = { ...pm.kpi.current, items: pm.kpi.current.items.map(x => { if (x.id !== b.req.itemId) return x; const { [b.req.week]: _g, ...rest } = x.log || {}; return { ...x, log: b.req.value === null ? rest : { ...rest, [b.req.week]: b.req.value } }; }) }; return ok();
       }
       if (b?.action !== 'certRequest') return no('미리보기에서는 저장하지 않습니다');
       const why = checkStudentRequest(pm.certRequests, pm.student.id, b.kind, b.purpose, b.submitTo) || studentGradeBlock(b.kind, pm.grades || [], Number(today().slice(0, 4)));
@@ -81,24 +82,34 @@ export default function StudentHome({ preview }: { preview?: { me: unknown; exit
   const friday = [0, 5, 6].includes(new Date(`${today()}T00:00:00`).getDay()); // 그 주 마지막 수업일(금)부터 "이번 주 마무리" 상태
   // 쿼터 돌아보기는 그 일만 하는 화면: 주소 #q-reflection이라 뒤로 가기로 닫힌다
   const [rfView, setRfView] = useState(false);
-  const rfGuard = useRef<(() => boolean) | null>(null); // 돌아보기 화면이 정한다: 나가도 되면 true (쓰는 중 자동 저장), 물어야 하면 false
+  const rfViewRef = useRef(false); rfViewRef.current = rfView;
+  // 돌아보기 화면이 정한다(StudentReflection guard): 나가도 되면 proceed를 부른다. 학생 화면의 나가는 길은 모두 leaveReflection을 거친다 (오더 Q R4)
+  const rfGuard = useRef<((proceed: () => void) => void) | null>(null);
+  const leaveReflection = useCallback((then: () => void) => {
+    const g = rfGuard.current;
+    if (!rfViewRef.current || !g) { then(); return; }
+    g(() => { rfGuard.current = null; then(); });
+  }, []);
+  const dropHash = () => { if (window.location.hash === '#q-reflection') window.history.replaceState(null, '', window.location.pathname + window.location.search); };
   useEffect(() => {
     const sync = () => {
       const on = window.location.hash === '#q-reflection';
-      // 뒤로 가기로 나가려는데 화면이 붙잡으면(제출한 글을 고침) 주소를 되돌리고 머문다
-      if (!on && rfGuard.current && !rfGuard.current()) { window.history.pushState(null, '', '#q-reflection'); return; }
-      if (!on) rfGuard.current = null;
+      if (!on && rfViewRef.current && rfGuard.current) {
+        // 뒤로 가기: 주소를 되돌려 두고 돌아보기 화면이 정하게 한다(나가도 되면 다시 뒤로)
+        window.history.pushState(null, '', '#q-reflection');
+        leaveReflection(() => window.history.back());
+        return;
+      }
       setRfView(on);
     };
-    sync(); window.addEventListener('popstate', sync); window.addEventListener('hashchange', sync);
-    return () => { window.removeEventListener('popstate', sync); window.removeEventListener('hashchange', sync); };
-  }, []);
+    sync(); window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, [leaveReflection]);
   const openReflection = () => { setTab('계획'); window.history.pushState(null, '', '#q-reflection'); setRfView(true); window.scrollTo(0, 0); };
-  const closeReflection = () => {
-    if (rfGuard.current && !rfGuard.current()) return;
-    rfGuard.current = null; // 이미 허락됨: popstate에서 다시 묻지 않게
-    if (window.location.hash === '#q-reflection') window.history.back(); else setRfView(false);
-  };
+  const closeReflection = () => leaveReflection(() => { if (window.location.hash === '#q-reflection') window.history.back(); else setRfView(false); });
+  /** 탭 바꾸기 (메뉴 · 아래 탭 · 홈 바로가기 · 신청 탭 이동): 돌아보기 화면이면 먼저 묻고, 주소의 #q-reflection도 지운다 */
+  const goTab = (t: Tab) => leaveReflection(() => { dropHash(); setRfView(false); setTab(t); window.scrollTo(0, 0); });
+  const logout = () => leaveReflection(() => { dropHash(); auth.logout(); });
   const selfEval = me?.kpi ? (me.interviewRequests || []).find(r => r.kind === '자기 평가' && r.period === me.kpi!.period) : undefined;
   // KPI 띠에 학생이 할 단계(쓰기 · 다시 보내기 · 마감 제출)가 있으면 그 버튼이 주요, 계획 저장은 보조 — 주요 버튼은 화면에 하나 (manager 11:42)
   const kpiAction = !!me?.kpi && (['미작성', '작성 중', '돌려받음'].includes(me.kpi.shown) || (me.kpi.shown === '승인' && me.kpi.window.finalOpen && !me.kpi.window.ended));
@@ -129,13 +140,13 @@ export default function StudentHome({ preview }: { preview?: { me: unknown; exit
       <header className="stu-top">
         <div className="stu-brand"><img src="/hils-emblem.svg" alt="" /><b>HILS Hub</b></div>
         {!preview && <span className="stu-who">{me ? `${me.student.name} · ${me.student.classGroup}` : auth.me?.name}</span>}
-        {preview ? preview.exit : <button className="stu-out" onClick={auth.logout}>로그아웃</button>}
+        {preview ? preview.exit : <button className="stu-out" onClick={logout}>로그아웃</button>}
       </header>
       <main className="stu-main">
         {err && <div className="stu-block stu-err">{err}</div>}
         {!me && !err && <p className="stu-loading">불러오는 중…</p>}
         {me && <>
-          {tab === '홈' && <Home me={me} go={setTab} />}
+          {tab === '홈' && <Home me={me} go={goTab} />}
           {tab === '계획' && (rfView && me.kpi && me.reflection
             ? <QuarterReflection key={me.kpi.period} period={me.kpi.period} young={me.kpi.young} open={me.kpi.window.finalOpen && !me.kpi.window.ended}
                 mine={selfEval} metrics={me.reflection.metrics} back={closeReflection} guard={rfGuard}
@@ -157,13 +168,13 @@ export default function StudentHome({ preview }: { preview?: { me: unknown; exit
       <nav className="stu-nav" aria-label="학생 메뉴">
         <div className="stu-brand"><img src="/hils-emblem.svg" alt="" /><b>HILS Hub</b></div>
         {TABS.map(t => (
-          <button key={t.key} className={tab === t.key ? 'on' : ''} aria-current={tab === t.key ? 'page' : undefined} onClick={() => { setTab(t.key); window.scrollTo(0, 0); }}>
+          <button key={t.key} className={tab === t.key ? 'on' : ''} aria-current={tab === t.key ? 'page' : undefined} onClick={() => goTab(t.key)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={t.icon} /></svg><span>{t.key}</span>
           </button>
         ))}
         <div className="stu-foot">
           {!preview && <span>{me ? `${me.student.name} · ${me.student.classGroup}` : auth.me?.name}</span>}
-          {preview ? preview.exit : <button onClick={auth.logout}>로그아웃</button>}
+          {preview ? preview.exit : <button onClick={logout}>로그아웃</button>}
         </div>
       </nav>
     </div>

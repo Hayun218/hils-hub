@@ -28,13 +28,14 @@ export function ReflectionLine({ period, mine, open, go }: { period: string; min
   );
 }
 
-/** 적은 글이 조용히 사라지지 않게 (check · manager Q R2): 아직 제출 전이면 칸을 벗어날 때 · 나갈 때 쓰는 중(draft)으로 자동 저장,
- *  제출한 글을 고쳤으면 나갈 때 화면 안 창으로 묻는다(제출한 글을 묻지 않고 바꾸지 않는다). guard는 부모(뒤로 가기 · "← 이번 주 계획")가 부른다:
- *  true = 나가도 됨, false = 창을 띄웠으니 머문다 */
+/** 적은 글이 조용히 사라지지 않게 (check · manager Q R2 · R4): 아직 제출 전이면 칸을 벗어날 때 · 나갈 때 쓰는 중(draft)으로 자동 저장하고
+ *  **저장이 끝난 뒤에** 나간다(실패하면 머문다). 제출한 글을 고쳤으면 나갈 때 화면 안 창으로 묻는다.
+ *  guard(proceed)는 학생 화면의 나가는 길 **한 곳**(StudentHome leaveReflection: 메뉴 탭 · 홈 바로가기 · 로그아웃 · 뒤로 가기 · "← 이번 주 계획")이 부른다.
+ *  나가도 되면 이 화면이 proceed()를 부르고, 아니면 부르지 않는다. 새로 고침 · 창 닫기는 브라우저 기본 경고. */
 export function QuarterReflection({ period, young, open, mine, metrics, kpiItems, plans, post, back, guard }: {
   period: string; young: boolean; open: boolean; mine?: MeSelfEval; metrics: QuarterMetrics;
   kpiItems: { id: string; name: string }[]; plans: StudyPlan[]; post: (req: SelfEvalReq, quiet?: boolean) => Promise<boolean>; back: () => void;
-  guard: MutableRefObject<(() => boolean) | null>;
+  guard: MutableRefObject<((proceed: () => void) => void) | null>;
 }) {
   const init = () => ({ good: mine?.good || '', hard: mine?.hard || '', next: mine?.next || '', notes: { ...(mine?.kpiNotes || {}) } as Record<string, string> });
   const [v, setV] = useState(init);
@@ -56,16 +57,26 @@ export function QuarterReflection({ period, young, open, mine, metrics, kpiItems
   const dirty = JSON.stringify(v) !== base.current;
   // 제출 전 글: 칸을 벗어나면 쓰는 중으로 조용히 저장
   const autoDraft = () => { if (open && !locked && dirty && !submitted(mine)) void send(false, true); };
-  const leaving = useRef(false); // 저장 · 버리기를 마치고 나갈 때는 다시 묻지 않는다
-  guard.current = () => {
-    if (leaving.current || !dirty || locked || !open) return true;
-    if (!submitted(mine)) { leaving.current = true; void send(false, true).then(ok => { if (ok) toast('쓰는 중으로 저장했어요', 'ok'); }); return true; }
-    setAsk(true); return false;
+  const pending = useRef<(() => void) | null>(null); // 창에서 고르면 이어 갈 나가는 길
+  const busy = useRef(false);
+  guard.current = proceed => {
+    if (!dirty || locked || !open) { proceed(); return; }
+    if (!submitted(mine)) {
+      if (busy.current) return;
+      busy.current = true;
+      void send(false, true).then(ok => {
+        busy.current = false;
+        if (ok) { toast('쓰는 중으로 저장했어요', 'ok'); proceed(); }
+        // 실패: post가 이유를 알렸다. 글이 사라지지 않게 이 화면에 머문다
+      });
+      return;
+    }
+    pending.current = proceed; setAsk(true);
   };
-  const leave = () => { leaving.current = true; back(); };
+  const go = () => { const p = pending.current; pending.current = null; p?.(); };
   useEffect(() => { if (open && !locked && !submitted(mine)) goodRef.current?.focus(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const warn = (e: BeforeUnloadEvent) => { if (dirty && !locked) { if (!submitted(mine)) void send(false, true); e.preventDefault(); } };
+    const warn = (e: BeforeUnloadEvent) => { if (dirty && !locked && open) e.preventDefault(); }; // 새로 고침 · 창 닫기: 브라우저 기본 경고
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   });
@@ -100,10 +111,10 @@ export function QuarterReflection({ period, young, open, mine, metrics, kpiItems
         <button className="stu-cta" onClick={() => send(true)}>{submitted(mine) ? '고쳐서 제출' : '제출'}</button>
       </div>}
       {err && <p className="stu-err stu-err-line" role="alert">{err}</p>}
-      {ask && <ConfirmDialog title="고친 글을 다시 제출할까요?" ok="고쳐서 제출" onClose={() => setAsk(false)}
-        onOk={async () => { setAsk(false); if (await send(true)) leave(); }}>
+      {ask && <ConfirmDialog title="고친 글을 다시 제출할까요?" ok="고쳐서 제출" onClose={() => { setAsk(false); pending.current = null; }}
+        onOk={async () => { const p = pending.current; setAsk(false); if (await send(true)) p?.(); }}> {/* ConfirmDialog는 onOk 뒤에 onClose도 부르므로 나가는 길을 먼저 잡아 둔다 */}
         <p>제출한 돌아보기를 고쳤어요. 다시 제출해야 선생님께 고친 글이 보여요.</p>
-        <button type="button" className="stu-link" onClick={() => { setAsk(false); setV(JSON.parse(base.current)); leave(); }}>고친 것 버리고 나가기</button>
+        <button type="button" className="stu-link" onClick={() => { setAsk(false); const b = JSON.parse(base.current); setV(b); base.current = JSON.stringify(b); go(); }}>고친 것 버리고 나가기</button>
       </ConfirmDialog>}
     </section>
   );

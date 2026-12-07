@@ -200,11 +200,23 @@ function Progress({ k, kpi, week, final, post, goPlan }: {
   const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(k.items.map(x => [x.id, x.log?.[week] !== undefined ? String(x.log[week]) : ''])));
   const dirty = k.items.filter(x => vals[x.id] !== '' && Number(vals[x.id]) !== x.log?.[week]);
   // 평소 주: 줄마다 값 하나라 그 자리에서 저장한다(칸을 벗어나거나 Enter, +1 · −1은 누르면 바로) — 할 일 체크와 같은 규칙 (check Q R2)
-  const [saved, setSaved] = useState('');
+  // 칸을 비우면 그 주에 적은 값을 지운다(없는 것과 0은 다르다), 음수는 그 자리에서 이유를 보인다 (오더 Q R4)
+  const [saved, setSaved] = useState<{ id: string; text: string } | null>(null);
+  const [bad, setBad] = useState('');
   const saveOne = async (x: KpiItem, raw?: string) => {
-    const v = raw ?? vals[x.id];
-    if (final || v === '' || Number(v) === x.log?.[week]) return;
-    if (await post({ op: 'log', itemId: x.id, week, value: Number(v) })) setSaved(x.id);
+    if (final) return;
+    const v = (raw ?? vals[x.id]).trim();
+    const had = x.log?.[week] !== undefined;
+    if (v === '') {
+      setBad('');
+      if (had && await post({ op: 'log', itemId: x.id, week, value: null })) setSaved({ id: x.id, text: '이번 주 값을 지웠어요' });
+      return;
+    }
+    if (!Number.isFinite(Number(v))) { setBad(x.id); return; }
+    if (Number(v) < 0) { setBad(x.id); return; }
+    setBad('');
+    if (Number(v) === x.log?.[week]) return;
+    if (await post({ op: 'log', itemId: x.id, week, value: Number(v) })) setSaved({ id: x.id, text: '저장됨' });
   };
   const saveAll = async () => {
     for (const x of dirty) if (!(await post({ op: 'log', itemId: x.id, week, value: Number(vals[x.id]) }))) return false;
@@ -212,7 +224,7 @@ function Progress({ k, kpi, week, final, post, goPlan }: {
   };
   const bump = (x: KpiItem, d: number) => {
     const next = String(Math.max(0, (vals[x.id] !== '' ? Number(vals[x.id]) : currentOf(x) ?? x.start) + d));
-    setVals(v => ({ ...v, [x.id]: next })); setSaved('');
+    setVals(v => ({ ...v, [x.id]: next })); setSaved(null);
     void saveOne(x, next);
   };
   return (
@@ -229,10 +241,12 @@ function Progress({ k, kpi, week, final, post, goPlan }: {
                   <button type="button" className="stu-chip" onClick={() => bump(x, 1)} aria-label="하나 더하기">+1</button></span>
               ) : (
                 <label>{final ? '최종' : '이번 주 지금까지'}<input type="number" inputMode="numeric" value={vals[x.id]} placeholder={now(x)}
-                  onChange={e => { setVals(v => ({ ...v, [x.id]: e.target.value })); setSaved(''); }}
+                  min={0} aria-invalid={bad === x.id || undefined}
+                  onChange={e => { setVals(v => ({ ...v, [x.id]: e.target.value })); setSaved(null); }}
                   onBlur={() => saveOne(x)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void saveOne(x); } }} /> {x.unit}</label>
               )}
-              {!final && saved === x.id && <span className="stu-saved" role="status">저장됨</span>}
+              {!final && saved?.id === x.id && <span className="stu-saved" role="status">{saved.text}</span>}
+              {!final && bad === x.id && <span className="stu-err" role="alert">0 이상인 숫자로 적어 주세요 (칸을 비우면 이번 주 값을 지워요)</span>}
             </div></div>
         </div>
       ))}

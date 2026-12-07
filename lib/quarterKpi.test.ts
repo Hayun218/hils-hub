@@ -115,6 +115,14 @@ test('log: 미래 주 · 쿼터 밖 · 같은 주 덮어씀', () => {
   assert.deepEqual(one(l).items[0].log, { '2027-01-11': 4 });
 });
 
+test('log: 칸을 비우면(null) 그 주 값을 지운다 · 음수는 거절 (오더 Q R4)', () => {
+  const s: QuarterKpi = { id: kpiId('s1', '2027-Q1'), studentId: 's1', period: '2027-Q1', status: '승인', items: [it({ log: { '2027-01-04': 2, '2027-01-11': 3 } })], history: [], updatedAt: 't' };
+  const l = studentKpi([s], { op: 'log', itemId: 'a', week: '2027-01-11', value: null }, sctx()) as QuarterKpi[];
+  assert.deepEqual(one(l).items[0].log, { '2027-01-04': 2 });
+  assert.deepEqual(studentKpi([s], { op: 'log', itemId: 'a', week: '2027-01-11', value: -5 }, sctx()), { error: '0 이상인 숫자로 적어 주세요' });
+  assert.ok(!('error' in (studentKpi([s], { op: 'log', itemId: 'a', week: '2027-01-11', value: 0 }, sctx()) as object))); // 0은 값이다
+});
+
 test('마감 제출은 finalOpen일 때만, 그 뒤엔 아무것도 못 고침', () => {
   const s: QuarterKpi = { id: kpiId('s1', '2027-Q1'), studentId: 's1', period: '2027-Q1', status: '승인', items: [it({})], history: [], updatedAt: 't' };
   assert.deepEqual(studentKpi([s], { op: 'close' }, sctx()), { error: '마감 제출은 쿼터 끝 2주 전부터예요' });
