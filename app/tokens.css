@@ -114,6 +114,7 @@
 
   /* 입력 */
   --input-h: 40px; --input-h-sm: 32px;
+  --input-h-row: var(--input-h-sm); /* 표 줄 안 고르기 · 입력 (계정 · 권한 등): 32 (오더 Y #7, 값 그대로 이름만) */
   --input-radius: var(--r-10);
   --input-font: var(--t-label1); --input-ls: var(--ls-label1);
   --label-font: var(--t-label2); --label-ls: var(--ls-label2);

@@ -329,7 +329,7 @@ table.t tr:hover td { background: var(--surface-tertiary); }
 /* ── 펼침 목록 (components/ui.tsx Select · YearSelect) ── */
 /* 표 · 도구 줄 안의 맨 select도 같은 모양 (작게) */
 .page.flat :is(td, .row) > select {
-  appearance: none; -webkit-appearance: none; height: var(--btn-h-sm, 32px); padding: 0 30px 0 10px; cursor: pointer;
+  appearance: none; -webkit-appearance: none; height: var(--input-h-row); padding: 0 30px 0 10px; cursor: pointer;
   border: 1px solid var(--line-primary); border-radius: var(--pick-radius);
   background: var(--bg-primary) var(--pick-chevron) no-repeat right 10px center;
   color: var(--fg-primary); font: 500 var(--t-label1); letter-spacing: var(--ls-label1); max-width: 220px;
@@ -1764,7 +1764,7 @@ button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; to
 .lc-l small { display: block; font-weight: 400; font-size: 12px; color: var(--fg-tertiary, var(--muted)); margin-top: 2px; }
 .lc .lc-in { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 14px; line-height: 1.6; background: #fff; resize: none; }
 .lc .lc-in:focus { outline: none; border-color: var(--deep); box-shadow: 0 0 0 3px var(--deep10, #e8f0f0); }
-.lc .lc-in.one { height: 38px; }
+.lc .lc-in.one { height: var(--input-h); } /* 오더 Y #8: 38 → 40 */
 .lc-read { padding: 7px 0; font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
 .lc-targets { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 3px; }
 .lc-targets .chip { cursor: pointer; }
@@ -1827,3 +1827,5 @@ button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; to
 /* 제목 오른쪽 옆 조문 링크: 작은 글자 링크 (칩 모양 없음, 오더 Y #2 · #5) */
 .page-head h1 .page-refs { display: inline-flex; gap: 8px; margin-left: 12px; font: 500 var(--t-label2); letter-spacing: var(--ls-label2); }
 .page-head h1 .page-refs .chip.art-ref { margin: 0; }
+/* 상태 아래 작은 글(번호 · 사유 · 정한 사람)이 한 줄 더 있는 표: 모든 줄 --table-row-h-2 한 값 (오더 Y #9, 증명서 신청 63 → 64) */
+table.t.t-2line td { height: var(--table-row-h-2); }

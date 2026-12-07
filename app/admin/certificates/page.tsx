@@ -48,7 +48,7 @@ export default function CertificatesPage() {
 
       {tab === '신청' && (reqs.length ? (
         <div className="card no-line" style={{ padding: 0, overflowX: 'auto' }}>
-          <table className="t">
+          <table className="t t-2line">
             <thead><tr><th>신청일</th><th>대상</th><th>종류</th><th>용도</th><th>신청한 사람</th><th>상태</th><th /></tr></thead>
             <tbody>{reqs.map(r => (
               <tr key={r.id}>
