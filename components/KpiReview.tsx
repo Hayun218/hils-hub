@@ -38,6 +38,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
   const pos = queue.indexOf(sid);
   const [seen] = useState(k?.updatedAt); // 창을 열 때 본 장 (그 사이 학생이 고쳐 보냈으면 승인이 막힌다)
   const finalOpen = ctxFor(sid).finalOpen;
+  const [rfDone, setRfDone] = useState(false); // 이 창에서 돌아보기만 확인을 눌렀다(그 자리에 한 줄을 남긴다)
   const editable = st === '검토 대기' || !k || st === '작성 중' || st === '돌려받음';
   const changed = !!k && JSON.stringify(items) !== JSON.stringify(k.items);
   const auth = useAuth();
@@ -67,7 +68,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
   // 저장 뒤 다음 학생으로 넘어갈 때만 여기서: 피드백을 함께 저장하지 않는 일(승인 · 돌려보내기 · 대신 마감 …)이면 같은 묻는 창을 띄운다
   const fbDirty = sent && !!selfEval && !selfEval.confirmedAt && fb.trim() !== (selfEval.feedback || '');
   const boxRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { boxRef.current?.focus({ preventScroll: true }); }, [sid]); // 열 때 창에 포커스 (키보드 · 화면 읽기)
+  useEffect(() => { boxRef.current?.focus({ preventScroll: true }); setRfDone(false); }, [sid]); // 열 때 창에 포커스 (키보드 · 화면 읽기)
   const nowIso = () => new Date().toISOString();
   /** 그 순간 저장된 자기 평가로 고친다 (학생이 그 사이 고쳤을 수 있다) */
   const saveRefl = (fn: (r: InterviewRequest) => InterviewRequest) => {
@@ -180,13 +181,23 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
         </div>
 
         {/* 피드백: 저장 ≠ 확정. 학생에게 보인다 */}
-        {sent && selfEval && (selfEval.confirmedAt
+        {/* 이 창에서 방금 확인했으면 칸을 그 자리에 읽기 전용으로 둔다 — 창 높이가 줄어 아래 단추가 커서 밑으로 오지 않게 (패턴 2-2) */}
+        {sent && selfEval && (selfEval.confirmedAt && !rfDone
           ? selfEval.feedback && <p className="small kpi-fb-read"><b>피드백</b> {selfEval.feedback}</p> /* 확정 뒤에는 읽기만 (check Q 권장 10) */
           : <div className="kpi-sub kpi-fb">
-            <textarea className="input grow" rows={2} value={fb} onChange={e => setFb(e.target.value)} placeholder="돌아보기 피드백 (학생에게 보입니다)" aria-label="돌아보기 피드백" />
-            {/* 늘 눌린다: 빈 채로 누르면 알려 준다 (manager 12:40, 오더 U 규칙) */}
-            <button className="btn sm" onClick={saveFb}>피드백 저장</button>
+            <textarea className="input grow" rows={2} value={fb} readOnly={rfDone} onChange={e => setFb(e.target.value)} placeholder="돌아보기 피드백 (학생에게 보입니다)" aria-label="돌아보기 피드백" />
+            {/* 늘 눌린다: 빈 채로 누르면 알려 준다 (manager 12:40, 오더 U 규칙). 확인 뒤에는 같은 너비의 자리만 */}
+            <button className="btn sm" onClick={saveFb} disabled={rfDone} style={rfDone ? { visibility: 'hidden' } : undefined}>피드백 저장</button>
           </div>)}
+        {/* 돌아보기만 확인은 돌아보기 구역 안 (오더 U 묶음 5, 패턴 2-1): 아래 줄 단추를 줄이고, 누른 뒤에도 그 자리에 한 줄이 남아
+            다른 단추가 커서 밑으로 밀려오지 않는다(패턴 2-2) */}
+        {(onlyConfirm || rfDone) && <div className="row kpi-refl-acts">
+          {onlyConfirm && !rfDone
+            ? <button className={`btn sm${rfOnly ? ' primary' : ''}`} onClick={() => { saveRefl(r => confirmReflection(r, by, nowIso(), fb)); setRfDone(true); toast('돌아보기만 확인했습니다');
+              // 누른 단추가 글로 바뀌므로 포커스는 닫기로 (check U3 권장 3)
+              window.setTimeout(() => boxRef.current?.querySelector<HTMLElement>('.kpi-actions .btn')?.focus(), 0); }}>돌아보기만 확인</button>
+            : <span className="small muted">돌아보기를 확인했습니다</span>}
+        </div>}
         {/* KPI 진행 중: 교사가 지금 할 것은 피드백까지, 확정은 마감 제출 뒤 (manager 12:40) */}
         {closeHint && <p className="tiny muted kpi-hint">{closeHint}</p>}
 
@@ -218,7 +229,9 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
         {reflArea}
         {rfOnly && !noDraft && <div className="kpi-self">
           <button className="linklike small" aria-expanded={draftOpen} onClick={() => setDraftOpen(!draftOpen)}>KPI 초안 넣기 {draftOpen ? '▴' : '▾'}</button>
-          {draftOpen && kpiArea}
+          {draftOpen && <>{kpiArea}
+            <div className="row kpi-refl-acts"><button className="btn sm" onClick={() => run({ op: 'draft', items }, '초안을 넣었습니다. 학생이 고쳐서 보냅니다', false)}>초안 넣기</button></div>
+          </>}
         </div>}
         {past.length > 0 && <div className="kpi-self">
           <h3 className="small">지난 쿼터</h3>
@@ -258,12 +271,11 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
             <button className="btn primary" onClick={() => run({ op: 'approve', seen, ...(changed ? { items } : {}) }, changed ? '고쳐서 승인했습니다' : '승인했습니다')}>{changed ? '고쳐서 승인' : '승인'}</button>
           </>}
           {st === '검토 대기' && returning && !noDraft && <button className="btn primary" onClick={() => run({ op: 'return', note }, '돌려보냈습니다')}>돌려보내기</button>}
-          {!noDraft && (!k || st === '작성 중' || st === '돌려받음') && draftOpen && <button className={`btn${rfOnly ? '' : ' primary'}`} onClick={() => run({ op: 'draft', items }, '초안을 넣었습니다. 학생이 고쳐서 보냅니다', false)}>초안 넣기</button>}
+          {!rfOnly && !noDraft && (!k || st === '작성 중' || st === '돌려받음') && draftOpen && <button className="btn primary" onClick={() => run({ op: 'draft', items }, '초안을 넣었습니다. 학생이 고쳐서 보냅니다', false)}>초안 넣기</button>}
           {/* 대신 마감: 쿼터 끝 14일 전부터만, 한 번 묻는다(학생은 더 적을 수 없음) */}
           {st === '승인' && finalOpen && <button className="btn" onClick={() => setAskClose(true)}>대신 마감</button>}
           {st === '마감 제출' && <button className="btn primary" disabled={!grade} onClick={() => { if (!grade) return; run({ op: 'evaluate', grade, note }, sent ? '확정했습니다 (돌아보기 함께)' : '확정했습니다', true, sent ? () => saveRefl(r => confirmReflection(r, by, nowIso(), fb)) : undefined); }}>확인 · 확정</button>}
-          {/* KPI 장이 없는데(또는 마감 전) 돌아보기만 낸 학생: 예외로 돌아보기만 확정 */}
-          {onlyConfirm && <button className={`btn${rfOnly ? ' primary' : ''}`} onClick={() => { saveRefl(r => confirmReflection(r, by, nowIso(), fb)); toast('돌아보기만 확인했습니다'); }}>돌아보기만 확인</button>}
+          {/* 돌아보기만 확인은 위 돌아보기 구역 안으로 옮겼다 (묶음 5) */}
           {st === '확정' && !returning && <button className="btn" onClick={() => setReturning(true)}>확정 풀기</button>}
           {st === '확정' && returning && <button className="btn primary" onClick={() => run({ op: 'reopen', reason: note }, selfEval?.confirmedAt ? '확정을 풀었습니다 (돌아보기도)' : '확정을 풀었습니다', false, selfEval?.confirmedAt ? () => saveRefl(unconfirmReflection) : undefined)}>사유 적고 확정 풀기</button>}
         </div>

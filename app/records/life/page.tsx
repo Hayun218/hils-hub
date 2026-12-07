@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { Suspense, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { toast, undoToast } from '@/lib/toast';
+import { toast } from '@/lib/toast';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
@@ -34,7 +34,11 @@ function Life() {
   type Gone = { rec: StudentRecord; removed: StudentRecord[]; beforeId?: string };
   const [gone, setGone] = useState<Gone[]>([]);
   const undoBtn = useRef<HTMLButtonElement>(null);
-  const restore = (g: Gone) => { hub.restoreRecords(g.removed, g.beforeId); setGone(xs => xs.filter(x => x.rec.id !== g.rec.id)); };
+  // 되돌린 뒤 포커스는 돌아온 줄의 × (check U2 권장 2)
+  const restore = (g: Gone) => {
+    hub.restoreRecords(g.removed, g.beforeId); setGone(xs => xs.filter(x => x.rec.id !== g.rec.id));
+    window.setTimeout(() => document.querySelector<HTMLElement>(`tr[data-rec="${g.rec.id}"] .rec-del`)?.focus(), 50);
+  };
   const del = (r: StudentRecord) => {
     const removed = hub.records.filter(x => x.id === r.id || x.data?.fromRecord === r.id);
     const ids = new Set(removed.map(x => x.id));
@@ -43,8 +47,8 @@ function Life() {
     const g: Gone = { rec: r, removed, beforeId };
     hub.removeRecord(r.id);
     setGone(xs => [...xs, g]);
-    const linked = removed.length - 1;
-    undoToast(`${name(r.studentId)} · ${r.title} 기록을 지웠습니다${linked ? ` (지도 사유 ${linked}건 포함)` : ''}`, () => restore(g));
+    // 지운 자리 줄이 같은 말을 하므로 알림은 띄우지 않는다(패턴 4-3, check U2 권장 1). 지도 사유도 같이 지웠으면 그 줄에 적는다
+    
     requestAnimationFrame(() => undoBtn.current?.focus());
   };
 
@@ -102,18 +106,20 @@ function Life() {
           {!byStudent && <div className="table-wrap">
             {sheet !== '상점·벌점' && <div className="toolbar"><FormLink no={4} label="빈 양식 (별지 4)" /></div>}
             {sheet === '상점·벌점' && incFor && <div className="callout gold small" style={{ marginBottom: 12 }}>{name(incFor)} 지도 사유가 생겼습니다. <Link href={`/records/interviews?student=${incFor}&kind=지도`}>지도 면담 쓰기 ›</Link></div>}
-            <table className="t">
+            {/* 칸 너비 고정: 입력 줄을 열어도 · 지운 자리 줄이 생겨도 머리가 움직이지 않게 (manager 13:50, 패턴 1-2) */}
+            <table className="t t-fixed life-table">
+              <colgroup><col className="c-date" /><col className="c-student" /><col className="c-kind" /><col /><col className="c-teacher" /><col className="c-act" /></colgroup>
               <thead><tr><th>날짜</th><th>학생</th><th>구분</th><th>내용</th><th>교사</th><th /></tr></thead>
               <tbody>
                 {sheet === '상점·벌점' && <QuickMerit studentId={params.get('student') || undefined} initialOpen={adding}
                   onSaved={(id, inc) => { setFresh(id); setIncFor(inc || ''); window.setTimeout(() => setFresh(f => (f === id ? '' : f)), 2000); }} />}
                 {recent.map(r => goneIds.has(r.id) ? (
                   <tr key={r.id} className="row-gone">
-                    <td colSpan={5} className="small muted">{name(r.studentId)} · {r.title} 기록을 지웠습니다</td>
+                    <td colSpan={5} className="small muted">{name(r.studentId)} · {r.title} 기록을 지웠습니다{(() => { const n = (gone.find(x => x.rec.id === r.id)?.removed.length || 1) - 1; return n ? ` (지도 사유 ${n}건 포함)` : ''; })()}</td>
                     <td className="num"><button ref={gone.at(-1)?.rec.id === r.id ? undoBtn : undefined} type="button" className="btn sm ghost" onClick={() => { const g = gone.find(x => x.rec.id === r.id); if (g) { restore(g); toast('되돌렸습니다', 'ok'); } }}>되돌리기</button></td>
                   </tr>
                 ) : (
-                  <tr key={r.id} className={r.id === fresh ? 'row-new' : undefined}>
+                  <tr key={r.id} data-rec={r.id} className={r.id === fresh ? 'row-new' : undefined}>
                     <td className="small date">{r.date}</td>
                     <td><Link href={`/students/${r.studentId}`}><b>{name(r.studentId)}</b></Link></td>
                     <td><Badge tone={r.type === 'merit' ? 'green' : r.type === 'demerit' ? 'orange' : 'red'}>{r.type === 'merit' ? `상점 +${r.data.points}` : r.type === 'demerit' ? `벌점 ${r.data.points}` : '지도 사유'}</Badge>{r.private && <> <Badge tone="line">비공개</Badge></>}</td>

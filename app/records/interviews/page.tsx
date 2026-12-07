@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { Suspense, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
@@ -37,6 +37,36 @@ function Interviews() {
   const [writing, setWriting] = useState(params.get('new') === '1' || !!params.get('student'));
   const [more, setMore] = useState(false);
   const [pick, setPick] = useState<null | '정기' | '지도'>(null); // 요약 줄에서 누른 "남은 학생" 목록 (check 목록 3 H-2 · 3)
+  // 면담 일지는 종이 서식 한 장 = 화면 전환 양식 (오더 U 패턴 1-4, 묶음 2): 열면 주소에 ?form=1 이 붙고,
+  // 브라우저 뒤로 = 목록으로. 적어 둔 글이 있으면 그 자리에 머물고 묻는다. 화면의 "목록으로"로 나가면 붙인 주소 한 칸을 되돌린다.
+  const pushed = useRef(false);
+  const writingRef = useRef(false);
+  useEffect(() => {
+    writingRef.current = writing;
+    const inForm = () => new URLSearchParams(window.location.search).has('form');
+    const withForm = () => { const u = new URL(window.location.href); u.searchParams.set('form', '1'); return u.pathname + u.search; };
+    if (writing && !inForm()) { window.history.pushState(window.history.state, '', withForm()); pushed.current = true; }
+    if (!writing && inForm()) {
+      if (pushed.current) { pushed.current = false; window.history.back(); }
+      else { const u = new URL(window.location.href); u.searchParams.delete('form'); window.history.replaceState(window.history.state, '', u.pathname + u.search); }
+    }
+  }, [writing]);
+  useEffect(() => {
+    const onPop = () => {
+      const inForm = new URLSearchParams(window.location.search).has('form');
+      // 앞으로 가기로 양식 주소에 돌아오면 양식을 다시 연다(새 양식, check U3 권장 2)
+      if (inForm && !writingRef.current) { pushed.current = true; setOpenId(null); setFromReq(null); setWriting(true); return; }
+      if (!writingRef.current || inForm) return;
+      if (dirty.current) { // 머물고 묻는다: 주소를 다시 양식으로
+        const u = new URL(window.location.href); u.searchParams.set('form', '1');
+        window.history.pushState(window.history.state, '', u.pathname + u.search); pushed.current = true;
+        setAskLeave(true); return;
+      }
+      pushed.current = false; leave();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // 목록 ↔ 쓰기: 열면 맨 위, 목록으로 돌아오면 보던 자리 (생기부와 같은 규칙)
   const listY = useRef(0);
   const prevW = useRef(writing);

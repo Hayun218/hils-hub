@@ -392,7 +392,8 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
   // 신청 내역: 내가 낸 것 전부, 최근 것부터
   type Row = { id: string; kind: string; text: string; at: string; status: string; note?: string; tone: 'ok' | 'wait' | 'bad' | 'none'; edit?: 'ask' | 'diag' };
   // 정기 면담 질문 · 진단은 쿼터마다 하나 → 종류에 쿼터 이름. 쿼터가 지나도 담임이 면담을 쓰기 전까지는 "대기"(교사 목록에도 남아 있다, manager 13:45 — "종료"는 철회)
-  const qOf = (p: string) => `${Number(p.slice(6))}쿼터`;
+  // 학년도가 다르면 앞에 학년도 (교사 목록과 같은 이름, check U2 권장 3)
+  const qOf = (p: string) => `${p.slice(0, 4) === today().slice(0, 4) ? '' : `${p.slice(0, 4)}학년도 `}${Number(p.slice(6))}쿼터`;
   const evalState = (r: InterviewRequest): Pick<Row, 'status' | 'tone'> => r.status === '면담 완료' ? { status: '면담 완료', tone: 'ok' } : { status: '대기', tone: 'wait' };
   const rows: Row[] = [
     ...reqs.filter(r => r.kind === '자기 평가' && r.ask).map(r => ({ id: `${r.id}-a`, kind: `면담 신청(정기 · ${qOf(r.period)})`, text: r.ask, at: r.createdAt, ...evalState(r), edit: r.period === me.period && r.status !== '면담 완료' ? 'ask' as const : undefined })),
