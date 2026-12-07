@@ -114,7 +114,7 @@ npm test           # 규칙 검사 (node --test, lib/*.test.ts)
 | 디메릿 → 지도 사유 자동 생성, 면담 단계 (제33조), 기록 지우기 | `lib/store.tsx` |
 | 담임 배정 (제35조) | `lib/homeroom.ts` |
 | 시간표 자동 생성·검사, 당번표 | `lib/generators.ts`, `lib/timetable.ts` |
-| 커리큘럼·교과 로드맵 (제17조, 제21조, 별표 3) | `lib/curriculum.ts`, `lib/roadmaps.ts`, `lib/curriculumPresets.ts` |
+| 커리큘럼·교과 로드맵 (제17조, 제21조, 별표 3) | `lib/curriculum.ts`, `lib/roadmaps.ts`, `lib/roadmapSheet.ts` |
 | 졸업·수료 지표 (별표 2) | `lib/graduation.ts` |
 | 진단평가 (제20조, 별표 7) | `lib/diagnosis.ts` |
 | 별지 원문 → 입력 템플릿·Word | `lib/formTemplate.ts`, `lib/formDocx.ts` |
