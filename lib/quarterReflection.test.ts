@@ -148,3 +148,14 @@ test('지난 쿼터: 이번 쿼터 전의 KPI 달성 · 발표 평가 · 돌아�
   const p = pastQuarters(kpis, reqs, 's1', '2027-Q1');
   assert.deepEqual(p.map(x => [x.period, x.rate, x.grade, x.reflection?.good, x.reflection?.feedback]), [['2026-Q4', 1, '충족', '가상', '가상 피드백'], ['2026-Q3', null, undefined, '가상 옛', undefined]]);
 });
+
+// 오더 Q 5단계: 쿼터 돌아보기(학생 글 · 피드백)는 학부모 월간 일지 · 학습 진도 보고서 · AI로 가지 않는다
+test('돌아보기 글은 월간 일지 · 진도 보고서 · AI가 읽지 않는다', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const files = ['lib/monthlyLog.ts', 'lib/ai.ts', 'components/ReportSheet.tsx',
+    ...readdirSync('app/api/ai', { recursive: true }).filter(f => String(f).endsWith('.ts')).map(f => `app/api/ai/${f}`)];
+  for (const f of files) {
+    const src = readFileSync(f, 'utf8');
+    for (const word of ['interviewRequests', 'kpiNotes', 'reflectionSubmitted', 'feedbackBy']) assert.ok(!src.includes(word), `${f}에 ${word}`);
+  }
+});

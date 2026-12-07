@@ -2,7 +2,9 @@
 // 학교 원본 양식이 정해진 것(학습 진도 보고서, 입학 서류)은 여기서 만들지 않는다.
 import { AlignmentType, BorderStyle, Document, Packer, Paragraph, ShadingType, Table, TableCell, TextRun, WidthType } from 'docx';
 import { bodyWidth, fitTable, spans } from './docxTable';
-import type { DiagnosticExam, GedExam, GradeSheet, HubState, QuarterKpi, Student, StudentRecord } from './types';
+import type { DiagnosticExam, GedExam, GradeSheet, HubState, InterviewRequest, QuarterKpi, Student, StudentRecord } from './types';
+import { reflectionSubmitted } from './quarterReflection';
+import { readFromRequest } from './interviewRequest';
 import { achievement, currentOf, quarterRate } from './quarterKpi';
 import { GRAD_ITEMS, TRACK_LABEL, gradStatus, itemsOf, trackOf } from './graduation';
 import { gradeLabel, today } from './rules';
@@ -66,17 +68,38 @@ export function gradesDocx(s: Student, year: string, sheets: GradeSheet[]) {
 }
 
 /** 쿼터 KPI (묶음 K5): 그 학년도 장을 쿼터마다 표 하나 — 종류 · KPI · 측정 방법 · 출발 · 최종 · 목표 · 달성, 아래 쿼터 달성 · 발표 평가 · 상태 */
-export function kpiDocx(s: Student, year: string, sheets: QuarterKpi[], current: string) {
+/** 쿼터 KPI + 쿼터 돌아보기 (오더 Q 7장): 쿼터마다 KPI 표 아래 "돌아보기"(KPI별 서술 · 잘한 것 · 어려웠던 것 · 다음 쿼터 · 교사 피드백 · 확정).
+ *  KPI 장이 없는 쿼터도 돌아보기가 제출됐으면 구역을 만든다. 쓰는 중(제출 전) 돌아보기는 넣지 않는다. 묻고 싶은 것 · 진단평가 신청은 면담 쪽 글이라 넣지 않는다 */
+export function kpiDocx(s: Student, year: string, sheets: QuarterKpi[], current: string, reflections: InterviewRequest[] = [], tname: (id: string) => string = id => id) {
   // 쿼터 제목은 화면 말로: 승인 = 진행 중(지난 쿼터면 마감 안 함), 마감 제출 = 발표 평가 대기
   const word = (k: QuarterKpi) => k.status === '승인' ? (k.period < current ? '마감 안 함' : '진행 중') : k.status === '마감 제출' ? '발표 평가 대기' : k.status;
   const pct = (r: number | null) => (r === null ? '' : `${Math.round(r * 100)}%`);
+  const refl = reflections.filter(r => r.studentId === s.id && r.kind === '자기 평가' && r.period.startsWith(year) && reflectionSubmitted(r));
+  const periods = [...new Set([...sheets.map(k => k.period), ...refl.map(r => r.period)])].sort();
+  const reflBlock = (r: InterviewRequest, k?: QuarterKpi) => {
+    const rows: string[][] = [
+      ...Object.entries(r.kpiNotes || {}).map(([id, t]) => [k?.items.find(x => x.id === id)?.name || 'KPI', t]),
+      ...(r.good ? [['잘한 것', r.good]] : []), ...(r.hard ? [['어려웠던 것', r.hard]] : []), ...(r.next ? [['다음 쿼터에 바꿀 것', r.next]] : []),
+      ...(r.feedback ? [['교사 피드백', `${r.feedback}${r.feedbackBy ? ` (${tname(r.feedbackBy)})` : ''}`]] : []),
+      ['확정', r.confirmedAt ? `${r.confirmedAt.slice(0, 10)}${r.confirmedBy ? ` · ${tname(r.confirmedBy)}` : ''}` : '확정 전'],
+      ...(r.writtenBy ? [['적은 사람', `담임이 받아 적음 (${tname(r.writtenBy)})`]] : []),
+    ];
+    return [p('돌아보기'), table(rows, true)];
+  };
   return doc([
     ...title('쿼 터  K P I', `${year}학년도 · ${s.name} (${s.classGroup || s.schoolLevel})`),
-    ...[...sheets].sort((a, b) => a.period.localeCompare(b.period)).flatMap(k => [
-      h(`${Number(k.period.slice(-1))}쿼터 · ${word(k)}`),
-      table([['종류', 'KPI', '측정 방법', '출발', '최종', '목표', '달성'], ...k.items.map(x => [x.kind, x.name, x.measure, String(x.start), currentOf(x) === null ? '최종 값 없음' : String(currentOf(x)), `${x.target} ${x.unit}`, currentOf(x) === null ? '0%' : pct(achievement(x))])]),
-      p(`쿼터 달성 ${pct(quarterRate(k)) || '–'}${k.presentation ? ` · 발표 평가 ${k.presentation.grade}${k.presentation.note ? ` (${k.presentation.note})` : ''}` : ''}`),
-    ]),
+    ...periods.flatMap(per => {
+      const k = sheets.find(x => x.period === per);
+      const r = refl.find(x => x.period === per);
+      return [
+        h(`${Number(per.slice(-1))}쿼터${k ? ` · ${word(k)}` : ' · KPI 없음'}`),
+        ...(k ? [
+          table([['종류', 'KPI', '측정 방법', '출발', '최종', '목표', '달성'], ...k.items.map(x => [x.kind, x.name, x.measure, String(x.start), currentOf(x) === null ? '최종 값 없음' : String(currentOf(x)), `${x.target} ${x.unit}`, currentOf(x) === null ? '0%' : pct(achievement(x))])]),
+          p(`쿼터 달성 ${pct(quarterRate(k)) || '–'}${k.presentation ? ` · 발표 평가 ${k.presentation.grade}${k.presentation.note ? ` (${k.presentation.note})` : ''}` : ''}`),
+        ] : []),
+        ...(r ? reflBlock(r, k) : []),
+      ];
+    }),
   ]);
 }
 
@@ -85,8 +108,12 @@ const LABEL: Record<string, string> = {
   promise: '약속', follow: '후속 조치', reason: '사유', points: '점수', area: '영역', action: '조치', note: '비고', level: '레벨', from: '이전', to: '이후',
 };
 const fields = (r: StudentRecord) => Object.entries(r.data).filter(([, v]) => v !== '' && v !== undefined).map(([k, v]) => [LABEL[k] || k, String(v)]);
-/** 면담: 종류 · 신청자 · 주제는 지금 규칙으로 한 줄(예전 "학습" → 신청 · 교과), 나머지 칸은 그대로 */
-const interviewFields = (r: StudentRecord) => [['면담 종류', interviewLabel(readInterview(r.data))], ...fields(r).filter(([k]) => !['면담 종류', 'topics', 'requester'].includes(k))];
+/** 면담: 종류 · 신청자 · 주제는 지금 규칙으로 한 줄(예전 "학습" → 신청 · 교과), 학생이 보낸 글(data.fromRequest)은 읽을 수 있게 풀어서, 나머지 칸은 그대로 */
+const interviewFields = (r: StudentRecord) => {
+  const f = readFromRequest(r.data);
+  const sent = f ? [['학생이 보낸 글', [f.good && `잘한 것: ${f.good}`, f.hard && `어려웠던 것: ${f.hard}`, f.next && `다음 쿼터에 바꿀 것: ${f.next}`, f.ask && `${f.kind === '면담 신청' ? '이야기하고 싶은 것' : '묻고 싶은 것'}: ${f.ask}`, f.wantDiagnosis && `추가 진단평가 신청: ${f.wantDiagnosis}`].filter(Boolean).join('\n')]] : [];
+  return [['면담 종류', interviewLabel(readInterview(r.data))], ...fields(r).filter(([k]) => !['면담 종류', 'topics', 'requester', 'fromRequest'].includes(k)), ...sent];
+};
 
 /** 면담 일지 한 건 (별지 8 항목) */
 export function interviewDocx(s: Student, r: StudentRecord, tname: (id: string) => string) {
