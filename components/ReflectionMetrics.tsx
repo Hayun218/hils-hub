@@ -33,7 +33,7 @@ export default function ReflectionMetrics({ m, teacher }: { m: QuarterMetrics; t
           주간 계획 {m.planWeeks} / {N}주 · 돌아보기 {m.reflectWeeks} / {N}주 · 독서록 {m.reading}권 · {att} · 상점 {m.merit} · 벌점 {m.demerit}
           <span className="rf-tasks"> · 할 일 {m.tasks.done} / {m.tasks.total}</span>
         </p>
-        {teacher && N > 0 && <p className="rf-line rf-sub">할 일 주별 {m.tasksByWeek.map(w => `${md(w.week)} ${w.done}/${w.total}`).join(' · ')}</p>}
+        {teacher && N > 0 && m.tasks.total > 0 && <p className="rf-line rf-sub">할 일 주별 {m.tasksByWeek.map(w => `${md(w.week)} ${w.done}/${w.total}`).join(' · ')}</p>}
       </div>
     </div>
   );

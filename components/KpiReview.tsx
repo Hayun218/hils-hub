@@ -2,7 +2,14 @@
 // 쿼터 KPI 검토 창 (담임): 검토 대기 → 승인 · 고쳐서 승인 · 돌려보내기, 진행 중 → 목표 고치기 · 대신 마감,
 // 마감 제출 → 발표 평가(우수 · 충족 · 보완) · 확정, 확정 → 확정 풀기, 미작성 · 작성 중 → 초안 넣기(예시).
 // 동작은 늘 그 순간 store에 저장된 장을 다시 읽어 staffKpi에 넘긴다(옛 화면으로 덮지 않음).
+// 쿼터 돌아보기 점검 (오더 Q 5-3): 지표(할 일은 주별) → 이번 쿼터 돌아보기 → 지난 쿼터(접힌 줄) → 피드백(저장 ≠ 확정) → 발표 평가 · 확정.
+// "확인 · 확정"은 KPI 평가와 돌아보기 확정을 함께, "확정 풀기"는 둘 다 푼다. KPI 장이 없는데 돌아보기를 냈으면 "돌아보기만 확인"(예외).
 import { useState } from 'react';
+import { useAuth } from '@/lib/auth';
+import { gradeLabel as gl, today } from '@/lib/rules';
+import { confirmReflection, metricsFor, pastQuarters, reflectionSubmitted, saveFeedback, unconfirmReflection, writeFor } from '@/lib/quarterReflection';
+import ReflectionMetrics from './ReflectionMetrics';
+import type { HubState, InterviewRequest } from '@/lib/types';
 import Link from 'next/link';
 import { useHub } from '@/lib/store';
 import { gradeLabel } from '@/lib/rules';
@@ -33,14 +40,31 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
   const finalOpen = ctxFor(sid).finalOpen;
   const editable = st === '검토 대기' || !k || st === '작성 중' || st === '돌려받음';
   const changed = !!k && JSON.stringify(items) !== JSON.stringify(k.items);
+  const auth = useAuth();
+  const by = auth.me?.teacherId || auth.me?.id || '교사';
   const selfEval = (hub.interviewRequests || []).find(r => r.studentId === sid && r.kind === '자기 평가' && r.period === period);
+  const sent = !!selfEval && reflectionSubmitted(selfEval);
+  const young = ['초1', '초2'].includes(gl(s.birthYear));
+  const metrics = metricsFor(hub as unknown as HubState, sid, period, today());
+  const past = pastQuarters(hub.quarterKpis || [], hub.interviewRequests || [], sid, period);
+  const [pastOpen, setPastOpen] = useState('');
+  const [fb, setFb] = useState(selfEval?.feedback || '');
+  const [writeIn, setWriteIn] = useState<{ good: string; hard: string } | null>(null);
+  const nowIso = () => new Date().toISOString();
+  /** 그 순간 저장된 자기 평가로 고친다 (학생이 그 사이 고쳤을 수 있다) */
+  const saveRefl = (fn: (r: InterviewRequest) => InterviewRequest) => {
+    const cur = (hub.interviewRequests || []).find(r => r.studentId === sid && r.kind === '자기 평가' && r.period === period);
+    if (cur) hub.saveInterviewRequest(fn(cur));
+  };
+  const nameOf = (itemId: string) => k?.items.find(x => x.id === itemId)?.name || 'KPI';
 
   /** 지금 저장된 장으로 다시 검사하고 저장. 다음 학생이 있으면 넘어간다 */
-  const run = (op: StaffKpiOp, done: string, next = true) => {
+  const run = (op: StaffKpiOp, done: string, next = true, also?: () => void) => {
     const cur = (hub.quarterKpis || []).find(x => x.id === kpiId(sid, period));
     const r = staffKpi(cur, op, ctxFor(sid));
     if ('error' in r) { toast(r.error, 'error'); return; }
     hub.saveQuarterKpi(r);
+    also?.(); // KPI가 저장된 뒤에만 (돌아보기 확정 · 풀기가 KPI와 어긋나지 않게)
     toast(done);
     const after = queue[pos + 1];
     if (next && after) onNext(after); else onClose();
@@ -113,13 +137,56 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
           </div>
         )}
 
-        {(st === '마감 제출' || st === '확정') && selfEval && (
-          <div className="kpi-self">
-            <h3 className="small">그 쿼터 자기 평가</h3>
-            <p className="small"><b>잘한 것</b> {selfEval.good || '–'}</p>
-            <p className="small"><b>어려운 것</b> {selfEval.hard || '–'}</p>
-          </div>
-        )}
+        {/* 지표: 학생 화면과 같은 값, 교사 창은 할 일을 주별로 */}
+        {(k || sent) && <div className="kpi-self"><ReflectionMetrics m={metrics} teacher /></div>}
+
+        {/* 이번 쿼터 돌아보기: 제출된 것만 글을 보인다(쓰는 중은 아직 보낸 것이 아니다) */}
+        <div className="kpi-self">
+          <h3 className="small">이번 쿼터 돌아보기 <span className="tiny muted">{!selfEval || (!sent && !selfEval.draft) ? '아직 안 씀' : !sent ? '아직 제출 전 (쓰는 중)' : selfEval.confirmedAt ? '확정됨' : selfEval.writtenBy ? '제출됨 · 선생님이 받아 적음' : '제출됨'}</span></h3>
+          {sent && selfEval && <>
+            {Object.entries(selfEval.kpiNotes || {}).map(([id, t]) => <p key={id} className="small"><b>{nameOf(id)}</b> {t}</p>)}
+            {selfEval.good && <p className="small"><b>잘한 것</b> {selfEval.good}</p>}
+            {selfEval.hard && <p className="small"><b>어려웠던 것</b> {selfEval.hard}</p>}
+            {selfEval.next && <p className="small"><b>다음 쿼터에 바꿀 것</b> {selfEval.next}</p>}
+          </>}
+          {/* 초1 · 2: 담임이 받아 적는다 */}
+          {young && !sent && !writeIn && <button className="linklike small" onClick={() => setWriteIn({ good: '', hard: '' })}>대신 적기 (말로 듣고 받아 적기)</button>}
+          {writeIn && <div className="kpi-writein">
+            <textarea className="input" rows={2} value={writeIn.good} onChange={e => setWriteIn({ ...writeIn, good: e.target.value })} placeholder="잘한 것" aria-label="잘한 것" />
+            <textarea className="input" rows={2} value={writeIn.hard} onChange={e => setWriteIn({ ...writeIn, hard: e.target.value })} placeholder="어려웠던 것" aria-label="어려웠던 것" />
+            <div className="row"><button className="btn sm" onClick={() => setWriteIn(null)}>취소</button>
+              <button className="btn sm" onClick={() => {
+                if (!writeIn.good.trim() && !writeIn.hard.trim()) { toast('잘한 것이나 어려웠던 것을 적어 주세요', 'error'); return; }
+                const next = writeFor(hub.interviewRequests || [], writeIn, { sid, period, by, now: nowIso(), newId: `ir${Date.now().toString(36)}` });
+                const r = next.find(x => x.studentId === sid && x.kind === '자기 평가' && x.period === period);
+                if (r) hub.saveInterviewRequest(r);
+                setWriteIn(null); toast('받아 적었습니다');
+              }}>받아 적기 저장</button></div>
+          </div>}
+        </div>
+
+        {past.length > 0 && <div className="kpi-self">
+          <h3 className="small">지난 쿼터</h3>
+          {past.map(p => (
+            <div key={p.period} className="kpi-past-row">
+              <button className="linklike small" aria-expanded={pastOpen === p.period} onClick={() => setPastOpen(pastOpen === p.period ? '' : p.period)}>
+                {periodLabel(p.period)} · 달성 {pct(p.rate)}{p.grade ? ` · 발표 ${p.grade}` : ''}{p.reflection ? '' : ' · 돌아보기 없음'} {pastOpen === p.period ? '▴' : '▾'}
+              </button>
+              {pastOpen === p.period && p.reflection && <div className="kpi-past-body">
+                {p.reflection.good && <p className="small"><b>잘한 것</b> {p.reflection.good}</p>}
+                {p.reflection.hard && <p className="small"><b>어려웠던 것</b> {p.reflection.hard}</p>}
+                {p.reflection.next && <p className="small"><b>다음 쿼터에 바꿀 것</b> {p.reflection.next}</p>}
+                {p.reflection.feedback && <p className="small muted">그때 피드백 · {p.reflection.feedback}</p>}
+              </div>}
+            </div>
+          ))}
+        </div>}
+
+        {/* 피드백: 저장 ≠ 확정. 학생에게 보인다 */}
+        {sent && selfEval && <div className="kpi-sub kpi-fb">
+          <textarea className="input grow" rows={2} value={fb} onChange={e => setFb(e.target.value)} placeholder="돌아보기 피드백 (학생에게 보입니다)" aria-label="돌아보기 피드백" />
+          <button className="btn sm" disabled={fb.trim() === (selfEval.feedback || '')} onClick={() => { saveRefl(r => saveFeedback(r, fb, by, nowIso())); toast('피드백을 저장했습니다 (확정은 아직)'); }}>피드백 저장</button>
+        </div>}
 
         {st === '마감 제출' && (
           <div className="kpi-sub">
@@ -143,9 +210,11 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
           {(!k || st === '작성 중' || st === '돌려받음') && <button className="btn primary" onClick={() => run({ op: 'draft', items }, '초안을 넣었습니다. 학생이 고쳐서 보냅니다', false)}>초안 넣기</button>}
           {/* 대신 마감: 쿼터 끝 14일 전부터만, 한 번 묻는다(학생은 더 적을 수 없음) */}
           {st === '승인' && finalOpen && <button className="btn" onClick={() => { if (window.confirm(`${s.name} 학생의 ${periodLabel(period).replace(/^\d+학년도 /, '')} KPI를 대신 마감할까요? 학생은 더 적을 수 없습니다.${k && missingFinal(k).length ? `\n최종 값을 안 적은 KPI ${missingFinal(k).length}개는 0%로 계산됩니다.` : ''}`)) run({ op: 'closeFor' }, '대신 마감했습니다', false); }}>대신 마감</button>}
-          {st === '마감 제출' && <button className="btn primary" disabled={!grade} onClick={() => grade && run({ op: 'evaluate', grade, note }, '확정했습니다')}>확인 · 확정</button>}
+          {st === '마감 제출' && <button className="btn primary" disabled={!grade} onClick={() => { if (!grade) return; run({ op: 'evaluate', grade, note }, sent ? '확정했습니다 (돌아보기 함께)' : '확정했습니다', true, sent ? () => saveRefl(r => confirmReflection(r, by, nowIso(), fb)) : undefined); }}>확인 · 확정</button>}
+          {/* KPI 장이 없는데(또는 마감 전) 돌아보기만 낸 학생: 예외로 돌아보기만 확정 */}
+          {sent && selfEval && !selfEval.confirmedAt && (!k || st === '작성 중' || st === '돌려받음' || st === '검토 대기') && <button className="btn" onClick={() => { saveRefl(r => confirmReflection(r, by, nowIso(), fb)); toast('돌아보기만 확인했습니다'); }}>돌아보기만 확인</button>}
           {st === '확정' && !returning && <button className="btn" onClick={() => setReturning(true)}>확정 풀기</button>}
-          {st === '확정' && returning && <button className="btn primary" onClick={() => run({ op: 'reopen', reason: note }, '확정을 풀었습니다', false)}>사유 적고 확정 풀기</button>}
+          {st === '확정' && returning && <button className="btn primary" onClick={() => run({ op: 'reopen', reason: note }, selfEval?.confirmedAt ? '확정을 풀었습니다 (돌아보기도)' : '확정을 풀었습니다', false, selfEval?.confirmedAt ? () => saveRefl(unconfirmReflection) : undefined)}>사유 적고 확정 풀기</button>}
         </div>
       </div>
     </div>

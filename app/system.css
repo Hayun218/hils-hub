@@ -1460,6 +1460,12 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .kpi-unit { width: 64px; }
 .kpi-self { margin: 12px 0; }
 .kpi-self p { margin: 2px 0; }
+.kpi-self h3 { margin: 0 0 6px; }
+.kpi-writein { display: grid; gap: 6px; margin-top: 6px; }
+.kpi-writein .row { justify-content: flex-end; gap: 8px; }
+.kpi-past-row { padding: 4px 0; border-top: 1px solid var(--line-tertiary); }
+.kpi-past-body { padding: 4px 0 4px 12px; }
+.kpi-fb { align-items: flex-start; }
 /* 묶음 K4 · 학생 쿼터 KPI 띠 (계획 탭 맨 위). 막대 없이 글자, 상태 색은 tone 네 가지만 */
 .stu-kpi { gap: 8px; }
 .stu-kpi-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }

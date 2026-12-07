@@ -2,7 +2,7 @@
 // 쿼터 KPI (교사, 묶음 K): 학생이 쓴 KPI(항목 · 출발 · 목표)를 담임이 검토해 승인 · 돌려보내고, 쿼터 끝에 발표 평가로 확정한다.
 // 규칙은 전부 lib/quarterKpi.ts(staffKpi · shownStatus · quarterRate)를 부르고, 이 화면은 상태를 직접 바꾸지 않는다.
 // 승인은 학생 권한(students)이 있는 교직원 모두. 담임 계정은 기본 목록이 내 담임 학생일 뿐이다.
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
@@ -57,6 +57,12 @@ function KpiPage() {
   const sheet = (sid: string) => (hub.quarterKpis || []).find(x => x.id === kpiId(sid, period));
   const rows = students.map(s => { const k = sheet(s.id); return { s, k, st: shownStatus(k, win.ended) }; });
   const shown = rows.filter(r => inTab(tab, r.st));
+  // 쿼터 첫 주: 주소로 탭을 고르지 않았고 "지금 할 일"이 비어 있으면 "안 씀 · 쓰는 중"으로 연다 (오더 Q, KPI는 쿼터 초 필수)
+  const firstOpen = useRef(true);
+  useEffect(() => {
+    if (!firstOpen.current) return; firstOpen.current = false;
+    if (!params.get('tab') && win.firstWeek && period === thisPeriod && !rows.some(r => inTab('지금 할 일', r.st)) && rows.some(r => inTab('안 씀 · 쓰는 중', r.st))) setTab('안 씀 · 쓰는 중');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const isCurrent = period === thisPeriod;
   // 지난 쿼터에 발표 평가를 기다리는 장 (홈 할 일 "발표 평가"에 같이 세는 것): 이번 쿼터를 볼 때 요약 아래 한 줄로 알린다
   const ids = new Set(students.map(s => s.id));

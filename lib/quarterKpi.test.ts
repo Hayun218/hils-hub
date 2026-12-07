@@ -251,15 +251,16 @@ test('새지 않음: 진도 보고서 · 월간 일지 · AI 코드는 quarterKp
   assert.ok(!JSON.stringify(buildMonthly(x as never)).includes('KPI표식XYZ'));
 });
 
-test('kpiTodos: 미작성은 첫 주에만, 검토 대기는 늘, 발표 평가 대기는 지난 쿼터 장도, 마감 안 함은 마지막 주에만', async () => {
+test('kpiTodos: 미작성은 마감 창 전까지(첫 주가 지나면 late), 검토 대기는 늘, 발표 평가 대기는 지난 쿼터 장도, 마감 안 함은 마지막 주에만', async () => {
   const { kpiTodos } = await import('./kpiTodos.ts');
   const cal = [{ start: '2027-01-07', title: '1쿼터 개학' }, { start: '2027-04-15', title: '1쿼터 방학' }, { start: '2027-04-27', title: '2쿼터 개학' }, { start: '2027-07-10', title: '2쿼터 방학' }] as CalendarEvent[];
   const stu = (id: string) => ({ id, name: id, status: '재학', birthYear: 2012 }) as never;
   const students = [stu('a'), stu('b'), stu('c')];
   const sheet = (sid: string, period: string, status: QuarterKpi['status']) => ({ id: kpiId(sid, period), studentId: sid, period, status, items: [], history: [], updatedAt: 't' }) as QuarterKpi;
   const list = [sheet('a', '2027-Q1', '검토 대기')];
-  assert.deepEqual(kpiTodos(list, students, cal, '2027-01-12'), { review: 1, missing: 2, evaluate: 0, notClosed: 0 });
-  assert.equal(kpiTodos(list, students, cal, '2027-01-14').missing, 0);
+  assert.deepEqual(kpiTodos(list, students, cal, '2027-01-12'), { review: 1, missing: 2, late: false, evaluate: 0, notClosed: 0 });
+  assert.deepEqual([kpiTodos(list, students, cal, '2027-01-20').missing, kpiTodos(list, students, cal, '2027-01-20').late], [2, true]); // 첫 주가 지나도 사라지지 않고 빨강
+  assert.equal(kpiTodos(list, students, cal, '2027-04-05').missing, 0); // 마감 창(끝 14일 전)부터는 세지 않는다
   // 기본 틀을 넣어도(작성 중) · 돌려받아도 아직 안 낸 학생으로 센다
   assert.equal(kpiTodos([...list, sheet('b', '2027-Q1', '작성 중'), sheet('c', '2027-Q1', '돌려받음')], students, cal, '2027-01-12').missing, 2);
   const later = [sheet('a', '2027-Q1', '마감 제출'), sheet('b', '2027-Q2', '승인')];
