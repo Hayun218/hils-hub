@@ -408,6 +408,10 @@ table.t tr.t-add-open td { padding-top: 0; padding-bottom: 0; }
 .row-add { width: 100%; height: 48px; padding: 0; border: 0; background: none; color: var(--brand); font: 600 var(--t-body2); text-align: left; cursor: pointer; }
 .row-add:hover, .row-add:focus-visible { background: var(--surface-tertiary); }
 table.t tr.t-add .field > .field-err { display: block; }
+.sr-jump { display: flex; flex-wrap: wrap; gap: 4px 16px; width: 100%; max-width: 900px; margin: 0 auto 12px; font: 400 var(--t-label1); }
+.sr-jump a { color: var(--text-secondary, var(--muted)); text-decoration: none; }
+.sr-jump a:hover, .sr-jump a:focus-visible { color: var(--brand); text-decoration: underline; }
+.sr-sec { scroll-margin-top: 96px; }
 .field-err { white-space: nowrap; }
 table.t tr.t-add td { vertical-align: middle; background: var(--surface-secondary); }
 table.t tr.t-add .input { width: 100%; min-width: 0; }

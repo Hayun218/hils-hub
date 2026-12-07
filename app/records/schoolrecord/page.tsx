@@ -9,7 +9,7 @@ import { downloadBlob } from '@/lib/formDocx';
 import { EXAMPLE, EXAMPLE_STUDENT, GUIDE, LIMITS, SUBJECT_KINDS, attendanceOf, blankRecord, blankSubject, type Attendance } from '@/lib/schoolRecordModel';
 import type { HubState, SchoolRecordDoc, SchoolRecordSubject, SrActivity, SrSubjectKind, Student } from '@/lib/types';
 import { PageHead, Badge, ClassFilter, ConfirmDialog, FilterBar, YearSelect } from '@/components/ui';
-import { undoToast } from '@/lib/toast';
+import { toast, undoToast } from '@/lib/toast';
 import { gedLine, gradeRows, readingRows } from '@/lib/schoolRecordFill';
 import CellInput from '@/components/CellInput';
 import { useFormRoute } from '@/lib/useFormRoute';
@@ -126,8 +126,9 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
     try {
       const r = await fetch('/api/ai/draft', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ section, limit, context: ctx, existing }) });
       const j = await r.json();
-      if (!r.ok) setErr(j.error || '초안을 만들지 못했습니다'); else apply(j.text);
-    } catch { setErr('AI 서버에 연결하지 못했습니다'); }
+      // 실패하면 위 줄 + 알림(눌렀는데 아무 일도 없어 보이지 않게, check 학적 권장)
+      if (!r.ok) { const m = j.error || '초안을 만들지 못했습니다'; setErr(m); toast(`AI 초안: ${m}`, 'error'); } else apply(j.text);
+    } catch { setErr('AI 서버에 연결하지 못했습니다'); toast('AI 초안: AI 서버에 연결하지 못했습니다', 'error'); }
     setBusy(null);
   };
   const importGrades = async (file?: File) => {
@@ -172,6 +173,8 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
           {/* 누구 것인지 위 줄에 (check A-2 ①) */}
           <span className="sr-who"><b>{s.name}</b> · {head.grade} · {d.year}학년도</span>
           <span style={{ flex: 1 }} />
+          {/* 칸에 적으면 바로 저장된다: 머리 오른쪽에 "저장됨" 한 줄 (check 학적 권장) */}
+          {d.updatedAt && <span className="small muted sr-saved" aria-live="polite">저장됨 {new Date(d.updatedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false })}</span>}
           <div className="seg">{(['작성중', '검토', '확정'] as const).map(x => <button key={x} className={d.status === x ? 'on' : ''} onClick={() => {
             // 확정은 Word 발급 기준이라 빈 서술 항목이 있으면 한 번 묻는다 (check 권장)
             const empty = [d.activities.autonomy.text, d.activities.club.text, d.activities.career.text, d.behavior].filter(t => !t.trim()).length;
@@ -205,6 +208,10 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
             )}
           </div>
         </div>
+        {/* 1 ~ 8 항목 바로가기 (종이 밖 · 인쇄 안 됨, check 학적 권장) */}
+        <nav className="sr-jump no-print" aria-label="항목 바로가기">
+          {SEC_SHORT.map((t, i) => <a key={t} href={`#sr-sec-${i + 1}`} onClick={e => { e.preventDefault(); document.getElementById(`sr-sec-${i + 1}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{i + 1}. {t}</a>)}
+        </nav>
         {err && <div className="callout red small no-print" style={{ width: '100%', maxWidth: 900, marginBottom: 8 }}>{err}</div>}
         <Sheet d={d} head={head} att={att} up={up} ro={d.status === '확정'} busy={busy} draft={draft} guideAll={guideAll} />
       </div>
@@ -312,11 +319,13 @@ function Sheet({ d, head, att, up, ro, busy, draft, guideAll = false, example = 
   );
 }
 
+const SEC_SHORT = ['인적·학적', '출결', '수상', '자격증', '창의적 체험', '교과학습', '독서', '행동특성'];
+
 function Sec({ n, title, note, children, help, all }: { n: number; title: string; note?: string; children: ReactNode; help?: ReactNode; all?: boolean }) {
   const [open, setOpen] = useState(false);
   const show = !!help && (open || all);
   return (
-    <section className="paper-sec sr-sec">
+    <section className="paper-sec sr-sec" id={`sr-sec-${n}`}>
       <h2>{n}. {title}{note && <span className="tiny muted" style={{ fontWeight: 400, marginLeft: 8 }}>{note}</span>}
         {help && <button type="button" className={`sr-q no-print${show ? ' on' : ''}`} aria-expanded={show} title="작성 요령 · 예시" aria-label={`${title} 작성 요령`} onClick={() => setOpen(!show)}>?</button>}
       </h2>
