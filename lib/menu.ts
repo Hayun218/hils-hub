@@ -12,18 +12,23 @@ export const isGroup = (n: Node): n is Group => 'items' in n;
 export const MENU: Node[] = [
   // 홈(대시보드)은 메뉴에 두지 않고 로고를 누르면 간다 (사용자 결정 2026-12-02)
   {
-    id: 'students', label: '학생', home: '/students', items: [ // 탭을 누르면 학생 명단(메뉴 순서는 입학부터)
-      // 핵심은 학생의 입학부터 졸업까지 한 줄로 (들어온다 → 다닌다 → 기록한다 → 졸업한다, 하윤 2026-12-07)
-      { href: '/students/admission', label: '입학' },
+    // 학생 = 매일 · 매주 하는 일, 학적 = 입학부터 졸업까지 한 번씩 (하윤 2026-12-07: 학생란이 너무 많다, 생애 주기로 나눔)
+    id: 'students', label: '학생', home: '/students', items: [
       { href: '/students', label: '학생 명단' },
       { href: '/records/attendance', label: '출석' },
       { href: '/records/life', label: '생활 기록' },
-      { href: '/students/plans', label: '주간 계획', more: true }, // 학생이 쓰는 계획, 교사는 필요할 때 점검만
       { href: '/students/kpi', label: '쿼터 KPI' },
       { href: '/records/interviews', label: '면담 일지' },
+      { href: '/students/plans', label: '주간 계획', more: true }, // 학생이 쓰는 계획, 교사는 필요할 때 점검만
       { href: '/students/monthly', label: '월간 일지', more: true },
+    ],
+  },
+  {
+    id: 'hakjeok', label: '학적', home: '/students/admission', items: [
+      { href: '/students/admission', label: '입학' },
       { href: '/records/schoolrecord', label: '학교생활기록부' },
       { href: '/students/graduation', label: '졸업 요건' },
+      { href: '/admin/certificates', label: '증명서' }, // 재학 · 졸업 · 성적 증명은 학적 일 (주소는 그대로)
     ],
   },
   {
@@ -40,7 +45,6 @@ export const MENU: Node[] = [
     id: 'admin', label: '행정', items: [
       { href: '/admin/calendar', label: '학사일정' },
       { href: '/admin/duty', label: '당번표' },
-      { href: '/admin/certificates', label: '증명서' },
       { href: '/admin/routine', label: '정기 업무', more: true },
     ],
   },
