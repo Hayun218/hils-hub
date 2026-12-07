@@ -91,6 +91,8 @@ interface Hub extends HubState {
   updateRecord: (id: string, patch: Partial<StudentRecord>) => void;
   /** 기록 지우기. 이 벌점 때문에 자동으로 생긴 지도 사유(data.fromRecord)도 같이 지운다 */
   removeRecord: (id: string) => void;
+  /** 지운 기록을 그대로(같은 id) 다시 넣는다 — 되돌리기 전용. 이미 있는 id는 건너뜀 */
+  restoreRecords: (recs: StudentRecord[]) => void;
   addPurchase: (p: Omit<PurchaseRequest, 'id' | 'status'>) => void;
   updatePurchase: (id: string, patch: Partial<PurchaseRequest>) => void;
   teacherName: (id: string) => string;
@@ -313,6 +315,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
     },
     updateRecord: (id, patch) => setState(x => ({ ...x, records: x.records.map(r => { if (r.id !== id) return r; const p = guardRecordPatch(r, patch); return { ...r, ...p, data: { ...r.data, ...(p.data || {}) } }; }) })),
     removeRecord: (id) => setState(x => ({ ...x, records: x.records.filter(r => r.id !== id && r.data?.fromRecord !== id) })),
+    restoreRecords: (recs) => setState(x => { const have = new Set(x.records.map(r => r.id)); return { ...x, records: [...x.records, ...recs.filter(r => !have.has(r.id))] }; }),
     addPurchase: (p) => setState(x => ({ ...x, purchases: [{ ...p, id: uid('p'), status: '신청' }, ...x.purchases] })),
     updatePurchase: (id, patch) => setState(x => ({ ...x, purchases: x.purchases.map(p => (p.id === id ? { ...p, ...patch } : p)) })),
     teacherName: (id) => (id ? state.teachers.find(t => t.id === id)?.name || id : '미지정'),

@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { Suspense, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { toast } from '@/lib/toast';
+import { undoToast } from '@/lib/toast';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
@@ -97,9 +97,11 @@ function Life() {
                     <td className="small">{r.title}{r.data.action ? ` · ${r.data.action}` : ''}</td>
                     <td className="small">{hub.teacherName(r.author)}</td>
                     <td className="num"><button className="rec-del" title="지우기" aria-label={`${name(r.studentId)} ${r.title} 지우기`} onClick={() => {
-                      const linked = hub.records.filter(x => x.data?.fromRecord === r.id).length;
-                      if (!confirm(`${name(r.studentId)} · ${r.title} 기록을 지울까요?${linked ? `\n이 벌점으로 생긴 지도 사유 ${linked}건도 같이 지웁니다.` : ''}`)) return;
-                      hub.removeRecord(r.id); toast('기록을 지웠습니다', 'ok');
+                      // 묻지 않고 지우고 알림에 되돌리기 (오더 U 패턴 5, check 1차 (4)). 이 벌점으로 생긴 지도 사유도 같이 지우고 같이 되돌린다
+                      const removed = hub.records.filter(x => x.id === r.id || x.data?.fromRecord === r.id);
+                      const linked = removed.length - 1;
+                      hub.removeRecord(r.id);
+                      undoToast(`${name(r.studentId)} · ${r.title} 기록을 지웠습니다${linked ? ` (지도 사유 ${linked}건 포함)` : ''}`, () => hub.restoreRecords(removed));
                     }}>×</button></td>
                   </tr>
                 ))}
