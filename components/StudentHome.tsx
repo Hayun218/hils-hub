@@ -1,14 +1,14 @@
 'use client';
 // 학생 계정 화면 (운영 모드): 본인 것만 본다 (/api/me). 학교 방향 — 자기주도 학습·독서·진로 설계 — 을 학생이 직접 쓰고, 담임이 피드백한다.
 // 탭: 홈(졸업 지표·이번 주) · 학습 계획(주간 자기주도) · 독서 · 자료(포트폴리오·실적·발표) · 성적 · 진로 설계.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { today } from '@/lib/rules';
 import type React from 'react';
 import { useAuth } from '@/lib/auth';
 import type { CareerPlan, CareerTerm, CertKind, CertRequest, InterviewRequest, PlanItem, PresentType, StudyPlan, Submission, SubmissionKind } from '@/lib/types';
 import { mondayOf, planProgress } from '@/lib/studyPlan';
 import { toast } from '@/lib/toast';
-import { studentRequestBlock } from '@/lib/certificates';
+import { checkStudentRequest } from '@/lib/certificates';
 import StudentKpi, { rateWord, type MeKpi } from './StudentKpi';
 import { achievement, quarterRate } from '@/lib/quarterKpi';
 
@@ -41,10 +41,19 @@ export default function StudentHome({ preview }: { preview?: { me: unknown; exit
   const [me, setMe] = useState<Me | null>(null);
   const [err, setErr] = useState('');
   const [tab, setTab] = useState<Tab>('홈');
+  // 미리보기: 증명서 신청만 이 창 안에서 가짜로 저장한다(새로 고치면 사라짐) — 신청 → "승인 대기" 흐름을 눌러 볼 수 있게. 다른 저장은 하지 않는다
+  const previewMe = useRef<Me | null>(null);
   const call = useCallback(async (init?: RequestInit) => {
-    if (preview) return init?.method === 'POST'
-      ? new Response(JSON.stringify({ error: '미리보기에서는 저장하지 않습니다' }), { status: 400 })
-      : new Response(JSON.stringify(preview.me), { status: 200 });
+    if (preview) {
+      const pm = (previewMe.current ||= JSON.parse(JSON.stringify(preview.me)) as Me);
+      if (init?.method !== 'POST') return new Response(JSON.stringify(pm), { status: 200 });
+      const b = typeof init.body === 'string' ? JSON.parse(init.body) : null;
+      if (b?.action !== 'certRequest') return new Response(JSON.stringify({ error: '미리보기에서는 저장하지 않습니다' }), { status: 400 });
+      const why = checkStudentRequest(pm.certRequests, pm.student.id, b.kind, b.purpose, b.submitTo);
+      if (why) return new Response(JSON.stringify({ error: why }), { status: 400 });
+      pm.certRequests = [{ id: `pv-${uid()}`, kind: b.kind, studentId: pm.student.id, purpose: b.purpose.trim(), submitTo: b.submitTo.trim(), requestedBy: pm.student.name, requestedAt: new Date().toISOString(), status: '신청' } as CertRequest, ...(pm.certRequests || [])];
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }
     const t = await auth.token();
     return fetch('/api/me', { ...init, headers: { ...(init?.headers || {}), authorization: `Bearer ${t}` } });
   }, [auth, preview]);
@@ -272,8 +281,17 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
   const [talk, setTalk] = useState('');
   const kinds = me.certKinds || [];
   const [cert, setCert] = useState<{ kind: CertKind | ''; purpose: string; submitTo: string }>({ kind: kinds[0] || '', purpose: '', submitTo: '' });
-  // 마구 신청 막기 (오더 C): 같은 종류 대기 중 · 대기 3건이면 이유 한 줄. 서버도 같은 규칙으로 다시 본다
-  const certBlock = cert.kind ? studentRequestBlock(me.certRequests, me.student.id, cert.kind) : null;
+  // "발급 신청"은 늘 누를 수 있다(하윤: 눌리지 않으면 고장처럼 보인다). 누른 뒤 빠진 칸은 그 칸 아래, 대기 중이라 못 내면 버튼 아래 한 줄. 서버도 같은 규칙으로 다시 본다
+  const [certErr, setCertErr] = useState<{ field: 'kind' | 'purpose' | 'submitTo' | 'block'; msg: string } | null>(null);
+  const [certDone, setCertDone] = useState(false);
+  const sendCert = async () => {
+    setCertDone(false);
+    const why = !cert.kind ? '종류를 골라 주세요' : checkStudentRequest(me.certRequests, me.student.id, cert.kind, cert.purpose, cert.submitTo);
+    if (why) { setCertErr({ field: !cert.kind ? 'kind' : !cert.purpose.trim() ? 'purpose' : !cert.submitTo.trim() ? 'submitTo' : 'block', msg: why }); return; }
+    setCertErr(null);
+    if (await post({ action: 'certRequest', kind: cert.kind, purpose: cert.purpose, submitTo: cert.submitTo })) { setCert({ ...cert, purpose: '', submitTo: '' }); setCertDone(true); toast('신청되었습니다. 선생님이 승인하면 발급됩니다', 'ok'); }
+  };
+  const errFor = (f: 'kind' | 'purpose' | 'submitTo' | 'block') => certErr?.field === f && <p className="stu-err" role="alert">{certErr.msg}</p>;
   const locked = mine?.status === '면담 완료';
   const talks = reqs.filter(r => r.kind === '면담 신청');
   return (
@@ -304,11 +322,15 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
 
       {kinds.length > 0 && <section className="stu-block">
         <div className="stu-row-head"><h2>증명서 신청</h2><span className="stu-meta">선생님이 승인하면 학교에서 받아요</span></div>
-        <Field label="종류"><select value={cert.kind} onChange={e => setCert({ ...cert, kind: e.target.value as CertKind })}>{kinds.map(k => <option key={k}>{k}</option>)}</select></Field>
-        <Field label="용도" help="예: 장학금 신청"><input value={cert.purpose} onChange={e => setCert({ ...cert, purpose: e.target.value })} /></Field>
-        <Field label="제출처" help="예: ○○재단"><input value={cert.submitTo} onChange={e => setCert({ ...cert, submitTo: e.target.value })} /></Field>
-        {certBlock && <p className="stu-meta" role="status">{certBlock}</p>}
-        <button className="stu-ghost" disabled={!cert.kind || !cert.purpose.trim() || !cert.submitTo.trim() || !!certBlock} onClick={async () => { if (await post({ action: 'certRequest', kind: cert.kind, purpose: cert.purpose, submitTo: cert.submitTo })) { setCert({ ...cert, purpose: '', submitTo: '' }); toast('증명서를 신청했어요. 선생님이 승인하면 알려 드려요', 'ok'); } }}>신청하기</button>
+        <Field label="종류"><select value={cert.kind} onChange={e => { setCert({ ...cert, kind: e.target.value as CertKind }); setCertErr(null); }}>{kinds.map(k => <option key={k}>{k}</option>)}</select></Field>
+        {errFor('kind')}
+        <Field label="용도" help="예: 장학금 신청"><input value={cert.purpose} onChange={e => { setCert({ ...cert, purpose: e.target.value }); if (certErr?.field === 'purpose') setCertErr(null); }} /></Field>
+        {errFor('purpose')}
+        <Field label="제출처" help="예: ○○재단"><input value={cert.submitTo} onChange={e => { setCert({ ...cert, submitTo: e.target.value }); if (certErr?.field === 'submitTo') setCertErr(null); }} /></Field>
+        {errFor('submitTo')}
+        <button className="stu-ghost" onClick={sendCert}>발급 신청</button>
+        {errFor('block')}
+        {certDone && <p className="stu-meta" role="status">신청되었습니다. 선생님이 승인하면 발급됩니다.</p>}
         {(me.certRequests || []).length > 0 && <ul className="stu-rows">{[...(me.certRequests || [])].sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)).map(r => (
           <li key={r.id}>
             <div><b>{r.kind}</b><small>{r.purpose}{r.submitTo ? ` · ${r.submitTo}` : ''}</small>{r.status === '반려' && r.note && <small>반려 사유: {r.note}</small>}</div>
