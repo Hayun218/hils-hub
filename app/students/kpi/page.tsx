@@ -10,8 +10,7 @@ import { today, gradeLabel } from '@/lib/rules';
 import { periodOf, periodLabel } from '@/lib/reports';
 import { trackOf } from '@/lib/graduation';
 import { exampleItems, kpiId, kpiWindow, quarterRate, shownStatus, staffKpi } from '@/lib/quarterKpi';
-import { reflectionSubmitted } from '@/lib/quarterReflection';
-import { reflectionCheckPeriods } from '@/lib/kpiTodos';
+import { kpiNow } from '@/lib/kpiTodos';
 import type { QuarterKpi, ShownStatus } from '@/lib/types';
 import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
 import KpiReview from '@/components/KpiReview';
@@ -57,16 +56,11 @@ function KpiPage() {
     .filter(s => s.status === '재학' && (cls === '전체' || (cls === '내 담임' ? s.homeroom === myId : s.classGroup === cls)))
     .sort((a, b) => b.birthYear - a.birthYear || a.name.localeCompare(b.name));
   const sheet = (sid: string) => (hub.quarterKpis || []).find(x => x.id === kpiId(sid, period));
-  // KPI 장 없이(또는 쓰는 중 · 돌려받음) 돌아보기만 제출했고 확정 전 = 교사가 "돌아보기만 확인"할 것 → 지금 할 일 (check Q 반드시 3)
-  // 홈 할 일과 같은 기간 규칙: 이번 쿼터는 끝 2주 전부터, 지난 쿼터는 다음 쿼터 첫 주까지 (check Q 권장 1)
-  const rfOpen = reflectionCheckPeriods(hub.calendar || [], today()).has(period);
-  const rfWait = (sid: string, k?: QuarterKpi) => {
-    if (!rfOpen) return false;
-    const r = (hub.interviewRequests || []).find(x => x.studentId === sid && x.kind === '자기 평가' && x.period === period);
-    return !!r && reflectionSubmitted(r) && !r.confirmedAt && (!k || k.status === '작성 중' || k.status === '돌려받음');
-  };
-  const rows = students.map(s => { const k = sheet(s.id); return { s, k, st: shownStatus(k, win.ended), rf: rfWait(s.id, k) }; });
-  const inTabRow = (t: Tab, r: { st: ShownStatus; rf: boolean }) => inTab(t, r.st) || (t === '지금 할 일' && r.rf);
+  // "지금 할 일" = 홈 할 일 배지와 같은 목록 한 곳(lib/kpiTodos kpiNow, manager 12:40): 검토 대기 ∪ 마감 제출 ∪ 돌아보기 확인(KPI 상태와 무관)
+  const nowRows = kpiNow(hub.quarterKpis || [], students, hub.calendar || [], now, hub.interviewRequests || []);
+  const nowHere = new Map(nowRows.filter(x => x.period === period).map(x => [x.sid, x]));
+  const rows = students.map(s => { const k = sheet(s.id); const n = nowHere.get(s.id); return { s, k, st: shownStatus(k, win.ended), rf: !!n?.reflection, now: !!n }; });
+  const inTabRow = (t: Tab, r: { st: ShownStatus; now: boolean }) => (t === '지금 할 일' ? r.now : inTab(t, r.st));
   const shown = rows.filter(r => inTabRow(tab, r));
   // 쿼터 첫 주: 주소로 탭을 고르지 않았고 "지금 할 일"이 비어 있으면 "안 씀 · 쓰는 중"으로 연다 (오더 Q, KPI는 쿼터 초 필수)
   const firstOpen = useRef(true);
@@ -75,9 +69,8 @@ function KpiPage() {
     if (!params.get('tab') && win.firstWeek && period === thisPeriod && !rows.some(r => inTabRow('지금 할 일', r)) && rows.some(r => inTab('안 씀 · 쓰는 중', r.st))) setTab('안 씀 · 쓰는 중');
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const isCurrent = period === thisPeriod;
-  // 지난 쿼터에 발표 평가를 기다리는 장 (홈 할 일 "발표 평가"에 같이 세는 것): 이번 쿼터를 볼 때 요약 아래 한 줄로 알린다
-  const ids = new Set(students.map(s => s.id));
-  const pastWaiting = (hub.quarterKpis || []).filter(x => x.period < thisPeriod && x.status === '마감 제출' && ids.has(x.studentId));
+  // 지난 쿼터의 지금 할 일(발표 평가 대기 · 다음 쿼터 첫 주의 돌아보기 확인): 같은 목록에서. 이번 쿼터를 볼 때 한 줄로 알린다 (홈 배지 = 탭 + 이 줄)
+  const pastWaiting = nowRows.filter(x => x.period < thisPeriod);
   const pastFirst = [...new Set(pastWaiting.map(x => x.period))].sort().reverse()[0];
 
   // 반 전체에 기본 틀 넣기: 고른 반에서 장이 없는(미작성) 학생에게만 예시 초안. 이미 쓴 학생은 건너뛴다
@@ -118,7 +111,7 @@ function KpiPage() {
         <Select label="쿼터" value={period} onChange={v => { setPeriod(v); setOpenId(null); }} options={periods.map(p => ({ value: p, label: `${periodLabel(p)}${p === thisPeriod ? ' (이번)' : ''}` }))} />
       </div>
       {isCurrent && pastFirst && (
-        <p className="summary-line kpi-past">지난 쿼터 발표 평가 대기 {pastWaiting.length} · <button className="linklike" onClick={() => { setPeriod(pastFirst); setTab('지금 할 일'); setOpenId(null); }}>{periodLabel(pastFirst)} 보기</button></p>
+        <p className="summary-line kpi-past">지난 쿼터 {pastWaiting.some(x => x.evaluate) ? '발표 평가' : ''}{pastWaiting.some(x => x.evaluate) && pastWaiting.some(x => x.reflection) ? ' · ' : ''}{pastWaiting.some(x => x.reflection) ? '돌아보기 확인' : ''} 대기 {pastWaiting.length} · <button className="linklike" onClick={() => { setPeriod(pastFirst); setTab('지금 할 일'); setOpenId(null); }}>{periodLabel(pastFirst)} 보기</button></p>
       )}
       <ListTabs value={tab} onChange={setTab} items={TABS.map(t => ({ key: t, count: rows.filter(r => inTabRow(t, r)).length }))} />
       <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} /></FilterBar>

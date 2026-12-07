@@ -1446,6 +1446,9 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .stu-foot .stu-preview { flex-wrap: nowrap; width: 100%; }
 .stu-foot .stu-preview .tiny { display: none; }
 .stu-foot .stu-preview select { flex: 1 1 auto; min-width: 0; max-width: none; }
+.stu-preview-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.stu-foot .stu-preview-wrap { width: 100%; }
+.stu-preview-fill { white-space: nowrap; }
 /* 묶음 K · 쿼터 KPI 담임 화면 (토큰 변수만) */
 .kpi-fill { display: inline-flex; align-items: center; gap: 8px; }
 .page.flat td.kpi-names { max-width: 420px; }

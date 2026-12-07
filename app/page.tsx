@@ -65,11 +65,10 @@ export default function Dashboard() {
     // 월간 일지: 매달 1~10일에 지난달 일지를 아직 보내지 않은 학생 (담임이면 내 담임만)
     ...(Number(today.slice(8, 10)) <= 10 ? [{ label: '지난달 월간 일지 보내기', href: '/students/monthly', n: planStudents.filter(s => (hub.monthlyLogs || []).find(l => l.studentId === s.id && l.month === prevMonth(today))?.status !== '발송').length }] : []),
     // 쿼터 KPI (묶음 K5): 상태 기준. 검토 대기는 늘, 안 쓴 학생은 마감 창 전까지, 발표 평가는 마감 제출이 있을 때, 마감 안 함은 쿼터 마지막 주
-    { label: '쿼터 KPI 검토', href: '/students/kpi?tab=review', n: kpi.review, tone: 'gold' },
     // 안 쓴 학생: 마감 창 전까지 센다. 첫 주가 지나면 빨강 "아직 없는" (KPI는 쿼터 초 필수, 오더 Q)
     { label: kpi.late ? '쿼터 KPI 아직 없는 학생' : '쿼터 KPI 안 쓴 학생', href: '/students/kpi?tab=missing', n: kpi.missing, ...(kpi.late ? { tone: 'red' as const } : {}) },
-    // 발표 평가 대기 + 쿼터 돌아보기 확인을 한 줄로 (manager 12:22): 학생 수, 돌아보기는 쿼터 끝 2주 전 ~ 다음 쿼터 첫 주만
-    { label: '쿼터 KPI · 돌아보기 확인', href: '/students/kpi?tab=evaluate', n: kpi.confirm, tone: 'gold' },
+    // KPI 검토 · 발표 평가 · 돌아보기 확인 한 줄 (manager 12:22 · 12:40): KPI 화면 "지금 할 일"과 같은 목록(lib/kpiTodos kpiNow)의 길이
+    { label: '쿼터 KPI · 돌아보기 확인', href: '/students/kpi?tab=review', n: kpi.confirm, tone: 'gold' },
     { label: '쿼터 KPI 마감 안 한 학생', href: '/students/kpi?tab=notClosed', n: kpi.notClosed },
     // 입학: 상담 잡을 문의 · 입학 처리할 합격 (체험 중인 학생은 기다리는 중이라 세지 않는다)
     // 정기 업무 · 문서 만료 (지난 것 + 곧 다가오는 것)

@@ -17,7 +17,7 @@ import { periodLabel } from '@/lib/reports';
 import { trackOf } from '@/lib/graduation';
 import { achievement, currentOf, exampleItems, missingFinal, kpiId, KPI_KINDS, PRESENT_GRADES, quarterRate, sameStartTarget, staffKpi, type PresentGrade, type StaffKpiOp } from '@/lib/quarterKpi';
 import type { KpiItem, KpiKind } from '@/lib/types';
-import { backdropClose, ConfirmDialog } from './ui';
+import { ConfirmDialog } from './ui';
 import { toast } from '@/lib/toast';
 import type { KpiCtxFor } from '@/app/students/kpi/page';
 
@@ -54,6 +54,18 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
   const rfOnly = sent && !!selfEval && !selfEval.confirmedAt && (!k || st === '작성 중' || st === '돌려받음');
   const [draftOpen, setDraftOpen] = useState(!rfOnly);
   const [askClose, setAskClose] = useState(false);
+  // 적어 둔 것이 저장 안 된 채 창을 떠나지 않게 (check Q 반드시, 12:28): 바깥 누르기 · 닫기 · Esc · 다음 학생 모두 여기를 지난다
+  const fbDirty = sent && !!selfEval && !selfEval.confirmedAt && fb.trim() !== (selfEval.feedback || '');
+  const unsaved = [
+    fbDirty && '돌아보기 피드백',
+    !!writeIn && !!(writeIn.good.trim() || writeIn.hard.trim()) && '대신 적은 돌아보기',
+    note.trim() && (returning ? (st === '확정' ? '확정을 푸는 사유' : '돌려보내는 한마디') : st === '마감 제출' ? '발표 평가 한마디' : ''),
+    editable && changed && 'KPI 칸 고친 것',
+  ].filter(Boolean) as string[];
+  const [leave, setLeave] = useState<null | { go: () => void; fbOnly: boolean }>(null);
+  /** 떠나기 전에: 저장 안 된 것이 있으면 화면 안 창으로 묻는다 */
+  const guard = (go: () => void, left = unsaved) => { if (left.length) setLeave({ go, fbOnly: left.length === 1 && left[0] === '돌아보기 피드백' }); else go(); };
+  const close = () => guard(onClose);
   const boxRef = useRef<HTMLDivElement>(null);
   useEffect(() => { boxRef.current?.focus({ preventScroll: true }); }, [sid]); // 열 때 창에 포커스 (키보드 · 화면 읽기)
   const nowIso = () => new Date().toISOString();
@@ -61,6 +73,10 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
   const saveRefl = (fn: (r: InterviewRequest) => InterviewRequest) => {
     const cur = (hub.interviewRequests || []).find(r => r.studentId === sid && r.kind === '자기 평가' && r.period === period);
     if (cur) hub.saveInterviewRequest(fn(cur));
+  };
+  const saveFb = () => {
+    if (!fb.trim()) { toast('피드백을 적어 주세요', 'error'); return false; }
+    saveRefl(r => saveFeedback(r, fb, by, nowIso())); toast('피드백을 저장했습니다 (확정은 아직)'); return true;
   };
   const nameOf = (itemId: string) => k?.items.find(x => x.id === itemId)?.name || 'KPI';
 
@@ -73,7 +89,8 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
     also?.(); // KPI가 저장된 뒤에만 (돌아보기 확정 · 풀기가 KPI와 어긋나지 않게)
     toast(done);
     const after = queue[pos + 1];
-    if (next && after) onNext(after); else onClose();
+    // KPI는 저장됐다. 피드백을 함께 저장하지 않는 일(승인 · 돌려보내기 · 대신 마감 …)이면 적어 둔 피드백을 묻고 넘어간다
+    guard(() => (next && after ? onNext(after) : onClose()), fbDirty && !also ? ['돌아보기 피드백'] : []);
   };
   const set = (i: number, p: Partial<KpiItem>) => setItems(xs => xs.map((x, j) => (j === i ? { ...x, ...p } : x)));
   const same = sameStartTarget(items);
@@ -162,14 +179,17 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
           ? selfEval.feedback && <p className="small kpi-fb-read"><b>피드백</b> {selfEval.feedback}</p> /* 확정 뒤에는 읽기만 (check Q 권장 10) */
           : <div className="kpi-sub kpi-fb">
             <textarea className="input grow" rows={2} value={fb} onChange={e => setFb(e.target.value)} placeholder="돌아보기 피드백 (학생에게 보입니다)" aria-label="돌아보기 피드백" />
-            <button className="btn sm" disabled={fb.trim() === (selfEval.feedback || '')} title={fb.trim() === (selfEval.feedback || '') ? '고친 뒤에 저장할 수 있어요' : undefined} onClick={() => { saveRefl(r => saveFeedback(r, fb, by, nowIso())); toast('피드백을 저장했습니다 (확정은 아직)'); }}>피드백 저장</button>
+            {/* 늘 눌린다: 빈 채로 누르면 알려 준다 (manager 12:40, 오더 U 규칙) */}
+            <button className="btn sm" onClick={saveFb}>피드백 저장</button>
           </div>)}
+        {/* KPI 진행 중: 교사가 지금 할 것은 피드백까지, 확정은 마감 제출 뒤 (manager 12:40) */}
+        {sent && selfEval && !selfEval.confirmedAt && st === '승인' && <p className="tiny muted kpi-hint">확정은 학생이 마감 제출한 뒤 발표 평가와 함께 합니다.</p>}
 
     </>
   );
 
   return (
-    <div className="modal-bg" onClick={backdropClose(onClose)}>
+    <div className="modal-bg" onClick={e => { if (e.target === e.currentTarget) close(); }} onKeyDown={e => { if (e.key === 'Escape' && !leave && !askClose) { e.stopPropagation(); close(); } }}>
       <div className="modal kpi-modal" role="dialog" aria-label={`${s.name} 쿼터 KPI`} ref={boxRef} tabIndex={-1}>
         <div className="spread">
           <h2>{s.name} <span className="tiny muted">{gradeLabel(s.birthYear)} · {periodLabel(period)}</span></h2>
@@ -226,7 +246,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
         <div className="row modal-actions kpi-actions">
           {returning
             ? <button className="btn" onClick={() => { setReturning(false); setNote(''); }}>취소</button>
-            : <button className="btn" onClick={onClose}>닫기</button>}
+            : <button className="btn" onClick={close}>닫기</button>}
           {st === '검토 대기' && !returning && <>
             <button className="btn" onClick={() => setReturning(true)}>돌려보내기</button>
             <button className="btn primary" onClick={() => run({ op: 'approve', seen, ...(changed ? { items } : {}) }, changed ? '고쳐서 승인했습니다' : '승인했습니다')}>{changed ? '고쳐서 승인' : '승인'}</button>
@@ -241,6 +261,12 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
           {st === '확정' && !returning && <button className="btn" onClick={() => setReturning(true)}>확정 풀기</button>}
           {st === '확정' && returning && <button className="btn primary" onClick={() => run({ op: 'reopen', reason: note }, selfEval?.confirmedAt ? '확정을 풀었습니다 (돌아보기도)' : '확정을 풀었습니다', false, selfEval?.confirmedAt ? () => saveRefl(unconfirmReflection) : undefined)}>사유 적고 확정 풀기</button>}
         </div>
+        {leave && <ConfirmDialog title="저장하지 않은 내용이 있어요" ok={leave.fbOnly ? '피드백 저장하고 나가기' : '버리고 나가기'} danger={!leave.fbOnly}
+          onClose={() => setLeave(null)}
+          onOk={() => { const l = leave; if (l.fbOnly && !saveFb()) return; l.go(); }}
+          extra={leave.fbOnly ? <button type="button" className="linklike small" onClick={() => { const l = leave; setLeave(null); l.go(); }}>저장하지 않고 나가기</button> : undefined}>
+          <p>{unsaved.length ? unsaved.join(' · ') : '돌아보기 피드백'}{leave.fbOnly ? '을 아직 저장하지 않았습니다.' : '이(가) 저장되지 않았습니다. 나가면 사라집니다.'}</p>
+        </ConfirmDialog>}
         {askClose && <ConfirmDialog title={`${s.name} 학생의 KPI를 대신 마감할까요?`} ok="대신 마감" onClose={() => setAskClose(false)} onOk={() => run({ op: 'closeFor' }, '대신 마감했습니다', false)}>
           <p>학생은 더 적을 수 없습니다.{k && missingFinal(k).length ? ` 최종 값을 안 적은 KPI ${missingFinal(k).length}개는 0%로 계산됩니다.` : ''}</p>
         </ConfirmDialog>}

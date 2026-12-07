@@ -48,14 +48,17 @@ export default function StudentPreview() {
     const fx = withPreviewRecords({ students: hub.students } as Pick<HubState, 'students'> & Partial<HubState>, today());
     hub.putPreview(previewFill(hub, fx));
   };
+  // 막대: 채우기는 고르기 칸 위 한 줄 (manager 12:40: 고르기 칸이 잘리고 채우기가 두 줄이던 것)
   const exit = (
-    <span className="stu-preview">
-      <span className="tiny">{live ? '미리보기 · 가상 학생 · 검수 저장소(저장하면 교사 화면에 보임)' : '미리보기 · 가상 학생 · 저장 안 함'}</span>
-      <select value={sid} onChange={e => setSid(e.target.value)} aria-label="미리 볼 가상 학생 (● = 가상 기록이 채워진 학생)" title="● = 가상 기록이 채워진 학생">
-        {list.map(s => <option key={s.id} value={s.id}>{s.name} · {s.classGroup || s.schoolLevel}{filled.has(s.id) ? ' ●' : ''}</option>)}
-      </select>
-      {live && <button type="button" className="linklike small" onClick={fill}>가상 기록 채우기</button>}
-      <Link href="/">나가기</Link>
+    <span className="stu-preview-wrap">
+      {live && <button type="button" className="linklike small stu-preview-fill" onClick={fill}>가상 기록 채우기</button>}
+      <span className="stu-preview">
+        <span className="tiny">{live ? '미리보기 · 가상 학생 · 검수 저장소(저장하면 교사 화면에 보임)' : '미리보기 · 가상 학생 · 저장 안 함'}</span>
+        <select value={sid} onChange={e => setSid(e.target.value)} aria-label="미리 볼 가상 학생 (● = 가상 기록이 채워진 학생)" title="● = 가상 기록이 채워진 학생">
+          {list.map(s => <option key={s.id} value={s.id}>{s.name} · {s.classGroup || s.schoolLevel}{filled.has(s.id) ? ' ●' : ''}</option>)}
+        </select>
+        <Link href="/">나가기</Link>
+      </span>
     </span>
   );
   return <StudentHome key={sid} preview={{ me, exit, live: liveIo }} />;
