@@ -35,7 +35,7 @@ export default function Toaster() {
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.key.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
       if (isTyping(document.activeElement)) return; // 글 칸의 실행 취소는 그 칸 몫
-      const last = [...itemsRef.current].reverse().find(x => x.action);
+      const last = [...itemsRef.current].reverse().find(x => x.action?.label === '되돌리기'); // 되돌리기만 ("입학 처리" 같은 다음 할 일 단추는 키로 실행하지 않는다)
       if (!last) return;
       e.preventDefault();
       run(last);
@@ -51,7 +51,7 @@ export default function Toaster() {
         <div key={t.id} className={`toast ${t.tone}`} onClick={() => drop(t.id)}>
           <span className="toast-icon" aria-hidden>{t.tone === 'error' ? '!' : t.tone === 'ok' ? '✓' : 'i'}</span>
           <span>{t.text}</span>
-          {t.action && <button type="button" className="toast-action" aria-keyshortcuts="Control+Z Meta+Z" title="Ctrl/⌘+Z" onClick={e => { e.stopPropagation(); run(t); }}>{t.action.label}</button>}
+          {t.action && <button type="button" className="toast-action" aria-keyshortcuts={t.action.label === '되돌리기' ? 'Control+Z Meta+Z' : undefined} title={t.action.label === '되돌리기' ? 'Ctrl/⌘+Z' : undefined} onClick={e => { e.stopPropagation(); run(t); }}>{t.action.label}</button>}
         </div>
       ))}
     </div>

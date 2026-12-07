@@ -119,3 +119,13 @@ export const reviewedThisSemester = (hub: HubState, sid: string, today: string) 
   const r = hub.gradChecks[sid]?._review;
   return !!r?.date && semesterOf(r.date) === semesterOf(today);
 };
+
+/** 담임 확인(누르기)이 이 칸을 바꾸는가 — 기록에서 자동으로 정해지는 칸(예: 고등 진로에 계획서가 있음)은 눌러도 그대로라 누를 수 없게 한다 (check 학적 R1 반드시).
+ *  이미 확인한 칸은 풀 수 있게 true. key = 지표 키(검정고시는 'ged_exempt') */
+export function checkChanges(hub: HubState, s: Student, key: string, item = key): boolean {
+  const cur = hub.gradChecks[s.id]?.[key];
+  if (cur?.done) return true;
+  const flipped = { ...hub, gradChecks: { ...hub.gradChecks, [s.id]: { ...(hub.gradChecks[s.id] || {}), [key]: { done: true, date: 'x' } } } } as HubState;
+  const a = gradStatus(hub, s)[item], b = gradStatus(flipped, s)[item];
+  return !!a && !!b && a.status !== b.status;
+}

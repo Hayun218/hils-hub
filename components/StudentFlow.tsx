@@ -9,7 +9,9 @@ import { studentArchive, type ArchiveMode } from '@/lib/archive';
 import { downloadBlob } from '@/lib/formDocx';
 import type { FormRecord, Student } from '@/lib/types';
 import { Badge, ArtLink } from './ui';
+import { stageOf } from '@/lib/admission';
 
+const ADM_JOURNEY = ['문의', '상담', '체험', '합격', '재학'];
 const latest = (fs: FormRecord[]) => [...fs].sort((a, b) => (a.status === '완료' ? -1 : 1) - (b.status === '완료' ? -1 : 1) || b.date.localeCompare(a.date))[0];
 
 /** 입학 서류 한 줄: 별지 번호 · 이름 · 상태 · 열기/작성 (학생 상세 "학적"에 둔다) */
@@ -99,6 +101,8 @@ export default function StudentTop({ s }: { s: Student }) {
   const [busy, setBusy] = useState(false);
   const flow = useFlow(s);
   const ji = journeyIndex(s);
+  const adm = stageOf(s);
+  const admI = adm ? Math.max(0, ADM_JOURNEY.indexOf(adm === '보류' ? '문의' : adm)) : 0;
   const leaving = s.status !== '재학' && s.status !== '체험입학' && s.status !== '문의';
 
   const zip = async (mode: ArchiveMode) => {
@@ -117,7 +121,8 @@ export default function StudentTop({ s }: { s: Student }) {
             </button>
           : <button className="journey-btn" onClick={() => setOpen(!open)} aria-expanded={open} title="눌러서 전체 흐름 보기">
               <div className="journey">
-                {JOURNEY.map((j, i) => <div key={j} className={`st ${i < ji ? 'done' : ''} ${i === ji ? 'now' : ''}`}>{j}</div>)}
+                {/* 입학 진행 중이면 입학 목록과 같은 단계(문의 · 상담 · 체험 · 합격 · 재학), 보류면 문의 자리에 "보류" (manager 14:05 반드시 2) */}
+                {(adm ? ADM_JOURNEY.map(j => (j === '문의' && adm === '보류' ? '보류' : j)) : [...JOURNEY]).map((j, i) => <div key={j} className={`st ${i < (adm ? admI : ji) ? 'done' : ''} ${i === (adm ? admI : ji) ? 'now' : ''}`}>{j}</div>)}
               </div>
               <span className="tiny muted">{open ? '접기 ▴' : '전체 흐름 보기 ▾'}</span>
             </button>}

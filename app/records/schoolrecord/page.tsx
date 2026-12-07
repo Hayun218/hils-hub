@@ -8,9 +8,11 @@ import { schoolYear, gradeLabel } from '@/lib/rules';
 import { downloadBlob } from '@/lib/formDocx';
 import { EXAMPLE, EXAMPLE_STUDENT, GUIDE, LIMITS, SUBJECT_KINDS, attendanceOf, blankRecord, blankSubject, type Attendance } from '@/lib/schoolRecordModel';
 import type { HubState, SchoolRecordDoc, SchoolRecordSubject, SrActivity, SrSubjectKind, Student } from '@/lib/types';
-import { PageHead, Badge, ClassFilter, FilterBar, YearSelect } from '@/components/ui';
+import { PageHead, Badge, ClassFilter, ConfirmDialog, FilterBar, YearSelect } from '@/components/ui';
+import { toast, undoToast } from '@/lib/toast';
 import { gedLine, gradeRows, readingRows } from '@/lib/schoolRecordFill';
 import CellInput from '@/components/CellInput';
+import { useFormRoute } from '@/lib/useFormRoute';
 
 const TONE = { 작성중: 'gold', 검토: 'orange', 확정: 'green' } as const;
 
@@ -30,19 +32,25 @@ export default function SchoolRecordPage() {
     window.scrollTo(0, view === 'list' ? listY.current : 0);
     prevView.current = view;
   }, [view]);
-  const students = hub.students.filter(s => s.status === '재학' && (cls === '전체' || s.classGroup === cls)).sort((a, b) => a.birthYear - b.birthYear || a.name.localeCompare(b.name));
-  const docOf = (sid: string) => hub.schoolRecords.find(r => r.studentId === sid && r.year === year);
+  const students = hub.students.filter(s => s.status === '재학' && (cls === '전체' || s.classGroup === cls)).sort((a, b) => b.birthYear - a.birthYear || a.name.localeCompare(b.name)); // 명단 · 출석과 같은 순서(어린 학년부터)
+  const docOf = (sid: string, y = year) => hub.schoolRecords.find(r => r.studentId === sid && r.year === y);
   // 처음 만들 때 한 번만 성적 · 독서록 · 검정고시 합격을 채운다. 그 뒤 지운 줄은 다시 생기지 않고, 다시 넣으려면 "⋯ 다시 가져오기" (check R1)
-  const open = (s: Student) => {
-    const cur = docOf(s.id);
+  const open = (s: Student, y = year) => {
+    const cur = docOf(s.id, y);
     if (cur) { setOpenId(cur.id); return; }
-    const d = blankRecord(s.id, year, hub.newId('sr'));
-    const filled: SchoolRecordDoc = { ...d, subjects: gradeRows(hub.grades, s.id, year, []), reading: readingRows(hub.submissions, s.id, year), special: gedLine(hub.gedExams, s.id, year) };
+    const d = blankRecord(s.id, y, hub.newId('sr'));
+    const filled: SchoolRecordDoc = { ...d, subjects: gradeRows(hub.grades, s.id, y, []), reading: readingRows(hub.submissions, s.id, y), special: gedLine(hub.gedExams, s.id, y) };
     hub.saveSchoolRecord(filled);
     setOpenId(filled.id);
   };
-  if (example) return <ExampleSheet onBack={() => setExample(false)} />;
   const doc = hub.schoolRecords.find(r => r.id === openId);
+  // 한 부 = 화면 전환 양식: 주소에 학생 · 학년도, 브라우저 뒤로 = 목록 (면담 일지와 같은 부품, manager 14:05 반드시 3). 자동 저장이라 묻지 않는다
+  useFormRoute({
+    open: !!doc && !example, params: doc ? { student: doc.studentId, year: String(doc.year) } : { student: '', year: '' },
+    onBack: () => setOpenId(null),
+    onOpen: q => { const s = hub.students.find(x => x.id === q.get('student')); const y = Number(q.get('year')) || year; if (!s) return; setYear(y); open(s, y); },
+  });
+  if (example) return <ExampleSheet onBack={() => setExample(false)} />;
   if (doc) return <RecordSheet doc={doc} onBack={() => setOpenId(null)} onExample={() => setExample(true)} />;
   const filledOf = (d: SchoolRecordDoc) =>
     [d.activities.autonomy.text, d.activities.club.text, d.activities.career.text, d.behavior].filter(x => x.trim()).length
@@ -53,8 +61,8 @@ export default function SchoolRecordPage() {
 
   return (
     <div className="page flat">
-      {/* 단순화 (오더 M 2단계, check 목록 1 A-1): 설명 한 줄, 작성 예시는 편집 화면 "⋯"로, 표는 상태 한 칸 + 줄 누르기 */}
-      <PageHead title="학교생활기록부" desc="학년도마다 학생별로 한 부 씁니다. 학생을 누르면 열립니다." />
+      {/* 작성 예시는 편집 화면 "⋯"로, 표는 상태 한 칸 + 줄 누르기. 화면 설명 한 줄은 뺐다 (manager 14:05) */}
+      <PageHead title="학교생활기록부" />
       <div className="report-bar">
         <YearSelect value={year} onChange={setYear} years={[schoolYear() + 1, schoolYear(), schoolYear() - 1]} />
         <p className="summary-line"><span>작성중 <b>{st('작성중')}</b></span><span>검토 <b>{st('검토')}</b></span><span>확정 <b>{st('확정')}</b> / {students.length}</span></p>
@@ -118,8 +126,9 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
     try {
       const r = await fetch('/api/ai/draft', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ section, limit, context: ctx, existing }) });
       const j = await r.json();
-      if (!r.ok) setErr(j.error || '초안을 만들지 못했습니다'); else apply(j.text);
-    } catch { setErr('AI 서버에 연결하지 못했습니다'); }
+      // 실패하면 위 줄 + 알림(눌렀는데 아무 일도 없어 보이지 않게, check 학적 권장)
+      if (!r.ok) { const m = j.error || '초안을 만들지 못했습니다'; setErr(m); toast(`AI 초안: ${m}`, 'error'); } else apply(j.text);
+    } catch { setErr('AI 서버에 연결하지 못했습니다'); toast('AI 초안: AI 서버에 연결하지 못했습니다', 'error'); }
     setBusy(null);
   };
   const importGrades = async (file?: File) => {
@@ -141,11 +150,14 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
     if (!rows.length) { setErr('이 학년도 성적 입력에 새로 가져올 과목이 없습니다'); return; }
     up({ subjects: [...d.subjects, ...rows] });
   };
+  const [askFinal, setAskFinal] = useState(0); // 빈 서술 항목 수 (확정 확인 창)
   const fromReading = () => {
     const rows = readingRows(hub.submissions, s.id, d.year);
     if (!rows.length) { setErr(`${d.year}년에 제출한 독서록이 없습니다 (졸업 요건 · 학생 기록)`); return; }
-    if (d.reading.length && !confirm('독서활동상황을 독서록 목록으로 바꿀까요? 손으로 고친 내용은 사라집니다.')) return;
+    // 묻지 않고 바꾸고 알림에 되돌리기 (오더 U 패턴 5-1 · 5-2): 손으로 고친 목록이 있었으면 그대로 돌려놓는다
+    const prev = d.reading;
     up({ reading: rows });
+    if (prev.length) undoToast(`독서활동상황을 독서록 ${rows.length}건으로 바꿨습니다`, () => up({ reading: prev }));
   };
 
   const download = async () => {
@@ -161,14 +173,20 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
           {/* 누구 것인지 위 줄에 (check A-2 ①) */}
           <span className="sr-who"><b>{s.name}</b> · {head.grade} · {d.year}학년도</span>
           <span style={{ flex: 1 }} />
+          {/* 칸에 적으면 바로 저장된다: 머리 오른쪽에 "저장됨" 한 줄 (check 학적 권장) */}
+          {d.updatedAt && <span className="small muted sr-saved" aria-live="polite">저장됨 {new Date(d.updatedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false })}</span>}
           <div className="seg">{(['작성중', '검토', '확정'] as const).map(x => <button key={x} className={d.status === x ? 'on' : ''} onClick={() => {
             // 확정은 Word 발급 기준이라 빈 서술 항목이 있으면 한 번 묻는다 (check 권장)
             const empty = [d.activities.autonomy.text, d.activities.club.text, d.activities.career.text, d.behavior].filter(t => !t.trim()).length;
-            if (x === '확정' && d.status !== '확정' && empty && !confirm(`서술 항목 ${empty}개가 비어 있습니다. 확정하면 잠깁니다. 확정할까요?`)) return;
+            // 브라우저 confirm 대신 화면 안 확인 창 (패턴 5-2)
+            if (x === '확정' && d.status !== '확정' && empty) { setAskFinal(empty); return; }
             up({ status: x });
           }}>{x}</button>)}</div>
           {/* 확정하면 다음 할 일은 내려받기: 그때만 주요 버튼으로 꺼낸다 (manager 권장) */}
           {d.status === '확정' && <button className="btn sm primary" onClick={download}>Word 내려받기</button>}
+          {askFinal > 0 && <ConfirmDialog title={`서술 항목 ${askFinal}개가 비어 있습니다. 확정할까요?`} ok="확정" onClose={() => setAskFinal(0)} onOk={() => { setAskFinal(0); up({ status: '확정' }); }}>
+            <p>확정하면 잠깁니다.</p>
+          </ConfirmDialog>}
           {/* Word · 인쇄 · 요령 · 예시 · 다시 가져오기는 "⋯" 하나 (check A-2 ②③④) */}
           <div className="more">
             <button className="btn sm icon" onClick={() => setMore(!more)} aria-label="더보기" aria-expanded={more}>⋯</button>
@@ -190,6 +208,10 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
             )}
           </div>
         </div>
+        {/* 1 ~ 8 항목 바로가기 (종이 밖 · 인쇄 안 됨, check 학적 권장) */}
+        <nav className="sr-jump no-print" aria-label="항목 바로가기">
+          {SEC_SHORT.map((t, i) => <a key={t} href={`#sr-sec-${i + 1}`} onClick={e => { e.preventDefault(); document.getElementById(`sr-sec-${i + 1}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{i + 1}. {t}</a>)}
+        </nav>
         {err && <div className="callout red small no-print" style={{ width: '100%', maxWidth: 900, marginBottom: 8 }}>{err}</div>}
         <Sheet d={d} head={head} att={att} up={up} ro={d.status === '확정'} busy={busy} draft={draft} guideAll={guideAll} />
       </div>
@@ -297,11 +319,13 @@ function Sheet({ d, head, att, up, ro, busy, draft, guideAll = false, example = 
   );
 }
 
+const SEC_SHORT = ['인적·학적', '출결', '수상', '자격증', '창의적 체험', '교과학습', '독서', '행동특성'];
+
 function Sec({ n, title, note, children, help, all }: { n: number; title: string; note?: string; children: ReactNode; help?: ReactNode; all?: boolean }) {
   const [open, setOpen] = useState(false);
   const show = !!help && (open || all);
   return (
-    <section className="paper-sec sr-sec">
+    <section className="paper-sec sr-sec" id={`sr-sec-${n}`}>
       <h2>{n}. {title}{note && <span className="tiny muted" style={{ fontWeight: 400, marginLeft: 8 }}>{note}</span>}
         {help && <button type="button" className={`sr-q no-print${show ? ' on' : ''}`} aria-expanded={show} title="작성 요령 · 예시" aria-label={`${title} 작성 요령`} onClick={() => setOpen(!show)}>?</button>}
       </h2>

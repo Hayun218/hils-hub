@@ -1,6 +1,6 @@
 // 증명서: 교직원(재직·경력)과 학생(재학·졸업·수료·성적). 모두 학교 원본 양식(HILS 경력증명서, 2026-12)의 모양을 따른다:
 // 발급번호 · 기관명 · 제목 · 항목 표 · 증명 문장 · 날짜 · 기관명 직인 · 아래 기관 정보(기관명·주소·연혁).
-import type { CalendarEvent, CertKind, CertRequest, CertificateIssue, HubState, SchoolInfo } from './types';
+import type { CalendarEvent, CertKind, CertRequest, CertificateIssue, HubState, SchoolInfo, Student } from './types';
 import { gradeLabel, quarterDeadline, today as kstToday } from './rules.ts';
 import { trackOf } from './graduation.ts';
 import { isRetired } from './staff.ts';
@@ -74,11 +74,26 @@ export function kindsFor(hub: HubState, who: { teacherId?: string; studentId?: s
   }
   const s = hub.students.find(x => x.id === who.studentId);
   if (!s) return [];
-  if (s.status === '졸업') return ['졸업증명서', '성적증명서'];
-  // 졸업예정증명서: 재학 중인 고등 과정(콜링반)만. 문장이 "전 과정 졸업예정자"라 초등 · 중등(수료 과정, 별표 2)에는 틀린 증명서가 된다.
-  // 다른 반에 열지는 결정 대기 — 정해지기 전까지 틀린 공문서가 나갈 수 없는 쪽으로 둔다
-  if (s.status === '재학') return trackOf(s) === '고등' ? ['재학증명서', '졸업예정증명서', '수료증명서', '성적증명서'] : ['재학증명서', '수료증명서', '성적증명서'];
-  return ['성적증명서'];
+  return STUDENT_KINDS.filter(k => certTargetOk(k, s));
+}
+
+/** 학생 증명서 종류별 대상 (manager 14:05 반드시 7, 한 곳에서). 체험입학 · 문의(입학 진행 중)는 어느 증명서도 대상이 아니다.
+ *  - 재학증명서: 재학
+ *  - 졸업예정증명서: 재학 + 고등 과정(콜링반). 문장이 "전 과정 졸업예정자"라 초등 · 중등(수료 과정, 별표 2)에는 틀린 증명서가 된다 — 다른 반에 열지는 결정 대기
+ *  - 수료증명서: 재학 (지금 규칙 그대로)
+ *  - 졸업증명서: 졸업
+ *  - 성적증명서: 재학 · 졸업 · 퇴교 */
+export const CERT_TARGET: Record<string, string> = {
+  재학증명서: '재학', 졸업예정증명서: '재학 · 고등 과정(콜링반)', 수료증명서: '재학', 졸업증명서: '졸업', 성적증명서: '재학 · 졸업 · 퇴교',
+};
+export function certTargetOk(kind: CertKind, s: Pick<Student, 'status' | 'birthYear' | 'classGroup' | 'schoolLevel'>): boolean {
+  switch (kind) {
+    case '재학증명서': case '수료증명서': return s.status === '재학';
+    case '졸업예정증명서': return s.status === '재학' && trackOf(s as Student) === '고등';
+    case '졸업증명서': return s.status === '졸업';
+    case '성적증명서': return s.status === '재학' || s.status === '졸업' || s.status === '퇴교';
+    default: return false;
+  }
 }
 
 type Row = [string, string] | [string, string, string, string];
@@ -140,9 +155,11 @@ export function certBody(hub: HubState, c: { kind: CertKind; teacherId?: string;
     };
   }
   if (c.kind === '졸업증명서' && !end) missing.push('졸업일 (학생 상태를 졸업으로)');
+  // 대상이 아니면(예: 체험입학 학생의 재학증명서) 발급을 막는다 — 표는 CERT_TARGET
+  const notTarget = !certTargetOk(c.kind, s) ? [`${c.kind}는 ${CERT_TARGET[c.kind]} 학생만 발급 (지금 ${s.status})`] : [];
   const label = c.kind === '졸업증명서' ? '재학기간' : c.kind === '수료증명서' ? '수료 과정' : '재학기간';
   return {
-    title: c.kind, missing,
+    title: c.kind, missing, blocked: notTarget,
     rows: [...base, [label, c.kind === '수료증명서' ? `${course} (${period})` : period], ['용도', c.purpose]],
     sentence: c.kind === '졸업증명서' ? `위 학생은 본 기관의 ${course}을 마치고 졸업하였음을 증명합니다.`
       : c.kind === '수료증명서' ? `위 학생은 본 기관의 ${course}을 수료하였음을 증명합니다.`
