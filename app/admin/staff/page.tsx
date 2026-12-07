@@ -100,8 +100,9 @@ export default function StaffPage() {
         const t = hub.teachers.find(x => x.id === detail);
         if (!t) return null;
         const up = (p: Partial<Teacher>) => hub.updateTeacher(t.id, p);
+        // 칸을 고치는 순간 저장 → 닫을 때 묻지 않는다 (data-autosave, lib/discard.ts)
         return (
-          <div className="modal-bg" onClick={closeDetail}>
+          <div className="modal-bg" data-autosave onClick={closeDetail}>
             <div className="modal" onClick={e => e.stopPropagation()}>
               <h2>{t.name.trim() || '새 교직원'}</h2>
               {detail === fresh && <p className="small muted" style={{ margin: '0 0 12px' }}>이름부터 적어 주세요. 이름 없이 닫으면 추가하지 않습니다.</p>}

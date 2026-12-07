@@ -7,6 +7,7 @@ import { HubProvider } from '@/lib/store';
 import { AuthProvider } from '@/lib/auth';
 import Shell from '@/components/Shell';
 import Toaster from '@/components/Toaster';
+import DiscardAskHost from '@/components/DiscardAsk';
 
 export const metadata: Metadata = {
   title: 'HILS Hub',
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <Shell>{children}</Shell>
           </HubProvider>
           <Toaster />
+          <DiscardAskHost />
         </AuthProvider>
       </body>
     </html>

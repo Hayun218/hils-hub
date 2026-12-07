@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { fieldChanged, isWritingField, rebase } from '@/lib/discard';
 
 export function PageHead({ title, desc, right, back }: { title: string; desc?: ReactNode; right?: ReactNode; back?: { href: string; label: string } }) {
   return (
@@ -130,18 +131,32 @@ export function YearSelect({ value, onChange, years, suffix }: { value: number; 
 }
 
 /** 창 바깥(어두운 배경)을 눌렀을 때: 창 안에 적어 둔 글이 있으면 한 번 묻고 닫는다 (실수로 눌러 입력이 사라지지 않게, 기능 점검 2026-12-03) */
+export const DISCARD_EVENT = 'hils-discard-ask';
+export type DiscardAsk = { go: () => void };
+/** 창 안 글 칸 중 연 뒤 고친 것이 있는가 (규칙 lib/discard.ts, 처음 포커스 때 값은 components/DiscardAsk.tsx가 data-open-value에 적는다) */
+export function typedSinceOpen(root: HTMLElement) {
+  if (root.closest('[data-autosave]') || root.querySelector('[data-autosave]')) return false; // 칸을 고치는 순간 저장하는 창
+  return [...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('textarea, input')]
+    .some(i => isWritingField(i.tagName, i.getAttribute('type')) && fieldChanged(i.value, i.dataset.openValue));
+}
+/** 창을 닫지 않고 저장한 뒤 부른다: 창 안 글 칸의 기준 값을 지금 값으로 (el = 창 안 아무 요소) */
+export function rebaseOpenValues(el: Element | null | undefined) {
+  const root = el?.closest('.modal-bg');
+  if (root) rebase([...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('textarea, input')]);
+}
+/** 창 바깥 누르기(Esc도 Shell이 이것으로 보낸다): 고친 글이 있으면 화면 안 창으로 묻고 닫는다 */
 export function backdropClose(onClose: () => void) {
   return (e: React.MouseEvent<HTMLElement>) => {
     if (e.target !== e.currentTarget) return;
-    const typed = [...e.currentTarget.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('textarea, input:not([type]), input[type=text], input[type=number], input[type=email]')]
-      .some(i => i.value.trim() && i.value !== i.defaultValue);
-    if (typed && !confirm('적어 둔 내용이 사라집니다. 닫을까요?')) return;
-    onClose();
+    if (!typedSinceOpen(e.currentTarget)) { onClose(); return; }
+    // DiscardAskHost(app/layout)가 받아 묻는다. 받는 부품이 없을 때만 기본 confirm
+    const ev = new CustomEvent<DiscardAsk>(DISCARD_EVENT, { detail: { go: onClose }, cancelable: true });
+    if (window.dispatchEvent(ev) && confirm('적어 둔 내용이 사라집니다. 닫을까요?')) onClose();
   };
 }
 
 /** 화면 안 확인 창 (브라우저 기본 confirm 대신). 본문은 긴 미리보기도 담는다. Esc · 바깥 누르기 = 취소, 포커스는 "취소"(Enter로 되돌릴 수 없는 일이 일어나지 않게) */
-export function ConfirmDialog({ title, children, ok, danger, onOk, onClose, extra }: { title: string; children?: ReactNode; ok: string; danger?: boolean; onOk: () => void; onClose: () => void; extra?: ReactNode /* 버튼 줄 왼쪽 끝 글자 링크 (예: 고친 것 버리고 나가기) */ }) {
+export function ConfirmDialog({ title, children, ok, cancel = '취소', danger, onOk, onClose, extra }: { title: string; children?: ReactNode; ok: string; cancel?: string; danger?: boolean; onOk: () => void; onClose: () => void; extra?: ReactNode /* 버튼 줄 왼쪽 끝 글자 링크 (예: 고친 것 버리고 나가기) */ }) {
   return (
     <div className="modal-bg" onClick={e => { if (e.target === e.currentTarget) onClose(); }} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
       <div className="modal confirm-dialog" role="alertdialog" aria-modal="true" aria-label={title}>
@@ -149,7 +164,7 @@ export function ConfirmDialog({ title, children, ok, danger, onOk, onClose, extr
         {children && <div className="confirm-body">{children}</div>}
         <div className="row confirm-acts">
           {extra && <span className="confirm-extra">{extra}</span>}
-          <button className="btn" onClick={onClose} autoFocus>취소</button>
+          <button className="btn" onClick={onClose} autoFocus>{cancel}</button>
           <button className={`btn ${danger ? 'warn' : 'primary'}`} onClick={() => { onOk(); onClose(); }}>{ok}</button>
         </div>
       </div>
