@@ -1515,6 +1515,8 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .rf-line { margin: 0; font: 400 var(--t-label1); color: var(--fg-primary); }
 .rf-tasks { color: var(--fg-tertiary); font-weight: 400; }
 .rf-sec { margin-top: 16px; }
+.rf textarea { overflow: hidden; resize: none; min-height: 64px; }
+.confirm-extra { margin-right: auto; }
 .rf-sec-h { margin: 0 0 8px; font: 600 var(--t-label1); color: var(--fg-primary); }
 .stu-fb-h { margin-top: 16px; }
 .stu-saved { margin-left: 8px; font: 500 var(--t-caption1); color: var(--fg-tertiary); }

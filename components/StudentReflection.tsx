@@ -41,7 +41,8 @@ export function QuarterReflection({ period, young, open, mine, metrics, kpiItems
   const [v, setV] = useState(init);
   const base = useRef(JSON.stringify(init()));
   const [ask, setAsk] = useState(false);
-  const goodRef = useRef<HTMLTextAreaElement>(null);
+  const rootRef = useRef<HTMLElement>(null);
+  const lastField = useRef<HTMLTextAreaElement | null>(null); // 창을 닫으면 고치던 칸으로 포커스를 돌린다
   const [err, setErr] = useState('');
   const [weeksOpen, setWeeksOpen] = useState(false);
   const locked = !!mine?.confirmedAt;
@@ -74,7 +75,14 @@ export function QuarterReflection({ period, young, open, mine, metrics, kpiItems
     pending.current = proceed; setAsk(true);
   };
   const go = () => { const p = pending.current; pending.current = null; p?.(); };
-  useEffect(() => { if (open && !locked && !submitted(mine)) goodRef.current?.focus(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // 열 때: 아직 안 냈으면 첫 칸(KPI별 까닭, 없으면 잘한 것)에 포커스. 지표를 먼저 읽게 화면은 내리지 않는다
+  useEffect(() => {
+    if (open && !locked && !submitted(mine)) rootRef.current?.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')?.focus({ preventScroll: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // 칸은 글 길이만큼 자란다(긴 글이 세 줄 안에서 스크롤되지 않게)
+  useEffect(() => {
+    rootRef.current?.querySelectorAll<HTMLTextAreaElement>('textarea').forEach(t => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight + 2}px`; });
+  }, [v]);
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => { if (dirty && !locked && open) e.preventDefault(); }; // 새로 고침 · 창 닫기: 브라우저 기본 경고
     window.addEventListener('beforeunload', warn);
@@ -83,7 +91,7 @@ export function QuarterReflection({ period, young, open, mine, metrics, kpiItems
   const weekly = plans.filter(p => metrics.weeks.includes(p.week) && p.reflection.trim()).sort((a, b) => a.week.localeCompare(b.week));
   const ro = locked || !open;
   return (
-    <section className="stu-block rf">
+    <section className="stu-block rf" ref={rootRef} onFocus={e => { if (e.target instanceof HTMLTextAreaElement) lastField.current = e.target; }}>
       <button type="button" className="stu-link rf-back" onClick={back}>← 이번 주 계획</button>
       <div className="stu-row-head"><h1 className="stu-title">{q}</h1><span className="stu-meta">{state}{mine?.writtenByTeacher ? ' · 선생님이 받아 적음' : ''}</span></div>
       <p className="stu-sub">이번 쿼터 기록을 보고 써요. 저장하면 쓰는 중으로 남고, 제출하면 선생님이 봐요. 선생님이 확정하기 전까지 고칠 수 있어요.</p>
@@ -97,7 +105,7 @@ export function QuarterReflection({ period, young, open, mine, metrics, kpiItems
       </div>}
       <div className="rf-sec">
         <p className="rf-sec-h">전체</p>
-        <label className="stu-field"><span>잘한 것</span><textarea ref={goodRef} rows={3} value={v.good} disabled={ro} onBlur={autoDraft} onChange={e => { setV({ ...v, good: e.target.value }); setErr(''); }} /></label>
+        <label className="stu-field"><span>잘한 것</span><textarea rows={3} value={v.good} disabled={ro} onBlur={autoDraft} onChange={e => { setV({ ...v, good: e.target.value }); setErr(''); }} /></label>
         <label className="stu-field"><span>어려웠던 것</span><textarea rows={3} value={v.hard} disabled={ro} onBlur={autoDraft} onChange={e => { setV({ ...v, hard: e.target.value }); setErr(''); }} /></label>
         {!young && <label className="stu-field"><span>다음 쿼터에 바꿀 것</span><textarea rows={2} value={v.next} disabled={ro} onBlur={autoDraft} onChange={e => setV({ ...v, next: e.target.value })} /></label>}
       </div>
@@ -111,10 +119,11 @@ export function QuarterReflection({ period, young, open, mine, metrics, kpiItems
         <button className="stu-cta" onClick={() => send(true)}>{submitted(mine) ? '고쳐서 제출' : '제출'}</button>
       </div>}
       {err && <p className="stu-err stu-err-line" role="alert">{err}</p>}
-      {ask && <ConfirmDialog title="고친 글을 다시 제출할까요?" ok="고쳐서 제출" onClose={() => { setAsk(false); pending.current = null; }}
-        onOk={async () => { const p = pending.current; setAsk(false); if (await send(true)) p?.(); }}> {/* ConfirmDialog는 onOk 뒤에 onClose도 부르므로 나가는 길을 먼저 잡아 둔다 */}
+      {ask && <ConfirmDialog title="고친 글을 다시 제출할까요?" ok="고쳐서 제출"
+        onClose={() => { setAsk(false); pending.current = null; setTimeout(() => lastField.current?.focus({ preventScroll: true }), 0); }}
+        onOk={async () => { const p = pending.current; setAsk(false); if (await send(true)) p?.(); }} /* ConfirmDialog는 onOk 뒤에 onClose도 부르므로 나가는 길을 먼저 잡아 둔다 */
+        extra={<button type="button" className="linklike small" onClick={() => { setAsk(false); const b = JSON.parse(base.current); setV(b); base.current = JSON.stringify(b); go(); }}>고친 것 버리고 나가기</button>}>
         <p>제출한 돌아보기를 고쳤어요. 다시 제출해야 선생님께 고친 글이 보여요.</p>
-        <button type="button" className="stu-link" onClick={() => { setAsk(false); const b = JSON.parse(base.current); setV(b); base.current = JSON.stringify(b); go(); }}>고친 것 버리고 나가기</button>
       </ConfirmDialog>}
     </section>
   );
