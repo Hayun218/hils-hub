@@ -688,8 +688,8 @@ table.t td { vertical-align: middle; }
 /* 배지: 높이 22 · 0 8 */
 .badge { min-height: 22px; padding: 0 8px; display: inline-flex; align-items: center; }
 /* 표: 머리 40 · 줄 52 · 칸 16, 첫 · 끝 칸 바깥 0 (본문 시작선과 맞춤) */
-table.t th { height: 40px; padding: 0 var(--table-cell-pad); }
-table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
+table.t th { height: var(--table-head-h); padding: 0 var(--table-cell-pad); }
+table.t td { height: var(--table-row-h); padding: 0 var(--table-cell-pad); }
 .page.flat table.t:not(:where(.poster *, .tt-card *, .duty-sheet *, .paper *, .form-doc *, .rs *, .modal *)) tr > :first-child { padding-left: 0; }
 .page.flat table.t:not(:where(.poster *, .tt-card *, .duty-sheet *, .paper *, .form-doc *, .rs *, .modal *)) tr > :last-child { padding-right: 0; }
 /* 줄 hover 면은 글자보다 12 바깥까지 (첫 · 끝 칸 안쪽이 0이라서) */
