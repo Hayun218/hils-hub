@@ -1652,8 +1652,8 @@ button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; to
 .cm-print h2 small { font-size: 11px; font-weight: 400; color: var(--muted); margin-left: 6px; }
 .cm-print h3 { font-size: 13px; margin: 10px 0 4px; }
 .cm-print table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
-.cm-print th { width: 76px; text-align: left; vertical-align: top; font-weight: 600; padding: 3px 8px 3px 0; color: #333; }
-.cm-print td { padding: 3px 0; white-space: pre-wrap; border-bottom: 1px solid #eee; }
+.cm-print th { width: 76px; text-align: left; vertical-align: top; font-weight: 600; padding: 3px 8px 3px 0; color: var(--fg-secondary); }
+.cm-print td { padding: 3px 0; white-space: pre-wrap; border-bottom: 1px solid var(--line-secondary); }
 .cm-print-goals { margin: 0 0 6px; font-size: 11.5px; } .cm-print-goals div { display: flex; gap: 8px; } .cm-print-goals dt { width: 76px; font-weight: 600; } .cm-print-goals dd { margin: 0; }
 .cm-print-subj { break-inside: avoid-page; margin-bottom: 14px; }
 .cm-print-lesson { break-inside: avoid; }
@@ -1661,7 +1661,7 @@ button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; to
   .cur-page .cur-head-tools, .cur-page .lc, .cur-page .cm-add, .cur-page .cur-prop-note .btn { display: none !important; }
   .cur-page .cm-wrap { break-after: page; overflow: visible; }
   .cur-page .cm { min-width: 0; --cm-subj: 120px; }
-  .cur-page .cm-lesson { background: #fff; border: 1px solid #9bb; color: #124046; font-size: 11px; padding: 3px 6px; margin-right: 0; }
+  .cur-page .cm-lesson { background: none; border: 1px solid var(--line-primary); color: var(--deep); font-size: 11px; padding: 3px 6px; margin-right: 0; }
   .cur-page .cm-lesson .nm { white-space: normal; }
   .cur-page .cm-cell:hover { background: none; }
   .cur-page .cm-row { padding: 3px 0; }

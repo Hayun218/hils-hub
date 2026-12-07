@@ -84,7 +84,7 @@ export function lessonLabel(rm: RoadmapDef, t: Track): { name: string; sub: stri
   const range = grades ? (lv.length > 1 ? `${lv[0].name} – ${lv[lv.length - 1].name}` : lv[0].name) : '';
   const same = t.name.trim() === rm.subject.trim();
   if (same && grades) return { name: range, sub: t.time?.trim() || '' };
-  return { name: t.name.trim() || '이름 없는 수업', sub: [grades ? range : lv.length > 1 ? `${lv.length}단계` : '', t.time?.trim() || ''].filter(Boolean).join(' · ') };
+  return { name: t.name.trim() || '이름 없는 수업', sub: [grades ? range : lv.filter(l => l.name.trim()).length > 1 ? `${lv.filter(l => l.name.trim()).length}단계` : '', t.time?.trim() || ''].filter(Boolean).join(' · ') };
 }
 
 /** 한 줄로 합치기에서 사라지는 글이 있는가 (단계 줄 이름 · 칸) */

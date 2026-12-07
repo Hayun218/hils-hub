@@ -155,4 +155,6 @@ test('지도 이름: 과목 이름 그대로인 학년 수업은 학년 범위�
   const own = { ...t, name: '가상 수업', time: '매일 50분', levels: [{ name: '가상 A', books: '', method: '', evaluation: '', pass: '' }, { name: '가상 B', books: '', method: '', evaluation: '', pass: '' }] };
   assert.deepEqual(lessonLabel(rm, own), { name: '가상 수업', sub: '2단계 · 매일 50분' });
   assert.deepEqual(lessonLabel(rm, { ...own, levels: undefined }), { name: '가상 수업', sub: '매일 50분' });
+  // 이름 붙은 단계가 하나뿐이면(이름 없는 줄 포함 2줄) "n단계"를 붙이지 않는다 (check 권장 1)
+  assert.deepEqual(lessonLabel(rm, { ...own, levels: [own.levels[0], { ...own.levels[1], name: '' }] }), { name: '가상 수업', sub: '매일 50분' });
 });
