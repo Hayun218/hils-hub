@@ -22,10 +22,10 @@ test('isWritingField: 글 칸만 (고르기 · 체크는 묻지 않음)', () => 
   assert.equal(isWritingField('SELECT', null), false);
 });
 
-test('isCloseButton: 닫기 · 취소 · ×만', () => {
+test('isCloseButton: 닫기 · 취소 · aria-label 닫기 · data-close만 (×는 항목 빼기라 아님)', () => {
   assert.equal(isCloseButton(' 닫기 '), true);
   assert.equal(isCloseButton('취소'), true);
-  assert.equal(isCloseButton('×'), true);
+  assert.equal(isCloseButton('×'), false);
   assert.equal(isCloseButton('', '닫기'), true);
   assert.equal(isCloseButton('저장하고 닫기'), false);
   assert.equal(isCloseButton('돌려보내기'), false);

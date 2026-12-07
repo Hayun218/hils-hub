@@ -1,6 +1,6 @@
 'use client';
 // 창(.modal-bg)을 닫을 때 적어 둔 글이 사라지면 화면 안 창으로 묻는다 (규칙: lib/discard.ts).
-// 세 길이 같은 검사 하나를 탄다: 바깥 누르기(components/ui.tsx backdropClose) · Esc(Shell이 맨 위 창에 바깥 누르기를 보냄) · 창 안 "닫기 · 취소 · ×" 단추(여기서 가로챔).
+// 세 길이 같은 검사 하나를 탄다: 바깥 누르기(components/ui.tsx backdropClose) · Esc(Shell이 맨 위 창에 바깥 누르기를 보냄) · 창 안 "닫기 · 취소"(또는 aria-label 닫기 · data-close) 단추(여기서 가로챔).
 // 저장하고 닫는 길(저장 단추)은 묻지 않는다. "계속 쓰기"면 글 그대로, 포커스는 마지막 칸으로.
 import { useEffect, useState } from 'react';
 import { ConfirmDialog, DISCARD_EVENT, typedSinceOpen, type DiscardAsk } from './ui';
@@ -18,7 +18,7 @@ export default function DiscardAskHost() {
       if (el.dataset.openValue === undefined) el.dataset.openValue = el.value;
       lastField = el;
     };
-    // 창 안 "닫기 · 취소 · ×": 고친 글이 있으면 멈추고 묻는다 (묻는 창 자체의 단추 · 이미 물은 단추는 그대로)
+    // 창 안 "닫기 · 취소"(또는 aria-label 닫기 · data-close): 고친 글이 있으면 멈추고 묻는다 (묻는 창 자체의 단추 · 이미 물은 단추는 그대로)
     const click = (e: MouseEvent) => {
       const btn = (e.target as HTMLElement | null)?.closest?.('button');
       if (!btn || btn.dataset.discardOk || btn.closest('.confirm-dialog')) return;
