@@ -1515,16 +1515,6 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .stu-kpi-lab { font: 500 var(--t-caption1); color: var(--fg-tertiary); margin-top: 4px; } /* 학생 고치기 칸 위 작은 이름표 (값이 차 있어도 무슨 칸인지) */
 .kpi-past { margin: -8px 0 16px; } /* 지난 쿼터 발표 평가 대기 한 줄 (K5 R1): 요약 줄 아래 8, 탭 위 16 */
 .kpi-modal .kpi-nofinal { color: var(--tone-caution-fg); white-space: nowrap; font: 500 var(--t-caption1); } /* 발표 평가 화면: 최종 값 없음 = 0%로 계산 */
-/* 오더 M 더보기: 위쪽 탭 메뉴는 원래 묶음(학생 · 교과 · 행정 · 재무 · 계정)을 칸으로. 다른 탭처럼 왼쪽에 맞춰 열고, 좁은 데스크톱은 2칸 */
-@media screen and (min-width: 1001px) {
-  .tab-menu.tab-menu-more { display: grid; grid-template-columns: repeat(3, 144px); align-items: start; gap: 8px 4px; }
-  @media (max-width: 1199px) { .tab-menu.tab-menu-more { grid-template-columns: repeat(2, 144px); } }
-  .tab-menu-sec { display: flex; flex-direction: column; min-width: 140px; }
-  .tab-menu-title { min-height: 28px; display: flex; align-items: center; padding: 0 12px; font: 600 var(--t-caption1); letter-spacing: var(--ls-caption1); color: var(--fg-tertiary); }
-  .tab-menu a .n { margin-left: 6px; }
-}
-/* 서랍 · 휴대폰: 더보기 하나만 접히고, 펼치면 묶음 제목 아래 목록 */
-.nav-more-group .nav-sub-title { min-height: 28px; display: flex; align-items: center; padding: 0 12px; margin-top: 8px; font: 600 var(--t-caption1); letter-spacing: var(--ls-caption1); color: var(--fg-tertiary); }
 /* 홈 "그 밖의 할 일" (오더 M): 더보기 화면에 딸린 할 일은 한 줄 요약으로 접고, 누르면 목록 */
 .todo-other { margin-top: 12px; }
 .todo-other summary { cursor: pointer; list-style: none; display: block; padding: 6px 0; font: 500 var(--t-label1); color: var(--fg-secondary); }
@@ -1539,15 +1529,11 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .routine-empty { padding: 24px 0; border-top: 1px solid var(--table-line); }
 .routine-empty p { margin: 0 0 8px; }
 .routine-empty .row { flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-/* 오더 M R1: 더보기 탭은 이동하지 않는 버튼(메뉴만 엶) — 다른 탭 링크와 같은 모양 */
-@media screen and (min-width: 1001px) {
-  .topnav .tab-btn { position: relative; display: flex; align-items: center; gap: 6px; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; color: var(--fg-tertiary); font: 600 var(--t-body1); white-space: nowrap; }
-  .topnav .tab-btn:hover { color: var(--fg-primary); }
-  .topnav .tab-btn.on { color: var(--brand); font-weight: 700; }
-  .topnav .tab-btn.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--brand); }
-}
-/* 승인 대기 배지는 어디서나 한 가지(붉은 옅은 바탕): 위쪽 탭 · 더보기 메뉴 · 왼쪽 메뉴 · 서랍 · 아래 탭 */
-.nav .n, .tab-menu a .n, .tabbar .n { min-height: 20px; padding: 0 6px; border-radius: 6px; background: var(--danger-weak); color: var(--danger); font: 600 var(--t-caption1); display: inline-flex; align-items: center; }
+/* 승인 대기 배지는 어디서나 한 가지(붉은 옅은 바탕): 위쪽 탭 · 탭 메뉴 · 왼쪽 메뉴 · 서랍 */
+.nav .n, .tab-menu a .n { min-height: 20px; padding: 0 6px; border-radius: 6px; background: var(--danger-weak); color: var(--danger); font: 600 var(--t-caption1); display: inline-flex; align-items: center; }
 .nav .nav-toggle .n { margin-left: auto; }
-.tabbar button { position: relative; }
-.tabbar button .n { position: absolute; top: 4px; left: calc(50% + 6px); min-height: 16px; padding: 0 4px; font-size: 11px; }
+@media screen and (min-width: 1001px) { .tab-menu a .n { margin-left: 6px; } }
+/* 묶음 안 보조 항목 (오더 M 재정정): 핵심 → 가는 구분선 → 보조. 같은 크기, 글자만 한 단계 흐리게, 선택되면 평소 선택 모양 */
+.nav-sep { height: 1px; margin: 6px 12px; background: var(--line-tertiary, #EEF0F3); }
+.tab-menu .nav-sep { margin: 4px 8px; }
+.nav-leaf.sec:not(.on), .tab-menu a.sec:not(.on) { color: var(--fg-tertiary); }

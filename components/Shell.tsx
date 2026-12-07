@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
-import { MENU, MORE_ID, accountsGroup, isGroup, splitMenu, type Group, type Leaf, type Node } from '@/lib/menu';
+import { MENU, accountsGroup, isGroup, sections, type Group, type Leaf, type Node } from '@/lib/menu';
 import { today, QUARTER_LABEL, quarterOf } from '@/lib/rules';
 import AuthScreen, { ChangePasswordScreen } from './AuthScreen';
 import CloudBanner from './CloudBanner';
@@ -15,7 +15,7 @@ import { CLOUD } from '@/lib/supabase';
 import { exportAll } from '@/lib/exportData';
 import { toast } from '@/lib/toast';
 
-// 메뉴 항목과 핵심 / 더보기 구분은 lib/menu.ts 한 곳 (오더 M)
+// 메뉴 항목과 핵심 / 보조 구분은 lib/menu.ts 한 곳 (오더 M 재정정: 보조는 묶음 안 구분선 아래)
 
 const OPEN_KEY = 'hils-hub-menu-v4';
 
@@ -98,39 +98,42 @@ export default function Shell({ children }: { children: ReactNode }) {
   const contains = (g: Group): boolean => g.items.some(n => (isGroup(n) ? contains(n) : on(n.href)));
   const isAdmin = can(auth.me, 'admin');
   const pending = auth.accounts.filter(a => a.status === '대기').length;
-  // 전체 메뉴(즐겨찾기 고르기 · 이름 찾기)와 보이는 메뉴(핵심 묶음 + 맨 끝 "더보기", lib/menu.ts splitMenu)
+  // 메뉴: 묶음마다 핵심 → 가는 구분선 → 보조(흐린 글자, lib/menu.ts more). 위쪽 탭 · 왼쪽 · 서랍 · 즐겨찾기 고르기가 같은 순서
   const fullMenu: Node[] = isAdmin ? [...MENU, accountsGroup(pending)] : MENU;
-  const menu: Node[] = splitMenu(fullMenu);
+  const menu = fullMenu;
 
   // 권한이 없는 메뉴는 숨기고, 항목이 하나뿐인 그룹은 접기 없이 그 항목만 보인다
   const allowed = (ns: Node[]): Node[] => ns.flatMap((n): Node[] => {
     if (!isGroup(n)) return !n.perm || can(auth.me, n.perm) ? [n] : [];
     const items = allowed(n.items);
     if (!items.length) return [];
-    if (items.length === 1 && !isGroup(items[0]) && !n.keep) return [{ ...(items[0] as Leaf), label: n.label }];
+    if (items.length === 1 && !isGroup(items[0])) return [{ ...(items[0] as Leaf), label: n.label }];
     return [{ ...n, items } as Group];
   });
-  const render = (nodes: Node[], depth: number): ReactNode => allowed(nodes).map(n => {
+  // 핵심 항목 다음 구분선, 그 아래 보조 항목 (접지 않고 늘 보인다)
+  const withSep = (nodes: Node[], one: (n: Node) => ReactNode, key: string): ReactNode => {
+    const { core, more } = sections(nodes);
+    return <>{core.map(one)}{core.length > 0 && more.length > 0 && <div key={`sep-${key}`} className="nav-sep" role="separator" />}{more.map(one)}</>;
+  };
+  const render = (nodes: Node[], depth: number, key = 'top'): ReactNode => withSep(allowed(nodes), n => {
     if (!isGroup(n)) {
       return (
-        <Link key={n.href} href={n.href} className={`nav-leaf d${depth}${on(n.href) ? ' on' : ''}`}>
+        <Link key={n.href} href={n.href} className={`nav-leaf d${depth}${n.more ? ' sec' : ''}${on(n.href) ? ' on' : ''}`}>
           <span>{n.label}</span>
           {n.badge && <span className="n">{n.badge}</span>}
         </Link>
       );
     }
-    // 더보기 안의 묶음(학생 · 교과 …)은 접지 않고 제목 아래 목록으로 (더보기 하나만 접힌다)
-    if (n.keep) return <div key={n.id} className="nav-more-group"><div className="nav-sub-title">{n.label}</div>{render(n.items, depth)}</div>;
     const isOpen = open[n.id] ?? contains(n);
     return (
       <div key={n.id} className={`nav-group-wrap d${depth}`}>
         <button type="button" className={`nav-toggle d${depth}${contains(n) ? ' has-on' : ''}`} aria-expanded={isOpen} onClick={() => toggle(n.id)}>
           <span className={`caret${isOpen ? ' open' : ''}`} aria-hidden>▸</span>{n.label}{!isOpen && hasUsers(n) && pendingBadge}
         </button>
-        {isOpen && <div className="nav-children">{render(n.items, depth + 1)}</div>}
+        {isOpen && <div className="nav-children">{render(n.items, depth + 1, n.id)}</div>}
       </div>
     );
-  });
+  }, key);
 
   // 상단 탭(1단계) = 묶음, 왼쪽 메뉴(2단계) = 고른 묶음의 세부 메뉴 (사용자 결정 2026-12-02). 휴대폰 · 태블릿 서랍은 전체 메뉴.
   const tops = allowed(menu);
@@ -140,7 +143,7 @@ export default function Shell({ children }: { children: ReactNode }) {
     const vis: string[] = []; const w = (ns: Node[]) => ns.forEach(x => (isGroup(x) ? w(x.items) : vis.push(x.href))); w(n.items);
     return n.home && vis.includes(n.home) ? n.home : firstHref(n.items[0]);
   };
-  // 승인 대기 수는 계정 · 권한이 든 묶음 어디서든 같은 배지 (위쪽 탭 · 서랍의 접힌 묶음 · 아래 탭 더보기)
+  // 승인 대기 수는 계정 · 권한이 든 묶음에 같은 배지 (위쪽 탭 · 서랍의 접힌 묶음)
   const hasUsers = (n: Node): boolean => (isGroup(n) ? n.items.some(hasUsers) : n.href === '/admin/users');
   const pendingBadge = isAdmin && pending ? <span className="n">{pending}</span> : null;
   const topOn = (n: Node) => (isGroup(n) ? contains(n) : on(n.href));
@@ -154,10 +157,10 @@ export default function Shell({ children }: { children: ReactNode }) {
     walk(fullMenu);
     return found;
   })();
-  const SHORT: Record<string, string> = { students: '학생', subjects: '교과', admin: '행정', finance: '재무', rules: '학칙 · 서식', accounts: '계정', [MORE_ID]: '더보기' };
-  const flat = (g: Group): ReactNode => allowed(g.items).map(n => isGroup(n)
+  const SHORT: Record<string, string> = { students: '학생', subjects: '교과', admin: '행정', finance: '재무', rules: '학칙 · 서식', accounts: '계정' };
+  const flat = (g: Group): ReactNode => withSep(allowed(g.items), n => isGroup(n)
     ? <div key={n.id} className="nav-sub-group"><div className="nav-sub-title">{n.label}</div>{flat(n)}</div>
-    : <div key={n.href} className="nav-row"><Link href={n.href} className={`nav-leaf d1${on(n.href) ? ' on' : ''}`}><span>{n.label}</span>{n.badge && <span className="n">{n.badge}</span>}</Link>{star(n.href, n.label)}</div>);
+    : <div key={n.href} className="nav-row"><Link href={n.href} className={`nav-leaf d1${n.more ? ' sec' : ''}${on(n.href) ? ' on' : ''}`}><span>{n.label}</span>{n.badge && <span className="n">{n.badge}</span>}</Link>{star(n.href, n.label)}</div>, g.id);
   // 즐겨찾기: 메뉴 줄에 마우스를 올리면 ☆, 누르면 홈 왼쪽 "즐겨찾기"에 들어간다 (계정마다, 이 브라우저에 저장)
   const labelOf = new Map<string, string>();
   const walkLabels = (ns: Node[]) => ns.forEach(n => (isGroup(n) ? walkLabels(n.items) : labelOf.set(n.href, n.label)));
@@ -224,20 +227,14 @@ export default function Shell({ children }: { children: ReactNode }) {
                     if (e.key !== 'Escape') return;
                     setTabOpen(null);
                     // 숨은 세부 메뉴 항목에 포커스가 남지 않게 그 탭 링크로 돌려준다
-                    const tab = e.currentTarget.querySelector<HTMLElement>(':scope > a, :scope > button');
+                    const tab = e.currentTarget.querySelector<HTMLElement>(':scope > a');
                     if (tab && document.activeElement !== tab) { escTab.current = true; tab.focus(); }
                   }}>
-                  {/* 더보기는 여러 묶음의 모음이라 누르면 이동하지 않고 메뉴만 연다. 나머지 탭은 그 묶음의 첫 화면(home)으로 */}
-                  {isGroup(n) && n.id === MORE_ID
-                    ? <button type="button" className={`tab-btn${topOn(n) ? ' on' : ''}`} aria-haspopup="menu" aria-expanded={tabOpen === key} aria-current={topOn(n) ? 'true' : undefined} onClick={() => setTabOpen(key)}>{label}{hasUsers(n) && pendingBadge}</button>
-                    : <Link href={firstHref(n)} className={topOn(n) ? 'on' : ''} aria-current={topOn(n) ? 'true' : undefined}>{label}{hasUsers(n) && pendingBadge}</Link>}
+                  {/* 탭을 누르면 그 묶음의 첫 화면(home, 학생 = 학생 명단) */}
+                  <Link href={firstHref(n)} className={topOn(n) ? 'on' : ''} aria-current={topOn(n) ? 'true' : undefined}>{label}{hasUsers(n) && pendingBadge}</Link>
                   {/* 마우스를 올리면 그 묶음의 세부 메뉴가 작게 펼쳐진다 (왼쪽 메뉴를 접어도 바로 이동) */}
-                  {leaves.length > 1 && <div className={`tab-menu${isGroup(n) && n.id === MORE_ID ? ' tab-menu-more' : ''}`} role="menu">
-                    {/* 더보기는 원래 묶음 제목(학생 · 교과 · 행정 · 재무 · 계정)별로 */}
-                    {(isGroup(n) && n.id === MORE_ID ? (allowed(n.items) as Group[]) : [{ id: key, label: '', items: leaves } as Group]).map(sec => <div key={sec.id} className="tab-menu-sec" role="group" aria-label={sec.label || undefined}>
-                      {sec.label && <div className="tab-menu-title" aria-hidden>{sec.label}</div>}
-                      {(allowed(sec.items) as Leaf[]).map(l => <Link key={l.href} role="menuitem" href={l.href} className={on(l.href) ? 'on' : ''} onClick={e => { (e.currentTarget as HTMLElement).blur(); setTabOpen(null); }}>{l.label}{l.badge && <span className="n">{l.badge}</span>}</Link>)}
-                    </div>)}
+                  {leaves.length > 1 && <div className="tab-menu" role="menu">
+                    {withSep(leaves, x => { const l = x as Leaf; return <Link key={l.href} role="menuitem" href={l.href} className={`${l.more ? 'sec' : ''}${on(l.href) ? ' on' : ''}`} onClick={e => { (e.currentTarget as HTMLElement).blur(); setTabOpen(null); }}>{l.label}{l.badge && <span className="n">{l.badge}</span>}</Link>; }, key)}
                   </div>}
                 </div>
               );
@@ -260,7 +257,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           {current ? flat(current) : favEdit ? <>
             {/* 즐겨찾기 고르기: 모든 메뉴를 묶음별로, ☆로 넣고 뺀다 */}
             {allowed(fullMenu).filter(isGroup).map(g => <div key={g.id} className="nav-sub-group"><div className="nav-sub-title">{g.label}</div>
-              {allowed(g.items).filter((n): n is Leaf => !isGroup(n)).map(n => <div key={n.href} className="nav-row fav-pick"><span className="nav-leaf d1"><span>{n.label}</span></span>{star(n.href, n.label)}</div>)}</div>)}
+              {withSep(allowed(g.items).filter((n): n is Leaf => !isGroup(n)), x => { const n = x as Leaf; return <div key={n.href} className="nav-row fav-pick"><span className={`nav-leaf d1${n.more ? ' sec' : ''}`}><span>{n.label}</span></span>{star(n.href, n.label)}</div>; }, g.id)}</div>)}
             <button type="button" className="btn sm fav-done" onClick={() => setFavEdit(false)}>완료</button>
           </> : <>
             {favList.map(h => <div key={h} className="nav-row"><Link href={h} className="nav-leaf d1"><span>{labelOf.get(h)}</span></Link>{star(h, labelOf.get(h) || '')}</div>)}
@@ -281,7 +278,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           const on = t.href === '/' ? path === '/' : path.startsWith(t.href);
           return <Link key={t.href} href={t.href} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={t.icon} /></svg><span>{t.label}</span></Link>;
         })}
-        <button type="button" aria-expanded={drawer} onClick={() => setDrawer(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg><span>더보기</span>{pendingBadge}</button>
+        <button type="button" aria-expanded={drawer} onClick={() => setDrawer(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg><span>더보기</span></button>
       </nav>
     </div>
   );

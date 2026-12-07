@@ -48,7 +48,7 @@ export default function CadenceTodos({ students, today, scope }: { students: Stu
       left: count(s => !reviewedThisSemester(hub, s.id, today)) },
   ];
 
-  // 더보기 화면에 딸린 항목(학교생활기록부 · 졸업 지표 점검)은 칸에서 빼고 아래 "그 밖의 할 일" 한 줄로 접는다(남은 것만, 0이면 줄 없음, 오더 M)
+  // 보조 화면(lib/menu.ts more)에 딸린 항목은 칸에서 빼고 아래 "그 밖의 할 일" 한 줄로 접는다(남은 것만, 0이면 줄 없음, 오더 M)
   const core = (l: Item[]) => l.filter(i => !isMoreHref(i.href));
   const other = [...daily, ...quarterly, ...semesterly].filter(i => isMoreHref(i.href) && i.left > 0);
   const semCore = core(semesterly);

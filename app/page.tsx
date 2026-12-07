@@ -112,7 +112,7 @@ export default function Dashboard() {
   // 주기별 할 일(출석 · 진도 보고서 등)과 겹치지 않는, 지금 처리할 일만 (0건은 숨김)
   // 지금 처리할 일 = 오늘 할 것과 기다리는 것 (진도 보고서처럼 쿼터 단위 일은 아래 주기별 할 일에만)
   const pending0 = todos.filter(t => t.n > 0 && t.href !== '/reports');
-  // 더보기 화면에 딸린 할 일(입학 · 월간 일지 · 정기 업무 · 문서 · 재무 · 교직원 …)은 "그 밖의 할 일"로 접는다 (오더 M, lib/menu.ts 표시 그대로).
+  // 보조 화면(월간 일지 · 정기 업무 · 만료 문서 …, lib/menu.ts more)에 딸린 할 일은 "그 밖의 할 일"로 접는다. 재무 · 계정은 제 탭이라 앞에 (오더 M 재정정).
   // 빨간 할 일(지도 면담 · 가입 승인)은 어디 화면이든 앞에 둔다
   const now = pending0.filter(t => t.tone === 'red' || !isMoreHref(t.href));
   const other = pending0.filter(t => !now.includes(t));

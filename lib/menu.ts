@@ -1,10 +1,11 @@
-// 메뉴 한 곳 (오더 M, 2026-12-07): 교직원 메뉴 항목과 "핵심 / 더보기" 구분.
-// 핵심 · 더보기를 바꾸려면 그 항목의 `more: true` 한 줄만 넣거나 뺀다. 주소 · 권한 · 화면은 그대로이고, 메뉴에서 보이는 자리만 바뀐다.
-// Shell(위쪽 탭 · 왼쪽 메뉴 · 서랍)과 홈("그 밖의 할 일")이 같은 표시를 읽는다.
+// 메뉴 한 곳 (오더 M, 2026-12-07 재정정): 교직원 메뉴 항목과 "핵심 / 보조" 구분.
+// 보조 항목(`more: true`)은 따로 모으지 않고 **제 묶음 안에서 가는 구분선 아래**에 흐린 글자로 늘 보인다(하윤: 별도 "더보기"는 어색).
+// 핵심 · 보조를 바꾸려면 그 항목의 `more: true` 한 줄만 넣거나 뺀다. 주소 · 권한 · 화면은 그대로.
+// Shell(위쪽 탭 메뉴 · 왼쪽 메뉴 · 서랍 · 즐겨찾기 고르기)과 홈("그 밖의 할 일")이 같은 표시를 읽는다.
 import type { Permission } from './types';
 
 export interface Leaf { href: string; label: string; badge?: string; perm?: Permission; more?: boolean }
-export interface Group { id: string; label: string; items: (Leaf | Group)[]; keep?: boolean; home?: string } // keep: 보이는 항목이 하나여도 묶음 제목을 남긴다. home: 위쪽 탭을 눌렀을 때 열 화면(없으면 첫 항목)
+export interface Group { id: string; label: string; items: (Leaf | Group)[]; home?: string } // home: 위쪽 탭을 눌렀을 때 열 화면(없으면 첫 항목)
 export type Node = Leaf | Group;
 export const isGroup = (n: Node): n is Group => 'items' in n;
 
@@ -46,10 +47,10 @@ export const MENU: Node[] = [
   {
     id: 'finance', label: '재무', items: [
       // 모두가 쓰는 구입 신청을 먼저, 회계 권한 메뉴는 뒤에
-      { href: '/admin/accounting', label: '구입 신청', more: true },
-      { href: '/admin/accounting/approve', label: '결재', perm: 'accounting', more: true },
-      { href: '/admin/finance', label: '수납', perm: 'accounting', more: true },
-      { href: '/admin/accounting/ledger', label: '회계 장부', perm: 'accounting', more: true },
+      { href: '/admin/accounting', label: '구입 신청' },
+      { href: '/admin/accounting/approve', label: '결재', perm: 'accounting' },
+      { href: '/admin/finance', label: '수납', perm: 'accounting' },
+      { href: '/admin/accounting/ledger', label: '회계 장부', perm: 'accounting' },
     ],
   },
   {
@@ -63,26 +64,17 @@ export const MENU: Node[] = [
 /** 관리자만 보는 계정 묶음 (승인 대기 수 배지는 부르는 쪽이 넣는다) */
 export const accountsGroup = (pending: number): Group => ({
   id: 'accounts', label: '계정', items: [
-    { href: '/admin/staff', label: '교직원', more: true },
-    { href: '/admin/users', label: '계정 · 권한', badge: pending ? String(pending) : undefined, more: true },
+    { href: '/admin/staff', label: '교직원' },
+    { href: '/admin/users', label: '계정 · 권한', badge: pending ? String(pending) : undefined },
   ],
 });
 
-export const MORE_ID = 'more';
-
-/** 핵심 묶음들(더보기 항목을 뺀 것) + 맨 끝 "더보기" 묶음(원래 묶음 제목별로). 빈 묶음은 뺀다 */
-export function splitMenu(nodes: Node[]): Node[] {
-  const pick = (ns: Node[], more: boolean): Node[] => ns.flatMap((n): Node[] => {
-    if (!isGroup(n)) return !!n.more === more ? [n] : [];
-    const items = pick(n.items, more);
-    return items.length ? [{ ...n, items }] : [];
-  });
-  const core = pick(nodes, false);
-  const moreGroups = (pick(nodes, true) as Group[]).map(g => ({ ...g, id: `${MORE_ID}-${g.id}`, keep: true }));
-  return moreGroups.length ? [...core, { id: MORE_ID, label: '더보기', items: moreGroups }] : core;
+/** 묶음 항목을 핵심 → 보조 순으로 (보조가 있으면 그 앞에 구분선 자리). 권한 거르기는 부르는 쪽 */
+export function sections<T extends Node>(items: T[]): { core: T[]; more: T[] } {
+  return { core: items.filter(n => isGroup(n) || !n.more), more: items.filter(n => !isGroup(n) && !!n.more) };
 }
 
-/** 이 주소가 더보기 화면인가 (가장 길게 맞는 메뉴 항목 기준, ?뒤는 무시). 메뉴에 없는 주소는 false */
+/** 이 주소가 보조 화면인가 (가장 길게 맞는 메뉴 항목 기준, ?뒤는 무시). 메뉴에 없는 주소는 false */
 export function isMoreHref(href: string, nodes: Node[] = [...MENU, accountsGroup(0)]): boolean {
   const path = href.split('?')[0];
   const leaves: Leaf[] = [];
