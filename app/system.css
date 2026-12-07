@@ -465,6 +465,33 @@ table.t tr:hover td { background: var(--surface-tertiary); }
 
 /* 목록 줄: 한 줄 48 · 두 줄 64, 왼쪽 글 · 오른쪽 값 */
 .stu-rows { list-style: none; margin: 0; padding: 0; }
+/* 신청 탭 (오더 X): 신청 종류 줄(줄 전체 누름) + 신청 내역 표 + 신청 하나만 쓰는 창 */
+.stu-sec { margin: 0; font: 700 var(--section-title-font); letter-spacing: var(--section-title-ls); }
+.stu-req-lines { list-style: none; margin: 0; padding: 0; }
+.stu-req-lines li + li { border-top: 1px solid var(--line-secondary); }
+.stu-req-line { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 64px; padding: 8px 4px; border: 0; background: none; color: var(--fg-primary); font: inherit; text-align: left; cursor: pointer; }
+button.stu-req-line:hover { background: var(--surface-secondary); }
+.stu-req-line b { font: 600 var(--t-body1); }
+.stu-req-line span { margin-left: auto; font: 500 var(--t-label2); color: var(--fg-tertiary); }
+.stu-req-line i { font-style: normal; color: var(--fg-tertiary); }
+.stu-req-line.off { cursor: default; }
+.stu-req-line.off b { color: var(--fg-tertiary); }
+.stu-req-table { width: 100%; border-collapse: collapse; }
+.stu-req-table th { height: 40px; text-align: left; font: 600 var(--t-label2); color: var(--fg-tertiary); border-bottom: 1px solid var(--line-secondary); }
+.stu-req-table td { min-height: 52px; padding: 12px 12px 12px 0; vertical-align: top; border-bottom: 1px solid var(--line-secondary); font: 400 var(--t-label1); white-space: nowrap; }
+.stu-req-table td.txt { white-space: normal; width: 100%; word-break: keep-all; }
+.stu-req-table td.txt small { display: block; color: var(--fg-tertiary); }
+.stu-req-table td.acts { padding-right: 0; text-align: right; }
+.stu-req-table td.acts button + button { margin-left: 12px; }
+.stu-req-win { max-width: 520px; }
+.stu-req-win .modal-actions { justify-content: flex-end; align-items: center; margin-top: 24px; }
+.stu-req-note { margin-right: auto; white-space: normal; }
+@media screen and (max-width: 760px) {
+  .stu-req-table thead { display: none; }
+  .stu-req-table tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 12px 0; border-bottom: 1px solid var(--line-secondary); }
+  .stu-req-table td { padding: 0; border: 0; }
+  .stu-req-table td.txt { grid-column: 1 / -1; }
+}
 .stu-rows li { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding: 8px 0; border-top: 1px solid var(--line-secondary); }
 .stu-rows li:first-child { border-top: 0; }
 .stu-rows li > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
