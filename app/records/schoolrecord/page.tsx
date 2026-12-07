@@ -12,6 +12,7 @@ import { PageHead, Badge, ClassFilter, ConfirmDialog, FilterBar, YearSelect } fr
 import { undoToast } from '@/lib/toast';
 import { gedLine, gradeRows, readingRows } from '@/lib/schoolRecordFill';
 import CellInput from '@/components/CellInput';
+import { useFormRoute } from '@/lib/useFormRoute';
 
 const TONE = { 작성중: 'gold', 검토: 'orange', 확정: 'green' } as const;
 
@@ -31,19 +32,25 @@ export default function SchoolRecordPage() {
     window.scrollTo(0, view === 'list' ? listY.current : 0);
     prevView.current = view;
   }, [view]);
-  const students = hub.students.filter(s => s.status === '재학' && (cls === '전체' || s.classGroup === cls)).sort((a, b) => a.birthYear - b.birthYear || a.name.localeCompare(b.name));
-  const docOf = (sid: string) => hub.schoolRecords.find(r => r.studentId === sid && r.year === year);
+  const students = hub.students.filter(s => s.status === '재학' && (cls === '전체' || s.classGroup === cls)).sort((a, b) => b.birthYear - a.birthYear || a.name.localeCompare(b.name)); // 명단 · 출석과 같은 순서(어린 학년부터)
+  const docOf = (sid: string, y = year) => hub.schoolRecords.find(r => r.studentId === sid && r.year === y);
   // 처음 만들 때 한 번만 성적 · 독서록 · 검정고시 합격을 채운다. 그 뒤 지운 줄은 다시 생기지 않고, 다시 넣으려면 "⋯ 다시 가져오기" (check R1)
-  const open = (s: Student) => {
-    const cur = docOf(s.id);
+  const open = (s: Student, y = year) => {
+    const cur = docOf(s.id, y);
     if (cur) { setOpenId(cur.id); return; }
-    const d = blankRecord(s.id, year, hub.newId('sr'));
-    const filled: SchoolRecordDoc = { ...d, subjects: gradeRows(hub.grades, s.id, year, []), reading: readingRows(hub.submissions, s.id, year), special: gedLine(hub.gedExams, s.id, year) };
+    const d = blankRecord(s.id, y, hub.newId('sr'));
+    const filled: SchoolRecordDoc = { ...d, subjects: gradeRows(hub.grades, s.id, y, []), reading: readingRows(hub.submissions, s.id, y), special: gedLine(hub.gedExams, s.id, y) };
     hub.saveSchoolRecord(filled);
     setOpenId(filled.id);
   };
-  if (example) return <ExampleSheet onBack={() => setExample(false)} />;
   const doc = hub.schoolRecords.find(r => r.id === openId);
+  // 한 부 = 화면 전환 양식: 주소에 학생 · 학년도, 브라우저 뒤로 = 목록 (면담 일지와 같은 부품, manager 14:05 반드시 3). 자동 저장이라 묻지 않는다
+  useFormRoute({
+    open: !!doc && !example, params: doc ? { student: doc.studentId, year: String(doc.year) } : { student: '', year: '' },
+    onBack: () => setOpenId(null),
+    onOpen: q => { const s = hub.students.find(x => x.id === q.get('student')); const y = Number(q.get('year')) || year; if (!s) return; setYear(y); open(s, y); },
+  });
+  if (example) return <ExampleSheet onBack={() => setExample(false)} />;
   if (doc) return <RecordSheet doc={doc} onBack={() => setOpenId(null)} onExample={() => setExample(true)} />;
   const filledOf = (d: SchoolRecordDoc) =>
     [d.activities.autonomy.text, d.activities.club.text, d.activities.career.text, d.behavior].filter(x => x.trim()).length
@@ -54,8 +61,8 @@ export default function SchoolRecordPage() {
 
   return (
     <div className="page flat">
-      {/* 단순화 (오더 M 2단계, check 목록 1 A-1): 설명 한 줄, 작성 예시는 편집 화면 "⋯"로, 표는 상태 한 칸 + 줄 누르기 */}
-      <PageHead title="학교생활기록부" desc="학년도마다 학생별로 한 부 씁니다. 학생을 누르면 열립니다." />
+      {/* 작성 예시는 편집 화면 "⋯"로, 표는 상태 한 칸 + 줄 누르기. 화면 설명 한 줄은 뺐다 (manager 14:05) */}
+      <PageHead title="학교생활기록부" />
       <div className="report-bar">
         <YearSelect value={year} onChange={setYear} years={[schoolYear() + 1, schoolYear(), schoolYear() - 1]} />
         <p className="summary-line"><span>작성중 <b>{st('작성중')}</b></span><span>검토 <b>{st('검토')}</b></span><span>확정 <b>{st('확정')}</b> / {students.length}</span></p>
