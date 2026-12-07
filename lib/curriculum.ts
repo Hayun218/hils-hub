@@ -12,7 +12,7 @@ const SCHOOL = ['초1', '초2', '초3', '초4', '초5', '초6', '중1', '중2', 
 /** 별표 3의 과목 (로드맵을 만들 수 있는 과목). 코어 과목이 먼저 */
 export const STANDARD_SUBJECTS = ['영성', '사고력·독서 (역사 포함)', '영어', '수학', '국어', '과학', '사회', '특강 (AI·코딩)'];
 
-export const stageOf = (rm: RoadmapDef, col: string): StageInfo => ({ books: '', method: '', evaluation: '', ...rm.stages?.[col] });
+export const stageOf = (rm: RoadmapDef, col: string): Required<StageInfo> => { const x = rm.stages?.[col]; return { books: '', method: '', evaluation: '', ...x, pass: x?.pass ?? '' }; };
 export const classesOf = (rm: RoadmapDef): ClassGroupName[] => {
   const bands = new Set(rm.cols.map(bandOf));
   return CLASSES.filter(c => bands.has(CLASS_BAND[c]));

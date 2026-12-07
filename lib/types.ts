@@ -293,7 +293,9 @@ export type RoadmapState = '진행중' | '이수완료' | '면제';
 /** 로드맵 양식 (학교 공통). 고치면 모든 학생 보고서에 함께 적용된다. r: 행 범위, c: 열 범위 (0부터, 끝 포함) */
 export interface RoadmapItem { id: string; label: string; r: [number, number]; c: [number, number] }
 /** 단계(로드맵 열: 학년 또는 레벨)별 교재·수업 방식·평가 (제21조 제1항). 빈 칸은 "미정" */
-export interface StageInfo { books: string; method: string; evaluation: string }
+export interface StageInfo { books: string; method: string; evaluation: string; pass?: string } // pass: 통과 기준 (다음 단계로 가는 조건, 오더 R)
+/** 과목 한 장의 단계 줄 (오더 R): 학년 대신 레벨로 쓰는 과목처럼 단계 이름을 바꾸거나 줄을 더할 때만 생긴다. 보고서 격자 열(cols)과 따로 */
+export interface StageRow extends StageInfo { name: string }
 export type ClassGroupName = '어니스트반' | '드림반' | '콜링반';
 /** 학교급 과정 안내 (교과 로드맵의 초등·중등·고등 탭): 이 과정의 목표, 학습 방법, 수업 운영, 평가 */
 export interface RoadmapGuide { goal: string; method: string; operation: string; evaluation: string }
@@ -307,7 +309,8 @@ export interface RoadmapDef {
   rows: number;
   items: RoadmapItem[];
   guides?: Partial<Record<'초등' | '중등' | '고등', RoadmapGuide>>; // 학교급 과정 안내
-  stages?: Record<string, StageInfo>; // 열 이름 → 단계별 교재·수업 방식·평가
+  stages?: Record<string, StageInfo>; // 열 이름 → 단계별 교재·수업 방식·평가 (·통과 기준)
+  stageRows?: Partial<Record<'초등' | '중등' | '고등', StageRow[]>>; // 학교급 → 단계 줄 (없으면 그 학교급 열 + stages, lib/roadmapSheet.ts)
   blocks?: Partial<Record<ClassGroupName, (number | null)[]>>; // 반 → 쿼터 1–4 주당 블록 (null·없음 = 미정)
   inReport?: boolean; // 학습 진도 보고서에 넣는지 (기본: 국어·영어·수학만, 원본 서식)
 }

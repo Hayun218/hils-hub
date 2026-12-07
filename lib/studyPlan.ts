@@ -1,6 +1,7 @@
 // 자기주도 학습 주간 계획 (기획 7장 3번): 학생이 과목별 분량을 적고(items) 끝내면 체크 → 담임이 주 1회 확인 · 피드백.
 // 화면(학생 StudentHome · 교사 /students/plans)과 서버(/api/me)가 같은 규칙을 쓰도록 여기 한 곳에 둔다.
 import type { PlanItem, RoadmapDef, StudyPlan } from './types';
+import { stageInfoFor } from './roadmapSheet.ts';
 
 /** 그 날짜가 든 주의 월요일 (YYYY-MM-DD) */
 export function mondayOf(date: string): string {
@@ -18,7 +19,7 @@ export function planProgress(p: Pick<StudyPlan, 'items'> | undefined): { done: n
 /** 학생 학년 열(예: 초3)의 교과 로드맵 교재를 과목별로 (계획 줄을 고를 때 쓰는 목록). 교재가 빈 과목은 뺀다 */
 export function bookOptions(roadmaps: RoadmapDef[] | undefined, col: string): { subject: string; book: string }[] {
   return (roadmaps || [])
-    .map(r => ({ subject: r.subject, book: (r.stages?.[col]?.books || '').trim() }))
+    .map(r => ({ subject: r.subject, book: stageInfoFor(r, col).books.trim() })) // 과목 한 장의 단계 줄이 학년 이름이면 그 줄 (오더 R)
     .filter(x => x.book);
 }
 
