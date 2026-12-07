@@ -11,7 +11,7 @@ import { toast } from '@/lib/toast';
 import { checkStudentRequest, missingFields, studentGradeBlock } from '@/lib/certificates';
 import StudentKpi, { rateWord, type MeKpi } from './StudentKpi';
 import { achievement, quarterRate } from '@/lib/quarterKpi';
-import { QuarterReflection, WeekWrap, type MeSelfEval } from './StudentReflection';
+import { QuarterReflection, ReflectionLine, type MeSelfEval } from './StudentReflection';
 import { upsertSelfEval, type QuarterMetrics, type SelfEvalReq } from '@/lib/quarterReflection';
 
 type Me = {
@@ -78,6 +78,22 @@ export default function StudentHome({ preview }: { preview?: { me: unknown; exit
     if (!r.ok) setErr(j.error || '불러오지 못했습니다'); else { setMe(j); setErr(''); }
   }, [call]);
   useEffect(() => { load(); }, [load]);
+  // 계획 탭: 이번 주 값(KPI 띠)은 계획의 저장 버튼 하나로 같이 저장한다
+  const kpiLogs = useRef<{ itemId: string; value: number }[]>([]);
+  const friday = [0, 5, 6].includes(new Date(`${today()}T00:00:00`).getDay()); // 그 주 마지막 수업일(금)부터 "이번 주 마무리" 상태
+  // 쿼터 돌아보기는 그 일만 하는 화면: 주소 #q-reflection이라 뒤로 가기로 닫힌다
+  const [rfView, setRfView] = useState(false);
+  useEffect(() => {
+    const sync = () => setRfView(window.location.hash === '#q-reflection');
+    sync(); window.addEventListener('popstate', sync); window.addEventListener('hashchange', sync);
+    return () => { window.removeEventListener('popstate', sync); window.removeEventListener('hashchange', sync); };
+  }, []);
+  const openReflection = () => { setTab('계획'); window.history.pushState(null, '', '#q-reflection'); setRfView(true); window.scrollTo(0, 0); };
+  const closeReflection = () => { if (window.location.hash === '#q-reflection') window.history.back(); else setRfView(false); };
+  const selfEval = me?.kpi ? (me.interviewRequests || []).find(r => r.kind === '자기 평가' && r.period === me.kpi!.period) : undefined;
+  // KPI 띠에 학생이 할 단계(쓰기 · 다시 보내기 · 마감 제출)가 있으면 그 버튼이 주요, 계획 저장은 보조 (주요 버튼은 화면에 하나)
+  const kpiAction = !!me?.kpi && (['미작성', '작성 중', '돌려받음'].includes(me.kpi.shown) || (me.kpi.shown === '승인' && me.kpi.window.finalOpen && !me.kpi.window.ended));
+  const approvedKpi = me?.kpi?.current && ['승인', '마감 제출', '확정'].includes(me.kpi.current.status) ? me.kpi.current : null;
   const post = async (body: unknown) => {
     const r = await call({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
@@ -111,17 +127,21 @@ export default function StudentHome({ preview }: { preview?: { me: unknown; exit
         {!me && !err && <p className="stu-loading">불러오는 중…</p>}
         {me && <>
           {tab === '홈' && <Home me={me} go={setTab} />}
-          {tab === '계획' && <>
-            {me.kpi && <StudentKpi kpi={me.kpi} career={me.careerPlan}
-              post={req => post({ action: 'kpi', req })} goPlan={() => document.getElementById('stu-plan')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-              pastNote={p => { const r = me.reflection?.past.find(x => x.period === p)?.reflection; return r && <PastReflection r={r} />; }}>
-              {me.reflection && <QuarterReflection key={me.kpi.period} period={me.kpi.period} young={me.kpi.young} open={me.kpi.window.finalOpen && !me.kpi.window.ended}
-                mine={(me.interviewRequests || []).find(r => r.kind === '자기 평가' && r.period === me.kpi!.period)} metrics={me.reflection.metrics}
-                kpiItems={(me.kpi.current?.items || []).map(x => ({ id: x.id, name: x.name }))} plans={me.studyPlans}
-                post={(req: SelfEvalReq) => post({ action: 'selfEval', req }).then(ok => { if (ok) toast(req.part === 'reflection' && req.submit ? '돌아보기를 제출했어요' : '저장했어요', 'ok'); return ok; })} />}
-            </StudentKpi>}
-            <Study me={me} save={p => post({ action: 'study', plan: p })} saveKpi={(itemId, value) => post({ action: 'kpi', req: { op: 'log', itemId, week: monday(), value } })} />
-          </>}
+          {tab === '계획' && (rfView && me.kpi && me.reflection
+            ? <QuarterReflection key={me.kpi.period} period={me.kpi.period} young={me.kpi.young} open={me.kpi.window.finalOpen && !me.kpi.window.ended}
+                mine={selfEval} metrics={me.reflection.metrics} back={closeReflection}
+                kpiItems={approvedKpi ? approvedKpi.items.map(x => ({ id: x.id, name: x.name })) : []} plans={me.studyPlans}
+                post={(req: SelfEvalReq) => post({ action: 'selfEval', req }).then(ok => { if (ok) toast(req.part === 'reflection' && req.submit ? '돌아보기를 제출했어요' : '저장했어요', 'ok'); return ok; })} />
+            : <>
+              {me.kpi && <StudentKpi kpi={me.kpi} career={me.careerPlan} friday={friday} onLogs={l => { kpiLogs.current = l; }}
+                post={req => post({ action: 'kpi', req })} goPlan={() => document.getElementById('stu-plan')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                pastNote={p => { const r = me.reflection?.past.find(x => x.period === p)?.reflection; return r && <PastReflection r={r} />; }}>
+                {me.reflection && <ReflectionLine period={me.kpi.period} mine={selfEval} open={me.kpi.window.finalOpen && !me.kpi.window.ended} go={openReflection} />}
+              </StudentKpi>}
+              <Study me={me} friday={friday} primary={!kpiAction} save={p => post({ action: 'study', plan: p })}
+                saveKpi={async () => { let bad = 0; for (const l of kpiLogs.current) if (!(await post({ action: 'kpi', req: { op: 'log', itemId: l.itemId, week: monday(), value: l.value } }))) bad++; kpiLogs.current = []; return bad; }}
+                hasKpiLogs={() => kpiLogs.current.length > 0} />
+            </>)}
           {tab === '기록' && <Records me={me} upload={upload} remove={id => post({ action: 'removeSubmission', id })} open={openFile} />}
           {tab === '성장' && <Growth me={me} save={p => post({ action: 'career', plan: p })} />}
           {tab === '신청' && <Requests me={me} post={post} />}
@@ -221,16 +241,19 @@ function KpiSummary({ kpi, go }: { kpi: MeKpi; go: () => void }) {
 
 /** 자기주도 학습 주간 계획: 월요일에 과목별 할 일(교재 · 분량)을 적고, 끝낼 때마다 체크(진도 체크) → 금요일에 돌아보기.
  *  담임 피드백은 읽기만. 교재 목록은 교과 로드맵의 내 학년 열에서 온다 */
-function Study({ me, save, saveKpi }: { me: Me; save: (p: StudyPlan) => Promise<boolean>; saveKpi: (itemId: string, value: number) => Promise<boolean> }) {
+function Study({ me, save, saveKpi, hasKpiLogs, friday, primary }: { me: Me; save: (p: StudyPlan) => Promise<boolean>; saveKpi: () => Promise<number>; hasKpiLogs: () => boolean; friday: boolean; primary: boolean }) {
   const week = monday();
   const cur = me.studyPlans.find(p => p.week === week);
   const blank: StudyPlan = { id: uid(), studentId: me.student.id, week, items: [], goals: '', reading: '', reflection: '', updatedAt: '' };
   const [p, setP] = useState<StudyPlan>(cur ? { ...cur, items: cur.items || [] } : blank);
   const [dirty, setDirty] = useState(false);
+  const [more, setMore] = useState(false); // 읽을 책 · 메모는 접어 두고 적은 글은 한 줄로 (계획 탭 = 할 일 하나 · 돌아보기 하나)
+  const [pastOpen, setPastOpen] = useState(false);
+  const [err, setErr] = useState('');
   const past = me.studyPlans.filter(x => x.week !== week).sort((a, b) => b.week.localeCompare(a.week));
   const books = me.books || [];
   const items = p.items || [];
-  const edit = (next: StudyPlan) => { setP(next); setDirty(true); };
+  const edit = (next: StudyPlan) => { setP(next); setDirty(true); setErr(''); };
   const setItem = (id: string, patch: Partial<PlanItem>) => edit({ ...p, items: items.map(i => (i.id === id ? { ...i, ...patch } : i)) });
   const addItem = (subject = '', book = '') => edit({ ...p, items: [...items, { id: uid(), subject, book, amount: '', done: false }] });
   // 진도 체크는 누르는 즉시 저장한다 (계획을 다 고치지 않아도)
@@ -240,14 +263,24 @@ function Study({ me, save, saveKpi }: { me: Me; save: (p: StudyPlan) => Promise<
     if (cur && !dirty) await save(next);
   };
   const prog = planProgress(p);
-  const friday = [0, 5, 6].includes(new Date(`${today()}T00:00:00`).getDay()); // 그 주 마지막 수업일(금)부터 마무리를 펼쳐 둔다
   const unused = books.filter(b => !items.some(i => i.subject === b.subject));
+  // 저장 버튼은 하나: 계획 + (KPI 띠에서 고친) 이번 주 값. 금요일부터는 글만 "이번 주 마무리"
+  const submit = async () => {
+    const hasPlan = items.some(i => i.subject || i.amount) || p.goals.trim() || p.reflection.trim() || p.reading.trim();
+    if (!hasPlan && !hasKpiLogs()) { setErr('할 일을 한 줄 이상 적어 주세요'); return; }
+    const okPlan = hasPlan ? await save(p) : true;
+    const bad = await saveKpi();
+    if (okPlan) setDirty(false);
+    if (okPlan && !bad) toast(friday ? '이번 주를 마무리했어요' : '저장했어요', 'ok');
+    else if (okPlan) toast(`계획은 저장됐어요. KPI 값 ${bad}개는 저장되지 않았어요 — 다시 눌러 주세요`, 'error');
+  };
   return (
     <>
       <h1 className="stu-title" id="stu-plan">이번 주 계획</h1>
       <section className="stu-block">
+        {friday && <p className="stu-wrap-note">이번 주를 마무리해요: KPI 이번 주 값 → 할 일 체크 → 돌아보기</p>}
         <div className="stu-row-head"><h2>할 일</h2><span className="stu-meta">{week.slice(5).replace('-', '/')} 주{prog.total ? ` · ${prog.done}/${prog.total}` : ''}</span></div>
-        <p className="stu-sub">과목마다 이번 주에 할 분량을 적고, 끝내면 체크해요. 담임 선생님이 금요일에 함께 봐요.</p>
+        <p className="stu-sub">과목마다 이번 주에 할 분량을 적고, 끝내면 체크해요.</p>
         {items.length > 0 && <ul className="plan-items">{items.map(i => (
           <li key={i.id} className={i.done ? 'done' : ''}>
             <input type="checkbox" checked={i.done} onChange={e => check(i.id, e.target.checked)} aria-label={`${i.subject || '할 일'} 끝냄`} />
@@ -264,40 +297,28 @@ function Study({ me, save, saveKpi }: { me: Me; save: (p: StudyPlan) => Promise<
           {unused.map(b => <button key={b.subject} type="button" className="stu-chip" onClick={() => addItem(b.subject, b.book.replace(/ \([^()]*출판사\)$/, ''))}>{b.subject}</button>)}
         </div>}
         <button type="button" className="stu-link" onClick={() => addItem()}>+ 직접 한 줄 넣기</button>
+        {more ? <>
+          <Field label="읽을 책" help="책 제목과 분량">
+            <textarea rows={2} value={p.reading} onChange={e => edit({ ...p, reading: e.target.value })} placeholder="어린 왕자 1–5장" /></Field>
+          <Field label="메모" help="이번 주 목표나 방법 (선택)">
+            <textarea rows={2} value={p.goals} onChange={e => edit({ ...p, goals: e.target.value })} /></Field>
+        </> : <button type="button" className="stu-link stu-more" onClick={() => setMore(true)}>{p.reading || p.goals ? `읽을 책 · 메모 — ${[p.reading, p.goals].filter(Boolean).join(' · ')}` : '+ 읽을 책 · 메모'}</button>}
+        <Field label="돌아보기" help={friday ? '지킨 것, 못 지킨 것과 이유, 다음 주에 바꿀 것' : '금요일에 써요: 지킨 것, 못 지킨 것과 이유, 다음 주에 바꿀 것'}>
+          <textarea rows={3} value={p.reflection} onChange={e => edit({ ...p, reflection: e.target.value })} /></Field>
+        <button className={primary ? 'stu-cta' : 'stu-ghost'} onClick={submit}>{friday ? '이번 주 마무리' : cur ? '저장' : '계획 내기'}</button>
+        {err && <p className="stu-err stu-err-line" role="alert">{err}</p>}
+        {cur?.feedback && <><p className="rf-sec-h stu-fb-h">담임 선생님 피드백</p><p className="stu-fb">{cur.feedback}</p></>}
       </section>
-      <section className="stu-block">
-        <Field label="읽을 책" help="책 제목과 분량">
-          <textarea rows={2} value={p.reading} onChange={e => edit({ ...p, reading: e.target.value })} placeholder="어린 왕자 1–5장" /></Field>
-        <Field label="메모" help="이번 주 목표나 방법 (선택)">
-          <textarea rows={2} value={p.goals} onChange={e => edit({ ...p, goals: e.target.value })} /></Field>
-        {/* 주간 마무리 (오더 Q): KPI 이번 주 값 → 할 일 확인 → 돌아보기, 이 자리에서 펼친다. 금요일부터는 펼쳐 둔다 */}
-        <WeekWrap plan={p} setPlan={edit} week={week} friday={friday} young={!!me.kpi?.young}
-          kpiItems={me.kpi?.current?.status === '승인' ? me.kpi.current.items : []}
-          saveAll={async (next, logs) => {
-            const okPlan = await save(next);
-            let bad = 0;
-            for (const l of logs) if (!(await saveKpi(l.itemId, l.value))) bad++;
-            if (okPlan) setDirty(false);
-            if (okPlan && !bad) toast('이번 주를 마무리했어요', 'ok');
-            else if (okPlan) toast(`계획은 저장됐어요. KPI 값 ${bad}개는 저장되지 않았어요 — 다시 눌러 주세요`, 'error');
-            else if (logs.length && !bad) toast('KPI 값은 저장됐어요. 계획은 저장되지 않았어요 — 다시 눌러 주세요', 'error');
-          }} />
-        <button className={friday ? 'stu-ghost' : 'stu-cta'} onClick={async () => { if (await save(p)) { setDirty(false); toast('계획을 저장했어요', 'ok'); } }} disabled={!items.some(i => i.subject || i.amount) && !p.goals.trim()}>{cur ? '저장하기' : '계획 내기'}</button>
-      </section>
-      {cur?.feedback && <section className="stu-block">
-        <div className="stu-row-head"><h2>담임 선생님 피드백</h2></div>
-        <p className="stu-body">{cur.feedback}</p>
-      </section>}
       {past.length > 0 && <section className="stu-block">
-        <div className="stu-row-head"><h2>지난 계획</h2><span className="stu-meta">{past.length}주</span></div>
-        <ul className="stu-rows">{past.map(x => { const pr = planProgress(x); return (
+        <button type="button" className="stu-link" aria-expanded={pastOpen} onClick={() => setPastOpen(!pastOpen)}>{pastOpen ? '지난 계획 접기 ▴' : `지난 계획 ${past.length}주 ▾`}</button>
+        {pastOpen && <ul className="stu-rows">{past.map(x => { const pr = planProgress(x); return (
           <li key={x.id} className="stack"><b>{x.week.slice(5).replace('-', '/')} 주{pr.total ? ` · ${pr.done}/${pr.total} 끝냄` : ''}</b>
             {(x.items || []).length > 0
               ? <p className="stu-body">{(x.items || []).map(i => `${i.done ? '✓' : '·'} ${i.subject} ${i.amount}`).join('\n')}</p>
               : <p className="stu-body">{x.goals}</p>}
             {x.reflection && <p className="stu-sub">돌아보기 · {x.reflection}</p>}
             {x.feedback && <p className="stu-fb">{x.feedback}</p>}</li>
-        ); })}</ul>
+        ); })}</ul>}
       </section>}
     </>
   );

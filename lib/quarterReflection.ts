@@ -45,7 +45,7 @@ export function quarterMetrics(input: MetricsInput, sid: string, range: { start:
   const plans = input.studyPlans.filter(p => p.studentId === sid && weeks.includes(p.week));
   const planOf = (w: string) => plans.find(p => p.week === w);
   const tasksByWeek = weeks.map(w => { const it = planOf(w)?.items || []; return { week: w, done: it.filter(x => x.done).length, total: it.length }; });
-  const att = Object.entries(input.attendance).filter(([d]) => inQ(d)).map(([, v]) => v[sid]?.status).filter(Boolean);
+  const att = Object.entries(input.attendance).filter(([d]) => inQ(d) && !isNoClassDay(cal, d)).map(([, v]) => v[sid]?.status).filter(Boolean); // 수업 있는 날만 (설계 4장)
   const recs = input.records.filter(r => r.studentId === sid && !r.private && inQ(r.date));
   const pts = (t: 'merit' | 'demerit') => recs.filter(r => r.type === t).reduce((a, r) => a + Number(r.data.points || 0), 0);
   return {
@@ -60,6 +60,7 @@ export function quarterMetrics(input: MetricsInput, sid: string, range: { start:
     tasksByWeek,
     attendance: { absent: att.filter(s => s === '결석').length, late: att.filter(s => s === '지각').length, early: att.filter(s => s === '조퇴').length },
     merit: pts('merit'), demerit: pts('demerit'),
+    // graduation.readingCount와 같은 기준(독서록 제출 + 교사가 적은 독서 기록), 이번 쿼터 날짜만
     reading: input.submissions.filter(x => x.studentId === sid && x.kind === '독서록' && inQ(x.date)).length + recs.filter(r => r.type === 'reading').length,
   };
 }
@@ -126,6 +127,10 @@ export function pastQuarters(kpis: QuarterKpi[], reqs: InterviewRequest[], sid: 
   });
 }
 
+/** 돌아보기에 보이는 KPI: 승인된 장만 (초안 · 돌려받음은 아직 이번 쿼터 목표가 아니다) */
+export const shownKpi = (kpis: QuarterKpi[], sid: string, period: string) =>
+  kpis.find(k => k.studentId === sid && k.period === period && ['승인', '마감 제출', '확정'].includes(k.status));
+
 /** 화면에서 부르는 길: 이 학생 것 · 비공개 아님으로 **먼저** 거른 입력으로 지표를 만든다 (학생 /api/me · 미리보기 · 교사 점검 창 · Word) */
 export function metricsFor(h: Partial<HubState>, sid: string, period: string, today: string): QuarterMetrics {
   const w = kpiWindow(h.calendar || [], period, today);
@@ -135,5 +140,5 @@ export function metricsFor(h: Partial<HubState>, sid: string, period: string, to
     records: (h.records || []).filter(r => r.studentId === sid && !r.private),
     submissions: (h.submissions || []).filter(x => x.studentId === sid),
   };
-  return quarterMetrics(input, sid, { start: w.start, end: w.end }, today, h.calendar || [], (h.quarterKpis || []).find(k => k.studentId === sid && k.period === period));
+  return quarterMetrics(input, sid, { start: w.start, end: w.end }, today, h.calendar || [], shownKpi(h.quarterKpis || [], sid, period));
 }

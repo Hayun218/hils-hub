@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { confirmReflection, pastQuarters, quarterMetrics, reflectionSubmitted, saveFeedback, unconfirmReflection, upsertSelfEval, writeFor, type SelfEvalCtx } from './quarterReflection.ts';
+import { confirmReflection, metricsFor, pastQuarters, quarterMetrics, reflectionSubmitted, saveFeedback, unconfirmReflection, upsertSelfEval, writeFor, type SelfEvalCtx } from './quarterReflection.ts';
 import type { InterviewRequest, QuarterKpi } from './types';
 
 // 손 계산 픽스처 (가상 학생 s1, 쿼터 2027-03-02 ~ 05-31, 오늘 03-19 금 → 지난 수업 주 3: 03-01 · 03-08 · 03-15)
@@ -65,6 +65,19 @@ test('지표: 남의 기록 · 비공개 기록을 빼도(먼저 거른 입력) 
 test('지표: 방학 주는 수업 주에서 빠진다', () => {
   const cal = [{ id: 'v', start: '2027-03-08', end: '2027-03-12', title: '가상 방학', kind: '방학' }] as never;
   assert.deepEqual(quarterMetrics(input as never, 's1', range, '2027-03-19', cal, kpi).weeks, ['2027-03-01', '2027-03-15']);
+});
+
+test('지표: 출결은 수업 있는 날만 (주말 · 휴일에 찍힌 값은 세지 않는다)', () => {
+  const att = { ...input.attendance, '2027-03-06': { s1: { status: '결석' as const } }, '2027-03-17': { s1: { status: '결석' as const } } }; // 03-06 토, 03-17 휴일
+  const cal = [{ id: 'h', start: '2027-03-17', end: '2027-03-17', title: '가상 휴일', kind: '휴일' }] as never;
+  assert.deepEqual(quarterMetrics({ ...input, attendance: att } as never, 's1', range, '2027-03-19', cal, kpi).attendance, { absent: 0, late: 1, early: 0 });
+});
+
+test('지표: KPI는 승인된 장만 (초안 · 돌려받음은 돌아보기에 안 뜬다)', () => {
+  const h = (status: string) => ({ ...input, calendar: [], quarterKpis: [{ ...kpi, status }] }) as never;
+  assert.equal(metricsFor(h('작성 중'), 's1', '2027-Q1', '2027-03-19').kpis.length, 0);
+  assert.equal(metricsFor(h('돌려받음'), 's1', '2027-Q1', '2027-03-19').kpis.length, 0);
+  assert.equal(metricsFor(h('승인'), 's1', '2027-Q1', '2027-03-19').kpis.length, 2);
 });
 
 // ───────── 쓰기 규칙 ─────────

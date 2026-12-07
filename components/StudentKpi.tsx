@@ -1,7 +1,7 @@
 'use client';
 // 학생 화면 "계획" 탭 맨 위의 쿼터 KPI 띠 (묶음 K4). 평소엔 접힌 띠(KPI당 한 줄), 써야 할 때만 펼친 채 나온다.
 // 저장은 /api/me { action: 'kpi', req } — 규칙 · 상태는 서버의 studentKpi가 정한다. 막대 없이 글자만, 상태 색은 tone 네 가지.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { today } from '@/lib/rules';
 import { periodLabel } from '@/lib/reports';
 import { mondayOf } from '@/lib/studyPlan';
@@ -29,9 +29,11 @@ export const rateWord = (r: number | null) => (r === null ? '아직 기록 없�
 const now = (x: KpiItem) => { const c = currentOf(x); return c === null ? '–' : String(c); };
 const nameOk = (x: KpiItem) => !x.name.trim().startsWith(EX.trim());
 
-export default function StudentKpi({ kpi, career, post, goPlan, children, pastNote }: {
+export default function StudentKpi({ kpi, career, post, goPlan, children, pastNote, friday, onLogs }: {
   kpi: MeKpi; career: CareerPlan | null;
   post: (req: StudentKpiOp) => Promise<boolean>; goPlan: () => void;
+  friday?: boolean; // 그 주 마지막 수업일부터: 이번 주 값 칸을 펼쳐 둔다
+  onLogs?: (logs: { itemId: string; value: number }[]) => void; // 평소 주: 이번 주 값은 계획의 저장 버튼 하나로 같이 저장 (manager 11:30)
   children?: React.ReactNode; // 쿼터 돌아보기 (오더 Q) — 띠 안, 지난 쿼터 위
   pastNote?: (period: string) => React.ReactNode; // 지난 쿼터의 돌아보기 · 선생님 피드백
 }) {
@@ -40,7 +42,7 @@ export default function StudentKpi({ kpi, career, post, goPlan, children, pastNo
   const week = mondayOf(today());
   const final = st === '승인' && kpi.window.finalOpen;
   const needsWork = st === '미작성' || st === '작성 중' || st === '돌려받음' || final;
-  const [open, setOpen] = useState(needsWork);
+  const [open, setOpen] = useState(needsWork || (st === '승인' && !!friday));
   const [pastId, setPastId] = useState('');
   const past = kpi.past.find(x => x.id === pastId);
 
@@ -71,7 +73,7 @@ export default function StudentKpi({ kpi, career, post, goPlan, children, pastNo
       {!open && st === '검토 대기' && <div className="stu-kpi-acts"><span className="stu-sub">{k?.history.filter(h => h.text === '선생님께 보냄').slice(-1).map(h => `${md(h.at.slice(0, 10))} 보냄`)}</span><button className="stu-ghost" onClick={() => post({ op: 'recall' })}>다시 고치기</button></div>}
 
       {open && (st === '미작성' || st === '작성 중' || st === '돌려받음') && <Write kpi={kpi} career={career} post={post} goPlan={goPlan} />}
-      {open && st === '승인' && k && <Progress k={k} kpi={kpi} week={week} final={final} post={post} goPlan={goPlan} />}
+      {open && st === '승인' && k && <Progress k={k} kpi={kpi} week={week} final={final} post={post} goPlan={goPlan} onLogs={onLogs} />}
       {open && (st === '검토 대기' || st === '마감 제출' || st === '확정') && k && <Read k={k} />}
 
       {children}
@@ -192,12 +194,15 @@ function Write({ kpi, career, post, goPlan }: { kpi: MeKpi; career: CareerPlan |
 }
 
 /** 진행 중: 이번 주 "지금까지" 값 적기(한 번에 저장). 쿼터 끝 14일 전부터는 최종 값 + 자기 평가 + 마감 제출 */
-function Progress({ k, kpi, week, final, post, goPlan }: {
+function Progress({ k, kpi, week, final, post, goPlan, onLogs }: {
   k: QuarterKpi; kpi: MeKpi; week: string; final: boolean;
-  post: (r: StudentKpiOp) => Promise<boolean>; goPlan: () => void;
+  post: (r: StudentKpiOp) => Promise<boolean>; goPlan: () => void; onLogs?: (logs: { itemId: string; value: number }[]) => void;
 }) {
   const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(k.items.map(x => [x.id, x.log?.[week] !== undefined ? String(x.log[week]) : ''])));
   const dirty = k.items.filter(x => vals[x.id] !== '' && Number(vals[x.id]) !== x.log?.[week]);
+  const shared = !!onLogs && !final; // 평소 주: 자기 저장 버튼 없이 계획의 저장 하나로
+  const sig = dirty.map(x => `${x.id}:${vals[x.id]}`).join('|');
+  useEffect(() => { if (shared) onLogs!(dirty.map(x => ({ itemId: x.id, value: Number(vals[x.id]) }))); }, [sig, shared]); // eslint-disable-line react-hooks/exhaustive-deps
   const saveAll = async () => {
     for (const x of dirty) if (!(await post({ op: 'log', itemId: x.id, week, value: Number(vals[x.id]) }))) return false;
     return true;
@@ -235,7 +240,8 @@ function Progress({ k, kpi, week, final, post, goPlan }: {
             if (!window.confirm(empty.length ? '최종 값을 안 적은 KPI가 있어요. 0%로 계산돼요. 그래도 제출할까요?' : '마감 제출할까요? 제출하면 고칠 수 없어요.')) return;
             if (await saveAll()) await post({ op: 'close' });
           }}>마감 제출</button>
-        </> : <button className="stu-cta" disabled={!dirty.length} onClick={saveAll}>이번 주 실적 저장</button>}
+        </> : shared ? <span className="stu-sub">아래 이번 주 계획의 저장 버튼으로 함께 저장돼요{dirty.length ? ` · 고친 값 ${dirty.length}개` : ''}</span>
+          : <button className="stu-cta" disabled={!dirty.length} onClick={saveAll}>이번 주 실적 저장</button>}
       </div>
       <button type="button" className="stu-kpi-plan" onClick={goPlan}>이번 주 계획으로 가기</button>
     </div>

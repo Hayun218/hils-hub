@@ -56,7 +56,9 @@ export function withPreviewRecords<T extends Pick<HubState, 'students'> & Partia
       { id: `${p}-g1`, kind: '단원평가', subject: '수학', title: '1단원 단원평가', date: shift(today, -6), columns: ['점수'], max: 100, students: [sid], scores: { [sid]: { 점수: String(84 + i * 3) } } },
       { id: `${p}-g2`, kind: '영단어', subject: '영어', title: '단어 시험 3회', date: shift(today, -4), columns: ['점수'], max: 50, students: [sid], scores: { [sid]: { 점수: String(44 + i) } } },
     );
-    interviewRequests.push({ id: `${p}-self`, studentId: sid, kind: '자기 평가', period: periodOf(today), good: '영어 리딩을 매일 했다.', hard: '수학 오답 정리가 밀린다.', ask: '오답 노트 쓰는 방법을 알고 싶어요.', createdAt: `${shift(today, -1)}T15:00:00`, status: '신청' });
+    // 마지막 학생(KPI 승인)은 쿼터 돌아보기를 아직 안 쓴 상태 — 미리보기에서 쓰는 화면이 보이게 (오더 Q)
+    const fresh = i === ids.length - 1;
+    interviewRequests.push({ id: `${p}-self`, studentId: sid, kind: '자기 평가', period: periodOf(today), good: fresh ? '' : '영어 리딩을 매일 했다.', hard: fresh ? '' : '수학 오답 정리가 밀린다.', ask: '오답 노트 쓰는 방법을 알고 싶어요.', createdAt: `${shift(today, -1)}T15:00:00`, status: '신청' });
     // 출결: 이번 달 1일부터 어제까지 평일, 지각 하루
     for (let d = `${today.slice(0, 8)}01`, n = 0; d < today; d = shift(d, 1)) {
       const wd = new Date(`${d}T00:00:00`).getDay(); if (wd === 0 || wd === 6) continue;
