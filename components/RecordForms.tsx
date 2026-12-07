@@ -6,8 +6,8 @@ import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import type { RecordType, Student, StudentRecord } from '@/lib/types';
-import { today, MERIT_ITEMS, DEMERIT_ITEMS, demeritsInQuarter, guidanceCount, interviewTitle, quarterOf, stageFor } from '@/lib/rules';
-import { Badge, ArtLink, FormLink } from './ui';
+import { today, MERIT_ITEMS, DEMERIT_ITEMS, demeritsInQuarter, guidanceCount, quarterOf, stageFor } from '@/lib/rules';
+import { Badge, FormLink } from './ui';
 import { defaultTeacher, optionLabel, pickable } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
 
@@ -119,52 +119,6 @@ export function MeritForm({ s, onDone }: { s: Student; onDone: (m: string) => vo
         </div>
       )}
       <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn primary" onClick={save}>기록</button></div>
-    </div>
-  );
-}
-
-export function InterviewForm({ s, onDone }: { s: Student; onDone: (m: string) => void }) {
-  const hub = useHub();
-  const b = useBase(s);
-  const count = guidanceCount(hub.records, s.id);
-  const st = stageFor(count);
-  const lastInc = hub.records.filter(r => r.studentId === s.id && r.type === 'incident').sort((a, z) => z.date.localeCompare(a.date))[0];
-  const [kind, setKind] = useState<'정기' | '학습' | '지도'>('정기');
-  const [subject, setSubject] = useState('영어');
-  const [story, setStory] = useState('');
-  const [guidance, setGuidance] = useState('');
-  const [promise, setPromise] = useState('');
-  const [follow, setFollow] = useState('');
-  const step = st?.step || 1;
-  const reason = String(lastInc?.data.reason || '사유');
-  const title = interviewTitle(kind, s.name, b.date, { subject, step, reason });
-
-  const save = () => {
-    hub.addRecord({
-      studentId: s.id, type: 'interview', date: b.date, title, author: b.author, private: kind === '지도',
-      data: { kind, ...(kind === '학습' ? { subject } : {}), ...(kind === '지도' ? { step, reason } : {}), story, guidance, promise, follow },
-    });
-    setStory(''); setGuidance(''); setPromise(''); setFollow('');
-    onDone(`면담 일지를 저장했습니다: ${title}${kind === '지도' ? ' (비공개)' : ''}`);
-  };
-
-  return (
-    <div className="stack">
-      <div className="spread">
-        <div className="seg">{(['정기', '학습', '지도'] as const).map(k => <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)} disabled={k === '지도' && !st}>{k} 면담</button>)}</div>
-        <FormLink no={8} />
-      </div>
-      {kind === '학습' && <label className="field">과목<select value={subject} onChange={e => setSubject(e.target.value)}>{['영어', '수학', '사고력·독서', '영성', '기초교과'].map(x => <option key={x}>{x}</option>)}</select></label>}
-      {kind === '지도' && st && <div className="callout red small">학년도 누적 지도 사유 {count}건 → <b>{st.label}</b> · 면담 담당: {st.who} · 최근 사유: {reason} <ArtLink no={33} /></div>}
-      <div className="field">제목 (자동)<div className="input" style={{ background: 'var(--g10)', fontWeight: 500 }}>{title}</div></div>
-      <AuthorDate {...b} />
-      <label className="field">학생의 이야기<textarea value={story} onChange={e => setStory(e.target.value)} /></label>
-      <label className="field">교사의 권면과 지도<textarea value={guidance} onChange={e => setGuidance(e.target.value)} /></label>
-      <div className="grid g2">
-        <label className="field">합의한 내용<input value={promise} onChange={e => setPromise(e.target.value)} /></label>
-        <label className="field">후속 조치<input value={follow} onChange={e => setFollow(e.target.value)} /></label>
-      </div>
-      <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn primary" onClick={save}>면담 일지 저장</button></div>
     </div>
   );
 }

@@ -83,7 +83,7 @@ create table if not exists student_records (
   title text not null,
   author uuid references staff (id),
   private boolean not null default false,       -- 제38조: 지도 사유·지도 면담은 비공개
-  data jsonb not null default '{}',
+  data jsonb not null default '{}',             -- interview: kind 정기|신청|지도(예전 '학습'은 읽을 때 신청 + 주제 교과), topics '교과,생활,진로', requester 학생|교사 (InterviewKind · InterviewTopic)
   created_at timestamptz not null default now()
 );
 create index if not exists student_records_student_date on student_records (student_id, date desc);

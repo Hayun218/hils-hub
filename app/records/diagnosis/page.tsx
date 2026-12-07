@@ -13,6 +13,7 @@ import { ArtLink, Badge, PageHead, YearSelect } from '@/components/ui';
 import CellInput from '@/components/CellInput';
 import { optionLabel, pickable } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
+import { readInterview } from '@/lib/interviewKind';
 
 type Tab = '진단평가 기록' | '학생별 이력' | '운영 기준';
 const TONE: Record<DiagSubject, 'green' | 'gold' | 'deep'> = { 문해력: 'gold', 영어: 'green', 수학: 'deep' };
@@ -122,9 +123,9 @@ function ExamSheet({ exam: d, onBack }: { exam: DiagnosticExam; onBack: () => vo
     up({ results });
   };
   const pending = levelField ? students.filter(s => d.results[s.id]?.level && !d.results[s.id]?.applied) : [];
-  // 추가 진단평가 (제20조 제3항): 그 쿼터의 담임 정기 면담(또는 학습 면담) 기록이 있는지, 같은 학기에 이미 봤는지
+  // 추가 진단평가 (제20조 제3항): 그 쿼터의 담임 정기 면담(또는 신청 면담, 예전 학습 면담 포함) 기록이 있는지, 같은 학기에 이미 봤는지
   const qOf = (x: string) => `${x.slice(0, 4)}-${Math.ceil(Number(x.slice(5, 7)) / 3)}`;
-  const talked = (sid: string) => hub.records.some(r => r.studentId === sid && r.type === 'interview' && (r.data.kind === '정기' || r.data.kind === '학습') && r.date <= d.date && qOf(r.date) === qOf(d.date));
+  const talked = (sid: string) => hub.records.some(r => r.studentId === sid && r.type === 'interview' && ['정기', '신청'].includes(readInterview(r.data).kind) && r.date <= d.date && qOf(r.date) === qOf(d.date));
   const addFiles = async (fs: FileList | null) => {
     if (!fs) return;
     const added = [];

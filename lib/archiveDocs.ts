@@ -6,6 +6,7 @@ import type { DiagnosticExam, GedExam, GradeSheet, HubState, QuarterKpi, Student
 import { achievement, currentOf, quarterRate } from './quarterKpi';
 import { GRAD_ITEMS, TRACK_LABEL, gradStatus, itemsOf, trackOf } from './graduation';
 import { gradeLabel, today } from './rules';
+import { interviewLabel, readInterview } from './interviewKind';
 
 const F = 'Malgun Gothic';
 const line = { style: BorderStyle.SINGLE, size: 6, color: '333333' };
@@ -84,12 +85,14 @@ const LABEL: Record<string, string> = {
   promise: '약속', follow: '후속 조치', reason: '사유', points: '점수', area: '영역', action: '조치', note: '비고', level: '레벨', from: '이전', to: '이후',
 };
 const fields = (r: StudentRecord) => Object.entries(r.data).filter(([, v]) => v !== '' && v !== undefined).map(([k, v]) => [LABEL[k] || k, String(v)]);
+/** 면담: 종류 · 신청자 · 주제는 지금 규칙으로 한 줄(예전 "학습" → 신청 · 교과), 나머지 칸은 그대로 */
+const interviewFields = (r: StudentRecord) => [['면담 종류', interviewLabel(readInterview(r.data))], ...fields(r).filter(([k]) => !['면담 종류', 'topics', 'requester'].includes(k))];
 
 /** 면담 일지 한 건 (별지 8 항목) */
 export function interviewDocx(s: Student, r: StudentRecord, tname: (id: string) => string) {
   return doc([
     ...title('면 담 일 지', `별지 8 · ${r.private ? '비공개 기록 (제38조)' : 'HILS'}`),
-    table([['학생', `${s.name} (${s.classGroup || s.schoolLevel})`], ['날짜', r.date], ['면담 교사', tname(r.author)], ['제목', r.title], ...fields(r)], true),
+    table([['학생', `${s.name} (${s.classGroup || s.schoolLevel})`], ['날짜', r.date], ['면담 교사', tname(r.author)], ['제목', r.title], ...interviewFields(r)], true),
   ]);
 }
 
