@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   achievement, currentOf, quarterRate, validateItems, sameStartTarget, canAcceptDraft, weekInQuarter,
-  kpiWindow, shownStatus, studentKpi, staffKpi, kpiId, KPI_EXAMPLES, PRESENT_GRADES, dropStudents, missingFinal,
+  kpiWindow, editedSinceReturn, shownStatus, studentKpi, staffKpi, kpiId, KPI_EXAMPLES, PRESENT_GRADES, dropStudents, missingFinal,
 } from './quarterKpi.ts';
 import type { CalendarEvent, KpiItem, QuarterKpi } from './types';
 
@@ -286,4 +286,11 @@ test('승인: 창을 연 뒤 학생이 회수 · 다시 보냈으면 막는다 (
   const s = { id: kpiId('s1', '2027-Q1'), studentId: 's1', period: '2027-Q1', status: '검토 대기', items: [it({})], history: [], updatedAt: 't2' } as QuarterKpi;
   assert.deepEqual(staffKpi(s, { op: 'approve', seen: 't1' }, tctx()), { error: '학생이 그 사이 고쳐 보냈어요. 다시 열어 보세요' });
   assert.equal(ok(staffKpi(s, { op: 'approve', seen: 't2' }, tctx())).status, '승인');
+});
+
+test('editedSinceReturn: 돌려받은 뒤 저장된 장이면 true (화면 상태가 아니라 저장된 장으로)', () => {
+  const base = { id: 'x', studentId: 's1', period: '2027-Q1', items: [], history: [{ at: '2027-03-02T09:00', by: '담임', text: '돌려보냄: 가상 사유', toStudent: true }] } as unknown as QuarterKpi;
+  assert.equal(editedSinceReturn({ ...base, status: '돌려받음', updatedAt: '2027-03-02T09:00' }), false);
+  assert.equal(editedSinceReturn({ ...base, status: '돌려받음', updatedAt: '2027-03-02T10:00' }), true);
+  assert.equal(editedSinceReturn({ ...base, status: '작성 중', updatedAt: '2027-03-02T10:00' }), false);
 });

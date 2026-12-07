@@ -38,6 +38,18 @@ export function classWeeks(range: { start: string; end: string }, today: string,
   return out;
 }
 
+/** 돌아보기 · 교사 점검 창의 KPI 줄. "지금" 값과 달성은 계획 탭 KPI 띠와 **같은 함수**(currentOf · achievement)에서 나온다 —
+ *  최종 값도 그 주 log 값이라 가장 최근 값이 곧 최종 값이다 (manager Q 12:08). 승인된 장만 보인다(shownKpi와 같은 규칙) */
+export function kpiRows(kpi: QuarterKpi | null | undefined, sid: string, weeks: string[]): QuarterMetrics['kpis'] {
+  if (!kpi || kpi.studentId !== sid || !['승인', '마감 제출', '확정'].includes(kpi.status)) return [];
+  return kpi.items.map(x => ({
+    id: x.id, name: x.name, unit: x.unit, start: x.start, target: x.target, now: currentOf(x), rate: achievement(x) ?? 0,
+    byWeek: weeks.map(w => (x.log && w in x.log ? x.log[w] : null)),
+  }));
+}
+/** 학생 화면: 서버가 불러올 때 만든 지표에 KPI 줄만 지금 KPI 장으로 다시 얹는다(값을 저장한 직후에도 계획 탭과 같은 숫자) */
+export const withLiveKpi = (m: QuarterMetrics, kpi: QuarterKpi | null | undefined, sid: string): QuarterMetrics => ({ ...m, kpis: kpiRows(kpi, sid, m.weeks) });
+
 export function quarterMetrics(input: MetricsInput, sid: string, range: { start: string; end: string }, today: string, cal: CalendarEvent[], kpi?: QuarterKpi): QuarterMetrics {
   const end = today < range.end ? today : range.end;
   const inQ = (d: string) => d >= range.start && d <= end;
@@ -50,10 +62,7 @@ export function quarterMetrics(input: MetricsInput, sid: string, range: { start:
   const pts = (t: 'merit' | 'demerit') => recs.filter(r => r.type === t).reduce((a, r) => a + Number(r.data.points || 0), 0);
   return {
     weeks,
-    kpis: (kpi?.studentId === sid ? kpi.items : []).map(x => ({
-      id: x.id, name: x.name, unit: x.unit, start: x.start, target: x.target, now: currentOf(x), rate: achievement(x) ?? 0,
-      byWeek: weeks.map(w => (x.log && w in x.log ? x.log[w] : null)),
-    })),
+    kpis: kpiRows(kpi, sid, weeks),
     planWeeks: plans.filter(p => (p.items || []).length > 0 || p.goals.trim()).length,
     reflectWeeks: plans.filter(p => p.reflection.trim()).length,
     tasks: tasksByWeek.reduce((a, w) => ({ done: a.done + w.done, total: a.total + w.total }), { done: 0, total: 0 }),

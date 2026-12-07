@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { today } from '@/lib/rules';
 import { periodLabel } from '@/lib/reports';
 import { mondayOf } from '@/lib/studyPlan';
-import { achievement, canAcceptDraft, currentOf, KPI_KINDS, quarterRate, type StudentKpiOp } from '@/lib/quarterKpi';
+import { achievement, canAcceptDraft, currentOf, editedSinceReturn, KPI_KINDS, quarterRate, type StudentKpiOp } from '@/lib/quarterKpi';
 import type React from 'react';
 import type { CareerPlan, KpiItem, KpiKind, QuarterKpi, ShownStatus } from '@/lib/types';
 import { Select } from './ui';
@@ -135,7 +135,6 @@ function Write({ kpi, career, post, goPlan }: { kpi: MeKpi; career: CareerPlan |
   const [items, setItems] = useState<KpiItem[]>(() => saved.map(x => ({ ...x })));
   const changed = JSON.stringify(items) !== JSON.stringify(saved);
   // 적은 값이 조용히 사라지지 않게(오더 Q R4): 여러 칸 양식이라 버튼 대신 쓰는 중 자동 저장 — 손을 멈추면(1.2초) · 이 묶음을 벗어나면 · 화면을 떠나면
-  const [edited, setEdited] = useState(false); // 돌려받은 뒤 고친 적이 있는지 (자동 저장하면 changed는 false가 되므로 따로)
   const [autoMsg, setAutoMsg] = useState('');
   const latest = useRef({ items, changed });
   latest.current = { items, changed };
@@ -146,7 +145,8 @@ function Write({ kpi, career, post, goPlan }: { kpi: MeKpi; career: CareerPlan |
   };
   useEffect(() => { if (!changed) return; const t = setTimeout(() => void autosave(), 1200); return () => clearTimeout(t); }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (latest.current.changed) void post({ op: 'save', items: latest.current.items }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const touch = (f: (xs: KpiItem[]) => KpiItem[]) => { setItems(f); setEdited(true); setAutoMsg(''); };
+  const touch = (f: (xs: KpiItem[]) => KpiItem[]) => { setItems(f); setAutoMsg(''); };
+  const edited = changed || editedSinceReturn(k); // 돌려받은 뒤 고쳤는가: 지금 고치는 중이거나, 저장된 장이 돌려받은 뒤에 저장됨
   const set = (id: string, p: Partial<KpiItem>) => touch(xs => xs.map(x => (x.id === id ? { ...x, ...p } : x)));
   const add = (kind: KpiKind) => touch(xs => [...xs, { id: `k${Date.now().toString(36)}`, kind, name: '', measure: '', unit: '', start: 0, target: 0, log: {} }]);
   const goals = (career?.goals || []).filter(g => g.term === '올해' && !g.done);
@@ -200,7 +200,7 @@ function Write({ kpi, career, post, goPlan }: { kpi: MeKpi; career: CareerPlan |
       <div className="stu-kpi-acts">
         <span className="stu-sub">1~3개, 종류마다 하나. 적는 대로 저장돼요. 다 쓰면 담임에게 보냅니다</span>
         {autoMsg && !changed && <span className="stu-saved" role="status">{autoMsg}</span>}
-        <button className="stu-cta" disabled={!items.length || (returned && !changed && !edited)} title={returned && !changed && !edited ? '고친 뒤에 다시 보낼 수 있어요' : undefined} onClick={() => post({ op: 'send', items })}>{returned ? '다시 보내기' : '담임에게 보내기'}</button>
+        <button className="stu-cta" disabled={!items.length || (returned && !edited)} title={returned && !edited ? '고친 뒤에 다시 보낼 수 있어요' : undefined} onClick={() => post({ op: 'send', items })}>{returned ? '다시 보내기' : '담임에게 보내기'}</button>
       </div>
       <button type="button" className="stu-kpi-plan" onClick={goPlan}>이번 주 계획으로 가기</button>
     </div>

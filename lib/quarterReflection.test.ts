@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { confirmReflection, metricsFor, pastQuarters, quarterMetrics, reflectionSubmitted, saveFeedback, unconfirmReflection, upsertSelfEval, writeFor, type SelfEvalCtx } from './quarterReflection.ts';
+import { confirmReflection, kpiRows, metricsFor, withLiveKpi, pastQuarters, quarterMetrics, reflectionSubmitted, saveFeedback, unconfirmReflection, upsertSelfEval, writeFor, type SelfEvalCtx } from './quarterReflection.ts';
 import type { InterviewRequest, QuarterKpi } from './types';
+import { achievement, currentOf, kpiWindow, studentKpi } from './quarterKpi.ts';
 
 // 손 계산 픽스처 (가상 학생 s1, 쿼터 2027-03-02 ~ 05-31, 오늘 03-19 금 → 지난 수업 주 3: 03-01 · 03-08 · 03-15)
 const range = { start: '2027-03-02', end: '2027-05-31' };
@@ -158,4 +159,23 @@ test('돌아보기 글은 월간 일지 · 진도 보고서 · AI가 읽지 않�
     const src = readFileSync(f, 'utf8');
     for (const word of ['interviewRequests', 'kpiNotes', 'reflectionSubmitted', 'feedbackBy']) assert.ok(!src.includes(word), `${f}에 ${word}`);
   }
+});
+
+// manager Q 12:08: 학생 계획 탭 · 학생 돌아보기 · 교사 점검 창의 KPI "지금" 값과 달성은 같은 숫자 (최종 값을 저장한 직후에도)
+test('KPI 숫자: 계획 탭 · 돌아보기 · 교사 점검 창이 같다 (최종 값 저장 직후)', () => {
+  const today = '2027-03-22'; // 쿼터 끝 2주 안 (일정 없으면 1쿼터 = 1~3월, 월요일)
+  const h0 = { ...input, calendar: [], quarterKpis: [kpi] } as never;
+  const stale = metricsFor(h0, 's1', '2027-Q1', today); // 학생 화면을 불러올 때 서버가 만든 지표
+  const w = kpiWindow([], '2027-Q1', today);
+  const saved = studentKpi([kpi], { op: 'log', itemId: 'k2', week: '2027-03-22', value: 6 }, { sid: 's1', period: '2027-Q1', calling: false, now: 't', week: '2027-03-22', finalOpen: true, range: w } as never);
+  assert.ok(Array.isArray(saved));
+  const live = (saved as QuarterKpi[])[0];
+  const plan = live.items.map(x => ({ now: currentOf(x), rate: achievement(x) ?? 0 }));            // 계획 탭 KPI 띠
+  const student = withLiveKpi(stale, live, 's1').kpis.map(x => ({ now: x.now, rate: x.rate }));    // 학생 돌아보기
+  const teacher = metricsFor({ ...input, calendar: [], quarterKpis: [live] } as never, 's1', '2027-Q1', today).kpis.map(x => ({ now: x.now, rate: x.rate })); // 교사 점검 창
+  assert.deepEqual(student, plan);
+  assert.deepEqual(teacher, plan);
+  assert.equal(plan[1].now, 6); // 방금 저장한 최종 값
+  assert.equal(stale.kpis[1].now, null); // 불러올 때 지표에는 없었다 — 그래서 학생 화면은 지금 장으로 다시 얹는다
+  assert.deepEqual(kpiRows({ ...live, status: '작성 중' }, 's1', stale.weeks), []);
 });

@@ -12,7 +12,7 @@ import { checkStudentRequest, missingFields, studentGradeBlock } from '@/lib/cer
 import StudentKpi, { rateWord, type MeKpi } from './StudentKpi';
 import { achievement, quarterRate } from '@/lib/quarterKpi';
 import { QuarterReflection, ReflectionLine, type MeSelfEval } from './StudentReflection';
-import { upsertSelfEval, type QuarterMetrics, type SelfEvalReq } from '@/lib/quarterReflection';
+import { upsertSelfEval, withLiveKpi, type QuarterMetrics, type SelfEvalReq } from '@/lib/quarterReflection';
 
 type Me = {
   student: { id: string; name: string; classGroup: string; enLevel?: string; mathLevel?: string };
@@ -157,7 +157,7 @@ export default function StudentHome({ preview }: { preview?: { me: unknown; exit
           {tab === '홈' && <Home me={me} go={goTab} />}
           {tab === '계획' && (rfView && me.kpi && me.reflection
             ? <QuarterReflection key={me.kpi.period} period={me.kpi.period} young={me.kpi.young} open={me.kpi.window.finalOpen && !me.kpi.window.ended}
-                mine={selfEval} metrics={me.reflection.metrics} back={closeReflection} guard={rfGuard}
+                mine={selfEval} metrics={withLiveKpi(me.reflection.metrics, me.kpi.current, me.student.id)} back={closeReflection} guard={rfGuard}
                 kpiItems={approvedKpi ? approvedKpi.items.map(x => ({ id: x.id, name: x.name })) : []} plans={me.studyPlans}
                 post={(req: SelfEvalReq, quiet?: boolean) => post({ action: 'selfEval', req }).then(ok => { if (ok && !quiet) toast(req.part === 'reflection' && req.submit ? '돌아보기를 제출했어요' : '저장했어요', 'ok'); return ok; })} />
             : <>

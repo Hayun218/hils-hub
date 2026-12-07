@@ -138,6 +138,13 @@ export type StudentKpiOp =
 export interface StudentCtx { sid: string; period: string; calling: boolean; now: string; week: string; finalOpen: boolean; range: { start: string; end: string } }
 
 /** 학생 쓰기: 학생 자신의 이번 쿼터 장 하나만 바꾼 전체 목록 */
+/** 돌려받은 뒤 학생이 고쳐 저장했는가: 저장된 장으로 판단한다(화면 상태가 아니라). 쓰는 중 저장은 상태를 돌려받음으로 둔 채 updatedAt만 바꾼다 (check Q 반드시 2) */
+export function editedSinceReturn(k: QuarterKpi | null | undefined): boolean {
+  if (!k || k.status !== '돌려받음') return false;
+  const back = [...k.history].reverse().find(h => h.text.startsWith('돌려보냄'));
+  return !!back && k.updatedAt > back.at;
+}
+
 export function studentKpi(list: QuarterKpi[], req: StudentKpiOp, ctx: StudentCtx): QuarterKpi[] | { error: string } {
   const id = kpiId(ctx.sid, ctx.period);
   const cur = list.find(x => x.id === id);
