@@ -124,7 +124,9 @@
   --table-head-font: var(--t-label2); --table-head-ls: var(--ls-label2);
   --table-cell-pad: 16px;
   --table-head-h: 40px; --table-row-h: 52px;   /* 표 머리 · 한 줄 (DESIGN 0.5) */
-  --table-row-h-2: 64px;                         /* 값 아래 작은 글이 한 줄 더 있는 표 (졸업 요건 현황) */
+  --table-row-h-2: 64px;
+  --table-group-gap: 16px;                       /* 묶음 머리가 있는 표: 묶음 사이 여백 (선 없음) */
+  --mark-cell: 24px;                             /* 표 안 점 칸(누르는 칸 · 그냥 칸 같은 크기) */                         /* 값 아래 작은 글이 한 줄 더 있는 표 (졸업 요건 현황) */
   --table-line: var(--line-tertiary);
 
   /* 창 */

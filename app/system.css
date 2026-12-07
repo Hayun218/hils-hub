@@ -1670,10 +1670,25 @@ button.rec-ind.need .rec-ind-detail { color: var(--tone-caution-fg); font-weight
 .rec-fold[open] > summary::before { transform: rotate(90deg); }
 .rec-fold > summary .rec-sec-sub { font-weight: 400; }
 .rec-fold .rec-auto { margin-top: 12px; }
-/* 졸업 요건 현황 표: 영역 묶음 줄 */
-table.grad tr.grad-areas th { height: 28px; font: 500 var(--t-caption1); color: var(--fg-tertiary); border-bottom: 0; text-align: center; }
-/* 누를 수 있는 칸만 단추 모양(테두리), 나머지는 점만 (check 학적 권장) */
-table.grad td button.grad-cell { border: 1px solid var(--line-normal, #E1E2E4); border-radius: 6px; min-width: 28px; min-height: 28px; }
+/* 졸업 요건 현황 표 (오더 Y): 모든 칸 세로 가운데, 줄 높이 한 값(--table-row-h-2), 점은 같은 줄 · 짧은 값은 그 아래 같은 줄 */
+.grad-status > * + * { margin-top: var(--section-gap); }
+.grad-status > .grad-legend-line { margin: 0; }
+.grad-status > .grad-legend-line + * { margin-top: 16px; }
+.t.grad th, .t.grad td { padding-left: 6px; padding-right: 6px; vertical-align: middle; }
+.t.grad th { min-width: 0; height: var(--table-head-h); white-space: nowrap; text-align: center; }
+.t.grad td { height: var(--table-row-h-2); text-align: center; }
+.t.grad tr > :first-child { text-align: left; }
+.t.grad tr > :last-child { text-align: right; }
+.t.grad :is(th, td).grad-g0 { padding-left: calc(6px + var(--table-group-gap)); }
+/* 묶음 머리: 그 묶음 칸들의 가운데 위, 칸 머리와 사이 4 */
+table.grad tr.grad-areas th { height: 24px; padding-bottom: 4px; vertical-align: bottom; font: 500 var(--t-caption1); color: var(--fg-tertiary); border-bottom: 0; text-align: center; }
+/* 점이 줄 가운데(이름 · 배지 · 단추와 같은 높이)에 오도록 위에 짧은 값 줄만큼(16 + 2) 띄운다 */
+.grad-c { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 18px; }
+.grad-cell { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: var(--mark-cell); height: var(--mark-cell); padding: 0; border: 1px solid transparent; border-radius: var(--r-6); background: none; line-height: 1; }
+/* 누를 수 있는 칸만 가는 테두리 한 가지 (크기는 그냥 칸과 같다) */
+table.grad td button.grad-cell { border-color: var(--line-normal, #E1E2E4); cursor: pointer; min-width: 0; min-height: 0; }
+table.grad td button.grad-cell:hover { background: var(--surface-secondary); }
+.grad-sub { display: block; min-height: 16px; font: 400 var(--t-caption1); color: var(--fg-tertiary); white-space: nowrap; }
 /* 졸업 지표 점: --tone-* 한 벌 (components/GradMark.tsx, 반드시 5) */
 .grad-mark { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; box-sizing: border-box; }
 .grad-mark.ok { background: var(--tone-ok-fg); }
@@ -1682,9 +1697,6 @@ table.grad td button.grad-cell { border: 1px solid var(--line-normal, #E1E2E4); 
 .grad-mark.na { width: auto; height: auto; border-radius: 0; color: var(--tone-neutral-fg); }
 .grad-legend { display: inline-flex; gap: 12px; margin-right: 8px; }
 .grad-legend > span { display: inline-flex; align-items: center; gap: 4px; }
-/* 졸업 요건 현황 표 (check R1): 칸은 점 + 짧은 값 한 줄, 1300에서 15칸이 한 화면에 */
-.t.grad th { min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
-.t.grad td { padding-left: 6px; padding-right: 6px; }
 .t.grad td .btn.sm { padding: 0 8px; white-space: nowrap; }
 /* 학생 기록 지표: 누르는 칸은 오른쪽 "›" (check R1 권장 3) */
 button.rec-ind.teach { position: relative; padding-right: 18px; }

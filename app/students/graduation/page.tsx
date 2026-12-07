@@ -67,7 +67,11 @@ export default function GraduationPage() {
 function StatusTab({ students }: { students: Student[] }) {
   const tracks = (['초등', '중등', '고등'] as GradTrack[]).map(t => ({ t, list: students.filter(s => trackOf(s) === t) })).filter(x => x.list.length);
   if (!tracks.length) return <div className="card muted">학생이 없습니다</div>;
-  return <div className="stack">{tracks.map(x => <TrackTable key={x.t} track={x.t} students={x.list} />)}</div>;
+  // 범례는 표 위 한 줄, 표(학교급)와 표 사이는 --section-gap (오더 Y)
+  return <div className="grad-status">
+    <p className="summary-line grad-legend-line"><GradLegend /> 테두리 있는 칸은 눌러서 담임이 확인합니다.</p>
+    {tracks.map(x => <TrackTable key={x.t} track={x.t} students={x.list} />)}
+  </div>;
 }
 
 function TrackTable({ track, students }: { track: GradTrack; students: Student[] }) {
@@ -90,6 +94,9 @@ function TrackTable({ track, students }: { track: GradTrack; students: Student[]
   };
   const sem = semesterOf(today()).replace('-', '년 ') + '학기';
   const areas = items.reduce<{ area: string; n: number }[]>((a, i) => { const l = a[a.length - 1]; if (l && l.area === i.area) l.n++; else a.push({ area: i.area, n: 1 }); return a; }, []);
+  // 묶음의 첫 칸: 묶음 사이 여백 한 칸 (선 없이, 오더 Y)
+  const gstart = new Set(items.filter((i, k) => k === 0 || items[k - 1].area !== i.area).map(i => i.key));
+  const gc = (key: string) => (gstart.has(key) ? 'grad-g0' : undefined);
   return (
     <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
       <div className="spread toolbar">
@@ -99,8 +106,8 @@ function TrackTable({ track, students }: { track: GradTrack; students: Student[]
       <table className="t grad">
         <thead>
           {/* 영역은 위 묶음 줄 하나, 기준은 칸 값에 있어 머리에서 뺌 (check B-3 ②). 기준 글은 머리에 마우스를 올리면 */}
-          <tr className="grad-areas"><th />{areas.map(a => <th key={a.area} colSpan={a.n}>{a.area}</th>)}<th colSpan={2} /></tr>
-          <tr><th>학생</th>{items.map(i => <th key={i.key} title={`${i.target[track]} · 확인: ${i.source}`}>{i.label}</th>)}<th>충족</th><th>학기 점검</th></tr>
+          <tr className="grad-areas"><th />{areas.map(a => <th key={a.area} colSpan={a.n} className="grad-g0">{a.area}</th>)}<th colSpan={2} className="grad-g0" /></tr>
+          <tr><th>학생</th>{items.map(i => <th key={i.key} className={gc(i.key)} title={`${i.target[track]} · 확인: ${i.source}`}>{i.label}</th>)}<th className="grad-g0">충족</th><th>학기 점검</th></tr>
         </thead>
         <tbody>
           {students.map(s => {
@@ -110,8 +117,9 @@ function TrackTable({ track, students }: { track: GradTrack; students: Student[]
               <tr key={s.id}>
                 <td className="nowrap"><Link href={`/students/${s.id}`}><b>{s.name}</b></Link> <span className="tiny muted">{gradeLabel(s.birthYear)}</span></td>
                 {items.map(i => (
-                  <td key={i.key} className={`g-${st[i.key].status}`} title={`${i.label}: ${st[i.key].detail} (기준 ${i.target[track]})`}>
+                  <td key={i.key} className={`g-${st[i.key].status} ${gc(i.key) || ''}`} title={`${i.label}: ${st[i.key].detail} (기준 ${i.target[track]})`}>
                     {/* 누르면 그 칸이 바뀌는 때만 단추. 기록에서 자동으로 정해진 칸은 점 + 까닭(title) (lib/graduation.ts checkChanges, check 학적 R1 반드시) */}
+                    <div className="grad-c">
                     {i.confirm && checkChanges(hub, s, i.key)
                       ? <button className="grad-cell" onClick={() => toggle(s.id, i.key, i.label)} title={`${st[i.key].detail} · 눌러서 확인/취소`}><GradMark status={st[i.key].status} /></button>
                       : i.confirm
@@ -119,10 +127,11 @@ function TrackTable({ track, students }: { track: GradTrack; students: Student[]
                       : i.key === 'ged' && st.ged.status !== '충족' && checkChanges(hub, s, 'ged_exempt', 'ged')
                         ? <button className="grad-cell" onClick={() => toggle(s.id, 'ged_exempt', '이전 학력')} title="입학 전에 이 학력이 있으면 눌러서 '이전 학력 있음'으로 표시"><GradMark status={st[i.key].status} /></button>
                         : <span className="grad-cell"><GradMark status={st[i.key].status} /></span>}
-                    {short(i.key, i.confirm, st[i.key].detail) && <div className="tiny muted nowrap">{short(i.key, i.confirm, st[i.key].detail)}</div>}
+                    <span className="grad-sub">{short(i.key, i.confirm, st[i.key].detail) || ''}</span>
+                    </div>
                   </td>
                 ))}
-                <td><Badge tone={sum.ready ? 'green' : 'gold'}>{sum.met}/{sum.total}</Badge></td>
+                <td className="grad-g0"><Badge tone={sum.ready ? 'green' : 'gold'}>{sum.met}/{sum.total}</Badge></td>
                 <td className="nowrap">{reviewedThisSemester(hub, s.id, today())
                   ? <><span className="small">점검 완료 ({(hub.gradChecks[s.id]?._review?.date || '').slice(5).replace('-', '/').replace(/^0/, '').replace('/0', '/')})</span> <button className="linklike tiny" onClick={() => review(s.id)}>풀기</button></>
                   : <button className="btn sm" onClick={() => review(s.id)}>점검</button>}</td>
@@ -131,7 +140,6 @@ function TrackTable({ track, students }: { track: GradTrack; students: Student[]
           })}
         </tbody>
       </table>
-      <p className="tiny muted" style={{ padding: '8px 0', margin: 0 }}><GradLegend /> 테두리 있는 칸은 눌러서 담임이 확인합니다.</p>
     </div>
   );
 }
