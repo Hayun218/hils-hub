@@ -74,7 +74,8 @@ export default function Shell({ children }: { children: ReactNode }) {
       if (e.key !== 'Escape') return;
       // 열린 창(.modal-bg)은 바깥을 누른 것과 같게 닫는다: 적어 둔 글이 있으면 묻는 backdropClose를 그대로 탄다 (check 권장)
       const bgs = document.querySelectorAll<HTMLElement>('.modal-bg');
-      if (bgs.length) { bgs[bgs.length - 1].dispatchEvent(new MouseEvent('click', { bubbles: true })); return; }
+      // 먼저 지금 칸에서 포커스를 뺀다: 칸을 떠날 때 저장하는 칸(CellInput, 교직원 상세)이 저장된 뒤 닫히게 (check 12:49)
+      if (bgs.length) { (document.activeElement as HTMLElement | null)?.blur?.(); bgs[bgs.length - 1].dispatchEvent(new MouseEvent('click', { bubbles: true })); return; }
       const btn = document.querySelector<HTMLButtonElement>('.main .more > button[aria-expanded="true"]');
       if (btn) { btn.click(); btn.focus(); }
     };
