@@ -11,7 +11,20 @@ import { defaultTeacher } from '@/lib/staff';
 
 type Item = { area: string; label: string; points: number; action?: string };
 
-export default function QuickMerit({ onSaved, onClose, studentId }: { onSaved: (recordId: string, incidentFor?: string) => void; onClose: () => void; studentId?: string }) {
+/** 표 맨 위 줄 (check U1 반드시 1, 하윤 "테이블 내에서 추가 버튼"): 평소에는 "+ 상점 · 벌점" 한 줄, 누르면 그 줄이 입력 줄. 머리 단추는 없다 */
+export default function QuickMerit({ onSaved, studentId, initialOpen }: { onSaved: (recordId: string, incidentFor?: string) => void; studentId?: string; initialOpen?: boolean }) {
+  const [open, setOpen] = useState(!!initialOpen);
+  const addRef = useRef<HTMLButtonElement>(null);
+  const close = () => { setOpen(false); requestAnimationFrame(() => addRef.current?.focus()); };
+  if (!open) return (
+    <tr className="t-add-open">
+      <td colSpan={6}><button ref={addRef} type="button" className="row-add" onClick={() => setOpen(true)}>+ 상점 · 벌점</button></td>
+    </tr>
+  );
+  return <QuickMeritRow onSaved={onSaved} onClose={close} studentId={studentId} />;
+}
+
+function QuickMeritRow({ onSaved, onClose, studentId }: { onSaved: (recordId: string, incidentFor?: string) => void; onClose: () => void; studentId?: string }) {
   const hub = useHub();
   const auth = useAuth();
   const [sid, setSid] = useState(studentId || ''); // 학생 상세 "상점 · 벌점"에서 오면 그 학생이 골라져 있다
@@ -76,7 +89,7 @@ export default function QuickMerit({ onSaved, onClose, studentId }: { onSaved: (
             : <button type="button" className="linklike tiny" onClick={() => setEditPts(true)}>점수 바꾸기</button>}
         </div>
       </td>
-      <td className="small muted">{hub.teacherName(author)}</td>
+      <td className="small muted">{sid ? hub.teacherName(author) : '–'}</td>
       <td className="num nowrap">
         <button type="button" className="btn sm ghost" onClick={onClose}>닫기</button>
         <button type="button" className="btn sm primary" onClick={save}>기록</button>

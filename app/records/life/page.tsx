@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { Suspense, useRef, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { undoToast } from '@/lib/toast';
 import { useHub } from '@/lib/store';
@@ -25,12 +25,11 @@ function Life() {
   // 탭 셋 (check 목록 3 G-3): 기록(날짜순) · 학생별 누적 · 생활 · 훈육 기록지. 두 표를 나란히 두지 않는다
   const [byStudent, setByStudent] = useState(false);
   // 상점 · 벌점 입력 줄은 주요 버튼을 눌렀을 때만 (G-1). 학생 상세에서 오면 열려 있다
-  const [adding, setAdding] = useState(!!params.get('student') && params.get('sheet') !== 'incident');
+  const [adding] = useState(!!params.get('student') && params.get('sheet') !== 'incident');
   // 표 안 입력 줄(오더 U 묶음 3): 방금 기록한 줄을 잠깐 강조, 지도 사유가 생긴 학생은 면담 링크 한 줄
   const [fresh, setFresh] = useState('');
   const [incFor, setIncFor] = useState('');
-  const addBtn = useRef<HTMLButtonElement>(null);
-  const closeAdd = () => { setAdding(false); requestAnimationFrame(() => addBtn.current?.focus()); };
+
   const q = quarterOf(today());
   const lastIncident = hub.records.filter(r => r.type === 'incident').at(-1); // 방금 쓴 지도 사유 (기록 순서상 마지막)
   const active = hub.students.filter(s => s.status === '재학');
@@ -50,10 +49,8 @@ function Life() {
       <PageHead
         title="생활 기록"
         desc={<>상점 · 벌점을 남깁니다. 벌점이 쿼터에 5점 쌓이면 지도 사유가 자동으로 생깁니다 <ArtLink no={33} /></>}
-        right={writing ? undefined : sheet === '상점·벌점'
-          // 머리 단추는 입력 줄을 여는 일만(늘 주요 · 같은 이름). 열린 줄의 "기록"이 그 줄의 주요, 닫기는 줄 안 (check 1차 (2))
-          ? <button ref={addBtn} className="btn primary" onClick={() => { setIncFor(''); if (byStudent) setByStudent(false); setAdding(true); }} aria-expanded={adding && !byStudent} disabled={adding && !byStudent} title={adding && !byStudent ? '표 맨 위 입력 줄에서 기록합니다' : undefined}>+ 상점 · 벌점</button>
-          : <button className="btn primary" onClick={() => { setFlash(''); setWriting(true); }}>+ 생활·훈육 기록지</button>}
+        // 상점 · 벌점은 머리 단추 없이 표 맨 위 "+ 상점 · 벌점" 줄에서 (check U1 반드시 1). 기록지는 종이 서식이라 머리 단추 그대로
+        right={writing || sheet === '상점·벌점' ? undefined : <button className="btn primary" onClick={() => { setFlash(''); setWriting(true); }}>+ 생활·훈육 기록지</button>}
       />
 
       {!writing && <ListTabs
@@ -87,7 +84,7 @@ function Life() {
             <table className="t">
               <thead><tr><th>날짜</th><th>학생</th><th>구분</th><th>내용</th><th>교사</th><th /></tr></thead>
               <tbody>
-                {sheet === '상점·벌점' && adding && <QuickMerit studentId={params.get('student') || undefined} onClose={closeAdd}
+                {sheet === '상점·벌점' && <QuickMerit studentId={params.get('student') || undefined} initialOpen={adding}
                   onSaved={(id, inc) => { setFresh(id); setIncFor(inc || ''); window.setTimeout(() => setFresh(f => (f === id ? '' : f)), 2000); }} />}
                 {recent.map(r => (
                   <tr key={r.id} className={r.id === fresh ? 'row-new' : undefined}>
@@ -105,7 +102,7 @@ function Life() {
                     }}>×</button></td>
                   </tr>
                 ))}
-                {recent.length === 0 && <tr><td colSpan={6} className="empty-cell">{sheet === '상점·벌점' ? '아직 상점 · 벌점 기록이 없습니다. 위 오른쪽 “+ 상점 · 벌점”으로 남기세요.' : '아직 생활 · 훈육 기록지가 없습니다.'}</td></tr>}
+                {recent.length === 0 && <tr><td colSpan={6} className="empty-cell">{sheet === '상점·벌점' ? '아직 상점 · 벌점 기록이 없습니다.' : '아직 생활 · 훈육 기록지가 없습니다.'}</td></tr>}
               </tbody>
             </table>
           </div>}
