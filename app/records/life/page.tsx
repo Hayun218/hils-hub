@@ -40,11 +40,10 @@ function Life() {
     <div className="page wide flat">
       <PageHead
         title="생활 기록"
-        desc={<>벌점이 쿼터에 5점 쌓이거나 제32조 행동이면 지도 사유가 자동으로 생깁니다. <ArtLink no={31} /> <ArtLink no={33} /></>}
-        right={<FormLink no={4} label="별지 4 양식" />}
+        desc={<>상점 · 벌점을 남깁니다. 벌점이 쿼터에 5점 쌓이면 지도 사유가 자동으로 생깁니다 <ArtLink no={33} /></>}
       />
 
-      {!writing && <div className="tabs">{(['상점·벌점', '생활·훈육 기록지'] as Sheet[]).map(x => <button key={x} className={sheet === x ? 'on' : ''} onClick={() => setSheet(x)}>{x === '생활·훈육 기록지' ? '생활·훈육 기록지 (별지 4)' : x}</button>)}</div>}
+      {!writing && <div className="tabs">{(['상점·벌점', '생활·훈육 기록지'] as Sheet[]).map(x => <button key={x} className={sheet === x ? 'on' : ''} onClick={() => setSheet(x)}>{x}</button>)}</div>}
 
       <p className="summary-line">
         <span>오늘 저녁 설거지 <b>{dishes.length}</b>명{dishes.length ? ` (${dishes.map(name).join(', ')})` : ''}</span>
@@ -66,7 +65,7 @@ function Life() {
       ) : (
         <div className="grid life-grid">
           <div className="card" style={{ padding: 0 }}>
-            {sheet !== '상점·벌점' && <div className="spread toolbar"><span /><button className="btn primary" onClick={() => { setFlash(''); setWriting(true); }}>+ 생활·훈육 기록지</button></div>}
+            {sheet !== '상점·벌점' && <div className="spread toolbar"><FormLink no={4} label="빈 양식 (별지 4)" /><button className="btn primary" onClick={() => { setFlash(''); setWriting(true); }}>+ 생활·훈육 기록지</button></div>}
             {sheet === '상점·벌점' && <div style={{ padding: '0 0 12px' }}><QuickMerit onSaved={setFlash} studentId={params.get('student') || undefined} />{flash && <div className="callout gold small" style={{ marginTop: 8 }}>{flash}{/지도 사유 \d+건이 생겼습니다/.test(flash) && (() => { const sid = hub.records.filter(r => r.type === 'incident').slice(-1)[0]?.studentId; return sid ? <> <Link href={`/records/interviews?student=${sid}&kind=지도`}>지도 면담 쓰기 ›</Link></> : null; })()}</div>}</div>}
             <table className="t">
               <thead><tr><th>날짜</th><th>학생</th><th>구분</th><th>내용</th><th>교사</th><th /></tr></thead>
@@ -78,11 +77,11 @@ function Life() {
                     <td><Badge tone={r.type === 'merit' ? 'green' : r.type === 'demerit' ? 'orange' : 'red'}>{r.type === 'merit' ? `상점 +${r.data.points}` : r.type === 'demerit' ? `벌점 ${r.data.points}` : '지도 사유'}</Badge>{r.private && <> <Badge tone="line">비공개</Badge></>}</td>
                     <td className="small">{r.title}{r.data.action ? ` · ${r.data.action}` : ''}</td>
                     <td className="small">{hub.teacherName(r.author)}</td>
-                    <td className="num"><button className="btn sm ghost-danger" onClick={() => {
+                    <td className="num"><button className="rec-del" title="지우기" aria-label={`${name(r.studentId)} ${r.title} 지우기`} onClick={() => {
                       const linked = hub.records.filter(x => x.data?.fromRecord === r.id).length;
                       if (!confirm(`${name(r.studentId)} · ${r.title} 기록을 지울까요?${linked ? `\n이 벌점으로 생긴 지도 사유 ${linked}건도 같이 지웁니다.` : ''}`)) return;
                       hub.removeRecord(r.id); toast('기록을 지웠습니다', 'ok');
-                    }}>지우기</button></td>
+                    }}>×</button></td>
                   </tr>
                 ))}
                 {recent.length === 0 && <tr><td colSpan={6} className="empty-cell">아직 상점 · 벌점 기록이 없습니다. 위에서 학생과 항목을 골라 남기세요.</td></tr>}
