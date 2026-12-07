@@ -10,12 +10,12 @@ import { periodLabel, periodOf } from '@/lib/reports';
 import { Badge } from '@/components/ui';
 import CadenceTodos from '@/components/CadenceTodos';
 import { unpaidInvoices } from '@/lib/finance';
-import { mondayOf, planState } from '@/lib/studyPlan';
 import { openRequests } from '@/lib/interviewRequest';
 import { stageOf } from '@/lib/admission';
 import { dueSoon, expiring } from '@/lib/recurring';
 import { leaveTodos } from '@/lib/staff';
 import { kpiTodos } from '@/lib/kpiTodos';
+import { isMoreHref } from '@/lib/menu';
 
 const prevMonth = (d: string) => { const x = new Date(`${d.slice(0, 7)}-01T00:00:00`); x.setMonth(x.getMonth() - 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
 
@@ -57,15 +57,13 @@ export default function Dashboard() {
     toCheck: fin.bankTx.filter(t => t.inAmount > 0 && !t.link).length,
   } : null;
 
-  // 주간 계획 피드백: 이번 주 계획을 낸 학생 중 피드백이 아직 없는 학생 (담임이면 내 담임만)
-  const wk = mondayOf(today);
+  // 할 일 범위: 담임이면 내 담임 학생만 (월간 일지 · 쿼터 KPI · 자기 평가 신청)
+  // 주간 계획 피드백은 할 일로 세지 않는다: 학생이 쓰는 계획이고 교사는 필요할 때 점검만 (오더 M, 하윤 2026-12-07)
   const planStudents = active.filter(s => !auth.me?.teacherId || !active.some(x => x.homeroom === auth.me?.teacherId) || s.homeroom === auth.me?.teacherId);
-  const planFeedback = planStudents.filter(s => ['진행', '돌아보기'].includes(planState((hub.studyPlans || []).find(p => p.studentId === s.id && p.week === wk)))).length;
   const kpi = kpiTodos(hub.quarterKpis || [], planStudents, hub.calendar || [], today);
   const todos: { label: string; href: string; n: number; tone?: 'red' | 'gold' }[] = [
     // 월간 일지: 매달 1~10일에 지난달 일지를 아직 보내지 않은 학생 (담임이면 내 담임만)
     ...(Number(today.slice(8, 10)) <= 10 ? [{ label: '지난달 월간 일지 보내기', href: '/students/monthly', n: planStudents.filter(s => (hub.monthlyLogs || []).find(l => l.studentId === s.id && l.month === prevMonth(today))?.status !== '발송').length }] : []),
-    { label: '주간 계획 피드백', href: '/students/plans', n: planFeedback },
     // 쿼터 KPI (묶음 K5): 상태 기준. 검토 대기는 늘, 안 쓴 학생은 쿼터 첫 주, 발표 평가는 마감 제출이 있을 때, 마감 안 함은 쿼터 마지막 주
     { label: '쿼터 KPI 검토', href: '/students/kpi?tab=review', n: kpi.review, tone: 'gold' },
     { label: '쿼터 KPI 안 쓴 학생', href: '/students/kpi?tab=missing', n: kpi.missing },
@@ -113,7 +111,11 @@ export default function Dashboard() {
 
   // 주기별 할 일(출석 · 진도 보고서 등)과 겹치지 않는, 지금 처리할 일만 (0건은 숨김)
   // 지금 처리할 일 = 오늘 할 것과 기다리는 것 (진도 보고서처럼 쿼터 단위 일은 아래 주기별 할 일에만)
-  const now = todos.filter(t => t.n > 0 && t.href !== '/reports');
+  const pending0 = todos.filter(t => t.n > 0 && t.href !== '/reports');
+  // 보조 화면(월간 일지 · 정기 업무 · 만료 문서 …, lib/menu.ts more)에 딸린 할 일은 "그 밖의 할 일"로 접는다. 재무 · 계정은 제 탭이라 앞에 (오더 M 재정정).
+  // 빨간 할 일(지도 면담 · 가입 승인)은 어디 화면이든 앞에 둔다
+  const now = pending0.filter(t => t.tone === 'red' || !isMoreHref(t.href));
+  const other = pending0.filter(t => !now.includes(t));
   const dishes = lateDishes(hub.records, today);
 
   return (
@@ -142,6 +144,12 @@ export default function Dashboard() {
               {dishes.length > 0 && <li><span>오늘 저녁 설거지 (지각, 별표 8)</span><span className="small muted">{dishes.map(id => hub.students.find(s => s.id === id)?.name).join(', ')}</span></li>}
             </ul>
           ) : <p className="muted">지금 바로 처리할 일은 없어요. 아래 주기별 할 일을 확인하세요.</p>}
+          {other.length > 0 && (
+            <details className="todo-other">
+              <summary>그 밖의 할 일 <b>{other.reduce((a, t) => a + t.n, 0)}</b>건 <span className="muted">· {other.map(t => `${t.label} ${t.n}`).join(' · ')}</span></summary>
+              <ul className="todo">{other.map(t => <li key={t.label}><Link href={t.href}>{t.label}</Link><Badge tone={t.tone || 'line'}>{t.n}</Badge></li>)}</ul>
+            </details>
+          )}
           {pendingGuidance.length > 0 && (
             <p className="small muted" style={{ marginTop: 8 }}>지도 면담: {pendingGuidance.map(({ s, st }) => `${s.name}(${st.step}단계)`).join(', ')}</p>
           )}

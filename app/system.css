@@ -1515,3 +1515,25 @@ table.t td { height: 52px; padding: 0 var(--table-cell-pad); }
 .stu-kpi-lab { font: 500 var(--t-caption1); color: var(--fg-tertiary); margin-top: 4px; } /* 학생 고치기 칸 위 작은 이름표 (값이 차 있어도 무슨 칸인지) */
 .kpi-past { margin: -8px 0 16px; } /* 지난 쿼터 발표 평가 대기 한 줄 (K5 R1): 요약 줄 아래 8, 탭 위 16 */
 .kpi-modal .kpi-nofinal { color: var(--tone-caution-fg); white-space: nowrap; font: 500 var(--t-caption1); } /* 발표 평가 화면: 최종 값 없음 = 0%로 계산 */
+/* 홈 "그 밖의 할 일" (오더 M): 더보기 화면에 딸린 할 일은 한 줄 요약으로 접고, 누르면 목록 */
+.todo-other { margin-top: 12px; }
+.todo-other summary { cursor: pointer; list-style: none; display: block; padding: 6px 0; font: 500 var(--t-label1); color: var(--fg-secondary); }
+.todo-other summary::-webkit-details-marker { display: none; }
+.todo-other summary::before { content: "▸"; display: inline-block; color: var(--fg-tertiary); margin-right: 6px; transition: transform .12s; }
+.todo-other[open] summary::before { transform: rotate(90deg); }
+.todo-other summary .muted { font-weight: 400; }
+.cadence-grid.two { grid-template-columns: 0.8fr 1.2fr; }
+@media (max-width: 900px) { .cadence-grid.two { grid-template-columns: 1fr; } }
+.kpi-modal .kpi-head-side { display: inline-flex; gap: 12px; align-items: baseline; white-space: nowrap; } /* 검토 창 머리 오른쪽: 주간 계획 보기 · 1 / 20 */
+/* 정기 업무 빈 상태 (오더 M): 빈 표 대신 할 일 하나 + 예시 */
+.routine-empty { padding: 24px 0; border-top: 1px solid var(--table-line); }
+.routine-empty p { margin: 0 0 8px; }
+.routine-empty .row { flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* 승인 대기 배지는 어디서나 한 가지(붉은 옅은 바탕): 위쪽 탭 · 탭 메뉴 · 왼쪽 메뉴 · 서랍 */
+.nav .n, .tab-menu a .n { min-height: 20px; padding: 0 6px; border-radius: 6px; background: var(--danger-weak); color: var(--danger); font: 600 var(--t-caption1); display: inline-flex; align-items: center; }
+.nav .nav-toggle .n { margin-left: auto; }
+@media screen and (min-width: 1001px) { .tab-menu a .n { margin-left: 6px; } }
+/* 묶음 안 보조 항목 (오더 M 재정정): 핵심 → 가는 구분선 → 보조. 같은 크기, 글자만 한 단계 흐리게, 선택되면 평소 선택 모양 */
+.nav-sep { height: 1px; margin: 6px 12px; background: var(--line-tertiary, #EEF0F3); }
+.tab-menu .nav-sep { margin: 4px 8px; }
+.nav-leaf.sec:not(.on), .tab-menu a.sec:not(.on) { color: var(--fg-tertiary); }

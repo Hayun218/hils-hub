@@ -3,6 +3,7 @@
 // 마감 제출 → 발표 평가(우수 · 충족 · 보완) · 확정, 확정 → 확정 풀기, 미작성 · 작성 중 → 초안 넣기(예시).
 // 동작은 늘 그 순간 store에 저장된 장을 다시 읽어 staffKpi에 넘긴다(옛 화면으로 덮지 않음).
 import { useState } from 'react';
+import Link from 'next/link';
 import { useHub } from '@/lib/store';
 import { gradeLabel } from '@/lib/rules';
 import { periodLabel } from '@/lib/reports';
@@ -52,7 +53,11 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
       <div className="modal kpi-modal" role="dialog" aria-label={`${s.name} 쿼터 KPI`}>
         <div className="spread">
           <h2>{s.name} <span className="tiny muted">{gradeLabel(s.birthYear)} · {periodLabel(period)}</span></h2>
-          {queue.length > 1 && pos >= 0 && <span className="tiny muted">{pos + 1} / {queue.length}</span>}
+          <span className="tiny muted kpi-head-side">
+            {/* 코칭할 때 그 학생의 주간 계획(학생이 쓰는 계획, 점검용)으로 */}
+            <Link href={`/students/plans?student=${encodeURIComponent(s.id)}`}>주간 계획 보기</Link>
+            {queue.length > 1 && pos >= 0 && <span>{pos + 1} / {queue.length}</span>}
+          </span>
         </div>
         <p className="small muted" style={{ margin: '0 0 12px' }}>
           {!k ? '아직 쓰지 않았습니다. 예시로 초안을 넣어 줄 수 있어요(학생이 고쳐서 보냅니다).'

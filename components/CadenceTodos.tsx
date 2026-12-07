@@ -8,6 +8,7 @@ import { isNoClassDay } from '@/lib/weeks';
 import { periodOf } from '@/lib/reports';
 import { reviewedThisSemester, semesterEnd, semesterOf } from '@/lib/graduation';
 import type { Student } from '@/lib/types';
+import { isMoreHref } from '@/lib/menu';
 
 const dday = (today: string, end: string) => {
   const n = Math.round((new Date(end).getTime() - new Date(today).getTime()) / 86400000);
@@ -47,14 +48,24 @@ export default function CadenceTodos({ students, today, scope }: { students: Stu
       left: count(s => !reviewedThisSemester(hub, s.id, today)) },
   ];
 
+  // 보조 화면(lib/menu.ts more)에 딸린 항목은 칸에서 빼고 아래 "그 밖의 할 일" 한 줄로 접는다(남은 것만, 0이면 줄 없음, 오더 M)
+  const core = (l: Item[]) => l.filter(i => !isMoreHref(i.href));
+  const other = [...daily, ...quarterly, ...semesterly].filter(i => isMoreHref(i.href) && i.left > 0);
+  const semCore = core(semesterly);
   return (
     <div className="card dash-line cadence">
       <div className="spread"><h2 style={{ margin: 0 }}>주기별 할 일</h2><span className="tiny muted">{scope} {n}명 기준</span></div>
-      <div className="cadence-grid">
-        <Col title="매일" due={off ? '수업 없는 날' : '오늘'} items={daily} empty="오늘은 출석 체크가 없습니다" />
-        <Col title={`${q}쿼터`} due={`${qEnd.slice(5).replace('-', '/')}까지 · ${dday(today, qEnd)}`} items={quarterly} />
-        <Col title={`${sem.endsWith('1') ? '1' : '2'}학기 (${sem.endsWith('1') ? '6월' : '12월'} 말)`} due={`${sEnd.slice(5).replace('-', '/')}까지 · ${dday(today, sEnd)}`} items={semesterly} />
+      <div className={`cadence-grid${semCore.length ? '' : ' two'}`}>
+        <Col title="매일" due={off ? '수업 없는 날' : '오늘'} items={core(daily)} empty="오늘은 출석 체크가 없습니다" />
+        <Col title={`${q}쿼터`} due={`${qEnd.slice(5).replace('-', '/')}까지 · ${dday(today, qEnd)}`} items={core(quarterly)} />
+        {semCore.length > 0 && <Col title={`${sem.endsWith('1') ? '1' : '2'}학기 (${sem.endsWith('1') ? '6월' : '12월'} 말)`} due={`${sEnd.slice(5).replace('-', '/')}까지 · ${dday(today, sEnd)}`} items={semCore} />}
       </div>
+      {other.length > 0 && (
+        <details className="todo-other">
+          <summary>그 밖의 할 일 <span className="muted">· {other.map(i => `${i.label} ${i.left}명`).join(' · ')}{semesterly.some(i => other.includes(i)) ? ` (학기 말 ${sEnd.slice(5).replace('-', '/')}까지)` : ''}</span></summary>
+          <div className="cadence-grid two">{other.map(i => <Col key={i.label} title="" due="" items={[i]} />)}</div>
+        </details>
+      )}
     </div>
   );
 }
@@ -62,7 +73,7 @@ export default function CadenceTodos({ students, today, scope }: { students: Stu
 function Col({ title, due, items, empty }: { title: string; due: string; items: Item[]; empty?: string }) {
   return (
     <div className="cadence-col">
-      <div className="cadence-head"><b>{title}</b><span className="tiny muted">{due}</span></div>
+      {title && <div className="cadence-head"><b>{title}</b><span className="tiny muted">{due}</span></div>}
       {!items.length && empty && <span className="tiny muted">{empty}</span>}
       {items.map(i => (
         <Link key={i.label} href={i.href} className="cadence-item" title={i.note}>

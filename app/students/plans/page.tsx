@@ -1,7 +1,8 @@
 'use client';
-// 주간 계획 (교사): 학생이 낸 자기주도 학습 주간 계획을 담임이 주 1회 확인하고 한두 줄 피드백을 남긴다 (기획 7장 3번).
+// 주간 계획 (교사, 점검용): 학생이 쓰는 자기주도 학습 주간 계획을 교사가 필요할 때 본다. 피드백은 선택 (오더 M, 하윤 2026-12-07: 교사 업무가 늘지 않게).
 // 학생은 학생 화면 "계획"에서 과목별 할 일을 적고 끝낼 때마다 체크한다. 여기서는 진도(끝낸 줄/전체)와 돌아보기를 본다.
-import { useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
@@ -15,8 +16,15 @@ const shift = (d: string, n: number) => {
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
 };
 const STATES: (PlanState | '전체')[] = ['전체', '미제출', '진행', '돌아보기', '피드백 완료'];
+/** 화면 이름: 피드백은 선택이라 "피드백 완료"(해야 할 일처럼 읽힘) 대신 "확인함" (저장 값은 그대로) */
+const SHOWN: Partial<Record<PlanState | '전체', string>> = { '피드백 완료': '확인함' };
 
-export default function PlansPage() {
+export default function Page() {
+  return <Suspense><PlansPage /></Suspense>;
+}
+
+function PlansPage() {
+  const params = useSearchParams();
   const hub = useHub();
   const auth = useAuth();
   const thisWeek = mondayOf(today());
@@ -24,9 +32,11 @@ export default function PlansPage() {
   const [week, setWeek] = useState(thisWeek);
   const myId = auth.me?.teacherId;
   const hasMine = !!myId && hub.students.some(s => s.status === '재학' && s.homeroom === myId);
-  const [cls, setCls] = useState(hasMine ? '내 담임' : '전체');
+  // ?student=로 들어오면(쿼터 KPI 검토 창의 "주간 계획 보기") 그 학생을 연 채로, 반은 전체
+  const initial = params.get('student');
+  const [cls, setCls] = useState(hasMine && !initial ? '내 담임' : '전체');
   const [state, setState] = useState<PlanState | '전체'>('전체');
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(initial);
 
   const students = hub.students
     .filter(s => s.status === '재학' && (cls === '전체' || (cls === '내 담임' ? s.homeroom === myId : s.classGroup === cls)))
@@ -41,16 +51,15 @@ export default function PlansPage() {
     <div className="page flat">
       <PageHead
         title="주간 계획"
-        desc="학생이 월요일에 과목별 할 일을 적고 끝낼 때마다 체크합니다. 담임은 주 1회 진도와 돌아보기를 보고 한두 줄 피드백을 남깁니다."
+        desc="학생이 스스로 쓰는 계획입니다(월요일에 과목별 할 일, 끝낼 때마다 체크, 금요일에 돌아보기). 교사가 매주 할 일은 없고, 면담 · 코칭 때 필요하면 여기서 봅니다. 피드백은 선택입니다."
       />
       <div className="report-bar">
         <Select label="주" value={week} onChange={v => { setWeek(v); setOpenId(null); }} options={weeks.map(w => ({ value: w, label: `${w.slice(5).replace('-', '/')} 주${w === thisWeek ? ' (이번 주)' : ''}` }))} />
         <p className="summary-line">
           <span>낸 학생 <b>{rows.length - count('미제출')}</b> / {rows.length}</span>
-          <span className={count('돌아보기') + count('진행') ? 'over' : ''}>피드백 남음 <b>{count('돌아보기') + count('진행')}</b>명</span>
         </p>
       </div>
-      <ListTabs value={state} onChange={setState} items={STATES.map(x => ({ key: x, label: x, count: x === '전체' ? rows.length : count(x) }))} />
+      <ListTabs value={state} onChange={setState} items={STATES.map(x => ({ key: x, label: SHOWN[x] || x, count: x === '전체' ? rows.length : count(x) }))} />
       <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} /></FilterBar>
 
       <div className={open ? 'plans-split' : ''}>
@@ -65,7 +74,7 @@ export default function PlansPage() {
                   <td className="small">{p ? ((p.items || []).map(i => i.subject).filter(Boolean).join(' · ') || (p.goals.split('\n')[0] || '')) : null}</td>
                   <td className="num">{pr.total ? `${pr.done}/${pr.total}` : ''}</td>
                   <td className="small">{p?.reflection ? '씀' : null}</td>
-                  <td className="small">{st === '미제출' ? <span className="muted">미제출</span> : st}</td>
+                  <td className="small">{st === '미제출' ? <span className="muted">미제출</span> : SHOWN[st] || st}</td>
                   <td className="chev">›</td>
                 </tr>
               );
@@ -108,12 +117,12 @@ function PlanPanel({ sid, week, onClose }: { sid: string; week: string; onClose:
           <h3>돌아보기</h3>
           <p className="pre">{p.reflection || <span className="muted">아직 쓰지 않았습니다 (금요일에 씁니다).</span>}</p>
           <label className="field">
-            <span>담임 피드백 <span className="tiny muted">학생 화면에 그대로 보입니다</span></span>
+            <span>담임 피드백 <span className="tiny muted">선택 · 남기면 학생 화면에 그대로 보입니다</span></span>
             <textarea className="input" rows={3} value={fb} onChange={e => setFb(e.target.value)} placeholder="잘한 것 한 가지, 다음 주에 바꿀 것 한 가지" />
           </label>
           <div className="row">
             <Link className="btn" href={`/students/${sid}`}>학생 상세</Link>
-            <button className="btn primary" disabled={!fb.trim() || fb === (p.feedback || '')} onClick={() => {
+            <button className="btn" disabled={!fb.trim() || fb === (p.feedback || '')} onClick={() => {
               hub.saveStudyPlan({ ...p, feedback: fb.trim(), feedbackBy: auth.me?.teacherId || auth.me?.name });
               toast('피드백을 남겼습니다', 'ok');
             }}>피드백 저장</button>
