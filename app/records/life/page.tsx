@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { Suspense, useState } from 'react';
+import { Suspense, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { toast } from '@/lib/toast';
 import { useHub } from '@/lib/store';
@@ -26,6 +26,11 @@ function Life() {
   const [byStudent, setByStudent] = useState(false);
   // 상점 · 벌점 입력 줄은 주요 버튼을 눌렀을 때만 (G-1). 학생 상세에서 오면 열려 있다
   const [adding, setAdding] = useState(!!params.get('student') && params.get('sheet') !== 'incident');
+  // 표 안 입력 줄(오더 U 묶음 3): 방금 기록한 줄을 잠깐 강조, 지도 사유가 생긴 학생은 면담 링크 한 줄
+  const [fresh, setFresh] = useState('');
+  const [incFor, setIncFor] = useState('');
+  const addBtn = useRef<HTMLButtonElement>(null);
+  const closeAdd = () => { setAdding(false); requestAnimationFrame(() => addBtn.current?.focus()); };
   const q = quarterOf(today());
   const lastIncident = hub.records.filter(r => r.type === 'incident').at(-1); // 방금 쓴 지도 사유 (기록 순서상 마지막)
   const active = hub.students.filter(s => s.status === '재학');
@@ -46,8 +51,8 @@ function Life() {
         title="생활 기록"
         desc={<>상점 · 벌점을 남깁니다. 벌점이 쿼터에 5점 쌓이면 지도 사유가 자동으로 생깁니다 <ArtLink no={33} /></>}
         right={writing ? undefined : sheet === '상점·벌점'
-          // 열려 있으면 줄 끝 "기록"이 주요라 머리는 보조 "닫기" (check 권장). 학생별 누적 탭에서도 남고, 누르면 기록 탭에서 열린다
-          ? <button className={`btn${adding && !byStudent ? '' : ' primary'}`} onClick={() => { setFlash(''); if (byStudent) { setByStudent(false); setAdding(true); } else setAdding(!adding); }} aria-expanded={adding && !byStudent}>{adding && !byStudent ? '닫기' : '+ 상점 · 벌점'}</button>
+          // 머리 단추는 입력 줄을 여는 일만(늘 주요 · 같은 이름). 열린 줄의 "기록"이 그 줄의 주요, 닫기는 줄 안 (check 1차 (2))
+          ? <button ref={addBtn} className="btn primary" onClick={() => { setIncFor(''); if (byStudent) setByStudent(false); setAdding(true); }} aria-expanded={adding && !byStudent} disabled={adding && !byStudent} title={adding && !byStudent ? '표 맨 위 입력 줄에서 기록합니다' : undefined}>+ 상점 · 벌점</button>
           : <button className="btn primary" onClick={() => { setFlash(''); setWriting(true); }}>+ 생활·훈육 기록지</button>}
       />
 
@@ -78,12 +83,14 @@ function Life() {
         <>
           {!byStudent && <div className="table-wrap">
             {sheet !== '상점·벌점' && <div className="toolbar"><FormLink no={4} label="빈 양식 (별지 4)" /></div>}
-            {sheet === '상점·벌점' && (adding || flash) && <div style={{ padding: '0 0 12px' }}>{adding && <QuickMerit onSaved={setFlash} studentId={params.get('student') || undefined} />}{flash && <div className="callout gold small" style={{ marginTop: 8 }}>{flash}{/지도 사유 \d+건이 생겼습니다/.test(flash) && (() => { const sid = hub.records.filter(r => r.type === 'incident').slice(-1)[0]?.studentId; return sid ? <> <Link href={`/records/interviews?student=${sid}&kind=지도`}>지도 면담 쓰기 ›</Link></> : null; })()}</div>}</div>}
+            {sheet === '상점·벌점' && incFor && <div className="callout gold small" style={{ marginBottom: 12 }}>{name(incFor)} 지도 사유가 생겼습니다. <Link href={`/records/interviews?student=${incFor}&kind=지도`}>지도 면담 쓰기 ›</Link></div>}
             <table className="t">
               <thead><tr><th>날짜</th><th>학생</th><th>구분</th><th>내용</th><th>교사</th><th /></tr></thead>
               <tbody>
+                {sheet === '상점·벌점' && adding && <QuickMerit studentId={params.get('student') || undefined} onClose={closeAdd}
+                  onSaved={(id, inc) => { setFresh(id); setIncFor(inc || ''); window.setTimeout(() => setFresh(f => (f === id ? '' : f)), 2000); }} />}
                 {recent.map(r => (
-                  <tr key={r.id}>
+                  <tr key={r.id} className={r.id === fresh ? 'row-new' : undefined}>
                     <td className="small date">{r.date}</td>
                     <td><Link href={`/students/${r.studentId}`}><b>{name(r.studentId)}</b></Link></td>
                     <td><Badge tone={r.type === 'merit' ? 'green' : r.type === 'demerit' ? 'orange' : 'red'}>{r.type === 'merit' ? `상점 +${r.data.points}` : r.type === 'demerit' ? `벌점 ${r.data.points}` : '지도 사유'}</Badge>{r.private && <> <Badge tone="line">비공개</Badge></>}</td>
