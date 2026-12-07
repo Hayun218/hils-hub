@@ -75,10 +75,7 @@ export function QuarterReflection({ period, young, open, mine, metrics, kpiItems
     pending.current = proceed; setAsk(true);
   };
   const go = () => { const p = pending.current; pending.current = null; p?.(); };
-  // 열 때: 아직 안 냈으면 첫 칸(KPI별 까닭, 없으면 잘한 것)에 포커스. 지표를 먼저 읽게 화면은 내리지 않는다
-  useEffect(() => {
-    if (open && !locked && !submitted(mine)) rootRef.current?.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')?.focus({ preventScroll: true });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // 열 때는 맨 위(제목)에서 시작하고 자동 포커스를 주지 않는다: 지표를 먼저 보고 쓰는 화면이다 (manager Q R4 반려)
   // 칸은 글 길이만큼 자란다(긴 글이 세 줄 안에서 스크롤되지 않게)
   useEffect(() => {
     rootRef.current?.querySelectorAll<HTMLTextAreaElement>('textarea').forEach(t => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight + 2}px`; });
@@ -94,7 +91,7 @@ export function QuarterReflection({ period, young, open, mine, metrics, kpiItems
     <section className="stu-block rf" ref={rootRef} onFocus={e => { if (e.target instanceof HTMLTextAreaElement) lastField.current = e.target; }}>
       <button type="button" className="stu-link rf-back" onClick={back}>← 이번 주 계획</button>
       <div className="stu-row-head"><h1 className="stu-title">{q}</h1><span className="stu-meta">{state}{mine?.writtenByTeacher ? ' · 선생님이 받아 적음' : ''}</span></div>
-      <p className="stu-sub">이번 쿼터 기록을 보고 써요. 저장하면 쓰는 중으로 남고, 제출하면 선생님이 봐요. 선생님이 확정하기 전까지 고칠 수 있어요.</p>
+      <p className="stu-sub">이번 쿼터 기록을 보고 써요.</p>
       <ReflectionMetrics m={metrics} />
       {!young && kpiItems.length > 0 && <div className="rf-sec">
         <p className="rf-sec-h">KPI마다 — 이렇게 된 까닭 · 내가 한 것</p>

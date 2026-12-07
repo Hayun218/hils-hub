@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { today } from '@/lib/rules';
 import type React from 'react';
 import { useAuth } from '@/lib/auth';
-import type { CareerPlan, CareerTerm, CertKind, CertRequest, InterviewRequest, PlanItem, PresentType, StudyPlan, Submission, SubmissionKind } from '@/lib/types';
+import type { CareerPlan, CareerTerm, CertKind, CertRequest, InterviewRequest, PlanItem, PresentType, QuarterKpi, StudyPlan, Submission, SubmissionKind } from '@/lib/types';
 import { mondayOf, planProgress } from '@/lib/studyPlan';
 import { toast } from '@/lib/toast';
 import { checkStudentRequest, missingFields, studentGradeBlock } from '@/lib/certificates';
@@ -63,6 +63,14 @@ export default function StudentHome({ preview }: { preview?: { me: unknown; exit
       if (b?.action === 'kpi' && b.req?.op === 'log' && pm.kpi?.current) {
         if (b.req.value !== null && b.req.value < 0) return no('0 이상인 숫자로 적어 주세요');
         pm.kpi.current = { ...pm.kpi.current, items: pm.kpi.current.items.map(x => { if (x.id !== b.req.itemId) return x; const { [b.req.week]: _g, ...rest } = x.log || {}; return { ...x, log: b.req.value === null ? rest : { ...rest, [b.req.week]: b.req.value } }; }) }; return ok();
+      }
+      // 미리보기: KPI 쓰는 중 저장(자동 저장 확인용). 보내기 · 마감 제출은 미리보기에서 하지 않는다
+      if (b?.action === 'kpi' && b.req?.op === 'save' && pm.kpi) {
+        const at = new Date().toISOString();
+        const cur = pm.kpi.current || { id: `pv-kpi-${pm.student.id}`, studentId: pm.student.id, period: pm.kpi.period, status: '작성 중', items: [], history: [], updatedAt: at } as QuarterKpi;
+        pm.kpi.current = { ...cur, items: b.req.items, updatedAt: at };
+        if (pm.kpi.shown === '미작성') pm.kpi.shown = '작성 중';
+        return ok();
       }
       if (b?.action !== 'certRequest') return no('미리보기에서는 저장하지 않습니다');
       const why = checkStudentRequest(pm.certRequests, pm.student.id, b.kind, b.purpose, b.submitTo) || studentGradeBlock(b.kind, pm.grades || [], Number(today().slice(0, 4)));

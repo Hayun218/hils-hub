@@ -1,7 +1,7 @@
 'use client';
 // 학생 화면 "계획" 탭 맨 위의 쿼터 KPI 띠 (묶음 K4). 평소엔 접힌 띠(KPI당 한 줄), 써야 할 때만 펼친 채 나온다.
 // 저장은 /api/me { action: 'kpi', req } — 규칙 · 상태는 서버의 studentKpi가 정한다. 막대 없이 글자만, 상태 색은 tone 네 가지.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { today } from '@/lib/rules';
 import { periodLabel } from '@/lib/reports';
 import { mondayOf } from '@/lib/studyPlan';
@@ -134,8 +134,21 @@ function Write({ kpi, career, post, goPlan }: { kpi: MeKpi; career: CareerPlan |
   const [editing, setEditing] = useState(!example && !accept);
   const [items, setItems] = useState<KpiItem[]>(() => saved.map(x => ({ ...x })));
   const changed = JSON.stringify(items) !== JSON.stringify(saved);
-  const set = (id: string, p: Partial<KpiItem>) => setItems(xs => xs.map(x => (x.id === id ? { ...x, ...p } : x)));
-  const add = (kind: KpiKind) => setItems(xs => [...xs, { id: `k${Date.now().toString(36)}`, kind, name: '', measure: '', unit: '', start: 0, target: 0, log: {} }]);
+  // 적은 값이 조용히 사라지지 않게(오더 Q R4): 여러 칸 양식이라 버튼 대신 쓰는 중 자동 저장 — 손을 멈추면(1.2초) · 이 묶음을 벗어나면 · 화면을 떠나면
+  const [edited, setEdited] = useState(false); // 돌려받은 뒤 고친 적이 있는지 (자동 저장하면 changed는 false가 되므로 따로)
+  const [autoMsg, setAutoMsg] = useState('');
+  const latest = useRef({ items, changed });
+  latest.current = { items, changed };
+  const autosave = async () => {
+    const cur = latest.current;
+    if (!cur.changed) return;
+    if (await post({ op: 'save', items: cur.items })) setAutoMsg('저장됨');
+  };
+  useEffect(() => { if (!changed) return; const t = setTimeout(() => void autosave(), 1200); return () => clearTimeout(t); }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { if (latest.current.changed) void post({ op: 'save', items: latest.current.items }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const touch = (f: (xs: KpiItem[]) => KpiItem[]) => { setItems(f); setEdited(true); setAutoMsg(''); };
+  const set = (id: string, p: Partial<KpiItem>) => touch(xs => xs.map(x => (x.id === id ? { ...x, ...p } : x)));
+  const add = (kind: KpiKind) => touch(xs => [...xs, { id: `k${Date.now().toString(36)}`, kind, name: '', measure: '', unit: '', start: 0, target: 0, log: {} }]);
   const goals = (career?.goals || []).filter(g => g.term === '올해' && !g.done);
   const returned = kpi.shown === '돌려받음';
 
@@ -159,6 +172,7 @@ function Write({ kpi, career, post, goPlan }: { kpi: MeKpi; career: CareerPlan |
   return (
     <div className="stu-kpi-open">
       {returned && k?.returnNote && <p className="stu-kpi-note">선생님: “{k.returnNote}”</p>}
+      <div onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void autosave(); }}>
       {KPI_KINDS.map((kind, n) => {
         const x = items.find(i => i.kind === kind);
         return (
@@ -175,24 +189,26 @@ function Write({ kpi, career, post, goPlan }: { kpi: MeKpi; career: CareerPlan |
                   <label>출발<input type="number" inputMode="numeric" value={x.start} onChange={e => set(x.id, { start: Number(e.target.value) })} /></label>
                   <label>목표<input type="number" inputMode="numeric" value={x.target} onChange={e => set(x.id, { target: Number(e.target.value) })} /></label>
                   <input className="unit" value={x.unit} onChange={e => set(x.id, { unit: e.target.value })} placeholder="단위" aria-label={`${kind} 단위`} />
-                  <button type="button" className="stu-kpi-x" onClick={() => setItems(xs => xs.filter(i => i.id !== x.id))}>빼기</button>
+                  <button type="button" className="stu-kpi-x" onClick={() => touch(xs => xs.filter(i => i.id !== x.id))}>빼기</button>
                 </div>
               </div>
             )}
           </div>
         );
       })}
+      </div>
       <div className="stu-kpi-acts">
-        <span className="stu-sub">1~3개, 종류마다 하나. 다 쓰면 담임에게 보냅니다</span>
-        {changed && <button className="stu-ghost" onClick={() => post({ op: 'save', items })}>저장</button>}
-        <button className="stu-cta" disabled={!items.length || (returned && !changed)} title={returned && !changed ? '고친 뒤에 다시 보낼 수 있어요' : undefined} onClick={() => post({ op: 'send', items })}>{returned ? '다시 보내기' : '담임에게 보내기'}</button>
+        <span className="stu-sub">1~3개, 종류마다 하나. 적는 대로 저장돼요. 다 쓰면 담임에게 보냅니다</span>
+        {autoMsg && !changed && <span className="stu-saved" role="status">{autoMsg}</span>}
+        <button className="stu-cta" disabled={!items.length || (returned && !changed && !edited)} title={returned && !changed && !edited ? '고친 뒤에 다시 보낼 수 있어요' : undefined} onClick={() => post({ op: 'send', items })}>{returned ? '다시 보내기' : '담임에게 보내기'}</button>
       </div>
       <button type="button" className="stu-kpi-plan" onClick={goPlan}>이번 주 계획으로 가기</button>
     </div>
   );
 }
 
-/** 진행 중: 이번 주 "지금까지" 값 적기(한 번에 저장). 쿼터 끝 14일 전부터는 최종 값 + 자기 평가 + 마감 제출 */
+/** 진행 중: 이번 주 "지금까지" 값 적기. 쿼터 끝 14일 전부터는 같은 칸이 "최종" 값 + 마감 제출.
+ *  평소 · 발표 준비 모두 값은 그 자리 저장이다(manager Q R4 반려: 최종 값이 버튼을 기다리다 사라졌다). 잠그는 것은 마감 제출 하나뿐 */
 function Progress({ k, kpi, week, final, post, goPlan }: {
   k: QuarterKpi; kpi: MeKpi; week: string; final: boolean;
   post: (r: StudentKpiOp) => Promise<boolean>; goPlan: () => void;
@@ -204,12 +220,11 @@ function Progress({ k, kpi, week, final, post, goPlan }: {
   const [saved, setSaved] = useState<{ id: string; text: string } | null>(null);
   const [bad, setBad] = useState('');
   const saveOne = async (x: KpiItem, raw?: string) => {
-    if (final) return;
     const v = (raw ?? vals[x.id]).trim();
     const had = x.log?.[week] !== undefined;
     if (v === '') {
       setBad('');
-      if (had && await post({ op: 'log', itemId: x.id, week, value: null })) setSaved({ id: x.id, text: '이번 주 값을 지웠어요' });
+      if (had && await post({ op: 'log', itemId: x.id, week, value: null })) setSaved({ id: x.id, text: final ? '최종 값을 지웠어요' : '이번 주 값을 지웠어요' });
       return;
     }
     if (!Number.isFinite(Number(v))) { setBad(x.id); return; }
@@ -245,8 +260,8 @@ function Progress({ k, kpi, week, final, post, goPlan }: {
                   onChange={e => { setVals(v => ({ ...v, [x.id]: e.target.value })); setSaved(null); }}
                   onBlur={() => saveOne(x)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void saveOne(x); } }} /> {x.unit}</label>
               )}
-              {!final && saved?.id === x.id && <span className="stu-saved" role="status">{saved.text}</span>}
-              {!final && bad === x.id && <span className="stu-err" role="alert">0 이상인 숫자로 적어 주세요 (칸을 비우면 이번 주 값을 지워요)</span>}
+              {saved?.id === x.id && <span className="stu-saved" role="status">{saved.text}</span>}
+              {bad === x.id && <span className="stu-err" role="alert">0 이상인 숫자로 적어 주세요 (칸을 비우면 {final ? '최종' : '이번 주'} 값을 지워요)</span>}
             </div></div>
         </div>
       ))}
@@ -254,7 +269,6 @@ function Progress({ k, kpi, week, final, post, goPlan }: {
       <div className="stu-kpi-acts">
         {final ? <>
           <span className="stu-sub">제출하면 고칠 수 없어요. 선생님이 발표 평가를 해요</span>
-          {dirty.length > 0 && <button className="stu-ghost" onClick={saveAll}>최종 값 저장</button>}
           <button className="stu-cta" onClick={async () => {
             // 최종 값이 빈 KPI(이번 칸도 비었고 적은 적도 없음)는 0%로 계산된다: 한 번 알린다
             const empty = k.items.filter(x => vals[x.id] === '' && currentOf(x) === null);
