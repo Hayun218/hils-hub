@@ -1323,7 +1323,7 @@ table.t td { height: var(--table-row-h); padding: 0 var(--table-cell-pad); }
 .safety-sheet td.warn-text { color: var(--danger, #E5484D); font-weight: 600; }
 .sd-health { color: var(--danger, #E5484D); }
 @media print { .safety-sheet { font-size: 11px; } .safety-sheet th, .safety-sheet td { padding: 6px 8px !important; height: auto !important; } }
-.filter-chips + .summary-line, .no-print + .summary-line { margin-top: 12px; }
+
 
 /* ── 5차 검수 (2026-12-03) ── */
 /* 오른쪽 창(주간 계획 · 월간 일지): 화면 높이를 넘지 않고 안에서 스크롤 → 처리 버튼이 늘 보인다 */
@@ -1722,7 +1722,7 @@ button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; to
 .sd-docs-fold > summary::-webkit-details-marker { display: none; }
 .sd-docs-fold > summary::after { content: " ▾"; color: var(--fg-tertiary); }
 .sd-docs-fold[open] > summary::after { content: " ▴"; }
-.att-date { margin: 0 0 12px; gap: 8px; flex-wrap: wrap; } /* 출석 날짜 줄 (오더 M 2단계) */
+.att-date { margin: 0 0 var(--control-gap); gap: 8px; flex-wrap: wrap; } /* 출석 날짜 줄 (오더 M 2단계) */
 .cal-add button:focus-visible { opacity: 1; } /* 달 줄 + 일정: 마우스를 올리거나 키보드로 갈 때만 (check 목록 4 J-2) */
 /* 학생 신청 칸 바로 아래 빨간 한 줄 (check 권장: 위아래 여백이 컸다) */
 .stu .stu-err-line { margin: 4px 0 0; font: 500 var(--t-label2); }
@@ -1816,3 +1816,11 @@ button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; to
 .confirm-body { margin-top: 8px; color: var(--fg-secondary); }
 .confirm-body pre { white-space: pre-wrap; font: inherit; font-size: 13.5px; background: var(--surface-secondary); border-radius: 8px; padding: 10px 12px; max-height: 280px; overflow: auto; margin: 8px 0 0; }
 .confirm-acts { justify-content: flex-end; margin-top: 16px; }
+
+/* ── 오더 Y: 화면 위쪽 거르기 줄 사이 한 값 (--control-gap) ──
+   탭(.tabs · .list-tabs) · 고르기 줄(.filter-bar · .report-bar) · 칩(.filter-chips) · 요약 한 줄(.summary-line · .count-strip)이
+   .page 바로 아래에 차례로 올 때, 각 줄 아래 여백만 --control-gap. 문서 안 작은 탭(.tabs.sm)과 고정 서식은 그대로 */
+.page.flat > :is(.tabs, .list-tabs):not(.sm),
+.page.flat > :is(.filter-bar, .report-bar, .filter-chips, .summary-line, .count-strip) { margin-top: 0; margin-bottom: var(--control-gap); }
+.page.flat > .filter-chips { display: flex; }
+.page.flat > .card.report-settings { margin-bottom: var(--control-gap); } /* 학습 진도 보고서 위 "보고서 설정" 줄 → 탭까지 16 (전 12) */
