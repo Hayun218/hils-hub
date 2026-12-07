@@ -8,7 +8,7 @@ import { today, guidanceCount, quarterOf, stageFor } from '@/lib/rules';
 import InterviewPaper from '@/components/InterviewPaper';
 import { openRequests } from '@/lib/interviewRequest';
 import { useSearchParams } from 'next/navigation';
-import { PageHead, Badge, FilterChips, Select } from '@/components/ui';
+import { PageHead, Badge, FilterChips, Select, ConfirmDialog } from '@/components/ui';
 import { TOPICS, matchInterview, readInterview } from '@/lib/interviewKind';
 import type { InterviewTopic } from '@/lib/types';
 
@@ -23,7 +23,10 @@ function Interviews() {
   const hub = useHub();
   const auth = useAuth();
   const [kind, setKind] = useState<Kind>('전체');
-  const [topic, setTopic] = useState<Topic>('전체'); // 주제로 거르기 (진로 상담만 모아 보기)
+  const [topic, setTopic] = useState<Topic>('전체');
+  const dirty = useRef(false); // 쓰는 중인 면담 일지에 적어 둔 글이 있는가
+  const [askLeave, setAskLeave] = useState(false);
+  const leave = () => { dirty.current = false; setWriting(false); setOpenId(null); setFromReq(null); }; // 주제로 거르기 (진로 상담만 모아 보기)
   const params = useSearchParams();
   const [sid, setSid] = useState(params.get('student') || '');
   const [newKind, setNewKind] = useState<'지도' | undefined>(params.get('kind') === '지도' ? '지도' : undefined);
@@ -120,7 +123,8 @@ function Interviews() {
       {writing ? (
         <div className="paper-wrap">
           <div className="paper-top no-print">
-            <button className="btn sm" onClick={() => { setWriting(false); setOpenId(null); setFromReq(null); }}>← 목록</button>
+            <button className="btn sm" onClick={() => (dirty.current ? setAskLeave(true) : leave())}>← 목록</button>
+            {askLeave && <ConfirmDialog title="적어 둔 글이 사라집니다. 목록으로 갈까요?" ok="목록으로" danger onOk={leave} onClose={() => setAskLeave(false)}><p className="small">저장하려면 취소하고 아래 저장 버튼을 누르세요.</p></ConfirmDialog>}
             {flash && <span className="callout gold small">{flash}</span>}
           </div>
           {req && !openRec && <div className="callout small iv-from-req">
@@ -129,7 +133,7 @@ function Interviews() {
             {req.hard && <p>어려운 것 · 못 지킨 것: {req.hard}</p>}
             {req.ask && <p>{req.kind === '면담 신청' ? '이야기하고 싶은 것' : '묻고 싶은 것'}: {req.ask}</p>}
           </div>}
-          <InterviewPaper record={openRec} studentId={sid || undefined} key={`${sid}-${newKind || ''}-${fromReq || ''}`} initialKind={req ? (req.kind === '면담 신청' ? '신청' : '정기') : newKind} initialRequester={req?.kind === '면담 신청' ? '학생' : undefined} onSaved={(m, id) => {
+          <InterviewPaper record={openRec} studentId={sid || undefined} key={`${sid}-${newKind || ''}-${fromReq || ''}`} initialKind={req ? (req.kind === '면담 신청' ? '신청' : '정기') : newKind} initialRequester={req?.kind === '면담 신청' ? '학생' : undefined} onDirty={v => { dirty.current = v; }} onSaved={(m, id) => {
             setFlash(m); setOpenId(id);
             // 자기 평가 · 면담 신청에서 시작했으면 그 신청을 "면담 완료"로 (학생 화면에 보인다)
             if (req && req.status === '신청') hub.saveInterviewRequest({ ...req, status: '면담 완료', interviewId: id });

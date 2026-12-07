@@ -1,7 +1,7 @@
 'use client';
 // 면담 일지 (별지 8)를 A4 한 장처럼 쓴다. 제목·지도 단계는 자동, 지도 면담은 비공개 (제38조).
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { today, guidanceCount, interviewTitle, stageFor } from '@/lib/rules';
@@ -22,12 +22,22 @@ const fromRecord = (r: StudentRecord): Draft => { const m = readInterview(r.data
   place: String(r.data.place || ''), story: String(r.data.story || ''), guidance: String(r.data.guidance || r.data.summary || ''), promise: String(r.data.promise || ''), follow: String(r.data.follow || ''),
 }; };
 
-export default function InterviewPaper({ record, studentId, initialKind, initialRequester, onSaved }: { record?: StudentRecord; studentId?: string; initialKind?: InterviewKind; initialRequester?: Requester; onSaved: (msg: string, id: string) => void }) {
+export default function InterviewPaper({ record, studentId, initialKind, initialRequester, onSaved, onDirty }: { record?: StudentRecord; studentId?: string; initialKind?: InterviewKind; initialRequester?: Requester; onDirty?: (dirty: boolean) => void; onSaved: (msg: string, id: string) => void }) {
   const hub = useHub();
   const auth = useAuth();
   const blank = (): Draft => ({ studentId: studentId || '', kind: initialKind || '정기', topics: defaultTopics(initialKind || '정기'), requester: initialRequester || '교사', subject: '영어', date: today(), author: defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId, hub.students.find(x => x.id === studentId)?.homeroom, ...hub.teachers.filter(t => t.homeroomFor).map(t => t.id)), place: '', story: '', guidance: '', promise: '', follow: '' });
   const [d, setD] = useState<Draft>(record ? fromRecord(record) : blank());
-  useEffect(() => { setD(record ? fromRecord(record) : blank()); }, [record?.id, studentId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const base = useRef<Draft>(d); // 연 때(또는 저장한 때)의 글: 이것과 다르면 "적어 둔 글이 있음"
+  useEffect(() => { const x = record ? fromRecord(record) : blank(); base.current = x; setD(x); }, [record?.id, studentId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 적어 둔 글이 있는지 알린다 (목록으로 · 새로 고침 · 창 닫기 때 묻는다 — check 오더 U 학생 8: 묻지 않고 사라짐)
+  const dirty = (['story', 'guidance', 'promise', 'follow', 'place'] as const).some(k => d[k] !== base.current[k]);
+  useEffect(() => { onDirty?.(dirty); }, [dirty]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!dirty) return;
+    const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', h);
+    return () => window.removeEventListener('beforeunload', h);
+  }, [dirty]);
   const set = (p: Partial<Draft>) => setD(x => ({ ...x, ...p }));
 
   const s = hub.students.find(x => x.id === d.studentId);
@@ -50,11 +60,12 @@ export default function InterviewPaper({ record, studentId, initialKind, initial
     const data = { ...interviewData(d), ...(d.kind === '지도' ? { step, reason } : {}), place: d.place, story: d.story, guidance: d.guidance, promise: d.promise, follow: d.follow };
     if (record) {
       hub.updateRecord(record.id, { studentId: s.id, date: d.date, title, author: d.author, private: d.kind === '지도', data });
+      base.current = d;
       onSaved(`저장했습니다: ${title}`, record.id);
     } else {
       const [r] = hub.addRecord({ studentId: s.id, type: 'interview', date: d.date, title, author: d.author, private: d.kind === '지도', data });
       onSaved(`면담 일지를 저장했습니다: ${title}${d.kind === '지도' ? ' (비공개)' : ''}`, r.id);
-      setD(blank());
+      const x = blank(); base.current = x; setD(x);
     }
   };
 
