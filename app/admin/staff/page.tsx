@@ -61,7 +61,7 @@ export default function StaffPage() {
 
       <div className="grid g2" style={{ marginTop: 16 }}>
         <div className="card">
-          <h3>운영 영역 지정 현황 <span className="tiny muted">(제35조 제4항: 학년도 시작 전 학교장이 지정)</span></h3>
+          <h3>운영 영역 지정 현황 <span className="tiny muted">(제35조 제3항: 학년도 시작 전 학교장이 지정)</span></h3>
           <table className="t small"><tbody>
             {['교육과정', '생활교육', '행정·대외협력'].map(a => (
               <tr key={a}><td style={{ width: 120 }}><b>{a}</b></td>

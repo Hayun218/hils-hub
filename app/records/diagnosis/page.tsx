@@ -1,6 +1,6 @@
 'use client';
 // 진단평가 (제20조, 제25조 제2항, 별표 7 제4호): 문해력·영어·수학. 입학 첫 주와 매년 1쿼터 첫 주(정기)에 보고,
-// 그 밖에는 학생이 쿼터별 담임 정기 면담에서 신청하고 담임이 시행을 정하면 추가로 본다 (학기마다 1회까지).
+// 그 밖에는 학생이 쿼터별 정기 면담에서 신청하고 면담한 교사가 과목 교사와 시행을 정하면 추가로 본다 (학기마다 1회까지).
 // 회차별로 문항지와 결과를 학년도별로 보관하고, 판정 레벨을 학생 레벨에 반영한다.
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
@@ -123,7 +123,7 @@ function ExamSheet({ exam: d, onBack }: { exam: DiagnosticExam; onBack: () => vo
     up({ results });
   };
   const pending = levelField ? students.filter(s => d.results[s.id]?.level && !d.results[s.id]?.applied) : [];
-  // 추가 진단평가 (제20조 제3항): 그 쿼터의 담임 정기 면담(또는 신청 면담, 예전 학습 면담 포함) 기록이 있는지, 같은 학기에 이미 봤는지
+  // 추가 진단평가 (제20조 제3항): 그 쿼터의 정기 면담(또는 신청 면담, 예전 학습 면담 포함) 기록이 있는지, 같은 학기에 이미 봤는지
   const qOf = (x: string) => `${x.slice(0, 4)}-${Math.ceil(Number(x.slice(5, 7)) / 3)}`;
   const talked = (sid: string) => hub.records.some(r => r.studentId === sid && r.type === 'interview' && ['정기', '신청'].includes(readInterview(r.data).kind) && r.date <= d.date && qOf(r.date) === qOf(d.date));
   const addFiles = async (fs: FileList | null) => {

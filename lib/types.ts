@@ -16,7 +16,7 @@ export interface Student {
   schoolLevel: SchoolLevel;
   boarding: boolean; // 기숙 여부
   status: StudentStatus;
-  homeroom: string; // 담임 교사 id (제35조)
+  homeroom: string; // 예전 담임 교사 id. 담임 제도는 없앴다(오더 Z, 2026-12-08) — 저장 값만 남기고 읽지 않는다. 학생별 면담 교사를 나누게 되면 되살릴 수 있다
   enLevel?: string; // EN-E · EN-MH · EN-B · EN-A
   mathLevel?: string; // M-A · M-B · M-C · 초등
   admittedAt?: string; // 정식 입학일
@@ -121,9 +121,9 @@ export interface Teacher {
   id: string;
   name: string;
   subjects: string[];
-  areas: string[]; // 운영 영역 (제35조 제4항): 교육과정 · 생활교육 · 행정·대외협력, (정)/(부)
+  areas: string[]; // 운영 영역 (제35조 제3항): 교육과정 · 생활교육 · 행정·대외협력, (정)/(부)
   role?: StaffRole;
-  homeroomFor?: '초등' | '중고등'; // 맡는 담임. 없으면 담임 안 함 (제35조 제3항)
+  homeroomFor?: '초등' | '중고등'; // 예전 담임 구분. 담임 제도는 없앴다(오더 Z, 2026-12-08) — 저장 값만 남기고 읽지 않는다
   leaving?: boolean; // 다음 학년도 이직 예정 (예전 표시, employStatus '이직 예정'과 같은 뜻으로 읽는다)
   strengths?: string[]; // Gallup 강점 TOP 5 (역할 배치 참고)
   note?: string;
