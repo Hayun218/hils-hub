@@ -65,9 +65,8 @@ function Interviews() {
     .sort((a, b) => b.date.localeCompare(a.date));
   const openRec = openId ? hub.records.find(r => r.id === openId) : undefined;
 
-  // 담임 계정이면 정기 면담 남음은 내 담임 학생만 (check 권장: 전교생 칩이 두 줄을 채움)
-  const myHome = mine && hub.students.some(s => s.homeroom === mine && s.status === '재학');
-  const noRegular = hub.students.filter(s => s.status === '재학' && (!myHome || s.homeroom === mine) && !hub.records.some(r => r.studentId === s.id && r.type === 'interview' && r.data.kind === '정기' && quarterOf(r.date) === q && r.date.startsWith(today().slice(0, 4))));
+  // 정기 면담 남음: 전체 재학생 (담임 제도 없음, 오더 Z)
+  const noRegular = hub.students.filter(s => s.status === '재학' && !hub.records.some(r => r.studentId === s.id && r.type === 'interview' && r.data.kind === '정기' && quarterOf(r.date) === q && r.date.startsWith(today().slice(0, 4))));
   const pendingGuidance = hub.students.filter(s => s.status === '재학').flatMap(s => {
     const n = guidanceCount(hub.records, s.id);
     if (!n) return [];
@@ -76,9 +75,8 @@ function Interviews() {
     return done ? [] : [{ s, st }];
   });
 
-  // 학생이 보낸 자기 평가 · 면담 신청 (아직 면담 전). 담임이면 내 담임 학생 것만
-  const myStudents = mine && hub.students.some(s => s.homeroom === mine) ? new Set(hub.students.filter(s => s.homeroom === mine).map(s => s.id)) : null;
-  const requests = openRequests(hub.interviewRequests).filter(r => !myStudents || myStudents.has(r.studentId));
+  // 학생이 보낸 자기 평가 · 면담 신청 (아직 면담 전). 전체 학생
+  const requests = openRequests(hub.interviewRequests);
   const req = fromReq ? (hub.interviewRequests || []).find(r => r.id === fromReq) : undefined;
   const nameOf = (id: string) => hub.students.find(s => s.id === id)?.name || '';
 
@@ -101,7 +99,7 @@ function Interviews() {
       {/* 요약과 할 일을 한 줄로 (check 목록 3 H-2 · 3): 수를 누르면 남은 학생, 학생을 누르면 바로 쓰기. 기록 건수는 표가 바로 아래라 뺌 */}
       {!writing && <p className="summary-line iv-summary">
         <span>지도 면담은 비공개</span>
-        <span>{myHome ? '내 담임 ' : ''}이번 쿼터 정기 면담 남음 {noRegular.length
+        <span>이번 쿼터 정기 면담 남음 {noRegular.length
           ? <button type="button" className="linklike" aria-expanded={pick === '정기'} onClick={() => setPick(pick === '정기' ? null : '정기')}><b>{noRegular.length}</b>명 {pick === '정기' ? '▴' : '▾'}</button>
           : <b>0</b>}</span>
         <span className={pendingGuidance.length ? 'over' : ''}>지도 면담 대기 {pendingGuidance.length

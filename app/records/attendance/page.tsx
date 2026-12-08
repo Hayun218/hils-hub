@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { today, gradeLabel } from '@/lib/rules';
@@ -24,13 +24,9 @@ export default function AttendancePage() {
   const [date, setDate] = useState(today());
   const [tab, setTab] = useState<'일별' | '월별'>('일별');
   const auth = useAuth();
-  // 담임 계정이면 "내 담임"을 먼저 보여 준다 (담임은 자기 학생만 체크하고 예외만 고친다)
-  const myId = auth.me?.teacherId;
-  const hasMine = !!myId && hub.students.some(s => s.status === '재학' && s.homeroom === myId);
+  // 담임 제도 없음(오더 Z): 늘 전체에서 시작, 반으로만 좁힌다
   const [cls, setCls] = useState('전체');
-  const [picked, setPicked] = useState(false);
-  useEffect(() => { if (hasMine && !picked) setCls('내 담임'); }, [hasMine, picked]);
-  const students = hub.students.filter(s => (s.status === '재학' || s.status === '체험입학') && (cls === '전체' || (cls === '내 담임' ? s.homeroom === myId : s.classGroup === cls)))
+  const students = hub.students.filter(s => (s.status === '재학' || s.status === '체험입학') && (cls === '전체' || s.classGroup === cls))
     .sort((a, b) => b.birthYear - a.birthYear || a.name.localeCompare(b.name));
   const day = hub.attendance[date] || {};
   const count = (st: AttendanceStatus) => students.filter(s => day[s.id]?.status === st).length;
@@ -60,7 +56,7 @@ export default function AttendancePage() {
           undoToast(`${ids.length}명을 출석으로 기록했습니다`, () => ids.forEach(id => { const now = hubRef.current.attendance[date]?.[id]; if (now?.status === '출석' && !now.note) hub.setAttendance(date, id, null); }));
         }}>미기록 모두 출석</button>}
       </div>
-      <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={v => { setPicked(true); setCls(v); }} /></FilterBar>
+      <FilterBar><FilterChips label="반" options={CLASS_OPTIONS as readonly string[]} value={cls} onChange={setCls} /></FilterBar>
 
       {tab === '일별' ? (
         <>
@@ -131,7 +127,7 @@ function AttRow({ s, date }: { s: Student; date: string }) {
           {e?.status === '지각' && (demerit
             ? <Badge tone="orange">벌점 1 · 저녁 설거지</Badge>
             : <button className="btn sm" title="별표 8: 지각 벌점 1점, 즉시 조치 당일 저녁 설거지" onClick={() => {
-              const created = hub.addRecord({ studentId: s.id, type: 'demerit', date, title: '지각', author: defaultTeacher(hub.teachers, today(), auth.me?.teacherId, s.homeroom), private: false, data: { points: 1, area: '생활', action: '당일 저녁 설거지' } });
+              const created = hub.addRecord({ studentId: s.id, type: 'demerit', date, title: '지각', author: defaultTeacher(hub.teachers, today(), auth.me?.teacherId), private: false, data: { points: 1, area: '생활', action: '당일 저녁 설거지' } });
               // 기록 뒤 알림 + 되돌리기 (check 1차 (7)). 이 벌점으로 지도 사유가 생겼으면 그것도 같이 되돌림(removeRecord가 fromRecord도 지움)
               const inc = created.filter(r => r.type === 'incident').length;
               undoToast(`${s.name} 지각 벌점 1점 · 저녁 설거지를 기록했습니다${inc ? ` · 지도 사유 ${inc}건이 생겼습니다` : ''}`, () => hub.removeRecord(created[0].id));
