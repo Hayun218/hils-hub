@@ -3,7 +3,6 @@
 // 열은 골라서 넣는다. 보호자·연락처는 개인정보라 기본으로 빼 둔다.
 import { useMemo, useState } from 'react';
 import { backdropClose } from './ui';
-import { useHub } from '@/lib/store';
 import { today, schoolYear, age, gradeLabel } from '@/lib/rules';
 import { downloadBlob } from '@/lib/formDocx';
 import { xlsxBlob } from '@/lib/xlsx';
@@ -15,7 +14,6 @@ type Col = { key: string; label: string; width: number; get: (s: Student, i: num
 const CLASS_ORDER = ['어니스트반', '드림반', '콜링반'];
 
 export default function RosterExport({ students, onClose }: { students: Student[]; onClose: () => void }) {
-  const hub = useHub();
   const COLS: Col[] = useMemo(() => [
     { key: 'no', label: '번호', width: 6, get: (_, i) => i + 1, on: true, center: true },
     { key: 'name', label: '이름', width: 10, get: s => s.name, on: true },
@@ -23,7 +21,6 @@ export default function RosterExport({ students, onClose }: { students: Student[
     { key: 'grade', label: '학년', width: 7, get: s => gradeLabel(s.birthYear), on: true, center: true },
     { key: 'age', label: '나이', width: 6, get: s => `${age(s.birthYear)}세`, center: true },
     { key: 'gender', label: '성별', width: 6, get: s => s.gender || '', on: true, center: true },
-    { key: 'homeroom', label: '담임', width: 9, get: s => (s.homeroom ? hub.teacherName(s.homeroom) : ''), on: true },
     { key: 'boarding', label: '기숙', width: 7, get: s => (s.boarding ? '기숙' : '통학'), on: true, center: true },
     { key: 'status', label: '상태', width: 8, get: s => s.status, center: true },
     { key: 'en', label: '영어 레벨', width: 9, get: s => s.enLevel || '', center: true },
@@ -32,7 +29,7 @@ export default function RosterExport({ students, onClose }: { students: Student[
     { key: 'phone', label: '보호자 연락처', width: 15, get: s => s.guardianPhone || '', private: true },
     { key: 'note', label: '비고', width: 24, get: s => s.note || '' },
     { key: 'blank', label: '확인', width: 8, get: () => '', center: true },
-  ], [hub]);
+  ], []);
   const [on, setOn] = useState<Record<string, boolean>>(() => Object.fromEntries(COLS.map(c => [c.key, !!c.on])));
   const [title, setTitle] = useState(`${schoolYear()}학년도 학생 명단`);
   const [busy, setBusy] = useState('');
