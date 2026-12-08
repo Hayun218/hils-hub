@@ -12,7 +12,8 @@ import { EXPENSE_CATEGORIES, FIXED_CATEGORIES, autoCategorize, budgetReport, fis
 import { toast } from '@/lib/toast';
 import TuitionCert from '@/components/TuitionCert';
 import type { BankTx, BudgetLine, Discount, FeeCycle, FeeItem, Invoice } from '@/lib/types';
-import { Badge, CountStrip, FilterChips, ListTabs, Select } from '@/components/ui';
+import { Badge, CountStrip, FilterChips, ListTabs, Select, ask } from '@/components/ui';
+import { askRemove } from '@/lib/messages';
 
 type Tab = '당월' | '거래 내역' | '청구' | '예산' | '결산' | '설정';
 const CYCLES: FeeCycle[] = ['매월', '쿼터', '학기', '한 번'];
@@ -365,7 +366,7 @@ function SettingsTab() {
           <div className="table-wrap"><table className="t small"><thead><tr><th>학생</th><th>비용</th><th className="num">감면</th><th>기간</th><th>사유</th><th /></tr></thead><tbody>{f.discounts.map(x => (
             <tr key={x.id}><td>{hub.students.find(s => s.id === x.studentId)?.name}</td><td>{f.feeItems.find(y => y.id === x.feeId)?.name || '모든 비용'}</td>
               <td className="num">{x.percent ? `${x.percent}%` : won(x.amount || 0)}</td><td>{x.from} – {x.to || '계속'}</td><td>{x.reason}</td>
-              <td className="num"><button className="btn sm" onClick={() => hub.updateFinance(y => ({ discounts: y.discounts.filter(z => z.id !== x.id) }))}>지우기</button></td></tr>
+              <td className="num"><button className="btn sm" onClick={async () => { if (await ask(askRemove('이 감면'))) hub.updateFinance(y => ({ discounts: y.discounts.filter(z => z.id !== x.id) })); }}>삭제</button></td></tr>
           ))}</tbody></table></div>
         )}
       </section>
@@ -376,7 +377,7 @@ function SettingsTab() {
         {f.matchRules.length > 0 && (
           <div className="table-wrap"><table className="t small"><tbody>{f.matchRules.map(r => (
             <tr key={r.id}><td>{r.pattern}</td><td>→ {r.studentId ? hub.students.find(s => s.id === r.studentId)?.name : r.category}</td>
-              <td className="num"><button className="btn sm" onClick={() => hub.updateFinance(y => ({ matchRules: y.matchRules.filter(z => z.id !== r.id) }))}>지우기</button></td></tr>
+              <td className="num"><button className="btn sm" onClick={async () => { if (await ask(askRemove('이 입금자명 규칙'))) hub.updateFinance(y => ({ matchRules: y.matchRules.filter(z => z.id !== r.id) })); }}>삭제</button></td></tr>
           ))}</tbody></table></div>
         )}
       </section>

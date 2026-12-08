@@ -1885,7 +1885,7 @@ table.t.t-2line td { height: var(--table-row-h-2); }
 .page.flat > :is(.edit-bar, .no-print:has(> .filter-chips)) { margin-top: 0; margin-bottom: var(--control-gap); } /* 학칙 편집 위 줄 · 거르기 칩 감싼 줄 → 아래까지 16 */
 
 /* ── 입학 절차 (오더 AA 2026-12-08, components/AdmissionFlow.tsx) ──
-   다섯 단계 한 줄씩, 지금 단계만 펼침. 서류 줄의 점은 --tone-* (씀 ok · 다음에 쓸 것 caution · 안 씀 neutral) */
+   다섯 단계 한 줄씩, 지금 단계만 펼침. 서류 줄의 점은 --tone-* (씀 ok · 작성 차례 caution · 안 씀 neutral) */
 .af { margin-bottom: var(--section-gap); }
 .af-steps { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--table-line); }
 .af-step { border-bottom: 1px solid var(--table-line); }

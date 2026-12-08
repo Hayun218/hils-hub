@@ -40,7 +40,7 @@ export default function ArchiveBar({ kind, label, year, years, current, onRestor
                   <span><b>{a.label}</b> <span className="tiny muted">{a.savedAt.slice(0, 16).replace('T', ' ')} 보관</span></span>
                   <span className="row" style={{ gap: 4 }}>
                     {renderView && <button className="btn sm" onClick={() => setOpen(open?.id === a.id ? null : a)}>{open?.id === a.id ? '닫기' : '보기'}</button>}
-                    <button className="btn sm primary" onClick={async () => { if (await ask(askOverwrite('현재 판', `${a.label} 판으로 바뀝니다. ⌘Z로 되돌릴 수 있습니다.`))) { onRestore(JSON.parse(JSON.stringify(a.data))); setShow(false); } }}>불러오기</button>
+                    <button className="btn sm primary" onClick={async () => { if (await ask(askOverwrite('현재 판', `${a.label} 판으로 바뀝니다. ⌘Z로 실행 취소할 수 있습니다.`))) { onRestore(JSON.parse(JSON.stringify(a.data))); setShow(false); } }}>불러오기</button>
                     <button className="btn sm warn" onClick={async () => { if (await ask(askRemove('보관한 판'))) hub.removeArchive(a.id); }}>삭제</button>
                   </span>
                 </div></li>

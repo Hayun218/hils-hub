@@ -342,8 +342,8 @@ export default function RoadmapEditor({ rm, onChange, newId }: { rm: RoadmapDef;
       )}
       <div className="xl-foot">
         <span className="xl-tools">
-          <button onClick={undo} disabled={!past.length} title="되돌리기 (⌘/Ctrl+Z)">↶</button>
-          <button onClick={redo} disabled={!future.length} title="다시 실행 (⌘/Ctrl+Shift+Z)">↷</button>
+          <button onClick={undo} disabled={!past.length} title="실행 취소 (⌘/Ctrl+Z)" aria-label="실행 취소">↶</button>
+          <button onClick={redo} disabled={!future.length} title="다시 실행 (⌘/Ctrl+Shift+Z)" aria-label="다시 실행">↷</button>
           <button onClick={merge} title="셀 병합">병합</button>
           <button onClick={unmerge} title="병합 해제">해제</button>
         </span>
