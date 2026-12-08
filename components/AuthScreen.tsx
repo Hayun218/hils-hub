@@ -61,7 +61,7 @@ export default function AuthScreen() {
         <p className="tiny muted auth-foot">
           {!auth.cloud ? '시안: 계정은 이 브라우저에만 저장됩니다.'
             : mode === 'signup' ? <button type="button" className="linklike" onClick={() => pick('교직원')}>로그인으로 돌아가기</button>
-            : who === '학생' ? '아이디와 첫 비밀번호는 담임 선생님께 받습니다.'
+            : who === '학생' ? '아이디와 첫 비밀번호는 선생님께 받습니다.'
             : <>처음이세요? <button type="button" className="linklike" onClick={() => { setMode('signup'); setMsg(null); }}>교직원 가입 신청</button></>}
         </p>
       </form>

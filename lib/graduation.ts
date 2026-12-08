@@ -6,7 +6,7 @@ import type { GedLevel, GradTrack, HubState, PresentType, Student, SubmissionKin
 
 export type GradStatus = '충족' | '진행' | '미충족' | '해당 없음';
 export type GradResult = { status: GradStatus; detail: string };
-/** target: 학교급별 기준 (null이면 그 과정에는 없는 지표). confirm: 담임이 눌러서 확인하는 지표 */
+/** target: 학교급별 기준 (null이면 그 과정에는 없는 지표). confirm: 교사가 눌러서 확인하는 지표 */
 export interface GradItem { key: string; area: string; label: string; target: Record<GradTrack, string | null>; source: string; confirm: boolean }
 
 export const TRACKS: GradTrack[] = ['초등', '중등', '고등'];
@@ -25,7 +25,7 @@ export const GRAD_ITEMS: GradItem[] = [
     target: { 초등: null, 중등: '말씀·기도 노트 학기마다 1회', 고등: '말씀 적용 사례를 포트폴리오에' } },
   { key: 'reading', area: '지적 탐구', label: '독서', source: '독서록 제출 수 (자동)', confirm: false,
     target: { 초등: '독서록 30권(안)', 중등: '독서록 40권(안)', 고등: '독서록 50권(안)' } },
-  { key: 'speech', area: '지적 탐구', label: '발표·보고서', source: '발표 기록·제출 과제 (자동), 없으면 담임 확인', confirm: true,
+  { key: 'speech', area: '지적 탐구', label: '발표·보고서', source: '발표 기록·제출 과제 (자동), 없으면 교사 확인', confirm: true,
     target: { 초등: '책으로 3분 발표', 중등: '독서 보고서 학기마다 1편', 고등: '포트폴리오 발표 (PDF 제출)' } },
   { key: 'english', area: '지적 탐구', label: '영어', source: '학생 레벨 (자동)', confirm: false,
     target: { 초등: 'EN-MH 도달', 중등: 'EN-B 도달', 고등: 'EN-B 이상' } },
@@ -35,12 +35,12 @@ export const GRAD_ITEMS: GradItem[] = [
     target: { 초등: '당번을 스스로 함', 중등: '당번 조장 1쿼터 이상', 고등: '공동체 역할 1년 이상' } },
   { key: 'volunteer', area: '이웃 사랑', label: '봉사', source: '생기부 봉사활동 실적 (자동)', confirm: false,
     target: { 초등: null, 중등: '봉사 10시간(안)', 고등: '봉사 30시간(안)' } },
-  { key: 'career', area: '비전과 진로', label: '진로', source: '발표 기록·제출 과제 (자동), 없으면 담임 확인', confirm: true,
+  { key: 'career', area: '비전과 진로', label: '진로', source: '발표 기록·제출 과제 (자동), 없으면 교사 확인', confirm: true,
     target: { 초등: '좋아하는 것·잘하는 것 발표', 중등: '진로 탐색 보고서 1편', 고등: '진로 포트폴리오, 진로 계획서' } },
   { key: 'ged', area: '학력', label: '검정고시', source: '검정고시 기록 (자동)', confirm: false,
     target: { 초등: '초졸 검정고시 합격', 중등: '중졸 검정고시 합격', 고등: '고졸 검정고시 합격' } },
-  { key: 'final', area: '절차', label: '수료·졸업 확인', source: '담임 확인, 별지 5', confirm: true,
-    target: { 초등: '담임 확인으로 수료', 중등: '담임 확인으로 수료', 고등: '졸업 심사 통과 (별지 5)' } },
+  { key: 'final', area: '절차', label: '수료·졸업 확인', source: '교사 확인, 별지 5', confirm: true,
+    target: { 초등: '교사 확인으로 수료', 중등: '교사 확인으로 수료', 고등: '졸업 심사 통과 (별지 5)' } },
 ];
 export const itemsOf = (t: GradTrack) => GRAD_ITEMS.filter(i => i.target[t] !== null);
 
@@ -59,7 +59,7 @@ export function gradStatus(hub: HubState, s: Student): Record<string, GradResult
   const count = (k: SubmissionKind) => hub.submissions.filter(x => x.studentId === s.id && x.kind === k).length;
   const ok = (k: string) => checks[k]?.done;
   const pres = (...types: PresentType[]) => hub.submissions.filter(x => x.studentId === s.id && x.kind === '발표' && types.includes(x.presentType as PresentType)).sort((a, b) => b.date.localeCompare(a.date));
-  // 담임 확인 + 제출 증빙: 확인하면 충족, 증빙만 있으면 진행
+  // 교사 확인 + 제출 증빙: 확인하면 충족, 증빙만 있으면 진행
   const confirmed = (k: string, evidence = 0, label = '') =>
     ok(k) ? { status: '충족' as const, detail: `확인 ${checks[k].date || ''}`.trim() }
       : evidence ? { status: '진행' as const, detail: `${label} ${evidence}건, 확인 필요` } : { status: '미충족' as const, detail: '확인 필요' };
@@ -74,7 +74,7 @@ export function gradStatus(hub: HubState, s: Student): Record<string, GradResult
   if (t !== '초등') out.word = confirmed('word', t === '중등' ? count('말씀·기도 노트') : count('포트폴리오'), t === '중등' ? '노트' : '포트폴리오');
   const n = readingCount(hub, s.id);
   out.reading = st.readingCount == null ? { status: '진행', detail: `${n}권 (기준 미정)` } : { status: n >= st.readingCount ? '충족' : n ? '진행' : '미충족', detail: `${n} / ${st.readingCount}권` };
-  // 발표·보고서: 학생 기록(발표 기록, 제출 과제)에서 자동. 기록이 없으면 담임이 눌러 확인
+  // 발표·보고서: 학생 기록(발표 기록, 제출 과제)에서 자동. 기록이 없으면 교사가 눌러 확인
   if (ok('speech')) out.speech = confirmed('speech');
   else if (t === '초등') { const p = pres('3분 발표'); out.speech = p.length ? { status: '충족', detail: `3분 발표 ${p.length}회` } : confirmed('speech'); }
   else if (t === '중등') { const n2 = count('독서 보고서'); out.speech = n2 ? { status: '충족', detail: `독서 보고서 ${n2}편` } : confirmed('speech'); }
@@ -120,7 +120,7 @@ export const reviewedThisSemester = (hub: HubState, sid: string, today: string) 
   return !!r?.date && semesterOf(r.date) === semesterOf(today);
 };
 
-/** 담임 확인(누르기)이 이 칸을 바꾸는가 — 기록에서 자동으로 정해지는 칸(예: 고등 진로에 계획서가 있음)은 눌러도 그대로라 누를 수 없게 한다 (check 학적 R1 반드시).
+/** 교사 확인(누르기)이 이 칸을 바꾸는가 — 기록에서 자동으로 정해지는 칸(예: 고등 진로에 계획서가 있음)은 눌러도 그대로라 누를 수 없게 한다 (check 학적 R1 반드시).
  *  이미 확인한 칸은 풀 수 있게 true. key = 지표 키(검정고시는 'ged_exempt') */
 export function checkChanges(hub: HubState, s: Student, key: string, item = key): boolean {
   const cur = hub.gradChecks[s.id]?.[key];

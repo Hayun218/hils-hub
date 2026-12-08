@@ -5,7 +5,7 @@ import type { DiagRound, DiagSubject, DiagnosticExam, HubState } from './types';
 
 export const DIAG_SUBJECTS: DiagSubject[] = ['문해력', '영어', '수학'];
 export const DIAG_ROUNDS: DiagRound[] = ['정기', '추가', '입학'];
-export const ROUND_LABEL: Record<DiagRound, string> = { 정기: '정기 (매년 1쿼터 첫 주)', 추가: '추가 (학생 신청 · 담임 결정)', 입학: '입학 (입학 첫 주)' };
+export const ROUND_LABEL: Record<DiagRound, string> = { 정기: '정기 (매년 1쿼터 첫 주)', 추가: '추가 (학생 신청 · 교사 결정)', 입학: '입학 (입학 첫 주)' };
 /** 예전 이름 → 지금 이름 */
 export const normalizeRound = (r: string): DiagRound => (r === '학기 첫 주' ? '정기' : r.startsWith('추가') ? '추가' : r === '체험 입학' ? '입학' : (r as DiagRound));
 

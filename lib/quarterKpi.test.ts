@@ -9,7 +9,7 @@ import type { CalendarEvent, KpiItem, QuarterKpi } from './types';
 const it = (o: Partial<KpiItem>): KpiItem => ({ id: 'a', kind: '학업 결과', name: '수학 단원', measure: '지금까지 통과한 단원 수', unit: '단원', start: 2, target: 6, log: {}, ...o });
 const range = { start: '2027-01-07', end: '2027-04-14' };
 const sctx = (o: Record<string, unknown> = {}) => ({ sid: 's1', period: '2027-Q1', calling: false, now: 't', week: '2027-01-11', finalOpen: false, range, ...o });
-const tctx = (o: Record<string, unknown> = {}) => ({ sid: 's1', period: '2027-Q1', by: 't1', byName: '담임', now: 't', calling: false, ...o });
+const tctx = (o: Record<string, unknown> = {}) => ({ sid: 's1', period: '2027-Q1', by: 't1', byName: '교사', now: 't', calling: false, ...o });
 const one = (l: QuarterKpi[] | { error: string }) => { assert.ok(Array.isArray(l), JSON.stringify(l)); return (l as QuarterKpi[])[0]; };
 const ok = (s: QuarterKpi | { error: string }) => { assert.ok(!('error' in s), JSON.stringify(s)); return s as QuarterKpi; };
 
@@ -38,7 +38,7 @@ test('쿼터 달성률은 모든 KPI의 평균(100%에서 자름), 기록 없는
   assert.equal(quarterRate({ items: [it({})] } as unknown as QuarterKpi), null);
 });
 
-test('예시 틀 그대로는 못 보낸다 · 출발 = 목표면 학생 보내기는 막고 담임 승인은 통과', () => {
+test('예시 틀 그대로는 못 보낸다 · 출발 = 목표면 학생 보내기는 막고 교사 승인은 통과', () => {
   assert.equal(validateItems([it({ name: '예시 · 독서 권수' })], false), '예시를 내 목표로 고쳐 주세요');
   assert.deepEqual(sameStartTarget([it({ start: 0, target: 0 })]), ['수학 단원']);
   const items = [it({ start: 3, target: 3 })];
@@ -48,7 +48,7 @@ test('예시 틀 그대로는 못 보낸다 · 출발 = 목표면 학생 보내�
   assert.equal(ok(staffKpi(sheet, { op: 'approve' }, tctx())).status, '승인');
 });
 
-test('canAcceptDraft: 담임이 숫자까지 넣은 개별 초안만', () => {
+test('canAcceptDraft: 교사가 숫자까지 넣은 개별 초안만', () => {
   const base: QuarterKpi = { id: 'x', studentId: 's1', period: '2027-Q1', status: '작성 중', items: [it({})], history: [], updatedAt: 't' };
   assert.equal(canAcceptDraft({ ...base, draftedBy: 't1' }), true);
   assert.equal(canAcceptDraft(base), false);
@@ -131,12 +131,12 @@ test('마감 제출은 finalOpen일 때만, 그 뒤엔 아무것도 못 고침',
   assert.deepEqual(studentKpi(l, { op: 'log', itemId: 'a', week: '2027-04-05', value: 5 }, sctx({ week: '2027-04-05' })), { error: '지금은 고칠 수 없어요' });
 });
 
-test('담임: 고쳐서 승인은 이력 한 줄(toStudent), 돌려보내기는 한마디 필수, 콜링 ③ 없으면 승인 불가', () => {
+test('교사: 고쳐서 승인은 이력 한 줄(toStudent), 돌려보내기는 한마디 필수, 콜링 ③ 없으면 승인 불가', () => {
   const s: QuarterKpi = { id: 'x', studentId: 's1', period: '2027-Q1', status: '검토 대기', items: [it({ target: 8 })], history: [], updatedAt: 't' };
   const a = ok(staffKpi(s, { op: 'approve', items: [it({ target: 6 })] }, tctx()));
   assert.equal(a.items[0].target, 6);
   assert.equal(a.approvedBy, 't1');
-  assert.deepEqual(a.history.at(-1), { at: 't', by: '담임', text: '담임이 수학 단원 목표 8 → 6 단원으로 고쳐 승인', toStudent: true });
+  assert.deepEqual(a.history.at(-1), { at: 't', by: '교사', text: '교사가 수학 단원 목표 8 → 6 단원으로 고쳐 승인', toStudent: true });
   assert.deepEqual(staffKpi(s, { op: 'return', note: ' ' }, tctx()), { error: '돌려보낼 때는 한마디를 적어 주세요' });
   const r = ok(staffKpi(s, { op: 'return', note: '숫자로 세어 봐요' }, tctx()));
   assert.equal(r.status, '돌려받음');
@@ -148,7 +148,7 @@ test('담임: 고쳐서 승인은 이력 한 줄(toStudent), 돌려보내기는 
   assert.deepEqual(staffKpi(a, { op: 'editTarget', itemId: 'a', target: 5, reason: '' }, tctx()), { error: '목표를 고친 까닭을 적어 주세요' });
 });
 
-test('담임: 대신 마감 · 발표 평가 → 확정, 확정 뒤 reopen 외 모든 op 거절', () => {
+test('교사: 대신 마감 · 발표 평가 → 확정, 확정 뒤 reopen 외 모든 op 거절', () => {
   const s: QuarterKpi = { id: 'x', studentId: 's1', period: '2027-Q1', status: '승인', items: [it({})], history: [], updatedAt: 't' };
   assert.deepEqual(staffKpi(s, { op: 'closeFor' }, tctx()), { error: '대신 마감은 쿼터 끝 2주 전부터예요' });
   const c = ok(staffKpi(s, { op: 'closeFor' }, tctx({ finalOpen: true })));
@@ -172,7 +172,7 @@ test('확정 풀기: 사유 필수, 확정 → 마감 제출, 발표 평가 지�
   assert.equal(r.history.at(-1)!.text, '확정 풀기: 평가를 잘못 누름');
 });
 
-test('담임 초안: 없음 · 작성 중 · 돌려받음에만, draftedBy', () => {
+test('교사 초안: 없음 · 작성 중 · 돌려받음에만, draftedBy', () => {
   const d = ok(staffKpi(undefined, { op: 'draft', items: [it({})] }, tctx()));
   assert.equal(d.status, '작성 중');
   assert.equal(d.draftedBy, 't1');
@@ -215,11 +215,11 @@ test('kpiWindow: 2027 1쿼터 첫 주는 1/7~1/13, 마감 창은 3/31부터 (개
   assert.equal(none.end, '2027-03-31');
 });
 
-test('동시 쓰기(merge3): 학생 log ‖ 담임 승인 · 목표 수정은 둘 다 남고, 같은 주는 내 값', async () => {
+test('동시 쓰기(merge3): 학생 log ‖ 교사 승인 · 목표 수정은 둘 다 남고, 같은 주는 내 값', async () => {
   const { merge3 } = await import('./kv.ts');
   const base: QuarterKpi = { id: 'kpi-s1-2027-Q1', studentId: 's1', period: '2027-Q1', status: '승인', items: [it({ target: 8 })], history: [], updatedAt: 't0' };
   const student = { ...base, items: [{ ...base.items[0], log: { '2027-01-11': 3 } }], updatedAt: 't1' };
-  const teacher = { ...base, items: [{ ...base.items[0], target: 6 }], history: [{ at: 't2', by: '담임', text: '고침', toStudent: true }], updatedAt: 't2' };
+  const teacher = { ...base, items: [{ ...base.items[0], target: 6 }], history: [{ at: 't2', by: '교사', text: '고침', toStudent: true }], updatedAt: 't2' };
   const m = (merge3([base], [teacher], [student]) as QuarterKpi[])[0];
   assert.equal(m.items[0].target, 6);
   assert.deepEqual(m.items[0].log, { '2027-01-11': 3 });
@@ -289,13 +289,13 @@ test('승인: 창을 연 뒤 학생이 회수 · 다시 보냈으면 막는다 (
 });
 
 test('editedSinceReturn: 돌려받은 뒤 저장된 장이면 true (화면 상태가 아니라 저장된 장으로)', () => {
-  const base = { id: 'x', studentId: 's1', period: '2027-Q1', items: [], history: [{ at: '2027-03-02T09:00', by: '담임', text: '돌려보냄: 가상 사유', toStudent: true }] } as unknown as QuarterKpi;
+  const base = { id: 'x', studentId: 's1', period: '2027-Q1', items: [], history: [{ at: '2027-03-02T09:00', by: '교사', text: '돌려보냄: 가상 사유', toStudent: true }] } as unknown as QuarterKpi;
   assert.equal(editedSinceReturn({ ...base, status: '돌려받음', updatedAt: '2027-03-02T09:00' }), false);
   assert.equal(editedSinceReturn({ ...base, status: '돌려받음', updatedAt: '2027-03-02T10:00' }), true);
   assert.equal(editedSinceReturn({ ...base, status: '작성 중', updatedAt: '2027-03-02T10:00' }), false);
 });
 
-test('kpiNow: 홈 배지 = KPI 화면 지금 할 일(이번 쿼터) + 지난 쿼터 줄, 돌아보기는 KPI 상태와 무관 · 피드백 남기면 빠짐 · 기간 · 담임 범위', async () => {
+test('kpiNow: 홈 배지 = KPI 화면 지금 할 일(이번 쿼터) + 지난 쿼터 줄, 돌아보기는 KPI 상태와 무관 · 피드백 남기면 빠짐 · 기간 · 범위', async () => {
   const { kpiTodos, kpiNow } = await import('./kpiTodos.ts');
   const cal = [{ start: '2027-01-07', title: '1쿼터 개학' }, { start: '2027-04-15', title: '1쿼터 방학' }, { start: '2027-04-27', title: '2쿼터 개학' }, { start: '2027-07-10', title: '2쿼터 방학' }] as CalendarEvent[];
   const stu = (id: string) => ({ id, name: id, status: '재학', birthYear: 2012 }) as never;
@@ -320,7 +320,7 @@ test('kpiNow: 홈 배지 = KPI 화면 지금 할 일(이번 쿼터) + 지난 쿼
   assert.equal(ids(same('2027-05-12', list, fbC)), 'a@2027-Q1');                        // 첫 주 뒤: 홈에서는 빠짐
   assert.equal(ids(kpiNow(list, students, cal, '2027-05-12', fbC, '2027-Q1')), 'a@2027-Q1,c@2027-Q1'); // KPI 화면에서 그 쿼터를 고르면 남아 보임
   assert.equal(ids(same('2027-04-14', list, [rf('b', '2027-Q1', { confirmedAt: 't' })])), 'a@2027-Q1');     // 확정되면 빠짐
-  assert.equal(ids(same('2027-04-14', list, reqs, [stu('b')])), 'b@2027-Q1');  // 담임 범위(넘긴 학생만)
+  assert.equal(ids(same('2027-04-14', list, reqs, [stu('b')])), 'b@2027-Q1');  // 범위(넘긴 학생만)
   assert.equal(ids(same('2027-01-12', [sheet('a', '2027-Q1', '검토 대기')], [])), 'a@2027-Q1'); // 검토 대기도 같은 목록
 });
 

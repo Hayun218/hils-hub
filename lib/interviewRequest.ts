@@ -11,7 +11,7 @@ export function upsertRequest(list: InterviewRequest[], raw: Partial<InterviewRe
   const ask = cut(raw.ask, 1000);
   if (!ask) return { error: '면담하고 싶은 이야기를 적어 주세요' };
   const open = list.filter(r => r.studentId === sid && r.kind === '면담 신청' && r.status === '신청').length;
-  if (open >= 3) return { error: '면담 신청이 3개 기다리고 있어요. 담임 선생님과 먼저 이야기해요' };
+  if (open >= 3) return { error: '면담 신청이 3개 기다리고 있어요. 선생님과 먼저 이야기해요' };
   return [...list, { id: newId, studentId: sid, kind: '면담 신청', period, good: '', hard: '', ask, createdAt: now, status: '신청' }];
 }
 

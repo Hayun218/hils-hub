@@ -10,7 +10,7 @@ export const SYSTEM_LINKS: Record<string, { href: string; label: string }[]> = {
   art31: [{ href: '/records/attendance', label: '출석' }, { href: '/records/life', label: '상점·벌점' }, { href: '/admin/duty', label: '당번표' }],
   art32: [{ href: '/records/life', label: '생활 기록' }],
   art33: [{ href: '/records/life', label: '지도 사유' }, { href: '/records/interviews', label: '지도 면담' }],
-  art35: [{ href: '/records/interviews', label: '정기 면담' }, { href: '/students', label: '담임별 명단' }],
+  art35: [{ href: '/records/interviews', label: '정기 면담' }],
   art38: [{ href: '/records/interviews', label: '비공개 기록' }],
   bp5: [{ href: '/admin/timetable', label: '시간표' }],
   bp7: [{ href: '/admin/timetable', label: '레벨 그룹 편성' }],

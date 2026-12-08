@@ -18,7 +18,7 @@ import { upsertSelfEval, withLiveKpi, type QuarterMetrics, type SelfEvalReq } fr
 
 type Me = {
   student: { id: string; name: string; classGroup: string; enLevel?: string; mathLevel?: string };
-  homeroom: string; track: string;
+  track: string;
   indicators: { key: string; area: string; label: string; target: string | null; status: '충족' | '진행' | '미충족' | '해당 없음'; detail: string }[];
   reading: { count: number; target: number | null };
   submissions: (Omit<Submission, 'content'> & { hasContent: boolean })[];
@@ -257,12 +257,12 @@ function Home({ me, go }: { me: Me; go: (t: Tab) => void }) {
       </section>}
 
       {lastFb && <section className="stu-block">
-        <div className="stu-row-head"><h2>담임 선생님 피드백</h2><span className="stu-meta">{lastFb.week.slice(5).replace('-', '/')} 주</span></div>
+        <div className="stu-row-head"><h2>선생님 피드백</h2><span className="stu-meta">{lastFb.week.slice(5).replace('-', '/')} 주</span></div>
         <p className="stu-body">{lastFb.feedback}</p>
       </section>}
 
       <section className="stu-block">
-        <div className="stu-row-head"><h2>올해 출결</h2>{me.homeroom && <span className="stu-meta">담임 {me.homeroom}</span>}</div>
+        <div className="stu-row-head"><h2>올해 출결</h2></div>
         <dl className="stu-stats">
           {(['출석', '지각', '조퇴', '결석'] as const).map(k => <div key={k}><dt>{k}</dt><dd className={k !== '출석' && att[k] ? 'warn' : ''}>{att[k] || 0}</dd></div>)}
         </dl>
@@ -344,7 +344,7 @@ function Study({ me, save, friday, primary, kpiNote }: { me: Me; save: (p: Study
           <textarea rows={3} value={p.reflection} onChange={e => edit({ ...p, reflection: e.target.value })} /></Field>
         <button className={primary ? 'stu-cta' : 'stu-ghost'} onClick={submit}>{friday ? '이번 주 마무리' : cur ? '저장' : '계획 내기'}</button>
         {err && <p className="stu-err stu-err-line" role="alert">{err}</p>}
-        {cur?.feedback && <><p className="rf-sec-h stu-fb-h">담임 선생님 피드백</p><p className="stu-fb">{cur.feedback}</p></>}
+        {cur?.feedback && <><p className="rf-sec-h stu-fb-h">선생님 피드백</p><p className="stu-fb">{cur.feedback}</p></>}
       </section>
       {past.length > 0 && <section className="stu-block">
         <button type="button" className="stu-link" aria-expanded={pastOpen} onClick={() => setPastOpen(!pastOpen)}>{pastOpen ? '지난 계획 접기 ▴' : `지난 계획 ${past.length}주 ▾`}</button>
@@ -403,7 +403,7 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
   ].sort((a, b) => b.at.localeCompare(a.at));
 
   const lines: { key: string; name: string; desc: string; open: () => void; off?: string }[] = [
-    { key: 'talk', name: '면담 신청', desc: '담임과 상담', open: () => setWin({ kind: '면담', mode: '정기' }) },
+    { key: 'talk', name: '면담 신청', desc: '선생님과 상담', open: () => setWin({ kind: '면담', mode: '정기' }) },
     { key: 'diag', name: '추가 진단평가 신청', desc: '학기당 1회', open: () => setWin({ kind: '진단' }),
       off: semDiag ? `${semDiag.wantDiagnosis} · ${evalState(semDiag).status} (${qOf(semDiag.period)})` : undefined },
     ...(kinds.length ? [{ key: 'cert', name: '증명서 발급 신청', desc: '재학 · 성적 등', open: () => setWin({ kind: '증명서' }) }] : []),
@@ -484,7 +484,7 @@ function TalkWin({ q, mine, locked, openTalks, initial, saveAsk, post, onClose }
         <div className="stu-seg" role="radiogroup" aria-label="면담 구분">{(['정기', '별도'] as const).map(m => (
           <button key={m} type="button" role="radio" aria-checked={mode === m} className={mode === m ? 'on' : ''} onClick={() => switchTo(m)}>{m} 면담</button>
         ))}</div>
-        <p className={full ? 'stu-err stu-err-line' : 'stu-meta'} role={full ? 'alert' : undefined}>{mode === '정기' ? (locked ? `${q}쿼터 정기 면담이 끝났어요. 별도 면담으로 신청해요.` : `${q}쿼터 정기 면담 때 담임이 봐요.`) : full ? '기다리는 면담 신청이 3개 있어요. 담임 선생님과 먼저 이야기해요.' : '정기 면담과 따로 담임과 이야기해요.'}</p>
+        <p className={full ? 'stu-err stu-err-line' : 'stu-meta'} role={full ? 'alert' : undefined}>{mode === '정기' ? (locked ? `${q}쿼터 정기 면담이 끝났어요. 별도 면담으로 신청해요.` : `${q}쿼터 정기 면담 때 선생님이 봐요.`) : full ? '기다리는 면담 신청이 3개 있어요. 선생님과 먼저 이야기해요.' : '정기 면담과 따로 선생님과 이야기해요.'}</p>
         <Field label="상담 내용"><textarea rows={4} value={text} autoFocus disabled={(mode === '정기' && locked) || full} onChange={e => { setText(e.target.value); setErr(''); }} placeholder="예: 영어 레벨이 너무 어려워요" /></Field>
         {err && <p className="stu-err stu-err-line" role="alert">{err}</p>}
         <div className="row modal-actions">
@@ -506,7 +506,7 @@ function DiagWin({ mine, saveAsk, onClose }: { mine?: InterviewRequest; saveAsk:
     <div className="modal-bg" onClick={backdropClose(onClose)}>
       <div className="modal stu-req-win" role="dialog" aria-label="추가 진단평가 신청">
         <h2>추가 진단평가 신청</h2>
-        <p className="stu-meta">학기당 1회, 시행 여부는 담임이 정해요.</p>
+        <p className="stu-meta">학기당 1회, 시행 여부는 선생님이 정해요.</p>
         <Field label="과목"><select value={subj} autoFocus onChange={e => { setSubj(e.target.value); setErr(''); }}>
           <option value="">고르기</option><option>영어</option><option>수학</option><option>문해력</option>
         </select></Field>
@@ -719,7 +719,7 @@ function Career({ me, save }: { me: Me; save: (p: CareerPlan) => Promise<boolean
         <div className="stu-row-head"><h2>선생님 피드백</h2><span className="stu-meta">{me.careerPlan?.feedback.length || 0}개</span></div>
         {me.careerPlan?.feedback.length ? <ul className="stu-rows">{me.careerPlan.feedback.map(f => (
           <li key={f.id} className="stack"><b>{f.by}<small> {f.date.slice(5).replace('-', '/')}</small></b><p className="stu-body">{f.text}</p></li>
-        ))}</ul> : <p className="stu-empty">저장하면 담임 선생님이 읽고 피드백을 남겨요.</p>}
+        ))}</ul> : <p className="stu-empty">저장하면 선생님이 읽고 피드백을 남겨요.</p>}
       </section>
     </>
   );

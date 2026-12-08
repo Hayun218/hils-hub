@@ -218,7 +218,7 @@ export function staffKpi(s: QuarterKpi | undefined, op: StaffKpiOp, ctx: StaffCt
     const base = s || blank(ctx.sid, ctx.period, ctx.now);
     const items = cleanItems(op.items, base.items);
     if (items.length > 3) return { error: 'KPI는 3개까지예요' };
-    return { ...base, items, status: '작성 중', draftedBy: ctx.by, history: [...base.history, h('담임이 초안을 넣음')], updatedAt: ctx.now };
+    return { ...base, items, status: '작성 중', draftedBy: ctx.by, history: [...base.history, h('교사가 초안을 넣음')], updatedAt: ctx.now };
   }
   if (!s) return { error: NO };
   if (op.op === 'approve') {
@@ -232,7 +232,7 @@ export function staffKpi(s: QuarterKpi | undefined, op: StaffKpiOp, ctx: StaffCt
       return o && o.target !== x.target ? [`${x.name} 목표 ${o.target} → ${x.target} ${x.unit}`] : [];
     });
     const other = op.items && JSON.stringify(items.map(x => ({ ...x, target: 0 }))) !== JSON.stringify(s.items.map(x => ({ ...x, target: 0 })));
-    const text = changes.length ? `담임이 ${changes.join(', ')}${ro(changes[changes.length - 1])} 고쳐 승인` : other ? '담임이 고쳐 승인' : '승인';
+    const text = changes.length ? `교사가 ${changes.join(', ')}${ro(changes[changes.length - 1])} 고쳐 승인` : other ? '교사가 고쳐 승인' : '승인';
     return { ...s, items, status: '승인', approvedBy: ctx.by, approvedAt: ctx.now, history: [...s.history, h(text, changes.length > 0 || other)], updatedAt: ctx.now };
   }
   if (op.op === 'return') {
@@ -249,12 +249,12 @@ export function staffKpi(s: QuarterKpi | undefined, op: StaffKpiOp, ctx: StaffCt
     const reason = String(op.reason || '').trim();
     if (!reason) return { error: '목표를 고친 까닭을 적어 주세요' };
     const unitPart = `${op.target} ${item.unit}`;
-    return { ...s, items: s.items.map(x => (x.id === item.id ? { ...x, target: op.target } : x)), history: [...s.history, h(`담임이 ${item.name} 목표 ${item.target} → ${unitPart}${ro(unitPart)} 고침 (${reason})`, true)], updatedAt: ctx.now };
+    return { ...s, items: s.items.map(x => (x.id === item.id ? { ...x, target: op.target } : x)), history: [...s.history, h(`교사가 ${item.name} 목표 ${item.target} → ${unitPart}${ro(unitPart)} 고침 (${reason})`, true)], updatedAt: ctx.now };
   }
   if (op.op === 'closeFor') {
     if (st !== '승인') return { error: NO };
     if (!ctx.finalOpen) return { error: '대신 마감은 쿼터 끝 2주 전부터예요' };
-    return { ...s, status: '마감 제출', closedBy: ctx.by, history: [...s.history, h('담임이 대신 마감', true)], updatedAt: ctx.now };
+    return { ...s, status: '마감 제출', closedBy: ctx.by, history: [...s.history, h('교사가 대신 마감', true)], updatedAt: ctx.now };
   }
   if (op.op === 'evaluate') {
     if (st !== '마감 제출') return { error: NO };

@@ -46,5 +46,5 @@ test('월간 일지: 청구가 있으면 남은 금액, 면제는 뺀다', () =>
   assert.equal(d.billing?.unpaid, 200000);
   const t = monthlyText('가상학생', '2027-03', d, '이번 달 잘 지냈습니다.');
   assert.match(t, /남은 금액 200,000원/);
-  assert.match(t, /담임 한마디\n이번 달 잘 지냈습니다/);
+  assert.match(t, /교사 한마디\n이번 달 잘 지냈습니다/);
 });
