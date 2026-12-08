@@ -146,7 +146,7 @@ export default function LifePaper({ sheet, onSheet, studentId, onSaved }: { shee
             </tbody></table>
           </section>
           <table className="paper-table"><tbody>
-            <tr><th>면담 단계 <span className="tiny muted" style={{ fontWeight: 400 }}>자동</span></th><td>{next.label} · {next.who} · 이번 학년도 {count + 1}건째 <ArtLink no={33} /></td></tr>
+            <tr><th>면담 단계 <span className="tiny muted" style={{ fontWeight: 400 }}>자동</span></th><td>{next.label} · 이번 학년도 {count + 1}건째 <ArtLink no={33} /></td></tr>
             <tr><th>안전 사안</th><td><label className="check small"><input type="checkbox" checked={safety} onChange={e => setSafety(e.target.checked)} /> 안전 관련 사안 · 당일 보호자 통보</label>{safety && <div className="tiny muted" style={{ marginTop: 4 }}>보호자 통보 필요 · 제33조 ④</div>}</td></tr>
           </tbody></table>
           <div className="paper-actions no-print">

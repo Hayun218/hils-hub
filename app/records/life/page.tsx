@@ -1,16 +1,16 @@
 'use client';
 import Link from 'next/link';
-import { Suspense, useRef, useState } from 'react';
+import { Fragment, Suspense, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { toast } from '@/lib/toast';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
-import { today, QUARTER_LABEL, accumulation, demeritsInQuarter, guidanceCount, lateDishes, meritsInQuarter, quarterOf, stageFor } from '@/lib/rules';
+import { today, QUARTER_LABEL, accumulation, demeritsInQuarter, stepLabel, guidanceCount, lateDishes, meritsInQuarter, quarterOf, stageFor } from '@/lib/rules';
 import LifePaper, { type Sheet } from '@/components/LifePaper';
 import QuickMerit from '@/components/QuickMerit';
 import type { StudentRecord } from '@/lib/types';
-import { PageHead, ArtLink, Badge, FormLink, ListTabs } from '@/components/ui';
+import { PageHead, ArtLink, Badge, ClassFilter, FilterBar, FormLink, ListTabs } from '@/components/ui';
 
 export default function LifePage() {
   return <Suspense><Life /></Suspense>;
@@ -66,6 +66,14 @@ function Life() {
     .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40);
   const summary = active.map(s => ({ s, m: meritsInQuarter(hub.records, s.id, q), d: demeritsInQuarter(hub.records, s.id, q), g: guidanceCount(hub.records, s.id) }))
     .filter(x => x.m || x.d || x.g).sort((a, b) => b.g - a.g || b.d - a.d);
+  // 학생별 누적 (오더 AD 가 5): 전 재학생이 줄로(기록 없으면 0), 반 칩, 줄을 누르면 그 학생의 이번 쿼터 기록
+  const [cls, setCls] = useState('전체');
+  const [openSid, setOpenSid] = useState('');
+  const allRows = active.filter(s => cls === '전체' || s.classGroup === cls)
+    .map(s => ({ s, m: meritsInQuarter(hub.records, s.id, q), d: demeritsInQuarter(hub.records, s.id, q), g: guidanceCount(hub.records, s.id) }))
+    .sort((a, b) => b.g - a.g || b.d - a.d || b.m - a.m || a.s.name.localeCompare(b.s.name));
+  const [viewId, setViewId] = useState('');
+  const viewing = hub.records.find(r => r.id === viewId && r.type === 'incident');
   const dishes = lateDishes(hub.records, today());
   const name = (id: string) => hub.students.find(x => x.id === id)?.name;
 
@@ -91,7 +99,7 @@ function Life() {
         <span>벌점이 쿼터에 5점 쌓이면 지도 사유 자동</span>
       </p>
 
-      {writing ? (
+      {viewing && !writing ? <IncidentView r={viewing} onBack={() => setViewId('')} name={name(viewing.studentId) || ''} teacher={hub.teacherName(viewing.author)} /> : writing ? (
         <div className="paper-wrap">
           <div className="paper-top no-print">
             <button className="btn sm" onClick={() => setWriting(false)}>← 목록</button>
@@ -120,43 +128,82 @@ function Life() {
                     <td className="num"><button ref={gone.at(-1)?.rec.id === r.id ? undoBtn : undefined} type="button" className="btn sm ghost" onClick={() => { const g = gone.find(x => x.rec.id === r.id); if (g) { restore(g); toast('되돌렸습니다', 'ok'); } }}>되돌리기</button></td>
                   </tr>
                 ) : (
-                  <tr key={r.id} data-rec={r.id} className={r.id === fresh ? 'row-new' : undefined}>
+                  <tr key={r.id} data-rec={r.id} className={[r.id === fresh ? 'row-new' : '', r.type === 'incident' ? 'row-link' : ''].filter(Boolean).join(' ') || undefined}
+                    onClick={r.type === 'incident' ? () => setViewId(r.id) : undefined}>
                     <td className="small date">{r.date}</td>
-                    <td><Link href={`/students/${r.studentId}`}><b>{name(r.studentId)}</b></Link></td>
+                    {/* 이름만 학생 상세 링크, 줄을 누르면 그 기록지 (오더 AD 가 6) */}
+                    <td><Link href={`/students/${r.studentId}`} onClick={e => e.stopPropagation()}><b>{name(r.studentId)}</b></Link></td>
                     <td><Badge tone={r.type === 'merit' ? 'green' : r.type === 'demerit' ? 'orange' : 'red'}>{r.type === 'merit' ? `상점 +${r.data.points}` : r.type === 'demerit' ? `벌점 ${r.data.points}` : '지도 사유'}</Badge>{r.private && <> <Badge tone="line">비공개</Badge></>}</td>
-                    <td className="small">{r.title}{r.data.action ? ` · ${r.data.action}` : ''}</td>
+                    <td className="small">{r.title}{r.data.action ? ` · ${r.data.action}` : ''}{r.data.note ? <span className="muted"> · {String(r.data.note)}</span> : ''}</td>
                     <td className="small">{hub.teacherName(r.author)}</td>
                     {/* 묻지 않고 지우고 되돌리기 (오더 U 패턴 5, check 1차 (4)). 이 벌점으로 생긴 지도 사유도 같이 지우고 같이 되돌린다 */}
-                    <td className="num"><button className="rec-del" title="지우기" aria-label={`${name(r.studentId)} ${r.title} 지우기`} onClick={() => del(r)}>×</button></td>
+                    <td className="num"><button className="rec-del" title="지우기" aria-label={`${name(r.studentId)} ${r.title} 지우기`} onClick={e => { e.stopPropagation(); del(r); }}>×</button></td>
                   </tr>
                 ))}
-                {recent.length === 0 && <tr><td colSpan={6} className="empty-cell">{sheet === '상점·벌점' ? '아직 상점 · 벌점 기록이 없습니다.' : '아직 생활지도 기록가 없습니다.'}</td></tr>}
+                {recent.length === 0 && <tr><td colSpan={6} className="empty-cell">{sheet === '상점·벌점' ? '아직 상점 · 벌점 기록이 없습니다.' : '아직 생활지도 기록이 없습니다.'}</td></tr>}
               </tbody>
             </table>
           </div>}
 
           {byStudent && <div className="table-wrap">
+            <FilterBar><ClassFilter value={cls} onChange={v => { setCls(v); setOpenSid(''); }} /></FilterBar>
             <p className="tiny muted" style={{ margin: '0 0 8px' }}>{q}쿼터 누적과 결과 · 별표 8 제4호</p>
-            <table className="t small">
+            <table className="t small t-fixed life-sum">
+              <colgroup><col /><col className="c-num" /><col className="c-num" /><col className="c-result" /></colgroup>
               <thead><tr><th>이름</th><th className="num">상점</th><th className="num">벌점</th><th>결과</th></tr></thead>
               <tbody>
-                {summary.map(({ s, m, d, g }) => {
+                {allRows.map(({ s, m, d, g }) => {
                   const st = stageFor(g);
+                  const open = openSid === s.id;
+                  const mineRecs = hub.records.filter(r => r.studentId === s.id && (r.type === 'merit' || r.type === 'demerit' || r.type === 'incident') && quarterOf(r.date) === q)
+                    .filter(r => !r.private || seePrivate || (mine && r.author === mine)).sort((a, b) => b.date.localeCompare(a.date));
                   return (
-                    <tr key={s.id}>
-                      <td><Link href={`/students/${s.id}`}>{s.name}</Link></td>
-                      <td className="num">{m || ''}</td>
-                      <td className="num" style={{ color: d % 5 >= 3 ? 'var(--red)' : undefined }}>{d || ''}</td>
-                      <td className="tiny">{st ? <Badge tone={st.step >= 3 ? 'red' : 'orange'}>{st.label}</Badge> : accumulation(m, d).demerit || (m ? '메릿마켓' : '')}</td>
-                    </tr>
+                    <Fragment key={s.id}>
+                      <tr className="row-link" aria-expanded={open} onClick={() => setOpenSid(open ? '' : s.id)}>
+                        <td><b>{s.name}</b> <span className="tiny muted">{s.classGroup || ''}</span></td>
+                        <td className="num">{m}</td>
+                        <td className="num" style={{ color: d % 5 >= 3 ? 'var(--red)' : undefined }}>{d}</td>
+                        <td className="tiny">{st ? <Badge tone={st.step >= 3 ? 'red' : 'orange'}>{st.label}</Badge> : accumulation(m, d).demerit || (m ? '메릿마켓' : '')}</td>
+                      </tr>
+                      {open && <tr className="row-detail"><td colSpan={4}>
+                        {mineRecs.length === 0 ? <span className="small muted">이번 쿼터 기록 없음</span> : <ul className="life-sum-list">
+                          {mineRecs.map(r => <li key={r.id} className="small"><span className="muted">{r.date.slice(5).replace('-', '/')}</span> {r.type === 'merit' ? `상점 +${r.data.points}` : r.type === 'demerit' ? `벌점 ${r.data.points}` : '지도 사유'} · {r.title}{r.data.note ? ` · ${String(r.data.note)}` : ''}</li>)}
+                        </ul>}
+                        <div style={{ marginTop: 6 }}><Link className="tiny" href={`/students/${s.id}`}>학생 상세 ›</Link></div>
+                      </td></tr>}
+                    </Fragment>
                   );
                 })}
-                {summary.length === 0 && <tr><td colSpan={4} className="empty-cell">이번 쿼터 상점 · 벌점이 쌓이면 학생별 합계가 여기에 나옵니다.</td></tr>}
+                {allRows.length === 0 && <tr><td colSpan={4} className="empty-cell">재학생이 없습니다.</td></tr>}
               </tbody>
             </table>
           </div>}
         </>
       )}
+    </div>
+  );
+}
+
+/** 저장된 생활지도 기록 한 장 (읽기, 오더 AD 가 6): 목록에서 줄을 누르면 */
+function IncidentView({ r, onBack, name, teacher }: { r: StudentRecord; onBack: () => void; name: string; teacher: string }) {
+  const d = r.data as Record<string, unknown>;
+  const reason = d.reason === '제32조 행동' ? '공동체 질서 위반 행동 · 제32조 ②' : d.reason === '전자기기' ? '전자기기 미제출 · 미반납 · 제31조 ②' : d.triggers ? `벌점 누적 · 별표 8` : String(d.reason || '기타');
+  const rows: [string, string][] = [
+    ['학생', name], ['일시', r.date], ['장소', String(d.place || '')], ['관련 학생', String(d.others || '')], ['발견 · 기록 교사', teacher],
+    ['지도 사유', reason], ['사실 기록', String(d.fact || '')], ['면담 단계', d.step ? (Number(d.step) >= 4 ? stepLabel(d.step as number) : stageFor(Number(d.step))?.label || '') : ''], ['안전 사안', d.safety ? '안전 관련 사안 · 당일 보호자 통보' : '해당 없음'],
+  ];
+  return (
+    <div className="paper-wrap">
+      <div className="paper-top no-print"><button className="btn sm" onClick={onBack}>← 목록</button><button className="btn sm" onClick={() => window.print()}>인쇄</button></div>
+      <div className="paper">
+        <div className="paper-no">별지 4</div>
+        <h1 className="paper-title">생 활 지 도 기 록</h1>
+        <div className="paper-sub">{name} · {r.title}{r.data.fromRecord ? ' (벌점 누적으로 자동)' : ''}</div>
+        <table className="paper-table"><tbody>
+          {rows.map(([k, v]) => <tr key={k}><th>{k}</th><td style={{ whiteSpace: 'pre-wrap' }}>{v || <span className="muted">-</span>}</td></tr>)}
+        </tbody></table>
+        <div className="paper-actions no-print"><span className="tiny muted">비공개 · 제38조 ②</span></div>
+      </div>
     </div>
   );
 }
