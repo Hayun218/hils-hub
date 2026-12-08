@@ -2,6 +2,7 @@
 // 별지 서식 템플릿 화면. 같은 화면이 작성(onChange 있음)과 보기·인쇄(onChange 없음)를 함께 맡는다.
 import { inline } from '@/lib/markdown';
 import { cellText, repeatRows, type Block, type Cell, type FormValues } from '@/lib/formTemplate';
+import { SENSITIVE_PLACEHOLDER, maskSensitive } from '@/lib/formTemplate';
 import type { FormValue, Student } from '@/lib/types';
 
 interface Props {
@@ -36,6 +37,8 @@ export default function FormView({ blocks, values, onChange, students = [] }: Pr
         </td>
       );
     }
+    // 주민번호 같은 칸: 입력을 끄고 값은 가린다 (보안 저장은 오더 AC, lib/formTemplate SENSITIVE_HINT)
+    if (c.sensitive) return <td key={i}><input className="ff-input" disabled value={maskSensitive(str(c.key))} placeholder={SENSITIVE_PLACEHOLDER} aria-label={SENSITIVE_PLACEHOLDER} /></td>;
     if (ro) return <td key={i}>{c.prefix}{c.student ? students.find(s => s.id === str(c.key))?.name || str(c.key) : str(c.key)}{c.suffix}</td>;
     return (
       <td key={i}>

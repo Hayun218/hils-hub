@@ -4,8 +4,19 @@ export type SchoolLevel = '초등' | '중고등';
 export type StudentStatus = '문의' | '체험입학' | '재학' | '졸업' | '퇴교';
 
 /** 입학 진행 (기획 2장 입학 파이프라인): 문의 → 상담 → 체험 → 합격 → (입학 처리 = 재학). 보류는 연락이 끊기거나 다음으로 미룬 문의 */
-export type AdmissionStage = '문의' | '상담' | '체험' | '합격' | '보류';
-export interface Admission { stage: AdmissionStage; inquiredAt: string; consultAt?: string; trialFrom?: string; decidedAt?: string; source?: string; note?: string }
+export type AdmissionStage = '문의' | '상담' | '체험' | '합격' | '보류' | '불합격'; // 불합격 = 합격 여부의 결과(오더 AA 2026-12-08), status는 문의로
+/** 입학 상담 일지 (제28조 제1항 제2호 학생·학부모 면담, 오더 AA): 양식 없이 간략히. 재학생 면담 일지(별지 8)와 따로, 비공개 아님. 한 학생에 여러 번 */
+export interface AdmissionConsult {
+  id: string;
+  date: string;
+  time?: string; // HH:MM
+  by: string; // 상담자 교직원 id (기본 학교장)
+  attendees: string[]; // 학생 · 어머니 · 아버지 · 그 밖
+  traits?: string; // 학생 특이 사항
+  attitude?: string; // 태도
+  family?: string; // 가정 · 학부모 (지원 동기 · 요청)
+}
+export interface Admission { stage: AdmissionStage; inquiredAt: string; consultAt?: string; trialFrom?: string; decidedAt?: string; source?: string; note?: string; consults?: AdmissionConsult[] }
 /** 학적 이력 한 줄: 상태가 바뀔 때마다 자동으로 남는다 (입학 · 졸업 · 퇴교 …) */
 export interface StatusEvent { date: string; status: StudentStatus; note?: string }
 

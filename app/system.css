@@ -1872,3 +1872,76 @@ table.t.t-2line td { height: var(--table-row-h-2); }
 .page.flat > .card.tt-bar { padding-bottom: 0; }
 .page.flat > .no-print:has(> .page-head) > .page-head { margin-bottom: var(--page-head-gap); }
 .page.flat > :is(.edit-bar, .no-print:has(> .filter-chips)) { margin-top: 0; margin-bottom: var(--control-gap); } /* 학칙 편집 위 줄 · 거르기 칩 감싼 줄 → 아래까지 16 */
+
+/* ── 입학 절차 (오더 AA 2026-12-08, components/AdmissionFlow.tsx) ──
+   다섯 단계 한 줄씩, 지금 단계만 펼침. 서류 줄의 점은 --tone-* (씀 ok · 다음에 쓸 것 caution · 안 씀 neutral) */
+.af { margin-bottom: var(--section-gap); }
+.af-steps { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--table-line); }
+.af-step { border-bottom: 1px solid var(--table-line); }
+.af-step-head { display: grid; grid-template-columns: 24px 96px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 48px; }
+.af-mark { color: var(--fg-tertiary); text-align: center; font: 600 var(--t-label1); }
+.af-step-name { font: 600 var(--t-body2); letter-spacing: var(--ls-body2); color: var(--fg-primary); }
+.af-step-note { font: 400 var(--t-label1); color: var(--fg-secondary, var(--cn-50)); min-width: 0; }
+.af-step.done .af-mark { color: var(--tone-ok-fg); }
+.af-step.done .af-step-name { font-weight: 500; }
+.af-step.now .af-mark { color: var(--brand); }
+.af-step.later .af-step-name, .af-step.later .af-step-note { color: var(--fg-tertiary); font-weight: 400; }
+.af-miss { color: var(--tone-caution-fg); }
+.af-body { padding: 0 0 16px 32px; }
+.af-note { margin: 0 0 12px; font: 400 var(--t-label1); color: var(--fg-secondary, var(--cn-50)); white-space: pre-wrap; }
+.af-docs { list-style: none; margin: 0; padding: 0; }
+.af-doc { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0 8px; border: 0; border-radius: var(--r-8); background: none; color: var(--fg-primary); text-align: left; font: 400 var(--t-label1); cursor: pointer; text-decoration: none; }
+.af-doc:hover { background: var(--surface-tertiary); }
+.af-doc.af-static { cursor: default; }
+.af-doc.af-static:hover { background: none; }
+.af-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tone-neutral-bg); box-shadow: inset 0 0 0 1px var(--tone-neutral-fg); }
+.af-doc.t-ok .af-dot { background: var(--tone-ok-fg); box-shadow: none; }
+.af-doc.t-caution .af-dot { background: var(--tone-caution-fg); box-shadow: none; }
+.af-doc-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.af-opt { color: var(--fg-tertiary); font-size: 0.92em; }
+.af-doc-state { color: var(--fg-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 28ch; }
+.af-doc.t-ok .af-doc-state { color: var(--fg-secondary, var(--cn-50)); }
+.af-doc.next { background: var(--tone-caution-bg); }
+.af-doc.next .af-doc-label, .af-doc.next .af-doc-state { color: var(--tone-caution-fg); font-weight: 600; }
+.af-add { margin: 4px 0 8px 8px; }
+/* 상담 일지 창 글 칸: 두 줄에서 시작, 내용만큼 늘어남(최대 6줄) */
+.modal textarea.af-ta { min-height: 0; height: auto; resize: vertical; field-sizing: content; min-block-size: calc(2lh + 18px); max-block-size: calc(6lh + 18px); }
+.af-act { display: flex; justify-content: flex-start; gap: 8px; margin-top: 16px; }
+.af-closed { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; font: 400 var(--t-label1); }
+.af-fold > summary { cursor: pointer; list-style: none; padding: 10px 0; font: 400 var(--t-label1); color: var(--fg-primary); border-bottom: 1px solid var(--table-line); }
+.af-fold > summary::-webkit-details-marker { display: none; }
+.af-fold > summary::before { content: "▸"; display: inline-block; margin-right: 6px; color: var(--fg-tertiary); transition: transform .12s; }
+.af-fold[open] > summary::before { transform: rotate(90deg); }
+.af-step.closed .af-mark { color: var(--fg-tertiary); }
+.af-step.closed .af-step-note b { color: var(--fg-primary); font-weight: 600; }
+.af-fold .af-docs { padding: 4px 0 12px; }
+.adm-t tr.moved td { opacity: 0.5; }
+.adm-t { table-layout: fixed; width: 100%; }
+.adm-t .adm-c-name { width: 200px; }
+.adm-t .adm-c-date { width: 128px; }
+.adm-t .adm-c-act { width: 260px; }
+.adm-t td { overflow: hidden; text-overflow: ellipsis; }
+.adm-t td.adm-act { overflow: visible; }
+.adm-closed { margin-top: 24px; }
+/* 펼침 표시는 다른 화면(.rec-fold)과 같은 ▸ 돌림 (check AA 2라운드 권장 3) */
+.adm-closed > summary { cursor: pointer; list-style: none; font: 400 var(--t-label1); color: var(--fg-tertiary); padding: 8px 0; }
+.adm-closed > summary::-webkit-details-marker { display: none; }
+.adm-closed > summary::before { content: "▸"; display: inline-block; margin-right: 6px; color: var(--fg-tertiary); transition: transform .12s; }
+.adm-closed[open] > summary::before { transform: rotate(90deg); }
+.adm-closed .adm-t { margin-top: 0; }
+@media screen and (max-width: 760px) { .adm-t { table-layout: auto; } .adm-t .adm-c-name, .adm-t .adm-c-date, .adm-t .adm-c-act { width: auto; } }
+
+/* 학생 안 양식 화면 (components/StudentForm.tsx): 머리("← 학생 이름")는 위에 붙어 있고, part로 스크롤하면 그 아래에 보인다 */
+.sf-screen > .page-head { position: sticky; top: var(--sf-top, 0px); z-index: 5; background: var(--bg-primary); padding-bottom: 8px; margin-bottom: 8px; }
+.sf-screen .form-doc h2, .sf-screen .form-doc h3, .sf-screen .form-doc tr { scroll-margin-top: calc(var(--sf-top, 0px) + 160px); }
+.sf-focus, .sf-focus > td { background: var(--tone-caution-bg) !important; transition: background 0.6s; }
+.sf-state { margin-left: 8px; color: var(--fg-tertiary); font: 400 var(--t-label1); }
+.sf-finish { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 24px; font: 400 var(--t-label1); color: var(--fg-secondary, var(--cn-50)); }
+@media screen and (min-width: 1001px) { .sf-screen { --sf-top: 56px; } }
+@media screen and (max-width: 1000px) { .sf-screen { --sf-top: 56px; } }
+@media screen and (max-width: 760px) {
+  .af-step-head { grid-template-columns: 24px 80px minmax(0, 1fr); }
+  .af-body { padding-left: 0; }
+  .af-doc-state { max-width: 16ch; }
+}
+@media print { .sf-screen > .page-head { position: static; } }

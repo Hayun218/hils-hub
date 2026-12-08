@@ -3,6 +3,7 @@ import {
   AlignmentType, BorderStyle, Document, HeadingLevel, Packer, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, WidthType,
 } from 'docx';
 import { repeatRows, type Block, type FormValues } from './formTemplate';
+import { maskSensitive } from './formTemplate';
 import { bodyWidth, fitTable, spans } from './docxTable';
 
 const INK = '111111';
@@ -57,7 +58,8 @@ export async function formToDocx(opts: { no: number; title: string; meta: string
               const list = Array.isArray(cur) ? (cur as string[]) : typeof cur === 'string' && cur ? [cur] : [];
               return c.options.map(o => `${list.includes(o) ? '■' : '□'} ${o}`).join('  ');
             }
-            const val = c.student && opts.studentName ? opts.studentName(str(c.key)) : str(c.key);
+            // 주민번호 같은 칸은 Word · 기록 ZIP에서도 가린다 (보안 저장 전까지)
+            const val = c.sensitive ? maskSensitive(str(c.key)) : c.student && opts.studentName ? opts.studentName(str(c.key)) : str(c.key);
             return `${c.prefix ? c.prefix + ' ' : ''}${val || (blank && c.placeholder) || ''}${c.suffix || ''}`;
           }));
       }

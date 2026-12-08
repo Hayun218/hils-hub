@@ -13,6 +13,9 @@ import type { FormRecord, FormValue } from '@/lib/types';
 import FormView from '@/components/FormView';
 import { PageHead, ArtLink, Badge } from '@/components/ui';
 
+const inStudent = (no: number) => [2, 9, 10, 11].includes(no);
+const studentFormHref = (sid: string, no: number) => `/students/${sid}?form=${no === 2 ? 'trial' : no}`;
+
 type Mode = 'list' | 'edit' | 'source';
 
 export default function FormWorkspace({ no, md }: { no: number; md: string }) {
@@ -50,6 +53,9 @@ export default function FormWorkspace({ no, md }: { no: number; md: string }) {
   useEffect(() => {
     const openId = params.get('open');
     const found = openId && hub.forms.find(x => x.id === openId);
+    // 입학 서류(별지 2 · 9 · 10 · 11)는 학생 상세 안에서 쓴다 (오더 AA): 학생이 있으면 그 화면으로
+    const sid = (found && found.studentId) || (params.get('new') === '1' && params.get('student'));
+    if (inStudent(no) && sid) { router.replace(studentFormHref(sid, no)); return; }
     if (found) { setCur(found); setSaved(true); setMode('edit'); router.replace(`/forms/${no}`); }
     else if (params.get('new') === '1') { start(params.get('student') || undefined); router.replace(`/forms/${no}`); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -114,7 +120,9 @@ export default function FormWorkspace({ no, md }: { no: number; md: string }) {
                 const c = completion(tpl.blocks, r.values);
                 return (
                   <tr key={r.id}>
-                    <td><button className="linklike" onClick={() => { setCur(r); setSaved(true); setMode('edit'); }}>{r.title}</button>{r.private && <> <Badge tone="line">비공개</Badge></>}</td>
+                    <td>{inStudent(no) && r.studentId
+                      ? <Link href={studentFormHref(r.studentId, no)}>{r.title}</Link>
+                      : <button className="linklike" onClick={() => { setCur(r); setSaved(true); setMode('edit'); }}>{r.title}</button>}{r.private && <> <Badge tone="line">비공개</Badge></>}</td>
                     {f.student && <td>{nameOf(r.studentId) || <span className="muted">-</span>}</td>}
                     <td className="small">{r.author}</td>
                     <td className="small date">{r.date}</td>

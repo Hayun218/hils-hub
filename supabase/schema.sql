@@ -38,7 +38,7 @@ create table if not exists students (
   school_level text not null check (school_level in ('초등', '중고등')),
   boarding boolean not null default true,
   status text not null default '문의' check (status in ('문의', '체험입학', '재학', '졸업', '퇴교')),
-  admission jsonb,                              -- 입학 진행 {stage 문의·상담·체험·합격·보류, inquiredAt, consultAt, trialFrom, decidedAt, source, note}
+  admission jsonb,                              -- 입학 진행 {stage 문의·상담·체험·합격·보류·불합격, inquiredAt, consultAt, trialFrom, decidedAt, source, note, consults[{id, date, time, by, attendees[], traits, attitude, family}]}
   history jsonb not null default '[]',          -- 학적 이력 [{date, status, note}]
   homeroom uuid references staff (id),
   en_level text,

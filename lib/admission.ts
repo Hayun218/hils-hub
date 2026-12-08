@@ -2,12 +2,12 @@
 // 학생 상태(status)와 맞춘다: 문의 · 상담 · 보류 = '문의', 체험 · 합격 = '체험입학', 입학 처리 뒤 = '재학'.
 import type { AdmissionStage, Student, StudentStatus } from './types';
 
-export const STAGES: AdmissionStage[] = ['문의', '상담', '체험', '합격', '보류'];
+export const STAGES: AdmissionStage[] = ['문의', '상담', '체험', '합격', '보류', '불합격'];
 
 /** 지금 단계 (재학 이후는 null) */
 export function stageOf(s: Student): AdmissionStage | null {
   if (s.status === '체험입학') return s.admission?.stage === '합격' ? '합격' : '체험';
-  if (s.status === '문의') return s.admission?.stage && ['문의', '상담', '보류'].includes(s.admission.stage) ? s.admission.stage : '문의';
+  if (s.status === '문의') return s.admission?.stage && ['문의', '상담', '보류', '불합격'].includes(s.admission.stage) ? s.admission.stage : '문의';
   return null;
 }
 
@@ -18,6 +18,7 @@ export const NEXT_STEP: Record<AdmissionStage, string> = {
   체험: '체험 끝나면 교사회 심사 (별지 2)',
   합격: '원서(별지 9) · 서약서(별지 11) 받고 입학 처리',
   보류: '다시 연락할 때 문의로 되돌리기',
+  불합격: '—',
 };
 
 /** 다음 단계로 넘기는 변경 (합격 다음은 입학 처리 창에서) */

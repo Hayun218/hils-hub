@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui';
 import CadenceTodos from '@/components/CadenceTodos';
 import { unpaidInvoices } from '@/lib/finance';
 import { openRequests } from '@/lib/interviewRequest';
-import { stageOf } from '@/lib/admission';
+import { stepOf } from '@/lib/admissionFlow';
 import { dueSoon, expiring } from '@/lib/recurring';
 import { leaveTodos } from '@/lib/staff';
 import { kpiTodos } from '@/lib/kpiTodos';
@@ -72,13 +72,13 @@ export default function Dashboard() {
     // KPI 검토 · 발표 평가 · 돌아보기 확인 한 줄 (manager 12:22 · 12:40): KPI 화면 "지금 할 일"과 같은 목록(lib/kpiTodos kpiNow)의 길이
     { label: '쿼터 KPI · 돌아보기 확인', href: '/students/kpi?tab=review', n: kpi.confirm, tone: 'gold' },
     { label: '쿼터 KPI 마감 안 한 학생', href: '/students/kpi?tab=notClosed', n: kpi.notClosed },
-    // 입학: 상담 잡을 문의 · 입학 처리할 합격 (체험 중인 학생은 기다리는 중이라 세지 않는다)
+    // 입학 절차 (오더 AA): 입학 절차 중인 학생 모두(문의 ~ 입학), 각자 다음 할 일은 입학 화면 줄의 단추
     // 정기 업무 · 문서 만료 (지난 것 + 곧 다가오는 것)
     { label: '정기 업무', href: '/admin/routine', n: dueSoon(hub.duties || [], today, hub.calendar).length },
     // 이직 예정 교직원: 예정일 14일 전부터(지나도 계속) 담임 · 시간표 · 정기 업무가 남아 있으면 관리자에게 (오더 S)
     ...(can(auth.me, 'admin') ? [{ label: HOMEROOM_ON ? '이직 예정 교직원의 담임 · 시간표 넘기기' : '이직 예정 교직원의 시간표 · 정기 업무 넘기기', href: '/admin/staff', n: leaveTodos(hub.teachers, hub, today).length, tone: 'gold' as const }] : []),
     { label: '만료 다가오는 문서', href: '/admin/routine', n: expiring(hub.documents || [], today).length },
-    { label: '입학 문의 · 합격 처리', href: '/students/admission', n: hub.students.filter(x => { const st = stageOf(x); return st === '문의' || st === '합격'; }).length },
+    { label: '입학 절차 진행', href: '/students/admission', n: hub.students.filter(x => !!stepOf(x, hub.forms)).length },
     // 증명서 승인 대기 (오더 C): 학생 신청은 교직원 모두, 관리자는 교직원 본인 신청까지
     { label: '증명서 신청 승인 대기', href: '/admin/certificates', n: (hub.certRequests || []).filter(r => r.status === '신청' && (r.studentId || can(auth.me, 'admin'))).length, tone: 'gold' },
     { label: '학생 자기 평가 · 면담 신청', href: '/records/interviews', n: openRequests(hub.interviewRequests).filter(r => planStudents.some(s => s.id === r.studentId)).length, tone: 'gold' },
