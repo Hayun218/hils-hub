@@ -9,6 +9,7 @@ import { periodOf } from '@/lib/reports';
 import { reviewedThisSemester, semesterEnd, semesterOf } from '@/lib/graduation';
 import type { Student } from '@/lib/types';
 import { isMoreHref } from '@/lib/menu';
+import { hrText } from '@/lib/homeroom';
 
 const dday = (today: string, end: string) => {
   const n = Math.round((new Date(end).getTime() - new Date(today).getTime()) / 86400000);
@@ -34,7 +35,7 @@ export default function CadenceTodos({ students, today, scope }: { students: Stu
     { label: '출석 체크', total: n, left: count(s => !hub.attendance[today]?.[s.id]), href: '/records/attendance' },
   ];
   const quarterly: Item[] = [
-    { label: '정기 면담 (담임)', total: n, href: '/records/interviews',
+    { label: hrText('정기 면담 (담임)', '정기 면담'), total: n, href: '/records/interviews',
       left: count(s => !hub.records.some(r => r.studentId === s.id && r.type === 'interview' && r.data.kind === '정기' && inQ(r.date))) },
     { label: '성적 입력', total: n, href: '/records/grades', note: '이번 쿼터 성적이 하나도 없는 학생',
       left: count(s => !hub.grades.some(g => inQ(g.date) && g.scores[s.id] && Object.values(g.scores[s.id]).some(v => String(v).trim()))) },

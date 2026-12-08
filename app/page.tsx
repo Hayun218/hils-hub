@@ -95,7 +95,7 @@ export default function Dashboard() {
   ];
   const d = new Date(today);
 
-  // 담임 계정: 내 담임 학생의 할 일 (제35조 제3항: 월 1회 모임, 쿼터마다 개별 면담)
+  // 담임 계정: 내 담임 학생의 할 일 — 담임 스위치를 켰을 때만 (lib/homeroomSwitch.ts, 정기 면담은 제35조 제2항 제4호)
   const me = auth.me?.teacherId;
   const q = quarterOf(today);
   const mine = myHomeroomStudents(active, me);
