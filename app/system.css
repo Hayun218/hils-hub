@@ -1903,7 +1903,9 @@ table.t.t-2line td { height: var(--table-row-h-2); }
 .af-doc.t-ok .af-doc-state { color: var(--fg-secondary, var(--cn-50)); }
 .af-doc.next { background: var(--tone-caution-bg); }
 .af-doc.next .af-doc-label, .af-doc.next .af-doc-state { color: var(--tone-caution-fg); font-weight: 600; }
-.af-add { margin: 8px 0 0 8px; }
+.af-add { margin: 4px 0 8px 8px; }
+/* 상담 일지 창 글 칸: 두 줄에서 시작, 내용만큼 늘어남(최대 6줄) */
+.modal textarea.af-ta { min-height: 0; height: auto; resize: vertical; field-sizing: content; min-block-size: calc(2lh + 18px); max-block-size: calc(6lh + 18px); }
 .af-act { display: flex; justify-content: flex-start; gap: 8px; margin-top: 16px; }
 .af-closed { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; font: 400 var(--t-label1); }
 .af-fold > summary { cursor: pointer; list-style: none; padding: 10px 0; font: 400 var(--t-label1); color: var(--fg-primary); border-bottom: 1px solid var(--table-line); }

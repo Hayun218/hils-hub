@@ -44,7 +44,7 @@ export default function AdmissionPage() {
     <div className="page flat">
       <PageHead
         title="입학"
-        desc={<>문의 → 상담 → 체험 입학 → 합격 여부 → 입학 <ArtLink no={28} /></>}
+        refs={<ArtLink no={28} />}
         right={<button className="btn primary" onClick={() => setAdding(true)}>+ 문의 받기</button>}
       />
       <ListTabs value={view} onChange={setView} items={STEPS.map(x => ({ key: x, count: count(x) }))} />

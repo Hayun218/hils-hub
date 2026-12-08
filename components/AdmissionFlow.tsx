@@ -109,6 +109,10 @@ export function AdmissionFlowSection({ s, onAdmit }: { s: Student; onAdmit: () =
                   {step === '문의' && (a?.note || s.note) && <p className="af-note">{a?.note || s.note}</p>}
                   {step === '상담' && <>
                     <ul className="af-docs">
+                      {/* 상담 일지가 먼저 (manager 피드백 3). 없으면 "상담 일지" 줄 하나(다음에 쓸 것) + 주요 단추, 있으면 줄마다 날짜 · 상담자 + 작은 "+ 상담 일지" */}
+                      {consults.length === 0 && <li><button type="button" className="af-doc t-caution next" onClick={() => setEditing('new')}>
+                        <span className="af-dot" aria-hidden /><span className="af-doc-label">상담 일지</span><span className="af-doc-state">다음에 쓸 것</span>
+                      </button></li>}
                       {consults.map(c => (
                         <li key={c.id}><button type="button" className="af-doc t-ok" onClick={() => setEditing(c)}>
                           <span className="af-dot" aria-hidden />
@@ -116,10 +120,10 @@ export function AdmissionFlowSection({ s, onAdmit }: { s: Student; onAdmit: () =
                           <span className="af-doc-state">{[hub.teacherName(c.by), c.attendees.join(' · ')].filter(Boolean).join(' · ')}</span>
                         </button></li>
                       ))}
+                      {consults.length > 0 && <li><button type="button" className="linklike small af-add" onClick={() => setEditing('new')}>+ 상담 일지</button></li>}
                       {docLine(s, forms, 9)}
                       {docLine(s, forms, 10, undefined, true)}
                     </ul>
-                    <button type="button" className="linklike small af-add" onClick={() => setEditing('new')}>+ 상담 일지{consults.length ? ' 하나 더' : ''}</button>
                   </>}
                   {step === '체험 입학' && <ul className="af-docs"><TrialLines s={s} live /></ul>}
                   {step === '합격 여부' && <ul className="af-docs"><TrialLines s={s} live={false} /></ul>}
@@ -223,22 +227,23 @@ export function ConsultModal({ s, consult, onClose, onSaved }: { s: Student; con
       <div className="modal" onClick={e => e.stopPropagation()}>
         <h2>{s.name} 입학 상담 일지</h2>
         <div className="stack">
-          <div className="grid g2">
+          <div className="grid g3">
             <label className="field">날짜<input type="date" value={c.date} onChange={e => set({ date: e.target.value || d })} /></label>
             <label className="field">시간<input type="time" value={c.time || ''} onChange={e => set({ time: e.target.value })} /></label>
+            <label className="field">상담자<select value={c.by} onChange={e => set({ by: e.target.value })}>
+            {!c.by && <option value="">고르세요</option>}
+            {staff.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select></label>
           </div>
           <div className="field">함께 온 사람
             <div className="filter-chips" role="group" aria-label="함께 온 사람">
               {ATTENDEES.map(x => { const on = c.attendees.includes(x); return <button key={x} type="button" aria-pressed={on} className={on ? 'on' : ''} onClick={() => set({ attendees: on ? c.attendees.filter(y => y !== x) : [...c.attendees, x] })}>{x}</button>; })}
             </div>
           </div>
-          <label className="field">상담자<select value={c.by} onChange={e => set({ by: e.target.value })}>
-            {!c.by && <option value="">고르세요</option>}
-            {staff.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select></label>
-          <label className="field">학생 특이 사항<textarea rows={2} value={c.traits || ''} onChange={e => set({ traits: e.target.value })} /></label>
-          <label className="field">태도<textarea rows={2} value={c.attitude || ''} onChange={e => set({ attitude: e.target.value })} /></label>
-          <label className="field">가정 · 학부모 <span className="muted small">지원 동기 · 요청</span><textarea rows={2} value={c.family || ''} onChange={e => set({ family: e.target.value })} /></label>
+          {/* 글 칸은 두 줄 높이에서 시작해 내용만큼 늘어난다 — 창 전체가 높이 720에 스크롤 없이 (manager 피드백 1) */}
+          <label className="field">학생 특이 사항<textarea className="af-ta" rows={2} value={c.traits || ''} onChange={e => set({ traits: e.target.value })} /></label>
+          <label className="field">태도<textarea className="af-ta" rows={2} value={c.attitude || ''} onChange={e => set({ attitude: e.target.value })} /></label>
+          <label className="field">가정 · 학부모<textarea className="af-ta" rows={2} value={c.family || ''} placeholder="지원 동기 · 요청" onChange={e => set({ family: e.target.value })} /></label>
         </div>
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 18 }}>
           {consult && <button className="btn ghost" style={{ marginRight: 'auto' }} onClick={remove}>지우기</button>}
