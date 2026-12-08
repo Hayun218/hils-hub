@@ -5,7 +5,7 @@
 // ?student=<id>&check=<지표>로 들어오면 그 학생 반을 고르고 그 줄을 연다 (학생 자료 요약에서 오는 길)
 import Link from 'next/link';
 import { Fragment, Suspense, useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useHub } from '@/lib/store';
 import { today, gradeLabel } from '@/lib/rules';
 import { TRACK_CLASS, TRACK_LABEL, checkChanges, gradStatus, gradSummary, itemsOf, reviewedThisSemester, semesterOf, trackOf, type GradStatus } from '@/lib/graduation';
@@ -36,9 +36,12 @@ export default function GraduationPage() {
 function Graduation() {
   const hub = useHub();
   const params = useSearchParams();
+  const router = useRouter();
   const [tab, setTab] = useState<Tab>('졸업 요건 현황');
   const [cls, setCls] = useState('콜링반');
-  const [open, setOpen] = useState<Open>(null);
+  const [open, setOpenRaw] = useState<Open>(null);
+  // 넘어온 주소(?student=&check=)는 줄을 닫거나 바꾸면 지운다 — 새로 고쳐도 닫은 줄이 다시 열리지 않게 (check AB 권장 3)
+  const setOpen = (o: Open) => { setOpenRaw(o); if (qs && (!o || o.sid !== qs || o.key !== qk)) router.replace('/students/graduation', { scroll: false }); };
   // 학생 자료 요약에서 온 길: 그 학생 반을 고르고 그 줄을 연 뒤 보이게
   const qs = params.get('student'), qk = params.get('check');
   useEffect(() => {
@@ -46,7 +49,7 @@ function Graduation() {
     if (!s) return;
     setTab('졸업 요건 현황');
     setCls(s.classGroup || '전체');
-    if (qk) setOpen({ sid: s.id, key: qk });
+    if (qk) setOpenRaw({ sid: s.id, key: qk });
     const h = setTimeout(() => document.getElementById(`grad-row-${s.id}`)?.scrollIntoView({ block: 'center' }), 50);
     return () => clearTimeout(h);
   }, [qs, qk, hub.students]);

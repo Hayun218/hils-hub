@@ -12,6 +12,7 @@ import { TRACK_LABEL, gradStatus, gradSummary, itemsOf, readingCount, trackOf, v
 import { deleteFile, openFile, putFile } from '@/lib/fileStore';
 import type { GradTrack, PresentType, Student, Submission, SubmissionKind } from '@/lib/types';
 import { Badge, ConfirmDialog } from './ui';
+import { undoToast } from '@/lib/toast';
 import ReadingLogPaper from './ReadingLogPaper';
 import GradMark from './GradMark';
 import { toast } from '@/lib/toast';
@@ -253,15 +254,29 @@ export function TeacherCheck({ student, k, onClose }: { student: Student; k: str
   const noteRef = useRef<HTMLInputElement>(null);
   useEffect(() => { const h = requestAnimationFrame(() => noteRef.current?.focus()); return () => cancelAnimationFrame(h); }, []); // 열면 메모 칸 (check 학적 권장)
   if (!i) return null;
+  const saveNote = (v: string) => { const note = v.trim(); if (note !== (c?.note || '')) hub.setGradCheck(student.id, k, { done: !!c?.done, date: c?.date, note: note || undefined }); };
+  // 확인 풀기: 바로 풀고 토스트로 되돌리기 (지우기 규칙, check AB 권장 2)
+  const uncheck = () => {
+    if (!c) return;
+    const prev = { ...c };
+    hub.setGradCheck(student.id, k, c.note ? { done: false, note: c.note } : null);
+    undoToast(`${student.name} · ${i.label} 확인을 풀었습니다`, () => hub.setGradCheck(student.id, k, prev));
+  };
   return (
     <div className="rec-check-pop">
       <span className="rec-check-label">{i.label}</span>
       <span className="rec-check-target">{i.target[t]}{!c?.done && st.status === '진행' && <span className="rec-check-hint"> · {st.detail}</span>}</span>
       <input ref={noteRef} className="input compact rec-check-note" defaultValue={c?.note || ''} placeholder="메모 (선택)" aria-label={`${i.label} 메모`}
-        onBlur={e => { const note = e.target.value.trim(); if (note !== (c?.note || '')) hub.setGradCheck(student.id, k, { done: !!c?.done, date: c?.date, note: note || undefined }); }} />
+        onBlur={e => saveNote(e.target.value)}
+        onKeyDown={e => {
+          // Enter = 확인(이미 확인된 칸이면 메모만 저장하고 닫기), Esc = 닫기 (check AB 권장 1)
+          if (e.nativeEvent.isComposing) return;
+          if (e.key === 'Enter') { e.preventDefault(); const note = e.currentTarget.value.trim() || undefined; hub.setGradCheck(student.id, k, c?.done ? { ...c, note } : { done: true, date: today(), note }); onClose(); }
+          if (e.key === 'Escape') { e.preventDefault(); saveNote(e.currentTarget.value); onClose(); }
+        }} />
       {c?.done
-        ? <button className="btn sm rec-check-on" onClick={() => hub.setGradCheck(student.id, k, c.note ? { done: false, note: c.note } : null)} title="눌러서 취소">✓ 확인 {c.date?.slice(5).replace('-', '/')}</button>
-        : <button className="btn sm primary" onClick={() => { hub.setGradCheck(student.id, k, { done: true, date: today(), note: c?.note }); onClose(); }}>확인</button>}
+        ? <button className="btn sm rec-check-on" onClick={uncheck} title="눌러서 확인 풀기 (되돌리기 가능)">✓ 확인 {c.date?.slice(5).replace('-', '/')}</button>
+        : <button className="btn sm primary" onClick={() => { hub.setGradCheck(student.id, k, { done: true, date: today(), note: noteRef.current?.value.trim() || c?.note }); onClose(); }}>확인</button>}
       <button className="btn sm" onClick={onClose}>닫기</button>
     </div>
   );
