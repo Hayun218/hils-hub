@@ -16,7 +16,7 @@ export default function LifePaper({ sheet, onSheet, studentId, onSaved }: { shee
   const auth = useAuth();
   const [sid, setSid] = useState(studentId || '');
   const [date, setDate] = useState(today());
-  const [author, setAuthor] = useState(() => defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId, hub.students.find(x => x.id === studentId)?.homeroom, ...hub.teachers.filter(t => t.homeroomFor).map(t => t.id)));
+  const [author, setAuthor] = useState(() => defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId));
   const students = hub.students.filter(x => x.status === '재학').sort((a, b) => a.name.localeCompare(b.name));
   const s = hub.students.find(x => x.id === sid);
   const q = quarterOf(date);

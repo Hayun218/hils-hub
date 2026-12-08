@@ -19,7 +19,6 @@ import { withCurrentStages } from './curriculum';
 import { seed } from './seed';
 import { dropStudents } from './quarterKpi';
 import { today, demeritsInQuarter, guidanceCount, quarterOf, setQuarterStarts, stageFor } from './rules';
-import { assignHomerooms } from './homeroom';
 import { toast } from '@/lib/toast';
 import { guardRecordPatch } from './interviewKind';
 
@@ -32,21 +31,12 @@ async function fetchRoster(): Promise<{ students: Student[]; teachers: Teacher[]
   } catch { return { students: [], teachers: [] }; }
 }
 
-/** 담임이 없는(또는 없는 교사를 가리키는) 재학생에게 제35조 규칙으로 담임을 정한다 */
-function fillHomerooms(students: Student[], teachers: Teacher[]): Student[] {
-  const ids = new Set(teachers.map(t => t.id));
-  const missing = students.filter(s => s.status === '재학' && !ids.has(s.homeroom));
-  if (!missing.length) return students;
-  const { map } = assignHomerooms(missing, teachers);
-  return students.map(s => (map[s.id] ? { ...s, homeroom: map[s.id] } : s));
-}
-
 /** 실제 명단(reference/private/roster.csv, staff.csv)이 있으면 그 명단으로, 없으면 가상 시연 데이터로 시작한다 */
 async function initialState(): Promise<{ state: HubState; source: 'roster' | 'demo' }> {
   const { students, teachers } = await fetchRoster();
   if (students.length) {
     const ts = teachers.length ? teachers : seed.teachers;
-    return { state: { ...seed, students: fillHomerooms(students, ts), teachers: ts, records: [], purchases: [], diagnostics: [] }, source: 'roster' };
+    return { state: { ...seed, students, teachers: ts, records: [], purchases: [], diagnostics: [] }, source: 'roster' };
   }
   return { state: seed, source: 'demo' };
 }
@@ -59,7 +49,7 @@ async function mergeRoster(saved: HubState): Promise<HubState> {
   let ts = saved.teachers;
   const demoTeachers = ts.every(t => seed.teachers.some(x => x.id === t.id));
   if (teachers.length && demoTeachers) ts = teachers;
-  else if (teachers.length) ts = ts.map(t => { const f = teachers.find(x => x.id === t.id); return f ? { ...f, ...t, strengths: t.strengths ?? f.strengths, homeroomFor: t.homeroomFor ?? f.homeroomFor, role: t.role ?? f.role } : t; });
+  else if (teachers.length) ts = ts.map(t => { const f = teachers.find(x => x.id === t.id); return f ? { ...f, ...t, strengths: t.strengths ?? f.strengths, role: t.role ?? f.role } : t; });
   // 명단(roster.csv)에서 지운 학생(r번호)은 저장된 기록과 함께 뺀다 (예: 자퇴로 원본에서 삭제)
   const gone = new Set(saved.students.filter(s => /^r\d+$/.test(s.id) && !byId.has(s.id)).map(s => s.id));
   if (gone.size) {
@@ -79,7 +69,7 @@ async function mergeRoster(saved: HubState): Promise<HubState> {
   });
   // 가상 시연 구입 신청(p1–p5, 없는 교사)은 실제 명단에서 뺀다
   const purchases = saved.purchases.filter(p => !(/^p\d$/.test(p.id) && !ts.some(t => t.id === p.requester)));
-  return { ...saved, teachers: ts, students: fillHomerooms(ss, ts), purchases };
+  return { ...saved, teachers: ts, students: ss, purchases };
 }
 
 interface Hub extends HubState {

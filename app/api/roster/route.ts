@@ -35,7 +35,6 @@ async function readTeachers(): Promise<Teacher[]> {
     id: col(r, 'id'),
     name: col(r, '이름'),
     role: (col(r, '역할') || '교사') as StaffRole,
-    homeroomFor: (['초등', '중고등'].includes(col(r, '담임')) ? col(r, '담임') : undefined) as Teacher['homeroomFor'],
     subjects: col(r, '과목') ? col(r, '과목').split('/').map(x => x.trim()) : [],
     areas: col(r, '운영영역') ? col(r, '운영영역').split('/').map(x => x.trim()) : [],
     leaving: col(r, '이직') === '예정' || undefined,

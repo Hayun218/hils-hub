@@ -40,8 +40,8 @@ function QuickMeritRow({ onSaved, onClose, studentId }: { onSaved: (recordId: st
   useEffect(() => { first.current?.focus(); }, []);
   const points = pts ?? item.points;
   const students = hub.students.filter(x => x.status === '재학').sort((a, b) => a.name.localeCompare(b.name));
-  // 기록 교사: 내 연결 교사 → 학생 담임 → 담임 교사들, 퇴직자는 건너뜀 (lib/staff.ts defaultTeacher)
-  const author = defaultTeacher(hub.teachers, today(), auth.me?.teacherId, hub.students.find(x => x.id === sid)?.homeroom, ...hub.teachers.filter(t => t.homeroomFor).map(t => t.id));
+  // 기록 교사: 내 연결 교사 → 첫 재직 교사, 퇴직자는 건너뜀 (lib/staff.ts defaultTeacher)
+  const author = defaultTeacher(hub.teachers, today(), auth.me?.teacherId);
 
   const save = () => {
     const s = hub.students.find(x => x.id === sid);

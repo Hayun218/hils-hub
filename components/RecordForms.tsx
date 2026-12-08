@@ -61,8 +61,8 @@ export function AuthorDate({ author, setAuthor, date, setDate }: { author: strin
 function useBase(s: Student) {
   const hub = useHub();
   const auth = useAuth();
-  // 기록 교사 기본값: 로그인한 교직원과 연결된 교사 → 담임 → 첫 교사 (퇴직자는 건너뜀, lib/staff.ts)
-  const [author, setAuthor] = useState(() => defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId, s.homeroom));
+  // 기록 교사 기본값: 로그인한 교직원과 연결된 교사 → 첫 교사 (퇴직자는 건너뜀, lib/staff.ts)
+  const [author, setAuthor] = useState(() => defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId));
   const [date, setDate] = useState(today());
   return { author, setAuthor, date, setDate };
 }
