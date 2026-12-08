@@ -8,6 +8,7 @@ import { ArtLink } from './ui';
 import CellInput from './CellInput';
 import { defaultTeacher, optionLabel, pickable } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
+import { homeroomAuthors } from '@/lib/homeroom';
 
 export type Sheet = '상점·벌점' | '생활·훈육 기록지';
 
@@ -16,7 +17,7 @@ export default function LifePaper({ sheet, onSheet, studentId, onSaved }: { shee
   const auth = useAuth();
   const [sid, setSid] = useState(studentId || '');
   const [date, setDate] = useState(today());
-  const [author, setAuthor] = useState(() => defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId, hub.students.find(x => x.id === studentId)?.homeroom, ...hub.teachers.filter(t => t.homeroomFor).map(t => t.id)));
+  const [author, setAuthor] = useState(() => defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId, ...homeroomAuthors(hub.students.find(x => x.id === studentId), hub.teachers)));
   const students = hub.students.filter(x => x.status === '재학').sort((a, b) => a.name.localeCompare(b.name));
   const s = hub.students.find(x => x.id === sid);
   const q = quarterOf(date);

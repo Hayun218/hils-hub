@@ -9,6 +9,7 @@ import { achievement, canAcceptDraft, currentOf, editedSinceReturn, KPI_KINDS, q
 import type React from 'react';
 import type { CareerPlan, KpiItem, KpiKind, QuarterKpi, ShownStatus } from '@/lib/types';
 import { ConfirmDialog, Select } from './ui';
+import { hrText } from '@/lib/homeroom';
 
 export type MeKpi = {
   period: string; calling: boolean; young: boolean;
@@ -200,9 +201,9 @@ function Write({ kpi, career, post, goPlan }: { kpi: MeKpi; career: CareerPlan |
       })}
       </div>
       <div className="stu-kpi-acts">
-        <span className="stu-sub">1~3개, 종류마다 하나. 적는 대로 저장돼요. 다 쓰면 담임에게 보냅니다</span>
+        <span className="stu-sub">1~3개, 종류마다 하나. 적는 대로 저장돼요. 다 쓰면 {hrText('담임', '선생님')}에게 보냅니다</span>
         {autoMsg && !changed && <span className="stu-saved" role="status">{autoMsg}</span>}
-        <button className="stu-cta" disabled={!items.length || (returned && !edited)} title={returned && !edited ? '고친 뒤에 다시 보낼 수 있어요' : undefined} onClick={() => post({ op: 'send', items })}>{returned ? '다시 보내기' : '담임에게 보내기'}</button>
+        <button className="stu-cta" disabled={!items.length || (returned && !edited)} title={returned && !edited ? '고친 뒤에 다시 보낼 수 있어요' : undefined} onClick={() => post({ op: 'send', items })}>{returned ? '다시 보내기' : `${hrText('담임', '선생님')}에게 보내기`}</button>
       </div>
       <button type="button" className="stu-kpi-plan" onClick={goPlan}>이번 주 계획으로 가기</button>
     </div>

@@ -13,6 +13,7 @@ import { PageHead, Badge, FilterChips, Select, ConfirmDialog } from '@/component
 import { toast } from '@/lib/toast';
 import { TOPICS, matchInterview, readInterview } from '@/lib/interviewKind';
 import type { InterviewTopic } from '@/lib/types';
+import { myHomeroomStudents } from '@/lib/homeroom';
 
 type Kind = '전체' | '정기' | '신청' | '지도';
 type Topic = '전체' | InterviewTopic;
@@ -66,7 +67,7 @@ function Interviews() {
   const openRec = openId ? hub.records.find(r => r.id === openId) : undefined;
 
   // 담임 계정이면 정기 면담 남음은 내 담임 학생만 (check 권장: 전교생 칩이 두 줄을 채움)
-  const myHome = mine && hub.students.some(s => s.homeroom === mine && s.status === '재학');
+  const myHome = myHomeroomStudents(hub.students, mine || undefined).length > 0; // 담임 스위치가 꺼져 있으면 false (오더 Z)
   const noRegular = hub.students.filter(s => s.status === '재학' && (!myHome || s.homeroom === mine) && !hub.records.some(r => r.studentId === s.id && r.type === 'interview' && r.data.kind === '정기' && quarterOf(r.date) === q && r.date.startsWith(today().slice(0, 4))));
   const pendingGuidance = hub.students.filter(s => s.status === '재학').flatMap(s => {
     const n = guidanceCount(hub.records, s.id);
@@ -77,7 +78,7 @@ function Interviews() {
   });
 
   // 학생이 보낸 자기 평가 · 면담 신청 (아직 면담 전). 담임이면 내 담임 학생 것만
-  const myStudents = mine && hub.students.some(s => s.homeroom === mine) ? new Set(hub.students.filter(s => s.homeroom === mine).map(s => s.id)) : null;
+  const myStudents = myHome ? new Set(hub.students.filter(s => s.homeroom === mine).map(s => s.id)) : null;
   const requests = openRequests(hub.interviewRequests).filter(r => !myStudents || myStudents.has(r.studentId));
   const req = fromReq ? (hub.interviewRequests || []).find(r => r.id === fromReq) : undefined;
   const nameOf = (id: string) => hub.students.find(s => s.id === id)?.name || '';

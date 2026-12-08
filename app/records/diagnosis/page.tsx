@@ -1,6 +1,6 @@
 'use client';
 // 진단평가 (제20조, 제25조 제2항, 별표 7 제4호): 문해력·영어·수학. 입학 첫 주와 매년 1쿼터 첫 주(정기)에 보고,
-// 그 밖에는 학생이 쿼터별 담임 정기 면담에서 신청하고 담임이 시행을 정하면 추가로 본다 (학기마다 1회까지).
+// 그 밖에는 학생이 쿼터별 정기 면담에서 신청하고 면담한 교사가 과목 교사와 시행을 정하면 추가로 본다 (학기마다 1회까지).
 // 회차별로 문항지와 결과를 학년도별로 보관하고, 판정 레벨을 학생 레벨에 반영한다.
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
@@ -123,7 +123,7 @@ function ExamSheet({ exam: d, onBack }: { exam: DiagnosticExam; onBack: () => vo
     up({ results });
   };
   const pending = levelField ? students.filter(s => d.results[s.id]?.level && !d.results[s.id]?.applied) : [];
-  // 추가 진단평가 (제20조 제3항): 그 쿼터의 담임 정기 면담(또는 신청 면담, 예전 학습 면담 포함) 기록이 있는지, 같은 학기에 이미 봤는지
+  // 추가 진단평가 (제20조 제3항): 그 쿼터의 정기 면담(또는 신청 면담, 예전 학습 면담 포함) 기록이 있는지, 같은 학기에 이미 봤는지
   const qOf = (x: string) => `${x.slice(0, 4)}-${Math.ceil(Number(x.slice(5, 7)) / 3)}`;
   const talked = (sid: string) => hub.records.some(r => r.studentId === sid && r.type === 'interview' && ['정기', '신청'].includes(readInterview(r.data).kind) && r.date <= d.date && qOf(r.date) === qOf(d.date));
   const addFiles = async (fs: FileList | null) => {
@@ -178,7 +178,7 @@ function ExamSheet({ exam: d, onBack }: { exam: DiagnosticExam; onBack: () => vo
         <table className="t diag-table">
           <thead>
             <tr>
-              <th>학생</th>{d.round === '추가' && <th title="제20조 제3항: 쿼터별 담임 정기 면담에서 신청, 담임이 시행 결정. 학기마다 1회까지">담임 면담 · 학기 1회</th>}<th>지금</th>
+              <th>학생</th>{d.round === '추가' && <th title="제20조 제3항: 쿼터별 정기 면담에서 신청, 면담한 교사가 과목 교사와 시행 결정. 학기마다 1회까지">정기 면담 · 학기 1회</th>}<th>지금</th>
               {d.sections.map(x => <th key={x}>{x}</th>)}
               <th>판정</th>{d.subject === '수학' && <th>빈 단원</th>}<th>메모</th>{levelField && <th>반영</th>}<th />
             </tr>
@@ -209,7 +209,7 @@ function ExamSheet({ exam: d, onBack }: { exam: DiagnosticExam; onBack: () => vo
                 </tr>
               );
             })}
-            {students.length === 0 && <tr><td colSpan={d.sections.length + 6} className="empty-cell">응시 학생을 넣으세요{d.round === '추가' ? ' (정기 면담에서 신청하고 담임이 시행을 정한 학생, 제20조 제3항)' : ''}</td></tr>}
+            {students.length === 0 && <tr><td colSpan={d.sections.length + 6} className="empty-cell">응시 학생을 넣으세요{d.round === '추가' ? ' (정기 면담에서 신청하고 교사가 시행을 정한 학생, 제20조 제3항)' : ''}</td></tr>}
           </tbody>
         </table>
         <p className="tiny muted" style={{ padding: '8px 0', margin: 0 }}>
@@ -263,13 +263,13 @@ function Guide() {
         <tbody>
           {DIAG_SUBJECTS.map(k => {
             const g = DIAG_GUIDE[k];
-            return <tr key={k}><td><b>{k}</b></td><td className="small">입학 첫 주, 매년 1쿼터 첫 주 (추가: 학생 신청 · 담임 결정, 학기마다 1회까지)</td><td className="small">{g.method}</td><td className="small">{g.time}<br />{g.place}</td><td className="small">{g.teacher}</td><td className="small">{g.result}</td></tr>;
+            return <tr key={k}><td><b>{k}</b></td><td className="small">입학 첫 주, 매년 1쿼터 첫 주 (추가: 학생 신청 · 교사 결정, 학기마다 1회까지)</td><td className="small">{g.method}</td><td className="small">{g.time}<br />{g.place}</td><td className="small">{g.teacher}</td><td className="small">{g.result}</td></tr>;
           })}
         </tbody>
       </table>
       <ul className="small" style={{ lineHeight: 1.8 }}>
         <li>입학 첫 주(체험 입학 1주차)에 보고, 재학생은 원칙적으로 매년 1쿼터 첫 주에 모두 봅니다. 오전 블록에서 치르고 코어 수업을 하루 넘게 쓰지 않습니다.</li>
-        <li>레벨을 다시 편성받고 싶은 학생은 쿼터마다 하는 담임 정기 면담에서 신청하고, 시행 여부는 담임이 정합니다. 학생 1인당 학기(6개월)마다 1회까지이며, 레벨 이동은 다음 쿼터 첫 주에 합니다 (제20조 제3항).</li>
+        <li>레벨을 다시 편성받고 싶은 학생은 쿼터마다 하는 정기 면담에서 신청하고, 시행 여부는 면담한 교사가 과목 교사와 정합니다. 학생 1인당 학기(6개월)마다 1회까지이며, 레벨 이동은 다음 쿼터 첫 주에 합니다 (제20조 제3항).</li>
         <li>정기와 추가 진단평가는 가형·나형을 나눠 쓰고, 문항지와 결과는 이 화면에 학년도별로 보관합니다.</li>
         <li>단원평가(배운 범위의 성취)는 성적 화면에, 진단평가(학년 범위 전체의 출발선)는 여기에 남깁니다.</li>
       </ul>

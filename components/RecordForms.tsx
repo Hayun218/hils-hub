@@ -6,10 +6,11 @@ import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import type { RecordType, Student, StudentRecord } from '@/lib/types';
-import { today, MERIT_ITEMS, DEMERIT_ITEMS, demeritsInQuarter, guidanceCount, quarterOf, stageFor } from '@/lib/rules';
+import { today, MERIT_ITEMS, DEMERIT_ITEMS, demeritsInQuarter, guidanceCount, quarterOf, stageFor, stepLabel } from '@/lib/rules';
 import { Badge, FormLink } from './ui';
 import { defaultTeacher, optionLabel, pickable } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
+import { homeroomAuthors } from '@/lib/homeroom';
 
 export const TYPE_LABEL: Record<RecordType, string> = {
   diagnosis: '진단', level: '레벨', reading: '독서', merit: '상점', demerit: '벌점', incident: '지도 사유', interview: '면담',
@@ -23,7 +24,7 @@ export function RecordItem({ r, showStudent }: { r: StudentRecord; showStudent?:
   const d = r.data;
   const detail =
     r.type === 'merit' || r.type === 'demerit' ? `${r.type === 'merit' ? '+' : '−'}${d.points}점 · ${d.area}${d.action ? ` · ${d.action}` : ''}`
-    : r.type === 'incident' ? `${d.reason} · ${d.step}단계 · ${d.fact}`
+    : r.type === 'incident' ? `${d.reason} · ${stepLabel(d.step as number)} · ${d.fact}`
     : r.type === 'interview' ? [d.story, d.guidance, d.summary, d.promise && `합의: ${d.promise}`].filter(Boolean).join(' / ')
     : r.type === 'level' ? `${d.subject} ${d.from || '-'} → ${d.to}`
     : r.type === 'reading' ? `${d.category}${d.report ? ' · 보고서 제출' : ''}`
@@ -62,7 +63,7 @@ function useBase(s: Student) {
   const hub = useHub();
   const auth = useAuth();
   // 기록 교사 기본값: 로그인한 교직원과 연결된 교사 → 담임 → 첫 교사 (퇴직자는 건너뜀, lib/staff.ts)
-  const [author, setAuthor] = useState(() => defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId, s.homeroom));
+  const [author, setAuthor] = useState(() => defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId, ...homeroomAuthors(s, hub.teachers, false)));
   const [date, setDate] = useState(today());
   return { author, setAuthor, date, setDate };
 }

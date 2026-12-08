@@ -9,6 +9,7 @@ import { periodOf } from './reports';
 import { gradeLabel, schoolYear, today } from './rules';
 import { kpiId, kpiWindow, shownStatus } from './quarterKpi';
 import { metricsFor, pastQuarters } from './quarterReflection';
+import { HOMEROOM_ON } from './homeroomSwitch.ts';
 
 export type StudentView = NonNullable<ReturnType<typeof studentView>>;
 
@@ -29,7 +30,8 @@ export function studentView(h: Partial<HubState>, sid: string) {
   const count = (x: string) => att.filter(v => v === x).length;
   return {
     student: { id: s.id, name: s.name, classGroup: s.classGroup || s.schoolLevel, birthYear: s.birthYear, enLevel: s.enLevel, mathLevel: s.mathLevel },
-    homeroom: (h.teachers || []).find(x => x.id === s.homeroom)?.name || '',
+    // 담임 이름은 담임 스위치가 켜져 있을 때만 보낸다 (오더 Z)
+    homeroom: HOMEROOM_ON ? (h.teachers || []).find(x => x.id === s.homeroom)?.name || '' : '',
     track: TRACK_LABEL[t],
     indicators: itemsOf(t).map(i => ({ key: i.key, area: i.area, label: i.label, target: i.target[t], status: st[i.key].status, detail: st[i.key].detail })),
     reading: { count: readingCount(mini, sid), target: h.gradSettings?.[t]?.readingCount ?? null },

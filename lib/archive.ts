@@ -17,7 +17,7 @@ import type { HubState, Student, StudentRecord } from './types';
 import { reflectionSubmitted } from './quarterReflection';
 import { attendanceDocx, diagnosisDocx, gedDocx, gradDocx, gradesDocx, interviewDocx, kpiDocx, lifeDocx, studentInfoDocx } from './archiveDocs';
 import { readingLogDocx } from './readingLog';
-import { attendanceOf } from './schoolRecordModel';
+import { attendanceOf, recordTeacher } from './schoolRecordModel';
 import { schoolRecordDocx } from './schoolRecord';
 import { getFile } from './fileStore';
 import { parseForm } from './formTemplate';
@@ -87,7 +87,7 @@ export async function studentArchive(s: Student, hub: HubState, mode: ArchiveMod
     if (lifeRecs.length) life(y).file(`생활기록_${y}학년도.docx`, await lifeDocx(s, y, lifeRecs, tname));
     const sr = hub.schoolRecords.find(d => d.studentId === s.id && String(d.year) === y);
     if (sr) {
-      const head = { name: s.name, gender: s.gender || '', grade: gradeLabel(s.birthYear, Number(y)), classGroup: s.classGroup || s.schoolLevel, admittedAt: s.admittedAt || '', homeroom: tname(s.homeroom) };
+      const head = { name: s.name, gender: s.gender || '', grade: gradeLabel(s.birthYear, Number(y)), classGroup: s.classGroup || s.schoolLevel, admittedAt: s.admittedAt || '', teacher: recordTeacher(sr, s.homeroom, tname) };
       yDir(y).file(`학교생활기록부_${y}학년도.docx`, await schoolRecordDocx(sr, head, attendanceOf(hub, s.id, Number(y))));
     }
   }

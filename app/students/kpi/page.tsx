@@ -15,6 +15,7 @@ import type { QuarterKpi, ShownStatus } from '@/lib/types';
 import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
 import KpiReview from '@/components/KpiReview';
 import { toast } from '@/lib/toast';
+import { hrText, myHomeroomStudents } from '@/lib/homeroom';
 
 // 탭 3 + 전체 (오더 M 2단계, check 목록 3 I-2): "지금 할 일" = 교사가 손댈 것(검토 대기 + 발표 평가 대기). 수는 탭에만
 type Tab = '지금 할 일' | '안 씀 · 쓰는 중' | '진행 중' | '전체';
@@ -46,7 +47,7 @@ function KpiPage() {
   const [period, setPeriod] = useState(thisPeriod);
   const win = kpiWindow(hub.calendar || [], period, now);
   const myId = auth.me?.teacherId;
-  const hasMine = !!myId && hub.students.some(s => s.status === '재학' && s.homeroom === myId);
+  const hasMine = myHomeroomStudents(hub.students, myId).length > 0; // 담임 스위치가 꺼져 있으면 늘 false (오더 Z)
   const [cls, setCls] = useState(hasMine ? '내 담임' : '전체');
   const [tab, setTab] = useState<Tab>(TAB_PARAM[params.get('tab') || ''] || '지금 할 일');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -91,7 +92,7 @@ function KpiPage() {
   };
   const ctxFor = (sid: string) => {
     const s = hub.students.find(x => x.id === sid)!;
-    return { sid, period, by: myId || auth.me?.id || '', byName: auth.me?.name || '담임', now: new Date().toISOString(), calling: trackOf(s) === '고등', finalOpen: win.finalOpen };
+    return { sid, period, by: myId || auth.me?.id || '', byName: auth.me?.name || hrText('담임', '교사'), now: new Date().toISOString(), calling: trackOf(s) === '고등', finalOpen: win.finalOpen };
   };
 
   return (

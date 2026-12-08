@@ -69,7 +69,7 @@ function StatusTab({ students }: { students: Student[] }) {
   if (!tracks.length) return <div className="card muted">학생이 없습니다</div>;
   // 범례는 표 위 한 줄, 표(학교급)와 표 사이는 --section-gap (오더 Y)
   return <div className="grad-status">
-    <p className="summary-line grad-legend-line"><GradLegend /> 테두리 있는 칸은 눌러서 담임이 확인합니다.</p>
+    <p className="summary-line grad-legend-line"><GradLegend /> 테두리 있는 칸은 눌러서 교사가 확인합니다.</p>
     {tracks.map(x => <TrackTable key={x.t} track={x.t} students={x.list} />)}
   </div>;
 }

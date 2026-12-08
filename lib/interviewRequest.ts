@@ -1,5 +1,6 @@
 // 학생 자기 평가 · 면담 신청 (기획 U3 "학생: 자기 평가 · 질문 쓰기 → 담임 면담"). 서버(/api/me)와 교사 화면이 같은 규칙을 쓴다.
 import type { InterviewRequest } from './types';
+import { hrText } from './homeroom.ts';
 
 const cut = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n);
 
@@ -11,7 +12,7 @@ export function upsertRequest(list: InterviewRequest[], raw: Partial<InterviewRe
   const ask = cut(raw.ask, 1000);
   if (!ask) return { error: '면담하고 싶은 이야기를 적어 주세요' };
   const open = list.filter(r => r.studentId === sid && r.kind === '면담 신청' && r.status === '신청').length;
-  if (open >= 3) return { error: '면담 신청이 3개 기다리고 있어요. 담임 선생님과 먼저 이야기해요' };
+  if (open >= 3) return { error: `면담 신청이 3개 기다리고 있어요. ${hrText('담임 선생님', '선생님')}과 먼저 이야기해요` };
   return [...list, { id: newId, studentId: sid, kind: '면담 신청', period, good: '', hard: '', ask, createdAt: now, status: '신청' }];
 }
 

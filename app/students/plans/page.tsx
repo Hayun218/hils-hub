@@ -10,6 +10,7 @@ import { today, gradeLabel } from '@/lib/rules';
 import { mondayOf, planProgress, planState, type PlanState } from '@/lib/studyPlan';
 import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
 import { toast } from '@/lib/toast';
+import { hrText, myHomeroomStudents } from '@/lib/homeroom';
 
 const shift = (d: string, n: number) => {
   const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + n);
@@ -31,7 +32,7 @@ function PlansPage() {
   const weeks = useMemo(() => Array.from({ length: 8 }, (_, i) => shift(thisWeek, -7 * i)), [thisWeek]);
   const [week, setWeek] = useState(thisWeek);
   const myId = auth.me?.teacherId;
-  const hasMine = !!myId && hub.students.some(s => s.status === '재학' && s.homeroom === myId);
+  const hasMine = myHomeroomStudents(hub.students, myId).length > 0; // 담임 스위치가 꺼져 있으면 늘 false (오더 Z)
   // ?student=로 들어오면(쿼터 KPI 검토 창의 "주간 계획 보기") 그 학생을 연 채로, 반은 전체
   const initial = params.get('student');
   const [cls, setCls] = useState(hasMine && !initial ? '내 담임' : '전체');
@@ -116,7 +117,7 @@ function PlanPanel({ sid, week, onClose }: { sid: string; week: string; onClose:
           <h3>돌아보기</h3>
           <p className="pre">{p.reflection || <span className="muted">아직 쓰지 않았습니다 (금요일에 씁니다).</span>}</p>
           <label className="field">
-            <span>담임 피드백 <span className="tiny muted">선택 · 남기면 학생 화면에 그대로 보입니다</span></span>
+            <span>{hrText('담임', '교사')} 피드백 <span className="tiny muted">선택 · 남기면 학생 화면에 그대로 보입니다</span></span>
             <textarea className="input" rows={3} value={fb} onChange={e => setFb(e.target.value)} placeholder="잘한 것 한 가지, 다음 주에 바꿀 것 한 가지" />
           </label>
           <div className="row">

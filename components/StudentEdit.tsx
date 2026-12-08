@@ -5,7 +5,7 @@ import { useHub } from '@/lib/store';
 import { today, gradeLabel } from '@/lib/rules';
 import type { Gender, GedLevel, LeaveType, Student, StudentStatus } from '@/lib/types';
 import { backdropClose, ArtLink } from './ui';
-import { homeroomCandidates } from '@/lib/homeroom';
+import { HOMEROOM_ON, homeroomCandidates } from '@/lib/homeroom';
 import { optionLabel } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
 
@@ -53,12 +53,12 @@ export default function StudentEdit({ s, onClose }: { s: Student; onClose: () =>
           <label className="field">성별
             <select value={v.gender || ''} onChange={e => set({ gender: (e.target.value || undefined) as Gender | undefined })}><option value="">-</option><option>남</option><option>여</option></select>
           </label>
-          <label className="field">담임
+          {HOMEROOM_ON && <label className="field">담임
             <select value={v.homeroom} onChange={e => set({ homeroom: e.target.value })}>
               <option value="">미지정</option>
               {homeroomCandidates(hub.teachers, s.homeroom).map(t => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())} (현재 {counts(t.id)}명)</option>)}
             </select>
-          </label>
+          </label>}
           <div className="field">생활
             <div className="row" style={{ paddingTop: 6 }}>
               <label className="check small"><input type="checkbox" checked={v.boarding} onChange={e => set({ boarding: e.target.checked })} /> 기숙</label>

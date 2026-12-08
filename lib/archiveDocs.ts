@@ -9,6 +9,7 @@ import { achievement, currentOf, quarterRate } from './quarterKpi';
 import { GRAD_ITEMS, TRACK_LABEL, gradStatus, itemsOf, trackOf } from './graduation';
 import { gradeLabel, today } from './rules';
 import { interviewLabel, readInterview } from './interviewKind';
+import { HOMEROOM_ON, hrText } from './homeroom.ts';
 
 const F = 'Malgun Gothic';
 const line = { style: BorderStyle.SINGLE, size: 6, color: '333333' };
@@ -33,7 +34,7 @@ export function studentInfoDocx(s: Student, tname: (id: string) => string) {
     ...title('학 생 정 보', `HILS · ${today()} 기준`),
     table([
       ['이름', s.name], ['출생 연도', `${s.birthYear} (${gradeLabel(s.birthYear)})`], ['반', s.classGroup || s.schoolLevel], ['성별', s.gender || ''],
-      ['담임', tname(s.homeroom)], ['입학일', s.admittedAt || ''], ['상태', `${s.status}${s.leaveType ? ` · ${s.leaveType}` : ''}`],
+      ...(HOMEROOM_ON ? [['담임', tname(s.homeroom)]] : []), ['입학일', s.admittedAt || ''], ['상태', `${s.status}${s.leaveType ? ` · ${s.leaveType}` : ''}`],
       ['상태 변경일', s.statusDate || ''], ['사유', s.statusReason || ''], ['영어·수학 레벨', `${s.enLevel || '-'} / ${s.mathLevel || '-'}`],
       ['보호자', `${s.guardian} ${s.guardianPhone}`], ['기록 동의', s.consent ? '예 (제28조 제4항)' : '아니오'], ['비고', s.note || ''],
     ], true),
@@ -82,7 +83,7 @@ export function kpiDocx(s: Student, year: string, sheets: QuarterKpi[], current:
       ...(r.good ? [['잘한 것', r.good]] : []), ...(r.hard ? [['어려웠던 것', r.hard]] : []), ...(r.next ? [['다음 쿼터에 바꿀 것', r.next]] : []),
       ...(r.feedback ? [['교사 피드백', `${r.feedback}${r.feedbackBy ? ` (${tname(r.feedbackBy)})` : ''}`]] : []),
       ['확정', r.confirmedAt ? `${r.confirmedAt.slice(0, 10)}${r.confirmedBy ? ` · ${tname(r.confirmedBy)}` : ''}` : '확정 전'],
-      ...(r.writtenBy ? [['적은 사람', `담임이 받아 적음 (${tname(r.writtenBy)})`]] : []),
+      ...(r.writtenBy ? [['적은 사람', `${hrText('담임이', '교사가')} 받아 적음 (${tname(r.writtenBy)})`]] : []),
     ];
     return [p('돌아보기'), table(rows, true)];
   };

@@ -16,6 +16,7 @@ import { dueSoon, expiring } from '@/lib/recurring';
 import { leaveTodos } from '@/lib/staff';
 import { kpiTodos } from '@/lib/kpiTodos';
 import { isMoreHref } from '@/lib/menu';
+import { HOMEROOM_ON, myHomeroomStudents, scopeStudents } from '@/lib/homeroom';
 
 const prevMonth = (d: string) => { const x = new Date(`${d.slice(0, 7)}-01T00:00:00`); x.setMonth(x.getMonth() - 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
 
@@ -59,7 +60,8 @@ export default function Dashboard() {
 
   // 할 일 범위: 담임이면 내 담임 학생만 (월간 일지 · 쿼터 KPI · 자기 평가 신청)
   // 주간 계획 피드백은 할 일로 세지 않는다: 학생이 쓰는 계획이고 교사는 필요할 때 점검만 (오더 M, 하윤 2026-12-07)
-  const planStudents = active.filter(s => !auth.me?.teacherId || !active.some(x => x.homeroom === auth.me?.teacherId) || s.homeroom === auth.me?.teacherId);
+  // 담임 스위치가 꺼져 있으면(오더 Z) 늘 전체 재학생
+  const planStudents = scopeStudents(active, auth.me?.teacherId, hub.students);
   const kpi = kpiTodos(hub.quarterKpis || [], planStudents, hub.calendar || [], today, hub.interviewRequests || []);
   const todos: { label: string; href: string; n: number; tone?: 'red' | 'gold' }[] = [
     // 월간 일지: 매달 1~10일에 지난달 일지를 아직 보내지 않은 학생 (담임이면 내 담임만)
@@ -74,7 +76,7 @@ export default function Dashboard() {
     // 정기 업무 · 문서 만료 (지난 것 + 곧 다가오는 것)
     { label: '정기 업무', href: '/admin/routine', n: dueSoon(hub.duties || [], today, hub.calendar).length },
     // 이직 예정 교직원: 예정일 14일 전부터(지나도 계속) 담임 · 시간표 · 정기 업무가 남아 있으면 관리자에게 (오더 S)
-    ...(can(auth.me, 'admin') ? [{ label: '이직 예정 교직원의 담임 · 시간표 넘기기', href: '/admin/staff', n: leaveTodos(hub.teachers, hub, today).length, tone: 'gold' as const }] : []),
+    ...(can(auth.me, 'admin') ? [{ label: HOMEROOM_ON ? '이직 예정 교직원의 담임 · 시간표 넘기기' : '이직 예정 교직원의 시간표 · 정기 업무 넘기기', href: '/admin/staff', n: leaveTodos(hub.teachers, hub, today).length, tone: 'gold' as const }] : []),
     { label: '만료 다가오는 문서', href: '/admin/routine', n: expiring(hub.documents || [], today).length },
     { label: '입학 문의 · 합격 처리', href: '/students/admission', n: hub.students.filter(x => { const st = stageOf(x); return st === '문의' || st === '합격'; }).length },
     // 증명서 승인 대기 (오더 C): 학생 신청은 교직원 모두, 관리자는 교직원 본인 신청까지
@@ -93,10 +95,10 @@ export default function Dashboard() {
   ];
   const d = new Date(today);
 
-  // 담임 계정: 내 담임 학생의 할 일 (제35조 제3항: 월 1회 모임, 쿼터마다 개별 면담)
+  // 담임 계정: 내 담임 학생의 할 일 — 담임 스위치를 켰을 때만 (lib/homeroomSwitch.ts, 정기 면담은 제35조 제2항 제4호)
   const me = auth.me?.teacherId;
   const q = quarterOf(today);
-  const mine = me ? active.filter(s => s.homeroom === me) : [];
+  const mine = myHomeroomStudents(active, me);
   const myTodos = mine.map(s => {
     const r = reports.find(x => x.studentId === s.id);
     const items: { label: string; href: string; tone: 'gold' | 'red' }[] = [];
@@ -172,7 +174,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {me && (
+      {HOMEROOM_ON && me && (
         <div className="card dash-line my-students">
           <div className="spread"><h2>내 담임 학생 {mine.length}명</h2><Link className="small" href="/students">학생 명단</Link></div>
           {mine.length === 0 ? <p className="small muted">담임 학생이 없습니다. 학생 명단이나 교직원 화면에서 담임을 배정하세요.</p> : (
@@ -194,7 +196,7 @@ export default function Dashboard() {
 
       <CadenceTodos students={mine.length ? mine : active} today={today} scope={mine.length ? '내 담임 학생' : '전체 재학생'} />
 
-      {!me && can(auth.me, 'admin') && (
+      {HOMEROOM_ON && !me && can(auth.me, 'admin') && (
         <p className="small muted">이 계정은 교사와 연결되어 있지 않습니다. <Link href="/admin/users">계정 · 권한</Link>에서 교사와 연결하면 내 담임 학생의 할 일이 먼저 나옵니다.</p>
       )}
     </div>

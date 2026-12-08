@@ -43,20 +43,24 @@ test('남은 배정: 재학 담임 학생 · 시간표 블록 · 정기 업무 �
     timetable: [{ id: 'b1', teacher: 't1' }, { id: 'b2', teacher: 't1' }, { id: 'b3' }],
     duties: [{ id: 'r1', owner: 't1' }],
   } as never;
-  const r = remaining(T({}), hub);
+  const r = remaining(T({}), hub, true);
   assert.deepEqual({ homeroom: r.homeroom, blocks: r.blocks, duties: r.duties }, { homeroom: 2, blocks: 2, duties: 1 });
   assert.equal(r.text, '담임 2명 · 시간표 블록 2개 · 정기 업무 1개가 남아 있음');
-  assert.equal(remaining(T({ id: 't9' }), hub).text, '');
-  assert.equal(remaining(T({ id: 't2' }), hub).text, '담임 1명이 남아 있음');
+  assert.equal(remaining(T({ id: 't9' }), hub, true).text, '');
+  assert.equal(remaining(T({ id: 't2' }), hub, true).text, '담임 1명이 남아 있음');
+  // 담임 스위치를 끄면(오더 Z) 학생에 남은 담임 값은 세지 않는다
+  assert.equal(remaining(T({}), hub, false).text, '시간표 블록 2개 · 정기 업무 1개가 남아 있음');
+  assert.equal(remaining(T({ id: 't2' }), hub, false).text, '');
 });
 
 test('넘기기 할 일: 이직 예정은 예정일 14일 전부터, 퇴직 취급이 되면 계속, 배정이 남아 있을 때만', () => {
   const hub = { students: [{ id: 's1', homeroom: 'a', status: '재학' }, { id: 's2', homeroom: 'c', status: '재학' }], timetable: [{ id: 'b', teacher: 'b' }], duties: [] } as never;
   const ts = [T({ id: 'a', employStatus: '이직 예정', leaveDate: '2026-12-18' }), T({ id: 'b', employStatus: '이직 예정' }), T({ id: 'c', employStatus: '이직 예정', leaveDate: '2026-12-18' }), T({ id: 'd', employStatus: '퇴직' })];
-  assert.deepEqual(leaveTodos(ts, hub, '2026-12-03').map(t => t.id), []);       // 15일 전
-  assert.deepEqual(leaveTodos(ts, hub, '2026-12-04').map(t => t.id), ['a', 'c']); // 14일 전
-  assert.deepEqual(leaveTodos(ts, hub, '2026-12-20').map(t => t.id), ['a', 'c']); // 지나 퇴직 취급, 배정이 남음
-  assert.deepEqual(leaveTodos([T({ id: 'z', employStatus: '이직 예정', leaveDate: '2026-12-18' })], hub, '2026-12-10'), []); // 배정 없음
+  assert.deepEqual(leaveTodos(ts, hub, '2026-12-03', true).map(t => t.id), []);       // 15일 전
+  assert.deepEqual(leaveTodos(ts, hub, '2026-12-04', true).map(t => t.id), ['a', 'c']); // 14일 전
+  assert.deepEqual(leaveTodos(ts, hub, '2026-12-20', true).map(t => t.id), ['a', 'c']); // 지나 퇴직 취급, 배정이 남음
+  assert.deepEqual(leaveTodos([T({ id: 'z', employStatus: '이직 예정', leaveDate: '2026-12-18' })], hub, '2026-12-10', true), []); // 배정 없음
+  assert.deepEqual(leaveTodos(ts, hub, '2026-12-04', false).map(t => t.id), []); // 스위치 끔: 담임 학생만 남은 a · c는 넘길 것 없음
 });
 
 test('담임 자동 배정: 이직 예정은 재직처럼 배정되고 퇴직(예정일 지남)은 빠진다', async () => {
@@ -81,8 +85,9 @@ test('인사 표 경고 · 홈 할 일: 처음부터 퇴직으로 저장한 사�
   const { remainingWarning, leaveTodos } = await import('./staff.ts');
   const hub = { students: [{ id: 's', homeroom: 'r', status: '재학' }], timetable: [], duties: [] } as never;
   const r = T({ id: 'r', name: '가상', employStatus: '퇴직' });
-  assert.equal(remainingWarning(r, hub, '2026-12-05'), '가상 선생님은 퇴직했는데 담임 1명이 남아 있습니다');
-  assert.deepEqual(leaveTodos([r], hub, '2026-12-05').map(t => t.id), ['r']);
+  assert.equal(remainingWarning(r, hub, '2026-12-05', true), '가상 선생님은 퇴직했는데 담임 1명이 남아 있습니다');
+  assert.deepEqual(leaveTodos([r], hub, '2026-12-05', true).map(t => t.id), ['r']);
+  assert.equal(remainingWarning(r, hub, '2026-12-05', false), '');
   assert.equal(remainingWarning(T({ id: 'x' }), hub, '2026-12-05'), '');
 });
 

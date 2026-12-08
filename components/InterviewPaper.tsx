@@ -11,6 +11,7 @@ import { ArtLink } from './ui';
 import CellInput from './CellInput';
 import { defaultTeacher, optionLabel, pickable } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
+import { homeroomAuthors, hrText } from '@/lib/homeroom';
 
 const SUBJECTS = ['국어', '영어', '수학', '사고력·독서', '영성', '기초교과'];
 
@@ -25,7 +26,7 @@ const fromRecord = (r: StudentRecord): Draft => { const m = readInterview(r.data
 export default function InterviewPaper({ record, studentId, initialKind, initialRequester, fromRequest, onSaved, onDirty }: { record?: StudentRecord; studentId?: string; initialKind?: InterviewKind; initialRequester?: Requester; fromRequest?: Record<string, string>; onDirty?: (dirty: boolean) => void; onSaved: (msg: string, id: string) => void }) {
   const hub = useHub();
   const auth = useAuth();
-  const blank = (): Draft => ({ studentId: studentId || '', kind: initialKind || '정기', topics: defaultTopics(initialKind || '정기'), requester: initialRequester || '교사', subject: '', date: today(), author: defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId, hub.students.find(x => x.id === studentId)?.homeroom, ...hub.teachers.filter(t => t.homeroomFor).map(t => t.id)), place: '', story: '', guidance: '', promise: '', follow: '' });
+  const blank = (): Draft => ({ studentId: studentId || '', kind: initialKind || '정기', topics: defaultTopics(initialKind || '정기'), requester: initialRequester || '교사', subject: '', date: today(), author: defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId, ...homeroomAuthors(hub.students.find(x => x.id === studentId), hub.teachers)), place: '', story: '', guidance: '', promise: '', follow: '' });
   const [d, setD] = useState<Draft>(record ? fromRecord(record) : blank());
   const base = useRef<Draft>(d); // 연 때(또는 저장한 때)의 글: 이것과 다르면 "적어 둔 글이 있음"
   useEffect(() => { const x = record ? fromRecord(record) : blank(); base.current = x; setD(x); }, [record?.id, studentId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -109,7 +110,7 @@ export default function InterviewPaper({ record, studentId, initialKind, initial
             <td>
               <div className="paper-choices">
                 {lockedGuidance ? <span className="small">지도 <span className="muted no-print">· 지도 면담은 종류를 바꿀 수 없습니다. 잘못 적었으면 지우고 다시 적어 주세요.</span></span> : INTERVIEW_KINDS.map(k => (
-                  <button key={k} type="button" className={d.kind === k ? 'on' : ''} onClick={() => pickKind(k)} title={k === '지도' ? '지도 사유(별지 4)가 있을 때 그 단계에 맞춰 하는 면담 (제33조)' : k === '신청' ? '학생이나 교사가 따로 청한 면담' : '쿼터마다 하는 담임 개별 면담 (제35조)'}>{k}</button>
+                  <button key={k} type="button" className={d.kind === k ? 'on' : ''} onClick={() => pickKind(k)} title={k === '지도' ? '지도 사유(별지 4)가 있을 때 그 단계에 맞춰 하는 면담 (제33조)' : k === '신청' ? '학생이나 교사가 따로 청한 면담' : hrText('쿼터마다 하는 담임 개별 면담 (제35조)', '쿼터마다 하는 개별 면담 (제35조)')}>{k}</button>
                 ))}
                 {d.kind === '신청' && <select value={d.requester} onChange={e => set({ requester: e.target.value as Requester })} aria-label="신청한 사람">
                   <option value="학생">학생이 신청</option><option value="교사">교사가 신청</option>
@@ -148,7 +149,7 @@ export default function InterviewPaper({ record, studentId, initialKind, initial
               <th>지도 단계</th>
               <td colSpan={3}>
                 <div className="callout gold small" style={{ margin: 0 }}>
-                  {s.name} 학생은 이번 학년도 지도 사유가 없습니다. 지도 면담은 지도 사유가 생겼을 때 그 단계(1단계 담임 → 2단계 목사 → 3단계 학부모 → 4단계 학교장)에 맞춰 합니다 <ArtLink no={33} />.
+                  {s.name} 학생은 이번 학년도 지도 사유가 없습니다. 지도 면담은 지도 사유가 생겼을 때 그 단계(1단계 교사 → 2단계 학교장 → 3단계 학부모·학교장)에 맞춰 합니다 <ArtLink no={33} />.
                   <div style={{ marginTop: 6 }}><Link className="btn sm primary" href={`/records/life?sheet=incident&student=${s.id}`}>생활·훈육 기록지(별지 4)에 지도 사유 쓰기 →</Link></div>
                   <div className="tiny muted" style={{ marginTop: 4 }}>지도 사유 없이 생활·학습 이야기를 나눈 것이면 정기 면담이나 신청 면담으로 남기세요.</div>
                 </div>

@@ -2,6 +2,7 @@
 // 마이페이지 (교직원): 내 정보 · 비밀번호 바꾸기 · 내 증명서 신청 · 로그아웃. 오른쪽 위 프로필 → "마이페이지" (사용자 결정 2026-12-03).
 // 다른 사람의 계정 · 권한은 "계정" 탭(관리자)에서 다룬다.
 import Link from 'next/link';
+import { HOMEROOM_ON } from '@/lib/homeroom';
 import { useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { useHub } from '@/lib/store';
@@ -45,10 +46,10 @@ export default function MyPage() {
           <dt>아이디</dt><dd>{me.email}</dd>
           <dt>역할</dt><dd>{isAdmin ? '관리자(운영자)' : '교사'}{teacher?.role && teacher.role !== '교사' ? ` · ${teacher.role}` : ''}</dd>
           <dt>권한</dt><dd>{perms.join(', ') || <span className="muted">없음 · 관리자에게 요청하세요</span>}</dd>
-          <dt>담임</dt><dd>{teacher?.homeroomFor ? `${teacher.homeroomFor} 담임 · 학생 ${homeroom.length}명` : <span className="muted">-</span>}</dd>
+          {HOMEROOM_ON && <><dt>담임</dt><dd>{teacher?.homeroomFor ? `${teacher.homeroomFor} 담임 · 학생 ${homeroom.length}명` : <span className="muted">-</span>}</dd></>}
           <dt>과목</dt><dd>{teacher?.subjects.join(', ') || <span className="muted">-</span>}</dd>
         </dl>
-        {!teacher && <p className="small muted">교사 명단과 연결되어 있지 않습니다. 관리자가 계정 화면에서 연결하면 담임 · 과목이 보입니다.</p>}
+        {!teacher && <p className="small muted">교사 명단과 연결되어 있지 않습니다. 관리자가 계정 화면에서 연결하면 {HOMEROOM_ON ? '담임 · 과목' : '과목'}이 보입니다.</p>}
       </section>
 
       <section className="me-sec">

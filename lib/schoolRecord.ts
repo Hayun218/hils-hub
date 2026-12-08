@@ -6,7 +6,7 @@ import { bodyWidth, fitTable } from './docxTable';
 
 export { LIMITS, attendanceOf } from './schoolRecordModel';
 
-export interface RecordHead { name: string; gender: string; grade: string; classGroup: string; admittedAt: string; homeroom: string }
+export interface RecordHead { name: string; gender: string; grade: string; classGroup: string; admittedAt: string; teacher: string }
 
 const F = 'Malgun Gothic';
 const b = { style: BorderStyle.SINGLE, size: 6, color: '333333' };
@@ -51,7 +51,7 @@ export async function schoolRecordDocx(d: SchoolRecordDoc, head: RecordHead, att
       children: [
         p('학교생활세부사항기록부 (학교생활기록부 Ⅱ)', { bold: true, size: 30, center: true }),
         p(`${d.year}학년도 · HILS (Hyoja International Leaders' School)`, { center: true, size: 17 }),
-        table([['학년도', '학년', '반', '담임성명'], [String(d.year), head.grade, head.classGroup, head.homeroom]]),
+        table([['학년도', '학년', '반', '담당 교사'], [String(d.year), head.grade, head.classGroup, head.teacher]]),
         h('1. 인적·학적사항'),
         table([['성명', head.name, '성별', head.gender], ['학적사항', [`${head.admittedAt} 입학`, 3]], ['특기사항', [d.special, 3]]], 0),
         h('2. 출결상황'),

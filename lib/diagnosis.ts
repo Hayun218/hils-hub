@@ -1,11 +1,11 @@
 // 진단평가 (제20조, 제25조 제2항, 별표 7 제4호): 문해력·영어·수학. 단원평가와 달리 학년 범위 전체에서 출발선과 빈 곳을 찾는다.
-// 시기: 입학 첫 주, 재학생은 매년 1쿼터 첫 주(정기). 그 밖에는 학생이 쿼터별 담임 정기 면담에서 신청하고
-// 담임이 시행을 정하면 추가 진단평가 — 학생 1인당 학기(6개월)마다 1회까지, 레벨 이동은 다음 쿼터 첫 주.
+// 시기: 입학 첫 주, 재학생은 매년 1쿼터 첫 주(정기). 그 밖에는 학생이 쿼터별 정기 면담(제35조 제2항 제4호)에서 신청하고
+// 면담한 교사가 과목 교사와 시행을 정하면 추가 진단평가 — 학생 1인당 학기(6개월)마다 1회까지, 레벨 이동은 다음 쿼터 첫 주.
 import type { DiagRound, DiagSubject, DiagnosticExam, HubState } from './types';
 
 export const DIAG_SUBJECTS: DiagSubject[] = ['문해력', '영어', '수학'];
 export const DIAG_ROUNDS: DiagRound[] = ['정기', '추가', '입학'];
-export const ROUND_LABEL: Record<DiagRound, string> = { 정기: '정기 (매년 1쿼터 첫 주)', 추가: '추가 (학생 신청 · 담임 결정)', 입학: '입학 (입학 첫 주)' };
+export const ROUND_LABEL: Record<DiagRound, string> = { 정기: '정기 (매년 1쿼터 첫 주)', 추가: '추가 (학생 신청 · 교사 결정)', 입학: '입학 (입학 첫 주)' };
 /** 예전 이름 → 지금 이름 */
 export const normalizeRound = (r: string): DiagRound => (r === '학기 첫 주' ? '정기' : r.startsWith('추가') ? '추가' : r === '체험 입학' ? '입학' : (r as DiagRound));
 

@@ -4,9 +4,11 @@
 // 서술 항목은 AI 초안(OpenAI GPT)으로 시작할 수 있다.
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useHub } from '@/lib/store';
-import { schoolYear, gradeLabel } from '@/lib/rules';
+import { schoolYear, gradeLabel, today as todayKst } from '@/lib/rules';
+import { pickable } from '@/lib/staff';
 import { downloadBlob } from '@/lib/formDocx';
-import { EXAMPLE, EXAMPLE_STUDENT, GUIDE, LIMITS, SUBJECT_KINDS, attendanceOf, blankRecord, blankSubject, type Attendance } from '@/lib/schoolRecordModel';
+import { EXAMPLE, EXAMPLE_STUDENT, GUIDE, LIMITS, SUBJECT_KINDS, attendanceOf, blankRecord, blankSubject, recordTeacher, type Attendance } from '@/lib/schoolRecordModel';
+import { useAuth } from '@/lib/auth';
 import type { HubState, SchoolRecordDoc, SchoolRecordSubject, SrActivity, SrSubjectKind, Student } from '@/lib/types';
 import { PageHead, Badge, ClassFilter, ConfirmDialog, FilterBar, YearSelect } from '@/components/ui';
 import { toast, undoToast } from '@/lib/toast';
@@ -18,6 +20,7 @@ const TONE = { 작성중: 'gold', 검토: 'orange', 확정: 'green' } as const;
 
 export default function SchoolRecordPage() {
   const hub = useHub();
+  const auth = useAuth();
   const [year, setYear] = useState(schoolYear());
   const [openId, setOpenId] = useState<string | null>(null);
   const [example, setExample] = useState(false);
@@ -39,7 +42,8 @@ export default function SchoolRecordPage() {
     const cur = docOf(s.id, y);
     if (cur) { setOpenId(cur.id); return; }
     const d = blankRecord(s.id, y, hub.newId('sr'));
-    const filled: SchoolRecordDoc = { ...d, subjects: gradeRows(hub.grades, s.id, y, []), reading: readingRows(hub.submissions, s.id, y), special: gedLine(hub.gedExams, s.id, y) };
+    // 작성 교사 = 처음 연 교직원과 연결된 교사 (머리 표 "담당 교사", 오더 Z)
+    const filled: SchoolRecordDoc = { ...d, ...(auth.me?.teacherId ? { writer: auth.me.teacherId } : {}), subjects: gradeRows(hub.grades, s.id, y, []), reading: readingRows(hub.submissions, s.id, y), special: gedLine(hub.gedExams, s.id, y) };
     hub.saveSchoolRecord(filled);
     setOpenId(filled.id);
   };
@@ -103,12 +107,14 @@ function contextOf(hub: HubState, s: Student, year: number) {
 }
 
 type Draft = (section: string, limit: number, existing: string, apply: (t: string) => void) => void;
-interface Head { name: string; gender: string; grade: string; classGroup: string; admittedAt: string; homeroom: string }
+interface Head { name: string; gender: string; grade: string; classGroup: string; admittedAt: string; teacher: string }
 
 function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBack: () => void; onExample: () => void }) {
   const hub = useHub();
   const s = hub.students.find(x => x.id === d.studentId)!;
-  const up = (p: Partial<SchoolRecordDoc>) => hub.saveSchoolRecord({ ...d, ...p, updatedAt: new Date().toISOString() });
+  const auth = useAuth();
+  // 작성 교사가 비어 있으면 고치는 교사로 채운다(확정본은 고칠 수 없어 그대로)
+  const up = (p: Partial<SchoolRecordDoc>) => hub.saveSchoolRecord({ ...d, ...(!d.writer && auth.me?.teacherId ? { writer: auth.me.teacherId } : {}), ...p, updatedAt: new Date().toISOString() });
   const att = attendanceOf(hub, s.id, d.year);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState('');
@@ -118,7 +124,7 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
   const ctx = useMemo(() => contextOf(hub, s, d.year), [hub, s, d.year]);
   const head: Head = {
     name: s.name, gender: s.gender || '', grade: gradeLabel(s.birthYear, d.year), classGroup: s.classGroup || s.schoolLevel,
-    admittedAt: s.admittedAt || '', homeroom: hub.teachers.find(t => t.id === s.homeroom)?.name || '',
+    admittedAt: s.admittedAt || '', teacher: recordTeacher(d, s.homeroom, id => hub.teachers.find(t => t.id === id)?.name || ''),
   };
 
   const draft: Draft = async (section, limit, existing, apply) => {
@@ -151,6 +157,7 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
     up({ subjects: [...d.subjects, ...rows] });
   };
   const [askFinal, setAskFinal] = useState(0); // 빈 서술 항목 수 (확정 확인 창)
+  const [noWriter, setNoWriter] = useState(false); // 담당 교사 없이 확정을 누름
   const fromReading = () => {
     const rows = readingRows(hub.submissions, s.id, d.year);
     if (!rows.length) { setErr(`${d.year}년에 제출한 독서록이 없습니다 (졸업 요건 · 학생 기록)`); return; }
@@ -179,6 +186,8 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
             // 확정은 Word 발급 기준이라 빈 서술 항목이 있으면 한 번 묻는다 (check 권장)
             const empty = [d.activities.autonomy.text, d.activities.club.text, d.activities.career.text, d.behavior].filter(t => !t.trim()).length;
             // 브라우저 confirm 대신 화면 안 확인 창 (패턴 5-2)
+            // 담당 교사가 비어 있으면 확정하지 않고 그 칸 아래 한 줄 + 포커스 (패턴 4-1, check 오더 Z 반드시 2)
+            if (x === '확정' && d.status !== '확정' && !d.writer && !head.teacher) { setNoWriter(true); document.querySelector<HTMLSelectElement>('select[name="sr-writer"]')?.focus(); return; }
             if (x === '확정' && d.status !== '확정' && empty) { setAskFinal(empty); return; }
             up({ status: x });
           }}>{x}</button>)}</div>
@@ -213,7 +222,8 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
           {SEC_SHORT.map((t, i) => <a key={t} href={`#sr-sec-${i + 1}`} onClick={e => { e.preventDefault(); document.getElementById(`sr-sec-${i + 1}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{i + 1}. {t}</a>)}
         </nav>
         {err && <div className="callout red small no-print" style={{ width: '100%', maxWidth: 900, marginBottom: 8 }}>{err}</div>}
-        <Sheet d={d} head={head} att={att} up={up} ro={d.status === '확정'} busy={busy} draft={draft} guideAll={guideAll} />
+        <Sheet d={d} head={head} att={att} up={p => { if (p.writer) setNoWriter(false); up(p); }} ro={d.status === '확정'} busy={busy} draft={draft} guideAll={guideAll}
+          teachers={pickable(hub.teachers, todayKst(), d.writer)} writerErr={noWriter} />
       </div>
     </div>
   );
@@ -236,9 +246,10 @@ function ExampleSheet({ onBack }: { onBack: () => void }) {
 }
 
 /** 기록부 본문. 편집과 예시(읽기 전용)를 같이 그린다 */
-function Sheet({ d, head, att, up, ro, busy, draft, guideAll = false, example = false }: {
+function Sheet({ d, head, att, up, ro, busy, draft, guideAll = false, example = false, teachers, writerErr = false }: {
   d: SchoolRecordDoc; head: Head; att: Attendance; up: (p: Partial<SchoolRecordDoc>) => void; ro: boolean;
   busy: string | null; draft: Draft; guideAll?: boolean; example?: boolean;
+  teachers?: { id: string; name: string }[]; writerErr?: boolean; // 담당 교사 고르기 (편집할 때만)
 }) {
   const a = d.activities;
   const setAct = (k: keyof typeof a, p: Partial<SrActivity>) => up({ activities: { ...a, [k]: { ...a[k], ...p } } });
@@ -250,8 +261,13 @@ function Sheet({ d, head, att, up, ro, busy, draft, guideAll = false, example = 
     <div className="paper sr-paper">
       <h1 className="paper-title sr-title">학교생활세부사항기록부</h1>
       <div className="paper-sub">(학교생활기록부 Ⅱ) · {d.year}학년도 · HILS</div>
-      <table className="paper-table center sr-head"><thead><tr><th>학년도</th><th>학년</th><th>반</th><th>담임성명</th></tr></thead>
-        <tbody><tr><td>{d.year}</td><td>{head.grade}</td><td>{head.classGroup}</td><td>{head.homeroom}</td></tr></tbody></table>
+      <table className="paper-table center sr-head"><thead><tr><th>학년도</th><th>학년</th><th>반</th><th>담당 교사</th></tr></thead>
+        <tbody><tr><td>{d.year}</td><td>{head.grade}</td><td>{head.classGroup}</td><td>{!ro && teachers
+          ? <><select name="sr-writer" className="input compact no-print" aria-label="담당 교사" aria-invalid={writerErr} value={d.writer || ''} onChange={e => up({ writer: e.target.value || undefined })}>
+              <option value="">고르세요</option>{teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+            <span className="only-print">{head.teacher}</span>
+            {writerErr && <span className="field-err no-print" role="alert">담당 교사를 고르세요</span>}</>
+          : head.teacher}</td></tr></tbody></table>
 
       <Sec n={1} title="인적·학적사항" {...sec} help={hint('special')}>
         <table className="paper-table"><tbody>
