@@ -818,7 +818,8 @@ table.t td { height: var(--table-row-h); padding: 0 var(--table-cell-pad); }
 .chip.on, .filter-chips button.on, .class-filter button.on, .filter-chips button[aria-pressed="true"] { background: var(--brand); color: #fff; font-weight: 600; }
 .nav a.on, .stu-nav button.on { background: var(--brand-weak-nav); }
 /* 로그인 학생/교직원: 두 칸 같은 너비 위쪽 탭 */
-.auth-card .auth-who { display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: 0; background: none; border-radius: 0; border-bottom: 1px solid var(--line-secondary); margin-bottom: 0; }
+.auth-card .auth-who { display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: 0; background: none; border-radius: 0; border-bottom: 1px solid var(--line-secondary); margin-bottom: 0;
+  overflow: visible; /* .tabs의 overflow-x: auto가 세로로도 스크롤을 켜서, 버튼 48 > 칸 47(밑줄 1)만큼 넘쳐 "스크롤 막대 항상 보기" 환경에서 교직원 옆에 ▲▼ 화살표가 보였다. 두 칸이라 옆으로 넘칠 일이 없다 */ }
 .auth-card .auth-who button { height: 48px; padding: 0; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; border-radius: 0; background: none; box-shadow: none; font: 600 var(--t-body1); }
 .auth-card .auth-who button.on { border-bottom-color: var(--brand); box-shadow: none; background: none; }
 @media screen and (max-width: 1000px) { .stu-nav button.on { background: none; } }
