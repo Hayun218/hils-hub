@@ -104,6 +104,8 @@ function RequestView({ row, name, onBack, onInterview }: { row: ReqRow; name: st
         <label className="field-label" htmlFor="req-fb">피드백 <span className="tiny muted">학생 화면에 보임</span></label>
         <textarea id="req-fb" className="input" rows={3} value={fb} disabled={!!r.confirmedAt} onChange={e => setFb(e.target.value)} />
         {r.confirmedAt && <p className="tiny muted">확정했습니다. 고치려면 쿼터 성장 목표 화면에서 확정을 풀어 주세요.</p>}
+        {/* 쿼터 성장 목표 검토 화면으로 (오더 AE 다): 목표 · 발표 평가 · 확정은 그 화면 */}
+        <Link className="small" href={`/students/kpi/${encodeURIComponent(row.sid)}?period=${r.period}`}>쿼터 성장 목표 화면 ›</Link>
         <div className="row">
           {!r.confirmedAt && <button className="btn primary" disabled={fb.trim() === (r.feedback || '')} onClick={() => { hub.saveInterviewRequest(saveFeedback(r, fb, by, now())); toast(`${name} 피드백 저장`, 'ok'); onBack(); }}>피드백 저장</button>}
           {r.status !== '면담 완료' && <button className="btn" onClick={() => onInterview(r)}>면담 기록</button>}
@@ -120,6 +122,7 @@ function RequestView({ row, name, onBack, onInterview }: { row: ReqRow; name: st
         </div>
         <p className="tiny muted">시행은 면담 교사와 과목 교사가 함께 정해 주세요. 레벨 이동은 다음 쿼터 첫 주입니다. (제20조)</p>
       </div>}
+      {row.kind === '성장 목표 변경 요청' && row.k && <Link className="small" href={`/students/kpi/${encodeURIComponent(row.sid)}?period=${row.k.period}`}>쿼터 성장 목표 화면 ›</Link>}
       {row.kind === '성장 목표 변경 요청' && row.k && <KpiChangeDecide bare k={row.k} onDecide={op => {
         const cur = (hub.quarterKpis || []).find(x => x.id === row.k!.id);
         const out = staffKpi(cur, op, { sid: row.sid, period: row.k!.period, by, byName: auth.me?.name || '교사', now: now(), calling: false });

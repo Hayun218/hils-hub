@@ -3,7 +3,7 @@
 // 규칙은 전부 lib/quarterKpi.ts(staffKpi · shownStatus · quarterRate)를 부르고, 이 화면은 상태를 직접 바꾸지 않는다.
 // 승인은 학생 권한(students)이 있는 교직원 모두. 담임 계정은 기본 목록이 내 담임 학생일 뿐이다.
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { today, gradeLabel } from '@/lib/rules';
@@ -13,8 +13,8 @@ import { exampleItems, kpiId, kpiWindow, quarterRate, shownStatus, staffKpi } fr
 import { kpiNow } from '@/lib/kpiTodos';
 import type { QuarterKpi, ShownStatus } from '@/lib/types';
 import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
-import KpiReview from '@/components/KpiReview';
 import { toast } from '@/lib/toast';
+import { saveKpiQueue } from '@/lib/kpiQueue';
 import { hrText, myHomeroomStudents } from '@/lib/homeroom';
 
 // 탭 3 + 전체 (오더 M 2단계, check 목록 3 I-2): "지금 할 일" = 교사가 손댈 것(검토 대기 + 발표 평가 대기). 수는 탭에만
@@ -45,13 +45,20 @@ function KpiPage() {
     const has = new Set((hub.quarterKpis || []).map(x => x.period));
     return [thisPeriod, ...[...has].filter(p => p < thisPeriod).sort().reverse()];
   }, [hub.quarterKpis, thisPeriod]);
-  const [period, setPeriod] = useState(thisPeriod);
+  // 탭 · 반 칩 · 쿼터는 주소에 남긴다: 검토 화면에서 뒤로 오면 그대로 (오더 AE 다)
+  const router = useRouter();
+  const [period, setPeriodRaw] = useState(params.get('period') || thisPeriod);
   const win = kpiWindow(hub.calendar || [], period, now);
   const myId = auth.me?.teacherId;
   const hasMine = myHomeroomStudents(hub.students, myId).length > 0; // 담임 스위치가 꺼져 있으면 늘 false (오더 Z)
-  const [cls, setCls] = useState(hasMine ? '내 담임' : '전체');
-  const [tab, setTab] = useState<Tab>(TAB_PARAM[params.get('tab') || ''] || '승인 · 평가 대기');
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [cls, setClsRaw] = useState(params.get('cls') || (hasMine ? '내 담임' : '전체'));
+  const tabParam = params.get('tab') || '';
+  const [tab, setTabRaw] = useState<Tab>(TAB_PARAM[tabParam] || ((TABS as string[]).includes(tabParam) ? (tabParam as Tab) : '승인 · 평가 대기'));
+  const listUrl = (t: Tab, c: string, p: string) => `/students/kpi?${new URLSearchParams({ tab: t, cls: c, ...(p !== thisPeriod ? { period: p } : {}) })}`;
+  const sync = (t: Tab, c: string, p: string) => router.replace(listUrl(t, c, p), { scroll: false });
+  const setTab = (t: Tab) => { setTabRaw(t); sync(t, cls, period); };
+  const setCls = (c: string) => { setClsRaw(c); sync(tab, c, period); };
+  const setPeriod = (p: string) => { setPeriodRaw(p); sync(tab, cls, p); };
   const [more, setMore] = useState(false);
 
   const students = hub.students
@@ -91,6 +98,11 @@ function KpiPage() {
     }
     toast(`${put}명 넣음 · ${skip}명 건너뜀`);
   };
+  /** 줄을 누르면 전용 화면: 지금 보는 순서(탭 · 반 칩)를 이전 / 다음 학생 순서로, 돌아올 주소와 함께 남긴다 */
+  const openReview = (sid: string) => {
+    saveKpiQueue({ period, ids: shown.map(r => r.s.id), back: listUrl(tab, cls, period) });
+    router.push(`/students/kpi/${encodeURIComponent(sid)}?period=${period}`);
+  };
   const ctxFor = (sid: string) => {
     const s = hub.students.find(x => x.id === sid)!;
     return { sid, period, by: myId || auth.me?.id || '', byName: auth.me?.name || hrText('담임', '교사'), now: new Date().toISOString(), calling: trackOf(s) === '고등', finalOpen: win.finalOpen };
@@ -111,10 +123,10 @@ function KpiPage() {
         )}
       />
       <div className="period-bar">
-        <Select label="쿼터" value={period} onChange={v => { setPeriod(v); setOpenId(null); }} options={periods.map(p => ({ value: p, label: `${periodLabel(p)}${p === thisPeriod ? ' (현재)' : ''}` }))} />
+        <Select label="쿼터" value={period} onChange={v => setPeriod(v)} options={periods.map(p => ({ value: p, label: `${periodLabel(p)}${p === thisPeriod ? ' (현재)' : ''}` }))} />
       </div>
       {isCurrent && pastFirst && (
-        <p className="summary-line kpi-past">{(() => { const ps = [...new Set(pastWaiting.map(x => x.period))].sort(); const y1 = new Set(ps.map(p => p.slice(0, 4))).size > 1; return ps.map(p => (y1 ? periodLabel(p) : `${Number(p.slice(6))}쿼터`)).join(' · '); })()} {pastWaiting.some(x => x.evaluate) ? '발표 평가' : ''}{pastWaiting.some(x => x.evaluate) && pastWaiting.some(x => x.reflection) ? ' · ' : ''}{pastWaiting.some(x => x.reflection) ? '돌아보기 확인' : ''} 대기 {pastWaiting.length} · <button className="linklike" onClick={() => { setPeriod(pastFirst); setTab('승인 · 평가 대기'); setOpenId(null); }}>{periodLabel(pastFirst)} 보기</button></p>
+        <p className="summary-line kpi-past">{(() => { const ps = [...new Set(pastWaiting.map(x => x.period))].sort(); const y1 = new Set(ps.map(p => p.slice(0, 4))).size > 1; return ps.map(p => (y1 ? periodLabel(p) : `${Number(p.slice(6))}쿼터`)).join(' · '); })()} {pastWaiting.some(x => x.evaluate) ? '발표 평가' : ''}{pastWaiting.some(x => x.evaluate) && pastWaiting.some(x => x.reflection) ? ' · ' : ''}{pastWaiting.some(x => x.reflection) ? '돌아보기 확인' : ''} 대기 {pastWaiting.length} · <button className="linklike" onClick={() => { setPeriod(pastFirst); setTab('승인 · 평가 대기'); }}>{periodLabel(pastFirst)} 보기</button></p>
       )}
       <ListTabs value={tab} onChange={setTab} items={TABS.map(t => ({ key: t, count: rows.filter(r => inTabRow(t, r)).length }))} />
       <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} /></FilterBar>
@@ -125,7 +137,7 @@ function KpiPage() {
           {shown.map(({ s, k, st, rf }) => {
             const rate = k && ['승인', '마감 제출', '확정'].includes(k.status) ? quarterRate(k) : null;
             return (
-              <tr key={s.id} className="row-link" onClick={() => setOpenId(s.id)}>
+              <tr key={s.id} className="row-link" onClick={() => openReview(s.id)}>
                 <td><b>{s.name}</b> <span className="tiny muted">{[gradeLabel(s.birthYear), s.classGroup].filter(Boolean).join(' · ')}</span></td>
                 <td className="small" style={{ whiteSpace: 'nowrap' }}>{(() => {
                   // 끝난 쿼터에 승인 전으로 남은 장은 실제 상태 그대로 (manager 13:30: "작성 안 함"으로 뭉치지 않는다). 장이 없으면 "작성 안 함"
@@ -146,17 +158,6 @@ function KpiPage() {
         </tbody>
       </table></div>
 
-      {openId && (
-        <KpiReview
-          key={`${openId}-${period}`}
-          sid={openId}
-          period={period}
-          queue={shown.map(r => r.s.id)}
-          ctxFor={ctxFor}
-          onNext={id => setOpenId(id)}
-          onClose={() => setOpenId(null)}
-        />
-      )}
     </div>
   );
 }

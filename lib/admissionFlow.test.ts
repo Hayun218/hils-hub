@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canRedecide, decide, missingDocs, nextAction, nowLine, removeConsult, resume, saveConsult, startTrial, stepOf, isClosed, wordOf } from './admissionFlow.ts';
+import { canRedecide, decide, missingDocs, nextAction, nowLine, removeConsult, resume, saveConsult, startTrial, stepOf, isClosed, wordOf, trialPeriod, trialLastWeek, trialDue } from './admissionFlow.ts';
 import { stageOf, withHistory } from './admission.ts';
 import type { AdmissionConsult, FormRecord, Student } from './types';
 
@@ -29,11 +29,24 @@ test('다섯 단계를 가상 학생 하나로 처음부터 끝까지 (문의 �
   assert.equal(stepOf(s, forms), '체험 입학');
   const a = nextAction(s, forms);
   assert.equal(a?.kind, 'href');
-  assert.equal(a && 'href' in a && a.href, '/students/x1?form=trial&part=base');
+  // 체험 입학 진단(별지 2)은 마지막 주에 한 번 쓴다 (오더 AE 가): 다섯 구역이 아니라 한 장
+  assert.equal(a && 'href' in a && a.href, '/students/x1?form=trial');
+  assert.equal(a?.label, '체험 입학 진단 쓰기');
+  assert.deepEqual(trialPeriod(s.admission), { from: '2027-02-12', to: '2027-03-04' });
+  assert.equal(s.admission?.trialTo, '2027-03-04');
+  assert.equal(trialLastWeek(s.admission, '2027-02-25'), false);
+  assert.equal(trialLastWeek(s.admission, '2027-02-26'), true);
+  assert.equal(nowLine(s, forms, '2027-02-20'), '체험 2/12 ~ 3/4 · 마지막 주에 진단');
+  assert.equal(nowLine(s, forms, '2027-02-27'), '체험 입학 진단 다음에 쓸 것');
+  assert.equal(trialDue(s, forms, '2027-02-20'), false);
+  assert.equal(trialDue(s, forms, '2027-02-27'), true);
+  // 끝을 기록하지 않은 예전 학생: 시작 + 3주
+  assert.deepEqual(trialPeriod({ stage: '체험', inquiredAt: '2027-02-01', trialFrom: '2027-02-12' }), { from: '2027-02-12', to: '2027-03-04' });
 
   forms = [form(2, '작성중', { '3. 체험 기간 관찰|표:주차/학습 태도|1주|학습 태도': '가상' })];
   assert.equal(stepOf(s, forms), '체험 입학');
-  assert.equal(nowLine(s, forms), '별지 2 · 다섯 구역 중 1 씀');
+  assert.equal(nowLine(s, forms, '2027-02-27'), '체험 입학 진단 쓰는 중');
+  assert.equal(trialDue(s, forms, '2027-02-27'), true);
 
   // 별지 2 "완료로 표시" = 합격 여부를 고를 수 있다
   forms = [form(2, '완료')];

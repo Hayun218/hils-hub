@@ -1,4 +1,6 @@
 'use client';
+import { kpiId, quarterRate } from '@/lib/quarterKpi';
+const KPI_WORD: Record<string, string> = { '작성 중': '작성 중', '검토 대기': '승인 대기', 돌려받음: '반려', 승인: '진행 중', '마감 제출': '평가 대기', 확정: '확정' };
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -234,6 +236,7 @@ function QuarterSummary({ s, onReport }: { s: Student; onReport: () => void }) {
   const days = Object.entries(hub.attendance).filter(([d, v]) => v[s.id] && quarterOf(d) === q && d.startsWith(today().slice(0, 4)));
   const cnt = (st: string) => days.filter(([, v]) => v[s.id].status === st).length;
   const rep = hub.reports.find(r => r.studentId === s.id && r.period === period);
+  const kpiSheet = (hub.quarterKpis || []).find(x => x.id === kpiId(s.id, period));
   const now = hub.roadmaps.flatMap(rm => currentItems(rm, hub.progress[s.id]).map(x => `${rm.subject} · ${x}`));
   const { ged, month } = gradesFor(s.id, period, hub.grades);
   // 과목별 평균: 학기가 둘이면 같은 과목을 합쳐 한 값
@@ -249,6 +252,8 @@ function QuarterSummary({ s, onReport }: { s: Student; onReport: () => void }) {
           {days.length > 0 && <Link href="/records/attendance"><span className="sd-q-k">출결</span><span className="sd-q-v">{days.length}일 · 지각 {cnt('지각')} · 결석 {cnt('결석')} · 조퇴 {cnt('조퇴')}</span><span aria-hidden="true">›</span></Link>}
           {rep && <button type="button" onClick={onReport}><span className="sd-q-k">진도 보고서</span><span className="sd-q-v">{rep.status} · 과목 평가 {rep.comments.filter(c => c.text.trim()).length}/{rep.comments.length}</span><span aria-hidden="true">›</span></button>}
           {now.length > 0 && <Link href="/subjects/roadmap"><span className="sd-q-k">배우는 것</span><span className="sd-q-v">{now.join(', ')}</span><span aria-hidden="true">›</span></Link>}
+          {/* 쿼터 성장 목표 (오더 AE 다): 이번 쿼터 장의 상태, 누르면 그 학생의 검토 화면 */}
+          {kpiSheet && <Link href={`/students/kpi/${encodeURIComponent(s.id)}?period=${period}`}><span className="sd-q-k">성장 목표</span><span className="sd-q-v">{KPI_WORD[kpiSheet.status] || kpiSheet.status}{['승인', '마감 제출', '확정'].includes(kpiSheet.status) ? ` · 달성 ${Math.round((quarterRate(kpiSheet) ?? 0) * 100)}%` : ''}{kpiSheet.changeRequest?.status === '대기' ? ' · 변경 요청' : ''}</span><span aria-hidden="true">›</span></Link>}
           {/* 성적 (오더 AD 가 8): 읽기 전용 요약 — 이 학년도 과목별 평균(100점 환산, 생기부와 같은 식) + 이번 쿼터 평가 수, 누르면 성적 화면 */}
           {(yearRows.length > 0 || month.length > 0 || ged.length > 0) && <Link href="/records/grades"><span className="sd-q-k">성적</span><span className="sd-q-v">{yearRows.length ? yearRows.map(r => `${r.subject} ${r.score}`).join(' · ') : '과목 평균 없음'}{month.length ? ` · 이번 쿼터 평가 ${month.length}건` : ''}{ged.length ? ` · 검정고시 진단 ${ged.length}건` : ''}</span><span aria-hidden="true">›</span></Link>}
         </nav>}

@@ -16,7 +16,7 @@ export interface AdmissionConsult {
   attitude?: string; // 태도
   family?: string; // 가정 · 학부모 (지원 동기 · 요청)
 }
-export interface Admission { stage: AdmissionStage; inquiredAt: string; consultAt?: string; trialFrom?: string; decidedAt?: string; source?: string; note?: string; consults?: AdmissionConsult[] }
+export interface Admission { stage: AdmissionStage; inquiredAt: string; consultAt?: string; trialFrom?: string; trialTo?: string /* 체험 끝 (시작 + 3주, 오더 AE) */; decidedAt?: string; source?: string; note?: string; consults?: AdmissionConsult[] }
 /** 학적 이력 한 줄: 상태가 바뀔 때마다 자동으로 남는다 (입학 · 졸업 · 퇴교 …) */
 export interface StatusEvent { date: string; status: StudentStatus; note?: string }
 
