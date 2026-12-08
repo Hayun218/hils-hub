@@ -1994,7 +1994,8 @@ table.t.t-2line td { height: var(--table-row-h-2); }
 .quick-merit-item select.quick-merit-pts, .life-table .quick-merit-item select.quick-merit-pts { width: 88px !important; min-width: 0; flex: none; }
 
 /* 쿼터 성장 목표 검토 전용 화면 (오더 AE 다): 한 칸 흐름, 본문 폭 880 */
-.kpi-page { max-width: 880px; }
+.kpi-page { max-width: 800px; } /* 본문 폭 하나: 머리 · 목표 덩어리 · 단추 줄 · 참고가 같은 끝선 (manager 0e6471c: 1080 / 1000 어긋남 → 280 + 720 = 1000) */
+.kpi-page .kpi-ed { max-width: none; }
 .kpi-page:focus { outline: none; }
 .kpi-page-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; min-height: 32px; } /* 이전 / 다음이 없어도 제목 y 같게 (check AE 권장 1) */
 .kpi-page-nav { display: inline-flex; align-items: center; gap: 8px; }
