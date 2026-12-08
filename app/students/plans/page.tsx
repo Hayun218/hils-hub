@@ -124,7 +124,7 @@ function PlanPanel({ sid, week, onClose }: { sid: string; week: string; onClose:
             <Link className="btn" href={`/students/${sid}`}>학생 상세</Link>
             <button className="btn" disabled={!fb.trim() || fb === (p.feedback || '')} onClick={() => {
               hub.saveStudyPlan({ ...p, feedback: fb.trim(), feedbackBy: auth.me?.teacherId || auth.me?.name });
-              toast('피드백을 남겼습니다', 'ok');
+              toast('피드백을 저장했습니다', 'ok');
             }}>피드백 저장</button>
           </div>
         </>

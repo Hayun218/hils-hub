@@ -260,7 +260,8 @@ export function staffKpi(s: QuarterKpi | undefined, op: StaffKpiOp, ctx: StaffCt
   if (op.op === 'draft') {
     if (s && st !== '작성 중' && st !== '돌려받음') return { error: NO };
     const base = s || blank(ctx.sid, ctx.period, ctx.now);
-    const items = cleanItems(op.items, base.items);
+    // 이름 · 측정 방법 · 단위 · 숫자가 모두 빈 줄은 빼고 넣는다 (check AE 2라운드 권장 1)
+    const items = cleanItems(op.items, base.items).filter(x => x.name || x.measure || x.unit || x.start !== null || x.target !== null);
     if (items.length > KPI_MAX) return { error: TOO_MANY };
     return { ...base, items, status: '작성 중', draftedBy: ctx.by, history: [...base.history, h(`${hrText('담임이', '교사가')} 초안을 넣음`)], updatedAt: ctx.now };
   }

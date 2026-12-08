@@ -1,4 +1,6 @@
 'use client';
+import { ask } from '@/components/ui';
+import { askRemove, askOverwrite } from '@/lib/messages';
 import Link from 'next/link';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -86,8 +88,8 @@ export default function TimetablePage() {
     commit([...blocks, ...mine]);
     hub.updateStudent(student.id, { personalTimetable: '편집 중' });
   };
-  const dropPersonal = () => {
-    if (!student || !confirm(`${student.name} 개인 시간표를 지울까요? 공통 시간표는 그대로입니다.`)) return;
+  const dropPersonal = async () => {
+    if (!student || !await ask(askRemove(`${student.name} 개인 시간표`, { extra: '공통 시간표는 그대로입니다.' }))) return;
     commit(blocks.filter(b => b.owner !== student.id));
     hub.updateStudent(student.id, { personalTimetable: undefined });
   };
@@ -402,8 +404,8 @@ function Generate({ onClose, hasBlocks, onApply, quarter }: { onClose: () => voi
   const num = (k: keyof TimetableConditions, label: string) => (
     <label className="field">{label}<input type="number" min={0} max={8} value={c[k] as number} onChange={e => setC({ ...c, [k]: Number(e.target.value) })} /></label>
   );
-  const apply = () => {
-    if (hasBlocks && !confirm('현재 시간표를 지우고 새로 만들까요? (⌘Z로 되돌릴 수 있습니다)')) return;
+  const apply = async () => {
+    if (hasBlocks && !await ask(askOverwrite('현재 시간표', '새로 만든 시간표로 바뀝니다. ⌘Z로 되돌릴 수 있습니다.'))) return;
     onApply(fromGenerated(res, hub.students));
     onClose();
   };

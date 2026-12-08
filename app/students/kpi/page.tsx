@@ -96,7 +96,7 @@ function KpiPage() {
       if ('error' in r) { skip++; continue; }
       hub.saveQuarterKpi(r); put++;
     }
-    toast(`${put}명 넣음 · ${skip}명 건너뜀`);
+    toast(`초안을 ${put}명에게 넣었습니다 (${skip}명 제외)`);
   };
   /** 줄을 누르면 전용 화면: 지금 보는 순서(탭 · 반 칩)를 이전 / 다음 학생 순서로, 돌아올 주소와 함께 남긴다 */
   const openReview = (sid: string) => {

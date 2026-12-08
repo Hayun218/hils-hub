@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { AskSpec } from '@/lib/messages';
 import type { ReactNode } from 'react';
 import { fieldChanged, isWritingField, rebase } from '@/lib/discard';
 
@@ -134,7 +135,7 @@ export function YearSelect({ value, onChange, years, suffix }: { value: number; 
 
 /** 창 바깥(어두운 배경)을 눌렀을 때: 창 안에 적어 둔 글이 있으면 한 번 묻고 닫는다 (실수로 눌러 입력이 사라지지 않게, 기능 점검 2026-12-03) */
 export const DISCARD_EVENT = 'hils-discard-ask';
-export type DiscardAsk = { go: () => void; body?: string; ok?: string };
+export type DiscardAsk = { go: () => void; editing?: boolean };
 /** 창 안 글 칸 중 연 뒤 고친 것이 있는가 (규칙 lib/discard.ts, 처음 포커스 때 값은 components/DiscardAsk.tsx가 data-open-value에 적는다) */
 export function typedSinceOpen(root: HTMLElement) {
   if (root.closest('[data-autosave]') || root.querySelector('[data-autosave]')) return false; // 칸을 고치는 순간 저장하는 창
@@ -147,9 +148,19 @@ export function rebaseOpenValues(el: Element | null | undefined) {
   if (root) rebase([...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('textarea, input')]);
 }
 /** 창을 떠나는 다른 길(예: 저장 뒤 다음 학생으로)에서 같은 묻는 창을 띄운다. 받는 부품이 없을 때만 기본 confirm */
-export function askDiscard(go: () => void, body?: string, ok?: string) {
-  const ev = new CustomEvent<DiscardAsk>(DISCARD_EVENT, { detail: { go, body, ok }, cancelable: true });
-  if (window.dispatchEvent(ev) && confirm('적어 둔 내용이 사라집니다. 닫을까요?')) go();
+/** editing = 저장된 기록을 고치던 중("저장 안 함"), 아니면 새로 쓰던 것("삭제") — 문구는 lib/messages leaveSpec */
+export function askDiscard(go: () => void, editing = false) {
+  const ev = new CustomEvent<DiscardAsk>(DISCARD_EVENT, { detail: { go, editing }, cancelable: true });
+  if (window.dispatchEvent(ev)) go(); // 받는 부품(DiscardAskHost)이 없는 화면은 없다: 없으면 묻지 않고 진행
+}
+/** 브라우저 confirm 대신 화면 안 확인 창 (문구는 lib/messages.ts 한 벌): if (await ask(askRemove('이 기록'))) … */
+export const ASK_EVENT = 'hils-ask';
+export type AskRequest = { spec: AskSpec; resolve: (ok: boolean) => void };
+export function ask(spec: AskSpec): Promise<boolean> {
+  return new Promise(resolve => {
+    const ev = new CustomEvent<AskRequest>(ASK_EVENT, { detail: { spec, resolve }, cancelable: true });
+    if (window.dispatchEvent(ev)) resolve(false); // 받는 부품이 없으면 실행하지 않는다
+  });
 }
 /** 창 바깥 누르기(Esc도 Shell이 이것으로 보낸다): 고친 글이 있으면 화면 안 창으로 묻고 닫는다 */
 export function backdropClose(onClose: () => void) {
@@ -169,8 +180,9 @@ export function ConfirmDialog({ title, children, ok, cancel = '취소', danger, 
         {children && <div className="confirm-body">{children}</div>}
         <div className="row confirm-acts">
           {extra && <span className="confirm-extra">{extra}</span>}
-          <button className="btn" onClick={onClose} autoFocus>{cancel}</button>
-          <button className={`btn ${danger ? 'warn' : 'primary'}`} onClick={() => { onOk(); onClose(); }}>{ok}</button>
+          {/* 단추는 두 벌뿐 (하윤 12/8): 사라지는 일 = 취소 / 삭제(빨강), 그 밖 = 취소 / 확인(deep). ok · cancel 글자는 받지만 쓰지 않는다 — 무엇을 하는지는 제목이 말한다 */}
+          <button className="btn" onClick={onClose} autoFocus aria-label={cancel !== '취소' ? `취소 (${cancel})` : undefined}>취소</button>
+          <button className={`btn ${danger ? 'warn' : 'primary'}`} onClick={() => { onOk(); onClose(); }} aria-label={ok !== (danger ? '삭제' : '확인') ? `${danger ? '삭제' : '확인'} (${ok})` : undefined}>{danger ? '삭제' : '확인'}</button>
         </div>
       </div>
     </div>

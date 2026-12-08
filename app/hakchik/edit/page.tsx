@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { renderMarkdown } from '@/lib/markdown';
 import { PageHead, ArtLink } from '@/components/ui';
+import { useLeaveGuard } from '@/lib/leaveGuard';
 
 const REV = /^\| (\d+\.\d+(?:\.\d+)?) \| \d{4}-\d{2}-\d{2} \|/gm;
 
@@ -43,12 +44,7 @@ export default function HakchikEditPage() {
   }, []);
 
   const dirty = orig !== null && text !== orig;
-  useEffect(() => {
-    if (!dirty) return;
-    const h = (e: BeforeUnloadEvent) => { e.preventDefault(); };
-    window.addEventListener('beforeunload', h);
-    return () => window.removeEventListener('beforeunload', h);
-  }, [dirty]);
+  useLeaveGuard(dirty, true); // 학칙 원문을 고치는 중: 메뉴 · 링크 · 뒤로 · 새로 고침 ("저장 안 함")
 
   const preview = useMemo(() => renderMarkdown(text, { skipTitle: true }).nodes, [text]);
 
@@ -79,7 +75,7 @@ export default function HakchikEditPage() {
         title="학칙 편집"
         refs={<ArtLink no={5} />}
         right={<>
-          <Link className="btn" href="/hakchik" onClick={e => { if (dirty && !confirm('저장하지 않은 변경이 있습니다. 나갈까요?')) e.preventDefault(); }}>취소</Link>
+          <Link className="btn" href="/hakchik">취소</Link>
           <button className="btn primary" onClick={save} disabled={!dirty || saving || !editable}>{saving ? '저장 중…' : '저장'}</button>
         </>}
       />

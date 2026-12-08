@@ -1,5 +1,7 @@
 'use client';
 // 과목 운영안 (별지 6, 제21조): 실라버스 형식. 주차별 계획은 학사일정에서 쿼터 주차를 만들어 채운다.
+import { ask } from '@/components/ui';
+import { askRemove, askOverwrite } from '@/lib/messages';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useHub } from '@/lib/store';
@@ -129,7 +131,7 @@ function PlanSheet({ plan: p, onBack }: { plan: SyllabusPlan; onBack: () => void
           <RoadmapImport plan={p} onApply={patch => up(patch)} />
           <div className="seg">{(['작성중', '검토', '승인'] as const).map(s => <button key={s} className={p.status === s ? 'on' : ''} onClick={() => up({ status: s })}>{s}</button>)}</div>
           <span style={{ flex: 1 }} />
-          <button className="btn sm warn" onClick={() => { if (confirm('이 운영안을 지울까요?')) { hub.removeSyllabus(p.id); onBack(); } }}>삭제</button>
+          <button className="btn sm warn" onClick={async () => { if (await ask(askRemove('이 운영안'))) { hub.removeSyllabus(p.id); onBack(); } }}>삭제</button>
           <button className="btn sm" onClick={() => window.print()}>인쇄</button>
         </div>
         <div className="paper">
@@ -223,11 +225,11 @@ function PlanSheet({ plan: p, onBack }: { plan: SyllabusPlan; onBack: () => void
 function RoadmapImport({ plan, onApply }: { plan: SyllabusPlan; onApply: (p: Partial<SyllabusPlan>) => void }) {
   const hub = useHub();
   const versions = [['현행', hub.roadmaps], ['제안', hub.roadmapProposal]] as const;
-  const run = (name: string, list?: RoadmapDef[]) => {
+  const run = async (name: string, list?: RoadmapDef[]) => {
     const rm = list?.find(r => subjectKey(r.subject) === subjectKey(plan.subject));
     if (!rm) { toast(`${name} 교과 로드맵에 「${plan.subject}」이(가) 없습니다. 교과 로드맵에서 먼저 만드세요.`, 'error'); return; }
     const filledNow = plan.textbooks.trim() || plan.method.trim() || plan.evaluation.formative.trim() || Object.keys(plan.blocks).length;
-    if (filledNow && !confirm(`${name} 로드맵의 교재·수업 방식·평가·쿼터 블록으로 덮어쓸까요?`)) return;
+    if (filledNow && !await ask(askOverwrite('운영안 내용', `${name} 로드맵의 교재 · 수업 방식 · 평가 · 쿼터 블록으로 바뀝니다.`))) return;
     onApply(fromRoadmap(rm, plan.target));
   };
   return (

@@ -119,7 +119,7 @@ export function QuarterReflection({ period, young, open, mine, metrics, kpiItems
       {ask && <ConfirmDialog title="고친 글을 다시 제출할까요?" ok="고쳐서 제출"
         onClose={() => { setAsk(false); pending.current = null; setTimeout(() => lastField.current?.focus({ preventScroll: true }), 0); }}
         onOk={async () => { const p = pending.current; setAsk(false); if (await send(true)) p?.(); }} /* ConfirmDialog는 onOk 뒤에 onClose도 부르므로 나가는 길을 먼저 잡아 둔다 */
-        extra={<button type="button" className="linklike small" onClick={() => { setAsk(false); const b = JSON.parse(base.current); setV(b); base.current = JSON.stringify(b); go(); }}>고친 것 버리고 나가기</button>}>
+        extra={<button type="button" className="linklike small" onClick={() => { setAsk(false); const b = JSON.parse(base.current); setV(b); base.current = JSON.stringify(b); go(); }}>저장하지 않고 나가기</button>}>
         <p>제출한 돌아보기를 고쳤어요. 다시 제출해야 선생님께 고친 글이 보여요.</p>
       </ConfirmDialog>}
     </section>

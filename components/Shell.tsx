@@ -1,4 +1,6 @@
 'use client';
+import { ask } from '@/components/ui';
+import { askDo, eul } from '@/lib/messages';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -204,8 +206,8 @@ export default function Shell({ children }: { children: ReactNode }) {
           {!CLOUD && <>
             <div className="profile-sep" />
             <div className="profile-label">시안 데이터</div>
-            <button type="button" role="menuitem" onClick={async () => { const r = await exportAll(); toast(`${r.name} 저장 (파일 ${r.files}개, ${Math.round(r.bytes / 1024)}KB)`, 'ok'); }}>데이터 내보내기</button>
-            <button type="button" role="menuitem" onClick={() => { if (confirm('입력한 기록을 모두 지우고 명단을 처음 상태로 되돌릴까요? (계정은 그대로)\n\n되돌릴 수 없습니다. 먼저 "데이터 내보내기"로 백업하세요.') && confirm('정말 지울까요?')) hub.reset(); }}>데이터 초기화</button>
+            <button type="button" role="menuitem" onClick={async () => { const r = await exportAll(); toast(`${eul(r.name)} 저장했습니다 (파일 ${r.files}개, ${Math.round(r.bytes / 1024)}KB)`, 'ok'); }}>데이터 내보내기</button>
+            <button type="button" role="menuitem" onClick={async () => { if (await ask(askDo('입력한 기록을 모두 삭제하시겠습니까?', '삭제', '삭제한 뒤에는 복구할 수 없고, 명단은 처음 상태로 돌아갑니다(계정은 그대로). 먼저 "데이터 내보내기"로 백업해 주세요.'))) hub.reset(); }}>데이터 초기화</button>
           </>}
           <div className="profile-sep" />
           <button type="button" role="menuitem" onClick={auth.logout}>로그아웃</button>

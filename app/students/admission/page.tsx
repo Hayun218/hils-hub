@@ -104,7 +104,7 @@ function InquiryModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
       guardian: f.guardian.trim(), guardianPhone: f.guardianPhone.trim(), consent: false, devicesSubmitted: false,
       admission: { stage: '문의', inquiredAt: today(), source: f.source.trim() || undefined, note: f.note.trim() || undefined },
     });
-    toast(`${f.name.trim()} 문의를 남겼습니다`, 'ok');
+    toast(`${f.name.trim()} 문의를 저장했습니다`, 'ok');
     onSaved();
   };
   return (

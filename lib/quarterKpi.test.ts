@@ -45,6 +45,8 @@ test('예시 틀 그대로는 못 보낸다 · 출발 = 목표면 학생 보내�
   assert.deepEqual(staffKpi(sheet, { op: 'approve' }, tctx()), { error: '출발과 목표 값이 같은 목표가 있습니다' });
   // 교사 초안은 숫자가 비어도 넣을 수 있다(학생이 채움)
   assert.equal(ok(staffKpi(undefined, { op: 'draft', items: [it({ start: null, target: null })] }, tctx())).items[0].start, null);
+  // 다 빈 줄은 초안에 넣지 않는다
+  assert.equal(ok(staffKpi(undefined, { op: 'draft', items: [it({}), it({ id: 'e', name: '', measure: '', unit: '', start: null, target: null })] }, tctx())).items.length, 1);
 });
 
 test('canAcceptDraft: 교사가 숫자까지 넣은 개별 초안만', () => {

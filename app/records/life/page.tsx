@@ -125,7 +125,7 @@ function Life() {
                 {recent.map(r => goneIds.has(r.id) ? (
                   <tr key={r.id} className="row-gone">
                     <td colSpan={5} className="small muted">{name(r.studentId)} · {r.title} 기록을 지웠습니다{(() => { const n = (gone.find(x => x.rec.id === r.id)?.removed.length || 1) - 1; return n ? ` (지도 사유 ${n}건 포함)` : ''; })()}</td>
-                    <td className="num"><button ref={gone.at(-1)?.rec.id === r.id ? undoBtn : undefined} type="button" className="btn sm ghost" onClick={() => { const g = gone.find(x => x.rec.id === r.id); if (g) { restore(g); toast('되돌렸습니다', 'ok'); } }}>되돌리기</button></td>
+                    <td className="num"><button ref={gone.at(-1)?.rec.id === r.id ? undoBtn : undefined} type="button" className="btn sm ghost" onClick={() => { const g = gone.find(x => x.rec.id === r.id); if (g) { restore(g); toast('실행을 취소했습니다', 'ok'); } }}>되돌리기</button></td>
                   </tr>
                 ) : (
                   <tr key={r.id} data-rec={r.id} className={[r.id === fresh ? 'row-new' : '', r.type === 'incident' ? 'row-link' : ''].filter(Boolean).join(' ') || undefined}

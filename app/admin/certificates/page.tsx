@@ -103,7 +103,7 @@ function RejectDialog({ r, by, onClose }: { r: CertRequest; by: string; onClose:
     if (!note.trim()) { setErr('반려 사유를 적으세요'); noteRef.current?.focus(); return; }
     const out = rejectRequest(r, note, by, new Date().toISOString());
     if ('error' in out) { toast(out.error, 'error'); return; }
-    hub.saveCertRequest(out); toast('반려했습니다. 사유가 신청한 사람에게 보입니다', 'ok'); onClose();
+    hub.saveCertRequest(out); toast('증명서 신청을 반려했습니다', 'ok'); onClose();
   };
   return (
     <div className="modal-bg" onClick={backdropClose(onClose)}>

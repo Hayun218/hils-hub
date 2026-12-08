@@ -6,6 +6,8 @@
 //   열·행 머리글 오른쪽 클릭(또는 ▾) → 삽입·삭제·이름 바꾸기
 //   Shift+클릭 → 범위 넓히기 / 범위 오른쪽 클릭 → 셀 병합 · 병합 해제 · 지우기
 //   ⌘/Ctrl+Z 되돌리기, ⌘/Ctrl+Shift+Z·Ctrl+Y 다시 실행, ⌘/Ctrl+C·V 복사·붙여넣기
+import { ask } from '@/components/ui';
+import { askRemove, askDo } from '@/lib/messages';
 import { useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from 'react';
 import type { RoadmapDef, RoadmapItem } from '@/lib/types';
 import { bandOf } from '@/lib/roadmaps';
@@ -52,12 +54,12 @@ export default function RoadmapEditor({ rm, onChange, newId }: { rm: RoadmapDef;
   const inside = (r: Rect) => rm.items.filter(i => i.r[0] >= r.r0 && i.r[1] <= r.r1 && i.c[0] >= r.c0 && i.c[1] <= r.c1);
   const crossing = (r: Rect) => rm.items.filter(i => hits(rectOf(i), r) && !inside(r).includes(i));
   const selRect = (): Rect | null => (sel?.kind === 'range' ? sel : sel?.kind === 'item' ? (() => { const it = rm.items.find(i => i.id === sel.id); return it ? rectOf(it) : null; })() : null);
-  const merge = () => {
+  const merge = async () => {
     const r = selRect();
     if (!r || (r.r0 === r.r1 && r.c0 === r.c1)) { setFlash('두 칸 이상을 고른 뒤 병합합니다'); return; }
     if (crossing(r).length) { setFlash('범위 밖으로 걸친 항목이 있어 병합할 수 없습니다'); return; }
     const ins = inside(r).sort((a, b) => a.r[0] - b.r[0] || a.c[0] - b.c[0]);
-    if (ins.length > 1 && !confirm('병합하면 왼쪽 위 항목의 이름만 남습니다. 병합할까요?')) return;
+    if (ins.length > 1 && !await ask(askDo('칸을 병합하시겠습니까?', '병합', '왼쪽 위 항목의 이름만 남습니다.'))) return;
     const keep = ins[0];
     const merged: RoadmapItem = keep ? { ...keep, r: [r.r0, r.r1], c: [r.c0, r.c1] } : { id: `${rm.id}-${newId()}`, label: '새 항목', r: [r.r0, r.r1], c: [r.c0, r.c1] };
     save({ items: [...rm.items.filter(i => !ins.includes(i)), merged] });
@@ -315,7 +317,7 @@ export default function RoadmapEditor({ rm, onChange, newId }: { rm: RoadmapDef;
             <button onClick={() => { insertCol(menu.index); setMenu(null); }}>왼쪽에 열 삽입</button>
             <button onClick={() => { insertCol(menu.index + 1); setMenu(null); }}>오른쪽에 열 삽입</button>
             <button onClick={() => { setEditing({ kind: 'col', index: menu.index }); setMenu(null); }}>이름 바꾸기</button>
-            <hr /><button className="danger" disabled={nCols <= 1} onClick={() => { if (confirm(`'${rm.cols[menu.index]}' 열을 지울까요? 이 열에만 있는 항목도 지워집니다.`)) deleteCol(menu.index); setMenu(null); }}>열 삭제</button>
+            <hr /><button className="danger" disabled={nCols <= 1} onClick={async () => { if (await ask(askRemove(`'${rm.cols[menu.index]}' 열`, { extra: '이 열에만 있는 항목도 삭제됩니다.' }))) deleteCol(menu.index); setMenu(null); }}>열 삭제</button>
           </>}
           {menu.kind === 'row' && <>
             <button onClick={() => { addGroup(menu.index, false); setMenu(null); }}>위에 영역 삽입</button>
@@ -323,18 +325,18 @@ export default function RoadmapEditor({ rm, onChange, newId }: { rm: RoadmapDef;
             <button onClick={() => { addLine(menu.index); setMenu(null); }}>이 영역에 줄 추가</button>
             <button disabled={spans[menu.index] <= 1} onClick={() => { removeLine(menu.index); setMenu(null); }}>이 영역 줄 줄이기</button>
             <button onClick={() => { setEditing({ kind: 'row', index: menu.index }); setMenu(null); }}>이름 바꾸기</button>
-            <hr /><button className="danger" disabled={rm.rowLabels.length <= 1} onClick={() => { if (confirm(`'${rm.rowLabels[menu.index].label}' 영역을 지울까요? 이 영역의 항목도 지워집니다.`)) deleteGroup(menu.index); setMenu(null); }}>영역 삭제</button>
+            <hr /><button className="danger" disabled={rm.rowLabels.length <= 1} onClick={async () => { if (await ask(askRemove(`'${rm.rowLabels[menu.index].label}' 영역`, { extra: '이 영역의 항목도 삭제됩니다.' }))) deleteGroup(menu.index); setMenu(null); }}>영역 삭제</button>
           </>}
           {menu.kind === 'item' && menu.id && <>
             <button onClick={() => { setEditing({ kind: 'item', id: menu.id! }); setMenu(null); }}>이름 바꾸기</button>
             <button onClick={() => { clip.current = rm.items.find(i => i.id === menu.id)?.label || ''; setMenu(null); }}>복사 <span className="kbd">⌘C</span></button>
             <button onClick={() => { unmerge(); setMenu(null); }}>병합 해제</button>
-            <hr /><button className="danger" onClick={() => { removeItem(menu.id!); setMenu(null); }}>항목 지우기 <span className="kbd">Delete</span></button>
+            <hr /><button className="danger" onClick={() => { removeItem(menu.id!); setMenu(null); }}>항목 삭제 <span className="kbd">Delete</span></button>
           </>}
           {menu.kind === 'range' && <>
             <button onClick={() => { merge(); setMenu(null); }}>셀 병합</button>
             <button disabled={!clip.current} onClick={() => { const r = selRect(); if (r && fits(r)) { const it = { id: `${rm.id}-${newId()}`, label: clip.current, r: [r.r0, r.r1] as [number, number], c: [r.c0, r.c1] as [number, number] }; save({ items: [...rm.items, it] }); } setMenu(null); }}>붙여넣기 <span className="kbd">⌘V</span></button>
-            <hr /><button className="danger" onClick={() => { const r = selRect(); if (r) clearRange(r); setMenu(null); }}>범위 지우기 <span className="kbd">Delete</span></button>
+            <hr /><button className="danger" onClick={() => { const r = selRect(); if (r) clearRange(r); setMenu(null); }}>범위 삭제 <span className="kbd">Delete</span></button>
           </>}
         </div>
       )}

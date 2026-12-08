@@ -84,8 +84,8 @@ export default function KpiReview({ sid, period, queue, ctxFor, onGo, onBack }: 
   const [chDirty, setChDirty] = useState(false);
   const dirty = fbDirty || (returning && !!note.trim()) || (st === '마감 제출' && (!!grade || !!note.trim())) || (editable && changed) || !!edit || !!(writeIn && (writeIn.good.trim() || writeIn.hard.trim()));
   // 메뉴 · 탭 · 링크 · 브라우저 뒤로 · 새로 고침도 같은 확인 (lib/leaveGuard.ts, check AE 반드시 1)
-  useLeaveGuard(dirty || chDirty);
-  const leave = (go: () => void) => (dirty || chDirty ? askDiscard(go, '이 화면을 떠나면 적어 둔 글이 저장되지 않습니다.', '버리고 이동') : go());
+  useLeaveGuard(dirty || chDirty, !!k); // 장이 있으면 저장된 기록을 고치는 중
+  const leave = (go: () => void) => (dirty || chDirty ? askDiscard(go, !!k) : go());
   const nowIso = () => new Date().toISOString();
   /** 그 순간 저장된 자기 평가로 고친다 (학생이 그 사이 고쳤을 수 있다) */
   const saveRefl = (fn: (r: InterviewRequest) => InterviewRequest) => {
@@ -94,7 +94,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onGo, onBack }: 
   };
   const saveFb = () => {
     if (!fb.trim()) { toast('피드백을 적어 주세요', 'error'); return false; }
-    saveRefl(r => saveFeedback(r, fb, by, nowIso())); toast('피드백을 저장했습니다 (확정은 아직)');
+    saveRefl(r => saveFeedback(r, fb, by, nowIso())); toast('피드백을 저장했습니다.', 'ok');
     rebaseOpenValues(boxRef.current); // 창을 닫지 않고 저장: 이 값이 기준 → 닫을 때 묻지 않는다
     return true;
   };
@@ -106,6 +106,8 @@ export default function KpiReview({ sid, period, queue, ctxFor, onGo, onBack }: 
     const r = staffKpi(cur, op, ctxFor(sid));
     if ('error' in r) { toast(r.error, 'error'); return; }
     hub.saveQuarterKpi(r);
+    setItems(r.items.map(x => ({ ...x }))); // 저장한 값이 새 기준: 저장 뒤에는 떠날 때 묻지 않는다 (check AE 2라운드 반드시 1)
+    setShowNumErr(false);
     also?.(); // KPI가 저장된 뒤에만 (돌아보기 확정 · 풀기가 KPI와 어긋나지 않게)
     if (!next) toast(msg, 'ok'); // 다음 학생 띠가 뜨면 같은 글을 알림으로 또 띄우지 않는다 (check AE 권장 3)
     // 자동으로 넘기지 않는다 (manager AE 다): 그 자리에서 상태만 바뀌고, 다음 학생 단추가 보인다
@@ -118,6 +120,11 @@ export default function KpiReview({ sid, period, queue, ctxFor, onGo, onBack }: 
   // 승인을 눌러 막혔을 때만 칸 아래 한 줄 (숫자 지표 필수, 오더 AE 추가 4)
   const [showNumErr, setShowNumErr] = useState(false);
   const numBlocked = items.some(x => Object.keys(numErrors(x)).length > 0);
+  // 막을 때 첫 오류 칸으로 옮기고 포커스 (check AE 2라운드 권장 2)
+  const focusFirstErr = () => window.setTimeout(() => {
+    const el = boxRef.current?.querySelector<HTMLElement>('.kpi-ed [aria-invalid="true"]');
+    el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true });
+  }, 50);
 
   const kpiArea = (
     <>
@@ -175,7 +182,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onGo, onBack }: 
                 const next = writeFor(hub.interviewRequests || [], writeIn, { sid, period, by, now: nowIso(), newId: `ir${Date.now().toString(36)}` });
                 const r = next.find(x => x.studentId === sid && x.kind === '자기 평가' && x.period === period);
                 if (r) hub.saveInterviewRequest(r);
-                setWriteIn(null); toast('받아 적었습니다');
+                setWriteIn(null); toast('받아 적은 돌아보기를 저장했습니다');
               }}>받아 적기 저장</button></div>
           </div>}
         </div>
@@ -232,7 +239,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onGo, onBack }: 
       {k && <KpiChangeDecide k={k} onDirty={setChDirty} onDecide={op => run(op, op.op === 'approveChange' ? `${s.name} 변경 요청을 승인했습니다` : `${s.name} 변경 요청을 반려했습니다`, false)} />}
         <p className="small muted kpi-page-line">
           {endedNote ? endedNote
-            : !k ? '미작성입니다. 예시 초안을 넣으면 학생이 고쳐서 제출합니다.'
+            : !k ? '예시 초안을 넣으면 학생이 고쳐서 제출합니다.'
             : st === '작성 중' ? '학생이 작성 중입니다.' : st === '돌려받음' ? `반려: ${k.returnNote || ''}`
             : st === '검토 대기' ? '학생이 보냈습니다. 칸을 고쳐서 승인할 수 있습니다.'
             : st === '승인' ? `진행 중 · 쿼터 달성률 ${pct(quarterRate(k))}`
@@ -265,7 +272,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onGo, onBack }: 
           {returning && <button className="btn" onClick={() => { setReturning(false); setNote(''); }}>취소</button>}
           {st === '검토 대기' && !returning && !noDraft && <>
             <button className="btn" onClick={() => setReturning(true)}>반려</button>
-            <button className="btn primary" onClick={() => { if (numBlocked) { setShowNumErr(true); toast('출발 · 목표 값 · 단위를 칸마다 적어 주세요', 'error'); return; } run({ op: 'approve', seen, ...(changed ? { items } : {}) }, changed ? '고쳐서 승인했습니다' : '승인했습니다'); }}>{changed ? '고쳐서 승인' : '승인'}</button>
+            <button className="btn primary" onClick={() => { if (numBlocked) { setShowNumErr(true); toast('출발 · 목표 값 · 단위를 칸마다 적어 주세요.', 'error'); focusFirstErr(); return; } run({ op: 'approve', seen, ...(changed ? { items } : {}) }, changed ? '고쳐서 승인했습니다' : '승인했습니다'); }}>{changed ? '고쳐서 승인' : '승인'}</button>
           </>}
           {st === '검토 대기' && returning && !noDraft && <button className="btn primary" onClick={() => run({ op: 'return', note }, '반려했습니다')}>반려</button>}
           {!rfOnly && !noDraft && (!k || st === '작성 중' || st === '돌려받음') && draftOpen && <button className="btn primary" onClick={() => run({ op: 'draft', items }, '초안을 넣었습니다. 학생이 고쳐서 보냅니다', false)}>초안 넣기</button>}
@@ -302,8 +309,8 @@ export default function KpiReview({ sid, period, queue, ctxFor, onGo, onBack }: 
             {history.length ? history.map((h, n) => <p key={n} className="small"><span className="muted">{(h.at || '').slice(5, 10).replace('-', '/')}</span> {h.text}</p>) : <p className="small muted">없습니다.</p>}
           </div>
         </details>
-        {askClose && <ConfirmDialog title={`${s.name} 학생의 목표를 대신 마감할까요?`} ok="대신 마감" onClose={() => setAskClose(false)} onOk={() => run({ op: 'closeFor' }, ended ? '대신 마감했습니다. 발표 평가를 고르세요' : '대신 마감했습니다', false, undefined, ended)}>
-          <p>학생은 더 적을 수 없습니다.{k && missingFinal(k).length ? ` 최종 값을 안 적은 목표 ${missingFinal(k).length}개는 0%로 계산됩니다.` : ''}</p>
+        {askClose && <ConfirmDialog title={`${s.name} 학생의 목표를 대신 마감하시겠습니까?`} ok="대신 마감" onClose={() => setAskClose(false)} onOk={() => run({ op: 'closeFor' }, ended ? '대신 마감했습니다. 발표 평가를 고르세요' : '대신 마감했습니다', false, undefined, ended)}>
+          <p>마감 후에는 학생이 더 적을 수 없습니다.{k && missingFinal(k).length ? ` 최종 값을 안 적은 목표 ${missingFinal(k).length}개는 0%로 계산됩니다.` : ''}</p>
         </ConfirmDialog>}
     </div>
   );

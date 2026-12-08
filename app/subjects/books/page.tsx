@@ -1,6 +1,8 @@
 'use client';
 // 교재 소개: 교과 로드맵의 교과·학년(레벨)별로 쓰는 교재. 매년(학년도가 바뀌면) 한 번 최신판을 자동으로 확인하고
 // 구매 링크를 잡는다 (/api/books: 알라딘·카카오 키가 있으면 그쪽, 없으면 서점 검색 링크).
+import { ask } from '@/components/ui';
+import { askRemove } from '@/lib/messages';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useHub } from '@/lib/store';
@@ -125,7 +127,7 @@ function BookCard({ t, editable, subjects, onCheck, busy }: { t: Textbook; edita
           {t.checkedYear ? `최신판 확인 ${t.checkedAt?.slice(0, 10)}` : '최신판 확인 전'}
           <button className="linklike tiny" onClick={onCheck} disabled={busy}>{busy ? '확인 중…' : '최신판 확인'}</button>
           {editable && <><button className="linklike tiny" onClick={() => setEdit(true)}>고치기</button>
-            <button className="linklike tiny" onClick={() => { if (confirm(`「${t.title}」을(를) 지울까요?`)) hub.removeTextbook(t.id); }}>지우기</button></>}
+            <button className="linklike tiny" onClick={async () => { if (await ask(askRemove(`「${t.title}」`))) hub.removeTextbook(t.id); }}>지우기</button></>}
         </div>
       </div>
     </div>

@@ -161,7 +161,7 @@ export function StudentFormScreen({ s, no, part }: { s: Student; no: StudentForm
             : <><span>{no === 2 ? '교사 의견 · 최종 심사까지 마쳤으면' : '다 받았으면'}</span><button className="btn sm" disabled={!cur} title={cur ? undefined : '아직 쓴 칸이 없습니다'} onClick={markDone}>완료로 표시</button></>}
         </div>
       )}
-      {ask && <ConfirmDialog title="안 쓴 구역이 있습니다" ok="그대로 완료" onClose={() => setAsk(null)} onOk={() => { setAsk(null); setDone(true); }}>
+      {ask && <ConfirmDialog title="빈 구역이 있는 채로 완료하시겠습니까?" ok="완료" onClose={() => setAsk(null)} onOk={() => { setAsk(null); setDone(true); }}>
         {ask[0] === '최종 심사' && <p><b>최종 심사(6. 최종 심사) 구역이 비어 있습니다.</b></p>}
         <p>안 쓴 구역: {ask.join(', ')}. 종이로 받았다면 그대로 완료할 수 있습니다. 완료하면 합격 여부를 고를 수 있게 됩니다.</p>
       </ConfirmDialog>}

@@ -4,6 +4,7 @@
 // 위 지표 요약은 보기만 — 교사 기입(성경 읽기 · 암송 · 말씀 적용 · 공동체 · 수료)은 졸업 요건 현황 표에서 고친다(안 A), 칸을 누르면 그 학생 줄로.
 // 기록은 간결하게: 제목 · 날짜 · 파일 또는 링크 한 줄. 여기 쌓인 자료가 졸업 요건 현황(지표)에 자동 반영된다 (lib/graduation.ts).
 // 봉사·영어·수학·검정고시는 다른 화면의 기록을 읽기만 한다.
+import { askRemove, eul } from '@/lib/messages';
 import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useHub } from '@/lib/store';
@@ -184,9 +185,8 @@ function RecList({ items, onOpen }: { items: Submission[]; onOpen?: (x: Submissi
           <button className="rec-del" onClick={() => setAsk(x)} aria-label={`${x.title} 삭제`} title="삭제">×</button>
         </li>
       ))}
-      {ask && <ConfirmDialog title={`'${ask.title}' 삭제`} ok="삭제" cancel="닫기" danger onClose={() => setAsk(null)} onOk={() => { const x = ask; setAsk(null); void remove(x); }}>
-        <p>{ask.fileId ? '올린 파일도 함께 지워져 되돌릴 수 없습니다.' : '되돌릴 수 없습니다.'}</p>
-      </ConfirmDialog>}
+      {ask && (() => { const A = askRemove(`'${ask.title}'`, { extra: ask.fileId ? '올린 파일도 함께 삭제됩니다.' : undefined }); return (
+        <ConfirmDialog title={A.title} ok={A.ok} cancel={A.cancel} danger onClose={() => setAsk(null)} onOk={() => { const x = ask; setAsk(null); void remove(x); }}><p>{A.body}</p></ConfirmDialog>); })()}
     </ul>
   );
 }
@@ -216,7 +216,7 @@ function AddRow({ studentId, kinds, present, titleHolder, extra, onClose }: { st
     const fileId = file ? await putFile(file) : undefined;
     hub.saveSubmission({ id: hub.newId('sub'), studentId, kind, title: name, date, fileId, fileName: file?.name, url: url.trim() || undefined, ...(present ? { presentType: ptype } : {}) });
     setTitle(''); setFile(null); setUrl(''); setFileKey(k => k + 1); setBusy(false);
-    toast(`${name}을(를) 남겼습니다`.replace('을(를)', /[가-힣]$/.test(name) && (name.charCodeAt(name.length - 1) - 0xac00) % 28 ? '을' : '를'), 'ok');
+    toast(`${eul(name)} 저장했습니다`.replace('을(를)', /[가-힣]$/.test(name) && (name.charCodeAt(name.length - 1) - 0xac00) % 28 ? '을' : '를'), 'ok');
     titleRef.current?.focus();
   };
   return (
@@ -260,7 +260,7 @@ export function TeacherCheck({ student, k, onClose }: { student: Student; k: str
     if (!c) return;
     const prev = { ...c };
     hub.setGradCheck(student.id, k, c.note ? { done: false, note: c.note } : null);
-    undoToast(`${student.name} · ${i.label} 확인을 풀었습니다`, () => hub.setGradCheck(student.id, k, prev));
+    undoToast(`${student.name} · ${i.label} 확인을 해제했습니다`, () => hub.setGradCheck(student.id, k, prev));
   };
   return (
     <div className="rec-check-pop">

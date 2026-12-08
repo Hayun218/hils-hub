@@ -1,4 +1,6 @@
 'use client';
+import { ask } from '@/components/ui';
+import { askRemove } from '@/lib/messages';
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
@@ -85,7 +87,7 @@ function ScoreSheet({ g, onDelete }: { g: GradeSheet; onDelete: () => void }) {
           <div className="row"><b style={{ fontSize: 16, color: 'var(--deep)' }}>{g.title}</b><Badge tone="line">{g.kind}</Badge></div>
           <div className="tiny muted">{g.subject} · {g.date}{g.max ? ` · 만점 ${g.max}` : ''}</div>
         </div>
-        <button className="btn sm warn" onClick={() => { if (confirm('이 평가와 점수를 지울까요?')) onDelete(); }}>삭제</button>
+        <button className="btn sm warn" onClick={async () => { if (await ask(askRemove('이 평가와 점수'))) onDelete(); }}>삭제</button>
       </div>
       <table className="t">
         <thead><tr><th>이름</th>{g.columns.map(c => <th key={c} className="num">{c}</th>)}</tr></thead>

@@ -1,5 +1,7 @@
 'use client';
 // 연도별 보관: 지금 판을 학년도(·쿼터)로 보관하고, 지난 판을 보거나 불러온다.
+import { ask } from '@/components/ui';
+import { askRemove, askOverwrite } from '@/lib/messages';
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import type { ArchiveEntry } from '@/lib/types';
@@ -38,8 +40,8 @@ export default function ArchiveBar({ kind, label, year, years, current, onRestor
                   <span><b>{a.label}</b> <span className="tiny muted">{a.savedAt.slice(0, 16).replace('T', ' ')} 보관</span></span>
                   <span className="row" style={{ gap: 4 }}>
                     {renderView && <button className="btn sm" onClick={() => setOpen(open?.id === a.id ? null : a)}>{open?.id === a.id ? '닫기' : '보기'}</button>}
-                    <button className="btn sm primary" onClick={() => { if (confirm(`${a.label} 판을 현재 판으로 불러올까요? (⌘Z로 되돌릴 수 있습니다)`)) { onRestore(JSON.parse(JSON.stringify(a.data))); setShow(false); } }}>불러오기</button>
-                    <button className="btn sm warn" onClick={() => { if (confirm('보관한 판을 지울까요?')) hub.removeArchive(a.id); }}>삭제</button>
+                    <button className="btn sm primary" onClick={async () => { if (await ask(askOverwrite('현재 판', `${a.label} 판으로 바뀝니다. ⌘Z로 되돌릴 수 있습니다.`))) { onRestore(JSON.parse(JSON.stringify(a.data))); setShow(false); } }}>불러오기</button>
+                    <button className="btn sm warn" onClick={async () => { if (await ask(askRemove('보관한 판'))) hub.removeArchive(a.id); }}>삭제</button>
                   </span>
                 </div></li>
               ))}

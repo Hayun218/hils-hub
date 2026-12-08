@@ -103,8 +103,8 @@ export default function CertIssue({ init, onClose }: { init?: Partial<CertReques
           <button className="btn" onClick={onClose}>취소</button>
           <button className="btn primary" onClick={issue} disabled={!body || !!body.blocked?.length}>발급</button>
         </div>
-        {askMissing && body && <ConfirmDialog title={`비어 있는 칸이 ${body.missing.length}개 있습니다. 그대로 발급할까요?`} ok="그대로 발급" onClose={() => setAskMissing(false)} onOk={issue}>
-          <p>{body.missing.join(', ')} 칸이 빈 채로 나갑니다. 발급하면 번호가 매겨져 되돌릴 수 없습니다.</p>
+        {askMissing && body && <ConfirmDialog title="빈 칸이 있는 채로 발급하시겠습니까?" ok="발급" onClose={() => setAskMissing(false)} onOk={issue}>
+          <p>{body.missing.join(', ')} 칸이 비어 있습니다. 발급 후에는 번호가 매겨져 되돌릴 수 없습니다.</p>
         </ConfirmDialog>}
       </div>
     </div>

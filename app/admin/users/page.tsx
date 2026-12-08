@@ -1,5 +1,7 @@
 'use client';
 // 계정 · 권한: 교직원(가입 승인·권한·교사 연결)과 학생(학생 계정 만들기·비밀번호 초기화). 학생 계정은 운영 모드(Supabase)에서만.
+import { ask } from '@/components/ui';
+import { askRemove, askDo } from '@/lib/messages';
 import { useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { useHub } from '@/lib/store';
@@ -74,9 +76,9 @@ export default function UsersPage() {
                     <Badge tone={TONE[a.status]}>{a.status}</Badge>
                     <div className="row" style={{ marginTop: 6, gap: 6 }}>
                       {a.status !== '승인' && <button className="btn sm primary" onClick={() => { auth.setStatus(a.id, '승인'); if (!a.permissions.length) auth.setPermissions(a.id, TEACHER_PERMISSIONS); }}>승인</button>}
-                      {a.status === '대기' && <button className="btn sm warn" onClick={() => auth.setStatus(a.id, '거절')}>거절</button>}
-                      {a.status === '승인' && !isMe && <button className="btn sm" onClick={() => { if (confirm(`${a.name} 계정의 승인을 취소할까요? 다시 로그인할 수 없게 됩니다.`)) auth.setStatus(a.id, '대기'); }}>승인 취소</button>}
-                      {a.status === '거절' && <button className="btn sm" onClick={() => { if (confirm(`${a.name} 계정을 지울까요?`)) auth.removeAccount(a.id); }}>삭제</button>}
+                      {a.status === '대기' && <button className="btn sm" onClick={() => auth.setStatus(a.id, '거절')}>거절</button>}
+                      {a.status === '승인' && !isMe && <button className="btn sm" onClick={async () => { if (await ask(askDo(`${a.name} 계정의 승인을 취소하시겠습니까?`, '승인 취소', '다시 로그인할 수 없게 됩니다.'))) auth.setStatus(a.id, '대기'); }}>승인 취소</button>}
+                      {a.status === '거절' && <button className="btn sm" onClick={async () => { if (await ask(askRemove(`${a.name} 계정`))) auth.removeAccount(a.id); }}>삭제</button>}
                     </div>
                   </td>
                   <td>
@@ -141,7 +143,7 @@ function StudentAccounts({ onCreate }: { onCreate: (studentId: string, name: str
               <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                 {a ? <>
                   <button className="btn sm" onClick={() => resetPassword(auth, a)}>비밀번호 초기화</button>{' '}
-                  <button className="btn sm warn" onClick={() => { if (confirm(`${s.name} 학생 계정을 지울까요? 학생 기록은 그대로 남습니다.`)) auth.removeAccount(a.id); }}>계정 삭제</button>
+                  <button className="btn sm warn" onClick={async () => { if (await ask(askRemove(`${s.name} 학생 계정`, { extra: '학생 기록은 그대로 남습니다.' }))) auth.removeAccount(a.id); }}>계정 삭제</button>
                 </> : <button className="btn sm primary" onClick={() => onCreate(s.id, s.name)}>계정 만들기</button>}
               </td>
             </tr>

@@ -1,6 +1,7 @@
 'use client';
 // 학생 계정 화면 (운영 모드): 본인 것만 본다 (/api/me). 학교 방향 — 자기주도 학습·독서·진로 설계 — 을 학생이 직접 쓰고, 담임이 피드백한다.
 // 탭: 홈(졸업 지표·이번 주) · 학습 계획(주간 자기주도) · 독서 · 자료(포트폴리오·실적·발표) · 성적 · 진로 설계.
+import { studentAskRemove } from '@/lib/messages';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { today } from '@/lib/rules';
 import type React from 'react';
@@ -455,10 +456,10 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
       {win?.kind === '진단' && <DiagWin mine={mine} saveAsk={saveAsk} onClose={() => setWin(null)} />}
       {win?.kind === '증명서' && <CertWin me={me} kinds={kinds} post={post} onClose={() => setWin(null)} />}
       {win?.kind === '목표' && kpiCur && <KpiChangeWin items={kpiCur.items} post={req => post({ action: 'kpi', req })} onClose={() => setWin(null)} />}
-      {askCancel && <ConfirmDialog title={askCancel === 'ask' ? '면담 신청(정기) 취소' : '추가 진단평가 신청 취소'} ok="신청 취소" cancel="닫기" danger
+      {askCancel && <ConfirmDialog title={askCancel === 'ask' ? '면담 신청을 삭제할까요?' : '추가 진단평가 신청을 삭제할까요?'} ok="삭제" cancel="취소" danger
         onClose={() => setAskCancel(null)}
         onOk={async () => { if (await saveAsk(askCancel === 'ask' ? { ask: '' } : { wantDiagnosis: '' })) toast('신청을 취소했어요', 'ok'); }}>
-        <p>{askCancel === 'ask' ? '적은 상담 내용을 지워요.' : '고른 과목을 지워요.'}</p>
+        <p>{askCancel === 'ask' ? '적은 상담 내용은 삭제돼요.' : '고른 과목은 삭제돼요.'}</p>
       </ConfirmDialog>}
     </>
   );
@@ -676,8 +677,8 @@ function Files({ me, kinds, hint, upload, remove, open }: FileProps & { kinds: S
           <li key={r.id}><div><b>{r.title}</b><small>{r.date.slice(5).replace('-', '/')} · 선생님 기록</small></div></li>
         ))}</ul> : <p className="stu-empty">{reading ? '첫 독서록을 올려 보세요.' : '아직 올린 자료가 없어요.'}</p>}
       </section>
-      {askDel && <ConfirmDialog title={`'${askDel.title}' 삭제`} ok="삭제" cancel="닫기" danger onClose={() => setAskDel(null)} onOk={() => { const x = askDel; setAskDel(null); void remove(x.id); }}>
-        <p>{askDel.fileId ? '올린 파일도 함께 지워져서 되돌릴 수 없어요.' : '지우면 되돌릴 수 없어요.'}</p>
+      {askDel && <ConfirmDialog title={studentAskRemove(`'${askDel.title}'`).title} ok="삭제" cancel="취소" danger onClose={() => setAskDel(null)} onOk={() => { const x = askDel; setAskDel(null); void remove(x.id); }}>
+        <p>{studentAskRemove(`'${askDel.title}'`, askDel.fileId ? '올린 파일도 함께 삭제돼요.' : undefined).body}</p>
       </ConfirmDialog>}
     </>
   );

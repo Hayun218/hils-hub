@@ -107,7 +107,7 @@ function RequestView({ row, name, onBack, onInterview }: { row: ReqRow; name: st
         {/* 쿼터 성장 목표 검토 화면으로 (오더 AE 다): 목표 · 발표 평가 · 확정은 그 화면 */}
         <Link className="small" href={`/students/kpi/${encodeURIComponent(row.sid)}?period=${r.period}`}>쿼터 성장 목표 화면 ›</Link>
         <div className="row">
-          {!r.confirmedAt && <button className="btn primary" disabled={fb.trim() === (r.feedback || '')} onClick={() => { hub.saveInterviewRequest(saveFeedback(r, fb, by, now())); toast(`${name} 피드백 저장`, 'ok'); onBack(); }}>피드백 저장</button>}
+          {!r.confirmedAt && <button className="btn primary" disabled={fb.trim() === (r.feedback || '')} onClick={() => { hub.saveInterviewRequest(saveFeedback(r, fb, by, now())); toast(`${name} 피드백을 저장했습니다`, 'ok'); onBack(); }}>피드백 저장</button>}
           {r.status !== '면담 완료' && <button className="btn" onClick={() => onInterview(r)}>면담 기록</button>}
         </div>
       </div>}

@@ -6,6 +6,7 @@
 //  - AdmissionAction: 단계의 다음 할 일 단추 하나 (입학 화면 줄 · 학생 상세 공용) + 상담 일지 창 · 결과 정하기 창
 //  - 단계를 바꾸는 단추는 묻지 않고 바꾸고 알림에 되돌리기(지우기 규칙). 학적 이력은 store.updateStudent(withHistory)가 남긴다.
 import Link from 'next/link';
+import { UNDO } from '@/lib/messages';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useHub } from '@/lib/store';
@@ -29,12 +30,12 @@ function undoableChange(hub: ReturnType<typeof useHub>, s: Student, p: Partial<S
   const mine = (changeSeq.get(s.id) || 0) + 1;
   changeSeq.set(s.id, mine);
   toast(`${s.name}: ${msg}`, 'ok', {
-    label: '되돌리기',
+    label: UNDO,
     run: () => {
-      if (changeSeq.get(s.id) !== mine) { toast('그 뒤에 다시 바꾼 내용이 있어 되돌리지 않았습니다', 'info'); return; }
+      if (changeSeq.get(s.id) !== mine) { toast('그 뒤에 바꾼 내용이 있어 실행 취소하지 않았습니다', 'info'); return; }
       hub.updateStudent(s.id, prev);
       changeSeq.set(s.id, mine + 1);
-      toast('되돌렸습니다', 'ok');
+      toast('실행을 취소했습니다', 'ok');
     },
   });
 }

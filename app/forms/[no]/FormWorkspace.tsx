@@ -1,4 +1,6 @@
 'use client';
+import { ask } from '@/components/ui';
+import { askRemove } from '@/lib/messages';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -162,7 +164,7 @@ export default function FormWorkspace({ no, md }: { no: number; md: string }) {
               <span className="tiny muted">{saved ? '저장됨' : '저장 중…'}</span>
               {!f.original && <button className="btn" onClick={() => word(cur)}>Word</button>}
               <button className="btn" onClick={() => window.print()}>인쇄</button>
-              <button className="btn warn" onClick={() => { if (confirm('이 기록을 지울까요?')) { hub.removeForm(cur.id); setCur(null); setMode('list'); } }}>삭제</button>
+              <button className="btn warn" onClick={async () => { if (await ask(askRemove('이 기록'))) { hub.removeForm(cur.id); setCur(null); setMode('list'); } }}>삭제</button>
             </div>
           </div>
           {tpl.guide && <div className="callout small no-print" style={{ marginBottom: 12 }}>{tpl.guide}</div>}

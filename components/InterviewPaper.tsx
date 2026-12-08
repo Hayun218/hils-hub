@@ -39,7 +39,7 @@ export default function InterviewPaper({ record, studentId, initialKind, initial
     const t = window.setTimeout(() => (studentId || record ? storyRef.current : studentRef.current)?.focus({ preventScroll: true }), 0);
     return () => window.clearTimeout(t);
   }, [record?.id, studentId]); // eslint-disable-line react-hooks/exhaustive-deps
-  useLeaveGuard(dirty); // 새로 고침 · 메뉴 · 탭 · 링크 · 뒤로 (lib/leaveGuard.ts)
+  useLeaveGuard(dirty, !!record, { back: false }); // 뒤로는 면담 일지 화면(useFormRoute)이 같은 창으로 묻는다 — // 새로 고침 · 메뉴 · 탭 · 링크 · 뒤로 (lib/leaveGuard.ts), 저장된 면담을 고치는 중이면 "저장 안 함"
   const set = (p: Partial<Draft>) => setD(x => ({ ...x, ...p }));
 
   const s = hub.students.find(x => x.id === d.studentId);
@@ -76,7 +76,7 @@ export default function InterviewPaper({ record, studentId, initialKind, initial
     if (record) {
       hub.updateRecord(record.id, { studentId: s.id, date: d.date, title, author: d.author, private: d.kind === '지도', data });
       base.current = d;
-      onSaved(`저장했습니다: ${title}`, record.id);
+      onSaved(`면담 일지를 저장했습니다: ${title}`, record.id);
     } else {
       // 학생이 보낸 자기 평가 · 면담 신청에서 시작했으면 그 글을 기록에 같이 남긴다 (오더 Q, 나중에 학생이 고쳐도 면담 때 본 글이 남게)
       const [r] = hub.addRecord({ studentId: s.id, type: 'interview', date: d.date, title, author: d.author, private: d.kind === '지도', data: fromRequest && d.kind !== '지도' ? { ...data, fromRequest: JSON.stringify(fromRequest) } : data });

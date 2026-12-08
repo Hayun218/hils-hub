@@ -1,5 +1,7 @@
 'use client';
 // 계정 만들기 (운영 모드, 관리자): 아이디 + 첫 비밀번호. 만든 사람은 첫 로그인 때 비밀번호를 바꾼다 (app/api/accounts).
+import { ask } from '@/components/ui';
+import { askDo } from '@/lib/messages';
 import { useState } from 'react';
 import { backdropClose } from './ui';
 import { useAuth } from '@/lib/auth';
@@ -20,7 +22,7 @@ export const makePassword = () => {
 type AuthApi = ReturnType<typeof useAuth>;
 export async function resetPassword(auth: AuthApi, a: Account) {
   const pw = makePassword();
-  if (!confirm(`${a.name}(${a.email})의 비밀번호를 새 첫 비밀번호로 바꿀까요?\n다음 로그인 때 본인이 다시 바꿉니다.`)) return;
+  if (!await ask(askDo(`${a.name} 계정의 비밀번호를 새 첫 비밀번호로 바꾸시겠습니까?`, '바꾸기', '다음 로그인 때 본인이 다시 바꿉니다.'))) return;
   const r = await fetch('/api/accounts', { method: 'PATCH', headers: { 'content-type': 'application/json', authorization: `Bearer ${await auth.token()}` }, body: JSON.stringify({ id: a.id, password: pw }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { toast(j.error || '바꾸지 못했습니다', 'error'); return; }

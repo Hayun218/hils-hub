@@ -102,8 +102,8 @@ function LogPanel({ sid, month, withBilling, onClose }: { sid: string; month: st
   const text = sent && saved?.sentText ? saved.sentText : monthlyText(s.name, month, d, note);
   const save = (status: St, extra: Partial<MonthlyLog> = {}) => hub.saveMonthlyLog({ id, studentId: sid, month, note, status, ...extra });
   const copy = async () => {
-    try { await navigator.clipboard.writeText(text); toast('복사했습니다 · 문자나 카카오톡에 붙여넣으세요', 'ok'); }
-    catch { toast('복사하지 못했습니다. 글을 직접 골라 복사하세요', 'error'); }
+    try { await navigator.clipboard.writeText(text); toast('복사했습니다. 문자나 카카오톡에 붙여 넣어 주세요', 'ok'); }
+    catch { toast('복사하지 못했습니다. 글을 직접 골라 복사해 주세요', 'error'); }
   };
   const print = () => {
     const w = window.open('', '_blank'); if (!w) return;
@@ -129,7 +129,7 @@ function LogPanel({ sid, month, withBilling, onClose }: { sid: string; month: st
               // 묻지 않고 풀고 알림에 되돌리기 (오더 U 패턴 5). 되돌리면 보낸 날짜 · 보낸 글까지 그대로
               const prev = saved!;
               save('확인', { sentAt: undefined, sentText: undefined });
-              undoToast('발송 표시를 풀었습니다', () => hub.saveMonthlyLog(prev));
+              undoToast('발송 표시를 해제했습니다', () => hub.saveMonthlyLog(prev));
             }}>발송 취소</button>
           </>
         ) : (
