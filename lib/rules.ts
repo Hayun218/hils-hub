@@ -48,6 +48,12 @@ export function gradeLabel(birthYear: number, year = schoolYear()): string {
   return `만 ${year - birthYear - 1}세`; // 고3을 지난 나이(고등 졸업 연령)는 만 나이 하나만 쓴다 (연 나이를 덧붙이지 않음)
 }
 
+/** 학교급: gradeLabel과 같은 학년 기준 — 학년 1 ~ 6(과 취학 전) = 초등, 7(중1) 이상 = 중고등.
+ *  새로 만드는 학생(학생 추가 · 입학 문의 · 운영 스크립트)이 이 함수 하나를 쓴다. 저장된 학생의 값은 바꾸지 않는다 (2026-12-08 경계 버그) */
+export function schoolLevelOf(birthYear: number, year = schoolYear()): '초등' | '중고등' {
+  return year - birthYear - 6 <= 6 ? '초등' : '중고등';
+}
+
 export function age(birthYear: number, year = schoolYear()): number {
   return year - birthYear; // 연 나이 기준
 }

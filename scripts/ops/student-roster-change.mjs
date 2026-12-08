@@ -26,10 +26,12 @@
 //   (둘을 한 번에 줘도 된다)
 //   node scripts/ops/student-roster-change.mjs <.env.local> <백업 폴더> --delete-account-of <학생 id> [--apply]
 //   node scripts/ops/student-roster-change.mjs <.env.local> <백업 폴더> --restore <백업 파일> [--apply]
+//   node scripts/ops/student-roster-change.mjs <.env.local> <백업 폴더> --check-levels   (읽기 전용: 저장된 학교급이 학년과 어긋나는 학생 수)
 // 백업 폴더는 어떤 git 작업 폴더 안도 안 된다. 백업 파일은 권한 600.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve, sep } from 'node:path';
+import { schoolLevelOf } from '../../lib/rules.ts'; // 학교급 규칙은 앱과 한 곳 (node가 .ts를 바로 읽는다)
 import { fileURLToPath } from 'node:url';
 
 const BASE = ['students', 'schoolRecords']; // --remove가 늘 고쳐도 되는 모음 (--also로만 넓힌다)
@@ -44,11 +46,12 @@ for (let i = 2; i < args.length; i++) {
   else if (args[i] === '--delete-account-of') accountOf.push((args[++i] || '').trim());
   else if (args[i] === '--add-trial') addSpec = args[++i] || '';
   else if (args[i] === '--restore') restore = args[++i] || '';
+  else if (args[i] === '--check-levels') flags.add('--check-levels');
   else flags.add(args[i]);
 }
 const apply = flags.has('--apply');
 const die = m => { console.log(m); process.exit(1); };
-if (!envPath || !backupDir || (!removeIds.length && !addSpec && !accountOf.length && !restore) || (restore && (removeIds.length || addSpec || accountOf.length)))
+if (!envPath || !backupDir || (!removeIds.length && !addSpec && !accountOf.length && !restore && !flags.has('--check-levels')) || (restore && (removeIds.length || addSpec || accountOf.length)))
   die('사용: node scripts/ops/student-roster-change.mjs <.env.local> <백업 폴더> [--remove <학생 id> …] [--also <모음> …] [--add-trial "이름:성별:기숙|통학:출생연도"] [--delete-account-of <학생 id> …] [--apply] | --restore <백업 파일> [--apply]');
 
 const repo = resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -94,6 +97,20 @@ async function writeRow(row, value) {
   return (await w.json()).length ? '' : '그 사이 다른 저장이 있어 쓰지 않았습니다';
 }
 const asList = (row, k) => { if (!row || !Array.isArray(row.value)) die(`hub_kv에 ${k} 목록이 없습니다`); return row.value; };
+
+// ───────── 학교급 점검 (읽기 전용) ─────────
+// 저장된 schoolLevel과 출생연도로 계산한 학교급(lib/rules.ts schoolLevelOf)이 다른 학생: id · 상태 · 저장 값 · 계산 값만(이름 없음). 쓰지 않는다
+if (flags.has('--check-levels')) {
+  const row = await readRow('students');
+  const list = asList(row, 'students');
+  const year = Number(today.slice(0, 4));
+  const off = list.filter(s => typeof s.birthYear === 'number' && s.schoolLevel !== schoolLevelOf(s.birthYear, year));
+  const noYear = list.filter(s => typeof s.birthYear !== 'number').length;
+  console.log(`학생 ${list.length}명 중 저장된 학교급이 학년과 어긋나는 학생 ${off.length}명${noYear ? ` · 출생연도 없음 ${noYear}명` : ''} (${year}학년도 기준)`);
+  for (const s of off) console.log(`  ${s.id} · ${s.status} · 저장 ${s.schoolLevel || '-'} · 계산 ${schoolLevelOf(s.birthYear, year)} · 반 ${s.classGroup || '-'}`);
+  console.log('읽기만 했습니다 — 고치려면 학생 정보 수정 화면에서');
+  process.exit(0);
+}
 
 // ───────── 되돌리기 ─────────
 // 백업 파일: { kind, removed: { 모음: [지운 항목] }, deletedRows: [{ key, value }], addedId }
@@ -198,7 +215,7 @@ if (addSpec) {
   const year = Number(today.slice(0, 4));
   const st = {
     name, gender, boarding: life === '기숙', status: '체험입학', homeroom: '',
-    birthYear: Number(by), schoolLevel: year - Number(by) <= 13 ? '초등' : '중고등', // 앱 입학 화면과 같은 규칙
+    birthYear: Number(by), schoolLevel: schoolLevelOf(Number(by), year), // 앱과 같은 규칙(lib/rules.ts, 학년 1 ~ 6 = 초등)
     guardian: '', guardianPhone: '', consent: false, devicesSubmitted: false,
     admission: { stage: '체험', inquiredAt: today, trialFrom: today },
     id: addedId,
