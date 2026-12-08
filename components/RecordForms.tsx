@@ -1,6 +1,6 @@
 'use client';
 // 학생 기록 입력 폼 (학생 상세, 면담 일지, 생활 기록 화면이 함께 쓴다)
-// 별지 2 체험 입학 진단, 별지 4 생활·훈육 기록(지도 사유), 별지 8 면담 일지, 별표 8 상점·벌점
+// 별지 2 체험 입학 진단, 별지 4 생활지도 기록(지도 사유), 별지 8 면담 일지, 별표 8 상점·벌점
 import Link from 'next/link';
 import { useState } from 'react';
 import { useHub } from '@/lib/store';

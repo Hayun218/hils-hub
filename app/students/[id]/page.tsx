@@ -66,7 +66,7 @@ function StudentPage() {
   // 학생 상세 (오더 M 2단계, check 목록 2 E): 머리(주요 버튼 하나: 재학 = 기록 쓰기, 체험 = 입학 처리) → 재학 한 줄 → 요약 한 줄
   // → [왼쪽 학생 기록 | 오른쪽 이번 쿼터(줄을 누르면 그 화면) · 학적]. 바로 가기 구역은 없앴고, 검정고시는 응시 대상이 있을 때만 펼친다.
   const writeLinks: [string, string][] = [[`/records/interviews?new=1&student=${s.id}`, '면담 일지 쓰기'], [`/records/life?student=${s.id}`, '상점 · 벌점'],
-    [`/records/life?sheet=incident&student=${s.id}`, '생활 · 훈육 기록지']];
+    [`/records/life?sheet=incident&student=${s.id}`, '생활지도 기록']];
   const hasGed = (s.gedLevels || []).length > 0 || hub.gedExams.some(g => g.studentId === s.id);
   const showGed = hasGed || gedOpen;
   return (

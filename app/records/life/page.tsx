@@ -20,10 +20,10 @@ function Life() {
   const hub = useHub();
   const auth = useAuth();
   const params = useSearchParams();
-  const [sheet, setSheet] = useState<Sheet>(params.get('sheet') === 'incident' ? '생활·훈육 기록지' : '상점·벌점');
+  const [sheet, setSheet] = useState<Sheet>(params.get('sheet') === 'incident' ? '생활지도 기록' : '상점·벌점');
   const [flash, setFlash] = useState('');
   const [writing, setWriting] = useState(params.get('sheet') === 'incident' && !!params.get('student'));
-  // 탭 셋 (check 목록 3 G-3): 기록(날짜순) · 학생별 누적 · 생활 · 훈육 기록지. 두 표를 나란히 두지 않는다
+  // 탭 셋 (check 목록 3 G-3): 기록(날짜순) · 학생별 누적 · 생활지도 기록. 두 표를 나란히 두지 않는다
   const [byStudent, setByStudent] = useState(false);
   // 상점 · 벌점 입력 줄은 주요 버튼을 눌렀을 때만 (G-1). 학생 상세에서 오면 열려 있다
   const [adding] = useState(!!params.get('student') && params.get('sheet') !== 'incident');
@@ -75,13 +75,13 @@ function Life() {
         title="생활 기록"
         refs={<ArtLink no={33} />}
         // 상점 · 벌점은 머리 단추 없이 표 맨 위 "+ 상점 · 벌점" 줄에서 (check U1 반드시 1). 기록지는 종이 서식이라 머리 단추 그대로
-        right={writing || sheet === '상점·벌점' ? undefined : <button className="btn primary" onClick={() => { setFlash(''); setWriting(true); }}>+ 생활·훈육 기록지</button>}
+        right={writing || sheet === '상점·벌점' ? undefined : <button className="btn primary" onClick={() => { setFlash(''); setWriting(true); }}>+ 생활지도 기록</button>}
       />
 
       {!writing && <ListTabs
-        items={[{ key: '기록' }, { key: '학생별 누적' }, { key: '생활·훈육 기록지' }]}
-        value={sheet !== '상점·벌점' ? '생활·훈육 기록지' : byStudent ? '학생별 누적' : '기록'}
-        onChange={v => { setSheet(v === '생활·훈육 기록지' ? '생활·훈육 기록지' : '상점·벌점'); setByStudent(v === '학생별 누적'); }}
+        items={[{ key: '기록' }, { key: '학생별 누적' }, { key: '생활지도 기록' }]}
+        value={sheet !== '상점·벌점' ? '생활지도 기록' : byStudent ? '학생별 누적' : '기록'}
+        onChange={v => { setSheet(v === '생활지도 기록' ? '생활지도 기록' : '상점·벌점'); setByStudent(v === '학생별 누적'); }}
       />}
 
       <p className="summary-line">
@@ -100,7 +100,7 @@ function Life() {
               <Link className="btn sm primary" href={`/records/interviews?student=${lastIncident.studentId}&kind=지도`}>이 사유로 지도 면담 쓰기 (별지 8) →</Link>
             )}
           </div>
-          <LifePaper sheet="생활·훈육 기록지" onSheet={() => {}} studentId={params.get('student') || undefined} onSaved={setFlash} />
+          <LifePaper sheet="생활지도 기록" onSheet={() => {}} studentId={params.get('student') || undefined} onSaved={setFlash} />
         </div>
       ) : (
         <>
@@ -130,7 +130,7 @@ function Life() {
                     <td className="num"><button className="rec-del" title="지우기" aria-label={`${name(r.studentId)} ${r.title} 지우기`} onClick={() => del(r)}>×</button></td>
                   </tr>
                 ))}
-                {recent.length === 0 && <tr><td colSpan={6} className="empty-cell">{sheet === '상점·벌점' ? '아직 상점 · 벌점 기록이 없습니다.' : '아직 생활 · 훈육 기록지가 없습니다.'}</td></tr>}
+                {recent.length === 0 && <tr><td colSpan={6} className="empty-cell">{sheet === '상점·벌점' ? '아직 상점 · 벌점 기록이 없습니다.' : '아직 생활지도 기록가 없습니다.'}</td></tr>}
               </tbody>
             </table>
           </div>}

@@ -1,5 +1,5 @@
 'use client';
-// 생활 기록을 A4 기록지로 쓴다: 상점·벌점 기록(별표 8), 생활·훈육 기록지(별지 4)
+// 생활 기록을 A4 기록지로 쓴다: 상점·벌점 기록(별표 8), 생활지도 기록(별지 4)
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
@@ -10,7 +10,7 @@ import { defaultTeacher, optionLabel, pickable } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
 import { homeroomAuthors } from '@/lib/homeroom';
 
-export type Sheet = '상점·벌점' | '생활·훈육 기록지';
+export type Sheet = '상점·벌점' | '생활지도 기록';
 
 export default function LifePaper({ sheet, onSheet, studentId, onSaved }: { sheet: Sheet; onSheet: (s: Sheet) => void; studentId?: string; onSaved: (m: string) => void }) {
   const hub = useHub();
@@ -31,7 +31,7 @@ export default function LifePaper({ sheet, onSheet, studentId, onSaved }: { shee
   const points = pts ?? item.points;
   const [memo, setMemo] = useState('');
 
-  // 생활·훈육 기록지
+  // 생활지도 기록
   const [reason, setReason] = useState<'제32조 행동' | '전자기기' | '기타'>('제32조 행동');
   const [place, setPlace] = useState('');
   const [others, setOthers] = useState('');
@@ -59,7 +59,7 @@ export default function LifePaper({ sheet, onSheet, studentId, onSaved }: { shee
   };
   const saveIncident = () => {
     if (!s || !what.trim()) return;
-    const fact = [what && `무엇이: ${what}`, who && `목격: ${who}`, said && `학생의 말: ${said}`].filter(Boolean).join(' / ');
+    const fact = [what && `사실 관계: ${what}`, who && `목격자: ${who}`, said && `학생 진술: ${said}`].filter(Boolean).join(' / ');
     hub.addRecord({ studentId: s.id, type: 'incident', date, title: `${reason} 지도 사유`, author, private: true, data: { reason, fact, step: next.step, safety, place, others } });
     onSaved(`${s.name} 지도 사유를 기록했습니다 → ${next.label} (${next.who})${safety ? ' · 오늘 보호자에게 알리세요' : ''}`);
     setWhat(''); setWho(''); setSaid(''); setSafety(false); setPlace(''); setOthers('');
@@ -122,7 +122,7 @@ export default function LifePaper({ sheet, onSheet, studentId, onSaved }: { shee
         </>
       ) : (
         <>
-          <h1 className="paper-title">생 활 · 훈 육 기 록 지</h1>
+          <h1 className="paper-title">생 활 지 도 기 록</h1>
           <div className="paper-sub">{s ? `${s.name} · 학년도 누적 지도 ${count}건 → 이번은 ${next.label}` : '학생을 고르세요'}</div>
           <table className="paper-table"><tbody>
             {common}
@@ -132,25 +132,25 @@ export default function LifePaper({ sheet, onSheet, studentId, onSaved }: { shee
               <th>지도 사유</th>
               <td colSpan={3}>
                 <div className="paper-choices">
-                  {(['제32조 행동', '전자기기', '기타'] as const).map(x => <button key={x} type="button" className={reason === x ? 'on' : ''} onClick={() => setReason(x)}>{x === '제32조 행동' ? '제32조 제2항의 행동' : x === '전자기기' ? '전자기기 위반' : '기타'}</button>)}
+                  {(['제32조 행동', '전자기기', '기타'] as const).map(x => <button key={x} type="button" className={reason === x ? 'on' : ''} onClick={() => setReason(x)}>{x === '제32조 행동' ? <>공동체 질서 위반 행동 <span className="tiny muted">제32조 ②</span></> : x === '전자기기' ? <>전자기기 미제출 · 미반납 <span className="tiny muted">제31조 ②</span></> : '기타'}</button>)}
                 </div>
               </td>
             </tr>
           </tbody></table>
           <section className="paper-sec">
-            <h2>사실 기록 <span className="tiny muted" style={{ fontWeight: 400 }}>판단이나 해석 없이, 보고 들은 것만</span></h2>
+            <h2>사실 기록 <span className="tiny muted" style={{ fontWeight: 400 }}>보고 들은 사실만 기록</span></h2>
             <table className="paper-table"><tbody>
-              <tr><th>무엇이 일어났는가</th><td><textarea className="paper-area" value={what} onChange={e => setWhat(e.target.value)} aria-label="무엇이 일어났는가" /></td></tr>
-              <tr><th>누가 보았는가</th><td><CellInput value={who} onChange={e => setWho(e.target.value)} aria-label="누가 보았는가" /></td></tr>
-              <tr><th>학생의 말</th><td><textarea className="paper-area" value={said} onChange={e => setSaid(e.target.value)} placeholder="가능하면 그대로" aria-label="학생의 말" /></td></tr>
+              <tr><th>사실 관계</th><td><textarea className="paper-area" value={what} onChange={e => setWhat(e.target.value)} aria-label="사실 관계" /></td></tr>
+              <tr><th>목격자</th><td><CellInput value={who} onChange={e => setWho(e.target.value)} aria-label="목격자" /></td></tr>
+              <tr><th>학생 진술</th><td><textarea className="paper-area" value={said} onChange={e => setSaid(e.target.value)} aria-label="학생 진술" /></td></tr>
             </tbody></table>
           </section>
           <table className="paper-table"><tbody>
-            <tr><th>단계 확인</th><td>누적 {count + 1}건 · {next.label} · 면담 담당 {next.who} <ArtLink no={33} /></td></tr>
-            <tr><th>안전 사안</th><td><label className="check small"><input type="checkbox" checked={safety} onChange={e => setSafety(e.target.checked)} /> 학생의 안전과 관련된 사안이라 당일 보호자에게 알림 (제33조 제4항)</label></td></tr>
+            <tr><th>면담 단계 <span className="tiny muted" style={{ fontWeight: 400 }}>자동</span></th><td>{next.label} · {next.who} · 이번 학년도 {count + 1}건째 <ArtLink no={33} /></td></tr>
+            <tr><th>안전 사안</th><td><label className="check small"><input type="checkbox" checked={safety} onChange={e => setSafety(e.target.checked)} /> 안전 관련 사안 · 당일 보호자 통보</label>{safety && <div className="tiny muted" style={{ marginTop: 4 }}>보호자 통보 필요 · 제33조 ④</div>}</td></tr>
           </tbody></table>
           <div className="paper-actions no-print">
-            <span className="tiny muted">비공개 기록입니다 (제38조 제2항). 면담 내용은 면담 일지에 씁니다.</span>
+            <span className="tiny muted">비공개 · 제38조 ②</span>
             <button className="btn" onClick={() => window.print()}>인쇄</button>
             <button className="btn primary" onClick={saveIncident} disabled={!s || !what.trim()}>지도 사유 기록</button>
           </div>
