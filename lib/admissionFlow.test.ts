@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decide, missingDocs, nextAction, nowLine, removeConsult, resume, saveConsult, startTrial, stepOf, isClosed } from './admissionFlow.ts';
+import { canRedecide, decide, missingDocs, nextAction, nowLine, removeConsult, resume, saveConsult, startTrial, stepOf, isClosed, wordOf } from './admissionFlow.ts';
 import { stageOf, withHistory } from './admission.ts';
 import type { AdmissionConsult, FormRecord, Student } from './types';
 
@@ -47,7 +47,7 @@ test('다섯 단계를 가상 학생 하나로 처음부터 끝까지 (문의 �
   forms.push(form(9));
   assert.equal(nextAction(s, forms)?.label, '서약서 받기');
   forms.push(form(11, '작성중'));
-  assert.equal(nowLine(s, forms), '입학원서 ✓ · 서약서 쓰는 중');
+  assert.equal(nowLine(s, forms), '입학원서 씀 · 서약서 쓰는 중');
   forms[forms.length - 1] = form(11);
   assert.deepEqual(nextAction(s, forms), { kind: 'admit', label: '입학 처리' });
   assert.deepEqual(s.history?.map(h => h.note), ['상담', '체험', '합격']);
@@ -56,7 +56,14 @@ test('다섯 단계를 가상 학생 하나로 처음부터 끝까지 (문의 �
 test('불합격 · 보류는 status 문의로 빠지고, 보류는 다시 진행하면 체험 입학으로', () => {
   const s = { ...base(), status: '체험입학', admission: { stage: '체험', inquiredAt: '2027-02-01', trialFrom: '2027-02-12', consults: [consult()] } } as Student;
   const no = { ...s, ...decide(s, '불합격', '2027-03-02') };
-  assert.deepEqual([no.status, stageOf(no), stepOf(no, []), isClosed(no), nextAction(no, [])], ['문의', '불합격', null, true, null]);
+  assert.deepEqual([no.status, stageOf(no), stepOf(no, []), isClosed(no), nextAction(no, [])?.kind, canRedecide(no)], ['문의', '불합격', null, true, 'resume', true]);
+  // 불합격 → 다시 진행: 체험 입학으로(별지 2가 완료면 합격 여부)
+  const again = { ...no, ...resume(no) };
+  const done2 = [{ id: 'f2', formNo: 2, title: '', studentId: 'x1', date: '2027-02-20', author: '', values: {}, status: '완료', private: false, updatedAt: '1' } as FormRecord];
+  assert.deepEqual([again.status, stepOf(again, done2)], ['체험입학', '합격 여부']);
+  // 불합격 → 결과 바꾸기 합격: 입학 단계(status 체험입학)
+  const pass = { ...no, ...decide(no, '합격', '2027-03-03') };
+  assert.deepEqual([pass.status, stepOf(pass, done2)], ['체험입학', '입학']);
   const hold = { ...s, ...decide(s, '보류', '2027-03-02') };
   assert.deepEqual([hold.status, stageOf(hold), nextAction(hold, [])?.kind], ['문의', '보류', 'resume']);
   const back = { ...hold, ...resume(hold) };
@@ -78,4 +85,9 @@ test('상담 일지: 여러 번, 고치면 같은 줄, 지워도 단계는 그�
   // 상담 일지가 없어지면 다음 할 일은 다시 "상담 일지 쓰기"
   s = { ...s, ...removeConsult(s, 'c1') };
   assert.equal(nextAction(s, [])?.kind, 'consult');
+});
+
+test('상태 낱말 한 벌: 완료 = 씀, 장이 있으면 쓰는 중, 없으면 다음에 쓸 것 / 안 씀', () => {
+  const f = (status: FormRecord['status']) => ({ id: 'f', formNo: 9, title: '', studentId: 'x1', date: '2027-02-10', author: '', values: {}, status, private: false, updatedAt: '1' } as FormRecord);
+  assert.deepEqual([wordOf(f('완료')), wordOf(f('작성중')), wordOf(f('작성중'), true), wordOf(undefined, true), wordOf(undefined)], ['씀', '쓰는 중', '쓰는 중', '다음에 쓸 것', '안 씀']);
 });

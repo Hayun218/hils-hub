@@ -14,8 +14,8 @@ import { today } from '@/lib/rules';
 import { pickable } from '@/lib/staff';
 import { ro, stageOf } from '@/lib/admission';
 import {
-  STEPS, DOC_TITLE, decide, docState, formHref, formOf, nextAction, removeConsult, resume, saveConsult, startTrial, stepOf,
-  type Action, type Decision, type DocNo, type Step,
+  STEPS, DOC_TITLE, WORD_TONE, canRedecide, decide, formHref, formOf, isClosed, nextAction, partWord, removeConsult, resume, saveConsult, startTrial, stepOf, wordOf,
+  type Action, type Decision, type DocNo, type Step, type Word,
 } from '@/lib/admissionFlow';
 import { nextPart, trialForms, trialHref, trialStatus } from '@/lib/trialForm';
 import { undoToast } from '@/lib/toast';
@@ -23,26 +23,22 @@ import type { AdmissionConsult, Student } from '@/lib/types';
 import { ArtLink, backdropClose } from './ui';
 
 const md = (d?: string) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : '');
-type Tone = 'ok' | 'caution' | 'neutral';
 
-/** 서류 한 줄: 점(--tone-*) · 이름 · 상태 낱말. 다음에 쓸 것 하나만 caution */
-function DocLine({ href, label, state, next, optional }: { href: string; label: string; state: string; next?: boolean; optional?: boolean }) {
-  const written = state === '씀' || state.startsWith('씀 ');
-  const tone: Tone = written ? 'ok' : next ? 'caution' : 'neutral';
+/** 서류 한 줄: 점(--tone-*) · 이름 · 상태 낱말(lib/admissionFlow wordOf · partWord 한 벌). "다음에 쓸 것" 하나만 바탕까지 caution */
+function DocLine({ href, label, word, extra, optional }: { href: string; label: string; word: Word; extra?: string; optional?: boolean }) {
   return (
     <li>
-      <Link href={href} className={`af-doc t-${tone}${next ? ' next' : ''}`}>
+      <Link href={href} className={`af-doc t-${WORD_TONE[word]}${word === '다음에 쓸 것' ? ' next' : ''}`}>
         <span className="af-dot" aria-hidden />
         <span className="af-doc-label">{label}{optional && <span className="af-opt"> 선택</span>}</span>
-        <span className="af-doc-state">{written ? state : next ? '다음에 쓸 것' : state}</span>
+        <span className="af-doc-state">{[word, extra].filter(Boolean).join(' · ')}</span>
       </Link>
     </li>
   );
 }
 
 function docLine(s: Student, forms: ReturnType<typeof useHub>['forms'], no: DocNo, nextNo?: number, optional?: boolean) {
-  const st = docState(formOf(forms, s.id, no));
-  return <DocLine key={no} href={formHref(s.id, no)} label={`${DOC_TITLE[no]} (별지 ${no})`} state={st} next={nextNo === no} optional={optional} />;
+  return <DocLine key={no} href={formHref(s.id, no)} label={`${DOC_TITLE[no]} (별지 ${no})`} word={wordOf(formOf(forms, s.id, no), nextNo === no)} optional={optional} />;
 }
 
 /** 별지 2 다섯 구역 줄 */
@@ -50,8 +46,8 @@ function TrialLines({ s, live }: { s: Student; live: boolean }) {
   const hub = useHub();
   const st = trialStatus(trialForms(hub.forms, s.id).cur?.values);
   const nx = live ? nextPart(st) : null;
-  return <>{st.map(p => <DocLine key={p.id} href={trialHref(s.id, p.id)} label={p.label} next={p.id === nx}
-    state={p.written ? ['씀', p.who, p.date].filter(Boolean).join(' · ') : '안 씀'} />)}</>;
+  return <>{st.map(p => <DocLine key={p.id} href={trialHref(s.id, p.id)} label={p.label} word={partWord(p.written, p.id === nx)}
+    extra={p.written ? [p.who, p.date].filter(Boolean).join(' · ') : undefined} />)}</>;
 }
 
 export function AdmissionFlowSection({ s, onAdmit }: { s: Student; onAdmit: () => void }) {
@@ -59,13 +55,13 @@ export function AdmissionFlowSection({ s, onAdmit }: { s: Student; onAdmit: () =
   const forms = hub.forms;
   const a = s.admission;
   const now = stepOf(s, forms);
-  const closed = stageOf(s) === '보류' || stageOf(s) === '불합격';
+  const closed = isClosed(s);
   const [editing, setEditing] = useState<AdmissionConsult | 'new' | null>(null);
   const consults = [...(a?.consults || [])].sort((x, y) => x.date.localeCompare(y.date) || (x.time || '').localeCompare(y.time || ''));
   const act = nextAction(s, forms);
   const nextDoc = act && act.kind === 'href' && /form=(\d+)/.exec(act.href)?.[1];
-  // 닫힌(보류 · 불합격) 학생: 어디까지 지났는지 기록으로
-  const reached: Step = closed ? (a?.trialFrom ? '합격 여부' : consults.length ? '체험 입학' : '상담') : now || '입학';
+  // 닫힌(보류 · 불합격) 학생: 결과를 정한 줄(체험을 했으면 합격 여부, 아니면 상담 · 문의)에 결과와 날짜 + 다시 진행 (check AA 2라운드 반드시 2b · 3)
+  const reached: Step = closed ? (a?.trialFrom ? '합격 여부' : consults.length ? '상담' : '문의') : now || '입학';
   const idx = STEPS.indexOf(reached);
   const doneLine = (step: Step): string => {
     switch (step) {
@@ -80,30 +76,27 @@ export function AdmissionFlowSection({ s, onAdmit }: { s: Student; onAdmit: () =
     문의: '', 상담: '상담 일지 · 입학원서 · 자기소개서', '체험 입학': '체험 입학 진단 (별지 2) 3주',
     '합격 여부': '최종 심사를 마치면 고를 수 있습니다', 입학: '서약서 및 동의서 · 입학 처리',
   };
-  const missing9 = docState(formOf(forms, s.id, 9)) !== '씀';
+  const word9 = wordOf(formOf(forms, s.id, 9));
+  const missing9 = word9 !== '씀';
 
   return (
     <section className="af">
       <div className="sd-head"><h2>입학 절차 <ArtLink no={28} /></h2></div>
-      {closed && (
-        <div className="af-closed">
-          <span><b>{stageOf(s)}</b> {md(a?.decidedAt)}</span>
-          {stageOf(s) === '보류' && <AdmissionAction s={s} primary />}
-        </div>
-      )}
       <ol className="af-steps">
         {STEPS.map((step, i) => {
-          const state = i < idx ? 'done' : i === idx && !closed ? 'now' : 'later';
+          const state = i < idx ? 'done' : i === idx ? (closed ? 'closed' : 'now') : 'later';
           return (
-            <li key={step} className={`af-step ${state}`} aria-current={state === 'now' ? 'step' : undefined}>
+            <li key={step} className={`af-step ${state}`} aria-current={state === 'now' || state === 'closed' ? 'step' : undefined}>
               <div className="af-step-head">
-                <span className="af-mark" aria-hidden>{state === 'done' ? '✓' : state === 'now' ? '●' : '○'}</span>
+                <span className="af-mark" aria-hidden>{state === 'done' ? '✓' : state === 'now' ? '●' : state === 'closed' ? '–' : '○'}</span>
                 <span className="af-step-name">{step}</span>
                 <span className="af-step-note">
-                  {state === 'done' ? doneLine(step) : state === 'later' ? later[step] : step === '문의' ? `${md(a?.inquiredAt)}${a?.source ? ` · ${a.source}` : ''}` : step === '체험 입학' && a?.trialFrom ? `${md(a.trialFrom)} 시작` : ''}
-                  {state === 'done' && step === '상담' && missing9 && <span className="af-miss"> · 입학원서 안 씀</span>}
+                  {state === 'closed' ? <b>{stageOf(s)} {md(a?.decidedAt)}</b>
+                    : state === 'done' ? doneLine(step) : state === 'later' ? (closed ? '' : later[step]) : step === '문의' ? `${md(a?.inquiredAt)}${a?.source ? ` · ${a.source}` : ''}` : step === '체험 입학' && a?.trialFrom ? `${md(a.trialFrom)} 시작` : ''}
+                  {state === 'done' && step === '상담' && missing9 && <span className="af-miss"> · 입학원서 {word9}</span>}
                 </span>
               </div>
+              {state === 'closed' && <div className="af-body"><div className="af-act"><AdmissionAction s={s} primary /></div></div>}
               {state === 'now' && (
                 <div className="af-body">
                   {step === '문의' && (a?.note || s.note) && <p className="af-note">{a?.note || s.note}</p>}
@@ -146,7 +139,7 @@ export function AdmissionFlowSection({ s, onAdmit }: { s: Student; onAdmit: () =
 /** 재학 이후: 학적 칸의 "입학 서류" 한 줄, 펼치면 보기 전용 서류 줄 */
 export function AdmissionDocsFold({ s }: { s: Student }) {
   const hub = useHub();
-  const st = (no: DocNo) => docState(formOf(hub.forms, s.id, no));
+  const st = (no: DocNo) => wordOf(formOf(hub.forms, s.id, no));
   const trial = trialForms(hub.forms, s.id).cur;
   const n = ([9, 11] as DocNo[]).filter(no => st(no) === '씀').length;
   const consults = s.admission?.consults || [];
@@ -159,7 +152,7 @@ export function AdmissionDocsFold({ s }: { s: Student }) {
         {docLine(s, hub.forms, 9)}
         {docLine(s, hub.forms, 10, undefined, true)}
         {docLine(s, hub.forms, 11)}
-        {trial && <DocLine href={trialHref(s.id)} label="체험 입학 진단 (별지 2)" state={trial.status === '완료' ? '씀' : '쓰는 중'} />}
+        {trial && <DocLine href={trialHref(s.id)} label="체험 입학 진단 (별지 2)" word={wordOf(trial)} />}
       </ul>
     </details>
   );
@@ -190,6 +183,7 @@ export function AdmissionAction({ s, primary, onAdmit, admitHref, onChanged, wit
     {act.kind === 'start-trial' && <button type="button" className={cls} onClick={() => change(startTrial(s, today()), '체험 입학을 시작했습니다')}>{act.label}</button>}
     {act.kind === 'decide' && <button type="button" className={cls} onClick={() => setDeciding(true)}>{act.label}</button>}
     {act.kind === 'resume' && <button type="button" className={cls} onClick={() => change(resume(s), '입학 절차를 다시 진행합니다')}>{act.label}</button>}
+    {act.kind === 'resume' && canRedecide(s) && <button type="button" className="btn sm ghost" onClick={() => setDeciding(true)}>결과 바꾸기</button>}
     {act.kind === 'admit' && (onAdmit ? <button type="button" className={cls} onClick={onAdmit}>{act.label}</button> : <Link className={cls} href={admitHref || `/students/${s.id}?admit=1`}>{act.label}</Link>)}
     {consult && <ConsultModal s={s} onClose={() => setConsult(false)} onSaved={onChanged} />}
     {deciding && <DecideModal s={s} onClose={() => setDeciding(false)} onPick={d => { setDeciding(false); change(decide(s, d, today()), d === '합격' ? '합격 — 다음은 서약서 및 동의서 · 입학 처리입니다' : `${ro(d)} 정했습니다`); }} />}

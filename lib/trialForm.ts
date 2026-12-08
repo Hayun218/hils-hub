@@ -4,7 +4,7 @@
 // 구역 번호(1 ~ 6)와 관찰 표의 행(1주 · 2주 · 3주)으로 다섯 부분을 나눈다:
 //   base  = 1. 기본 정보 · 2. 역량 진단
 //   w1–w3 = 3. 체험 기간 관찰의 1주 · 2주 · 3주 줄
-//   final = 4. 학부모 확인 · 5. 교사 의견 · 6. 최종 심사
+//   final = 4. 학부모 확인 · 5. 교사 의견 · 6. 최종 심사 (화면 이동은 4 ~ 6, "씀"은 6. 최종 심사 표 칸으로만 센다 — check AA 2라운드 반드시 1)
 import type { FormRecord, FormValue, Student } from './types';
 import type { Block } from './formTemplate';
 
@@ -42,12 +42,18 @@ export interface PartState { id: TrialPart; label: string; written: boolean; who
 export function trialStatus(values: Record<string, FormValue> = {}): PartState[] {
   const keys = Object.keys(values).filter(k => !k.endsWith('#rows'));
   return TRIAL_PARTS.map(p => {
-    const mine = keys.filter(k => trialPart(k) === p.id && filled(values[k]) && !(p.id === 'base' && sectionNo(k) === 1 && PREFILL_ROWS.includes(rowOf(k))));
+    const mine = keys.filter(k => trialPart(k) === p.id && filled(values[k]) && !(p.id === 'base' && sectionNo(k) === 1 && PREFILL_ROWS.includes(rowOf(k))) && !(p.id === 'final' && sectionNo(k) !== 6));
     const pick = (re: RegExp) => text(values[mine.find(k => re.test(k)) || '']);
     const who = p.id === 'final' ? pick(/\|학교장$/) : p.id === 'base' ? pick(/\|진단 교사$/) : pick(/\|기록 교사$/);
     const date = p.id === 'final' ? pick(/\|심사일$/) : undefined;
     return { ...p, written: mine.length > 0, ...(who ? { who } : {}), ...(date ? { date } : {}) };
   });
+}
+
+/** 안 쓴 구역 이름 ("완료로 표시" 되묻기용, 최종 심사가 비었으면 맨 앞) */
+export function unwrittenParts(values: Record<string, FormValue> = {}): string[] {
+  const st = trialStatus(values).filter(p => !p.written);
+  return [...st.filter(p => p.id === 'final'), ...st.filter(p => p.id !== 'final')].map(p => p.label);
 }
 
 /** 다음에 쓸 부분: 안 쓴 것 가운데 첫째 (다 썼으면 null) */

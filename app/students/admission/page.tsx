@@ -49,6 +49,8 @@ export default function AdmissionPage() {
       />
       <ListTabs value={view} onChange={setView} items={STEPS.map(x => ({ key: x, count: count(x) }))} />
       <div className="table-wrap"><table className="t adm-t">
+        {/* 열 너비 고정: 탭을 바꿔도 · 아래 불합격 · 보류 목록도 같은 열 (check AA 2라운드 권장 2) */}
+        <colgroup><col className="adm-c-name" /><col /><col className="adm-c-date" /><col className="adm-c-act" /></colgroup>
         <thead><tr><th>이름</th><th>지금</th><th>날짜</th><th /></tr></thead>
         <tbody>
           {shown.map(({ s, step }) => (
@@ -65,7 +67,7 @@ export default function AdmissionPage() {
       {closed.length > 0 && (
         <details className="adm-closed">
           <summary>불합격 · 보류 {closed.length}명 보기</summary>
-          <div className="table-wrap"><table className="t adm-t"><tbody>
+          <div className="table-wrap"><table className="t adm-t"><colgroup><col className="adm-c-name" /><col /><col className="adm-c-date" /><col className="adm-c-act" /></colgroup><tbody>
             {closed.map(s => (
               <tr key={s.id}>
                 <td><Link href={`/students/${s.id}`}><b>{s.name}</b></Link> <span className="tiny muted">{gradeLabel(s.birthYear)}</span></td>

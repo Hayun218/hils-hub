@@ -12,11 +12,11 @@ import { today } from '@/lib/rules';
 import { parseForm, type FormValues } from '@/lib/formTemplate';
 import { downloadBlob, formToDocx } from '@/lib/formDocx';
 import { FORMS } from '@/lib/forms';
-import { namePrefill, prefillValues, studentForms, type TrialPart } from '@/lib/trialForm';
+import { namePrefill, prefillValues, studentForms, unwrittenParts, type TrialPart } from '@/lib/trialForm';
 import { stageOf } from '@/lib/admission';
 import type { FormRecord, FormValue, Student } from '@/lib/types';
 import FormView from './FormView';
-import { PageHead, FormLink } from './ui';
+import { PageHead, FormLink, ConfirmDialog } from './ui';
 
 export type StudentFormNo = 2 | 9 | 10 | 11;
 export const STUDENT_FORM_NOS: StudentFormNo[] = [2, 9, 10, 11];
@@ -52,6 +52,7 @@ export function StudentFormScreen({ s, no, part }: { s: Student; no: StudentForm
   const [cur, setCur] = useState<FormRecord | null>(stored || null);
   const [saved, setSaved] = useState(true);
   const [more, setMore] = useState(false);
+  const [ask, setAsk] = useState<string[] | null>(null); // 별지 2 "완료로 표시" 되묻기: 안 쓴 구역
   const docRef = useRef<HTMLElement>(null);
   const meta = FORMS.find(f => f.no === no);
 
@@ -91,12 +92,17 @@ export function StudentFormScreen({ s, no, part }: { s: Student; no: StudentForm
     const doc = docRef.current;
     const hs = [...doc.querySelectorAll('h2, h3')] as HTMLElement[];
     const head = (n: number) => hs.find(h => h.textContent?.trim().startsWith(`${n}.`));
-    const el = part === 'base' ? head(1) : part === 'final' ? head(4)
+    // final은 "6. 최종 심사"로 (check AA 2라운드 권장 4), 그 구역 첫 칸에 포커스
+    const el = part === 'base' ? head(1) : part === 'final' ? head(6)
       : ([...doc.querySelectorAll('tr')] as HTMLElement[]).find(tr => tr.firstElementChild?.textContent?.trim() === `${part.slice(1)}주`);
     if (!el) return;
     el.classList.add('sf-focus');
     el.scrollIntoView({ block: 'start' });
-    if (editable && el.tagName === 'TR') (el.querySelector('input, textarea, select') as HTMLElement | null)?.focus({ preventScroll: true });
+    if (editable) {
+      let first: HTMLElement | null = el.tagName === 'TR' ? el.querySelector('input, textarea, select') : null;
+      for (let n = el.nextElementSibling; !first && n && !/^H[123]$/.test(n.tagName); n = n.nextElementSibling) first = n.querySelector('input:not([type=checkbox]):not([type=radio]), textarea, select');
+      first?.focus({ preventScroll: true });
+    }
     const t = setTimeout(() => el.classList.remove('sf-focus'), 1800);
     return () => clearTimeout(t);
   }, [tpl, part, no, editable]);
@@ -112,7 +118,9 @@ export function StudentFormScreen({ s, no, part }: { s: Student; no: StudentForm
     const next = { ...cur, values, status: on ? '완료' as const : '작성중' as const, updatedAt: new Date().toISOString() };
     setCur(next); hub.saveForm(next); setSaved(true);
   };
-  const state = !editable ? '보기만 (입학 절차가 끝난 학생)' : !cur ? '쓰면 바로 저장됩니다' : saved ? '저장됨' : '저장 중…';
+  const state = !editable ? '보기만 (입학 절차가 끝난 학생)' : !cur ? '쓰면 바로 저장됩니다' : saved ? '저장됨' : '저장 중';
+  // 별지 2: 안 쓴 구역이 있으면 막지 않고 되묻는다(종이로 받은 경우, manager 결정 1)
+  const markDone = () => { const miss = no === 2 ? unwrittenParts(values) : []; if (miss.length) setAsk(miss); else setDone(true); };
 
   return (
     <div className="page flat sf-screen" data-autosave>
@@ -131,7 +139,7 @@ export function StudentFormScreen({ s, no, part }: { s: Student; no: StudentForm
         </div>}
       />
       {others > 0 && <p className="summary-line">이 학생의 다른 별지 {no} {others}장 — <Link href={`/forms/${no}`}>서식 탭에서 보기</Link></p>}
-      {!tpl ? <p className="muted">양식을 불러오는 중…</p> : (
+      {!tpl ? <p className="muted">양식을 불러오는 중</p> : (
         <article ref={docRef} className="doc form-doc">
           <div className="form-no">별지 {no}</div>
           <h1 className="form-title">{tpl.title}</h1>
@@ -142,9 +150,13 @@ export function StudentFormScreen({ s, no, part }: { s: Student; no: StudentForm
         <div className="sf-finish no-print">
           {done
             ? <><span>완료로 표시했습니다.</span><button className="btn sm" onClick={() => setDone(false)}>작성 중으로</button></>
-            : <><span>{no === 2 ? '교사 의견 · 최종 심사까지 마쳤으면' : '다 받았으면'}</span><button className="btn sm" disabled={!cur} title={cur ? undefined : '아직 쓴 칸이 없습니다'} onClick={() => setDone(true)}>완료로 표시</button></>}
+            : <><span>{no === 2 ? '교사 의견 · 최종 심사까지 마쳤으면' : '다 받았으면'}</span><button className="btn sm" disabled={!cur} title={cur ? undefined : '아직 쓴 칸이 없습니다'} onClick={markDone}>완료로 표시</button></>}
         </div>
       )}
+      {ask && <ConfirmDialog title="안 쓴 구역이 있습니다" ok="그대로 완료" onClose={() => setAsk(null)} onOk={() => { setAsk(null); setDone(true); }}>
+        {ask[0] === '최종 심사' && <p><b>최종 심사(6. 최종 심사) 구역이 비어 있습니다.</b></p>}
+        <p>안 쓴 구역: {ask.join(', ')}. 종이로 받았다면 그대로 완료할 수 있습니다. 완료하면 합격 여부를 고를 수 있게 됩니다.</p>
+      </ConfirmDialog>}
     </div>
   );
 }

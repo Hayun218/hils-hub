@@ -19,8 +19,14 @@ export const REQUIRED_DOCS: DocNo[] = [9, 11];
 
 /** 이 학생의 별지 N 한 장 (학생 안 양식이 이어 쓰는 것과 같은 장: 가장 최근) */
 export const formOf = (forms: FormRecord[], studentId: string, no: number): FormRecord | undefined => studentForms(forms, studentId, no).cur;
-export type DocState = '씀' | '쓰는 중' | '안 씀';
-export const docState = (f: FormRecord | undefined): DocState => (!f ? '안 씀' : f.status === '완료' ? '씀' : '쓰는 중');
+/** 상태 낱말 한 벌 (펼친 줄 · 접힌 줄 · 입학 화면 "지금" 한 줄 공용, check AA 2라운드 반드시 2 · manager 결정 2) */
+export type Word = '씀' | '쓰는 중' | '다음에 쓸 것' | '안 씀';
+export const WORD_TONE: Record<Word, 'ok' | 'caution' | 'neutral'> = { 씀: 'ok', '쓰는 중': 'caution', '다음에 쓸 것': 'caution', '안 씀': 'neutral' };
+/** 서류 한 장: 완료 = 씀, 장이 있으면 쓰는 중, 없으면 다음에 쓸 것(그 단계의 다음 일일 때) / 안 씀 */
+export const wordOf = (f: FormRecord | undefined, next = false): Word => (f?.status === '완료' ? '씀' : f ? '쓰는 중' : next ? '다음에 쓸 것' : '안 씀');
+/** 별지 2 구역 · 상담 일지처럼 "썼는가"만 있는 줄 */
+export const partWord = (written: boolean, next = false): Word => (written ? '씀' : next ? '다음에 쓸 것' : '안 씀');
+export const docState = (f: FormRecord | undefined) => wordOf(f);
 
 export const trialDone = (forms: FormRecord[], sid: string) => trialForms(forms, sid).cur?.status === '완료';
 
@@ -34,6 +40,8 @@ export function stepOf(s: Student, forms: FormRecord[]): Step | null {
   return null;
 }
 export const isClosed = (s: Student) => { const st = stageOf(s); return st === '보류' || st === '불합격'; };
+/** 결과 바꾸기: 체험 입학을 거쳐 결과를 정한 학생(보류 · 불합격)만 — 같은 결과 창 */
+export const canRedecide = (s: Student) => isClosed(s) && !!s.admission?.trialFrom;
 
 export const missingDocs = (forms: FormRecord[], sid: string): DocNo[] => REQUIRED_DOCS.filter(no => docState(formOf(forms, sid, no)) !== '씀');
 
@@ -61,7 +69,7 @@ export function nextAction(s: Student, forms: FormRecord[]): Action | null {
       const miss = missingDocs(forms, s.id)[0];
       return miss ? { kind: 'href', label: miss === 9 ? '입학원서 받기' : '서약서 받기', href: formHref(s.id, miss) } : { kind: 'admit', label: '입학 처리' };
     }
-    default: return stageOf(s) === '보류' ? { kind: 'resume', label: '다시 진행' } : null;
+    default: return isClosed(s) ? { kind: 'resume', label: '다시 진행' } : null;
   }
 }
 
@@ -69,7 +77,7 @@ export function nextAction(s: Student, forms: FormRecord[]): Action | null {
 export function nowLine(s: Student, forms: FormRecord[]): string {
   const step = stepOf(s, forms);
   const n = (s.admission?.consults || []).length;
-  const doc = (no: DocNo) => `${no === 9 ? '입학원서' : no === 11 ? '서약서' : '자기소개서'} ${docState(formOf(forms, s.id, no)) === '씀' ? '✓' : docState(formOf(forms, s.id, no))}`;
+  const doc = (no: DocNo) => `${no === 9 ? '입학원서' : no === 11 ? '서약서' : '자기소개서'} ${wordOf(formOf(forms, s.id, no))}`;
   switch (step) {
     case '문의': return s.admission?.note || s.note || '';
     case '상담': return [n ? `상담 ${n}회` : '상담 일지 없음', doc(9)].join(' · ');
@@ -101,11 +109,12 @@ export const startTrial = (s: Student, today: string): Partial<Student> =>
 /** 합격 여부의 결과: 합격 → 입학 단계, 불합격 · 보류 → status 문의(체험 목록에서 빠짐) */
 export function decide(s: Student, d: Decision, today: string): Partial<Student> {
   const a = { inquiredAt: today, ...s.admission };
-  if (d === '합격') return { admission: { ...a, stage: '합격', decidedAt: today } };
+  // 합격: 불합격 · 보류에서 결과를 바꿔도 체험입학(입학 단계)으로
+  if (d === '합격') return { status: '체험입학', admission: { ...a, stage: '합격', decidedAt: today } };
   return { status: '문의', admission: { ...a, stage: d, decidedAt: today } };
 }
 
-/** 보류에서 다시: 체험을 했으면 체험 입학(별지 2가 완료면 곧 합격 여부), 상담 일지가 있으면 상담, 아니면 문의 */
+/** 보류 · 불합격에서 다시: 체험을 했으면 체험 입학(별지 2가 완료면 곧 합격 여부), 상담 일지가 있으면 상담, 아니면 문의 */
 export function resume(s: Student): Partial<Student> {
   const a = s.admission!;
   if (a.trialFrom) return { status: '체험입학', admission: { ...a, stage: '체험' } };

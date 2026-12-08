@@ -54,3 +54,13 @@ test('입학 서류 이름 칸: 별지 9 성명 · 10 이름 · 11 학생 (첫 �
     assert.match(Object.keys(p)[0], no === 9 ? /\|성명\|/ : no === 10 ? /\|이름\|/ : /\|학생\|/);
   }
 });
+
+test('최종 심사 "씀"은 6. 최종 심사 표 칸으로만 — 교사 의견 한 글자로는 안 씀, 안 쓴 구역은 최종 심사가 맨 앞', async () => {
+  const { unwrittenParts } = await import('./trialForm.ts');
+  const opinion = keys.find(x => /^5\. 교사 의견/.test(x));
+  assert.ok(opinion);
+  const st = trialStatus({ [opinion!]: '가' });
+  assert.equal(st[4].written, false);
+  assert.deepEqual(unwrittenParts({ [opinion!]: '가' }), ['최종 심사', '기본 정보 · 역량 진단', '1주 관찰', '2주 관찰', '3주 관찰']);
+  assert.equal(trialStatus({ [k(/^6\. 최종 심사.*\|사유/)]: '가상' })[4].written, true);
+});

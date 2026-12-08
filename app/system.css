@@ -1910,12 +1910,26 @@ table.t.t-2line td { height: var(--table-row-h-2); }
 .af-closed { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; font: 400 var(--t-label1); }
 .af-fold > summary { cursor: pointer; list-style: none; padding: 10px 0; font: 400 var(--t-label1); color: var(--fg-primary); border-bottom: 1px solid var(--table-line); }
 .af-fold > summary::-webkit-details-marker { display: none; }
-.af-fold > summary::after { content: ' ▾'; color: var(--fg-tertiary); }
-.af-fold[open] > summary::after { content: ' ▴'; }
+.af-fold > summary::before { content: "▸"; display: inline-block; margin-right: 6px; color: var(--fg-tertiary); transition: transform .12s; }
+.af-fold[open] > summary::before { transform: rotate(90deg); }
+.af-step.closed .af-mark { color: var(--fg-tertiary); }
+.af-step.closed .af-step-note b { color: var(--fg-primary); font-weight: 600; }
 .af-fold .af-docs { padding: 4px 0 12px; }
 .adm-t tr.moved td { opacity: 0.5; }
+.adm-t { table-layout: fixed; width: 100%; }
+.adm-t .adm-c-name { width: 200px; }
+.adm-t .adm-c-date { width: 128px; }
+.adm-t .adm-c-act { width: 260px; }
+.adm-t td { overflow: hidden; text-overflow: ellipsis; }
+.adm-t td.adm-act { overflow: visible; }
 .adm-closed { margin-top: 24px; }
-.adm-closed > summary { cursor: pointer; font: 400 var(--t-label1); color: var(--fg-tertiary); padding: 8px 0; }
+/* 펼침 표시는 다른 화면(.rec-fold)과 같은 ▸ 돌림 (check AA 2라운드 권장 3) */
+.adm-closed > summary { cursor: pointer; list-style: none; font: 400 var(--t-label1); color: var(--fg-tertiary); padding: 8px 0; }
+.adm-closed > summary::-webkit-details-marker { display: none; }
+.adm-closed > summary::before { content: "▸"; display: inline-block; margin-right: 6px; color: var(--fg-tertiary); transition: transform .12s; }
+.adm-closed[open] > summary::before { transform: rotate(90deg); }
+.adm-closed .adm-t { margin-top: 0; }
+@media screen and (max-width: 760px) { .adm-t { table-layout: auto; } .adm-t .adm-c-name, .adm-t .adm-c-date, .adm-t .adm-c-act { width: auto; } }
 
 /* 학생 안 양식 화면 (components/StudentForm.tsx): 머리("← 학생 이름")는 위에 붙어 있고, part로 스크롤하면 그 아래에 보인다 */
 .sf-screen > .page-head { position: sticky; top: var(--sf-top, 0px); z-index: 5; background: var(--bg-primary); padding-bottom: 8px; margin-bottom: 8px; }
