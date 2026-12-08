@@ -11,18 +11,21 @@
 
 | 역할 | 무엇 | 어디 |
 |---|---|---|
-| 매니저 | 메인 세션. 인수 시험 · 착수안 → dev · reviewer 호출 → 브라우저 최종 검수 → 결과 요약 | 작업 공간 `~/GitHub/hils-hub-student`에서 연 세션(카드마다 새로) |
+| 매니저 | 메인 세션. 인수 시험 · 착수안 → dev · reviewer 호출 → 브라우저 최종 검수 → 결과 요약 | 작업 공간 `~/GitHub/hils-hub-student`에서 연 세션. 창은 닫지 않고 카드가 끝나면 `/clear` |
 | dev | 구현 · 테스트 | 하위 에이전트 `.claude/agents/dev.md` |
-| reviewer | 판정 · 개선 지시 · 학습 항목(코드는 고치지 않음) | 하위 에이전트 `.claude/agents/reviewer.md` |
+| reviewer | 판정 · 개선 지시(P1~P3) · 학습 항목 제안(읽기 전용) | 하위 에이전트 `.claude/agents/reviewer.md` |
 | 하윤 | 카드 지정, **착수 승인**, **커밋 확인**, 푸시 결정 | 매니저 세션 |
 
-- 자동 검사: `.claude/hooks/auto-check.sh`(타입 검사 + 테스트). dev가 끝날 때 돌고, 실패하면 dev가 이어서 고친다.
+- 빠른 검사: `.claude/hooks/auto-check.sh`(타입 검사 + 테스트 + 인수 시험). dev가 멈출 때마다 돌고, 실패하면 dev가 이어서 고친다.
+- 느린 검사: `.claude/hooks/slow-check.sh`. 매니저가 reviewer 전에 한 번 돌린다(화면 시험이 생기면 여기에, 지금은 비어 있음).
+- 인수 시험: `tests/acceptance/<카드>/`. 매니저만 쓰고 고친다(dev는 hook으로 막힘).
+- 진행 노트: `.claude/manager-notes.md`(「지금」 · 카드별 · 위키에 보낼 것). `/clear` 뒤에는 세션 시작 hook이 「지금」과 리뷰 맥락 ① 을 넣어 준다.
 - 리뷰 맥락: `.claude/review-context.md`(① 사용자 리뷰 항목 ② 학습 항목 ③ 판정 기록).
 - 승인한 착수안: `.claude/approved/<카드>.md`.
 
 ## 하윤이 입력하는 말
 
-시작(작업 공간에서 새 세션, Chrome 연동 켬):
+시작(작업 공간에서 연 세션, Chrome 연동 켬. 카드가 끝나 "`/clear` 해도 됩니다"가 나오면 `/clear` 뒤 다음 카드):
 ```
 다음 카드 진행해 줘: <카드 이름 · 목표 · 완료 기준 · 하지 않을 것>. 최종 검수는 브라우저로 직접 써 보고, 커밋 전에 결과 요약 보여 주고 멈춰.
 ```
