@@ -34,3 +34,12 @@ test('작성자 기본값의 담임 후보: 켜면 학생 담임(+담임 교사�
   assert.deepEqual(homeroomAuthors({ homeroom: 't2' }, ts, false, true), ['t2']);
   assert.deepEqual(homeroomAuthors({ homeroom: 't2' }, ts, true, false), []);
 });
+
+test('생기부 "담당 교사": writer가 있으면 그 교사, 없으면 빈칸 — 오더 Z 전에 확정된 예전 생기부만 예전 담임 이름', async () => {
+  const { recordTeacher } = await import('./schoolRecordModel.ts');
+  const name = (id: string) => ({ t1: '가상 교사', t2: '가상 담임' } as Record<string, string>)[id] || '';
+  assert.equal(recordTeacher({ writer: 't1', status: '작성중', updatedAt: '2026-12-09T09:00' }, 't2', name), '가상 교사');
+  assert.equal(recordTeacher({ status: '작성중', updatedAt: '2026-12-09T09:00' }, 't2', name), '');
+  assert.equal(recordTeacher({ status: '확정', updatedAt: '2026-12-09T09:00' }, 't2', name), ''); // 새로 확정해도 옛 담임으로 채우지 않음
+  assert.equal(recordTeacher({ status: '확정', updatedAt: '2026-11-30T09:00' }, 't2', name), '가상 담임'); // 예전 확정본은 그대로
+});

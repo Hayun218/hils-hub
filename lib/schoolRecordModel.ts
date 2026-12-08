@@ -112,8 +112,13 @@ export const EXAMPLE: SchoolRecordDoc = {
 };
 export const EXAMPLE_STUDENT = { name: '예시 학생', gender: '여', grade: '고1', classGroup: '콜링반', admittedAt: '2026-03-02', teacher: '가상 교사' };
 
-/** 머리 표 "담당 교사" 칸 (예전 "담임성명", 오더 Z): 그 생기부를 작성한 교사. 작성 교사가 없는 예전 확정본은 예전처럼 학생의 담임 이름 */
-export function recordTeacher(d: Pick<SchoolRecordDoc, 'writer' | 'status'>, homeroomId: string | undefined, teacherName: (id: string) => string): string {
+/** 담임 제도를 뺀 날 (오더 Z). 이보다 먼저 확정된 생기부만 예전 담임 이름을 "담당 교사"로 보여 준다 */
+export const NO_HOMEROOM_SINCE = '2026-12-08';
+
+/** 머리 표 "담당 교사" 칸 (예전 "담임성명", 오더 Z): 그 생기부를 작성한 교사(writer, 화면에서 고름).
+ *  writer가 없으면 빈칸 — 다만 오더 Z 전에 확정된 예전 생기부는 그때 찍히던 학생의 담임 이름을 그대로 보인다 */
+export function recordTeacher(d: Pick<SchoolRecordDoc, 'writer' | 'status' | 'updatedAt'>, homeroomId: string | undefined, teacherName: (id: string) => string): string {
   if (d.writer) return teacherName(d.writer);
-  return d.status === '확정' && homeroomId ? teacherName(homeroomId) : '';
+  const oldFinal = d.status === '확정' && !!d.updatedAt && d.updatedAt.slice(0, 10) < NO_HOMEROOM_SINCE;
+  return oldFinal && homeroomId ? teacherName(homeroomId) : '';
 }
