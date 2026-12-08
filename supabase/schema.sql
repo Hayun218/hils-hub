@@ -278,7 +278,7 @@ create table if not exists school_records (
   id uuid primary key default gen_random_uuid(),
   student_id uuid not null references students (id) on delete cascade,
   year int not null,
-  content jsonb not null default '{}',          -- special, attendanceNote, awards[], certificates[], activities{autonomy,club,career}, volunteer[], subjects[{kind, semester, area, subject, units, score, achievement, rank, detail}], reading[], behavior, writer(작성 교사 id, 머리 표 "담당 교사")
+  content jsonb not null default '{}',          -- (기록 반영, 오더 AD: attendance{days,perfect,grid} 누른 때의 출결 · syncedAt) special, attendanceNote, awards[], certificates[], activities{autonomy,club,career}, volunteer[], subjects[{kind, semester, area, subject, units, score, achievement, rank, detail}], reading[], behavior, writer(작성 교사 id, 머리 표 "담당 교사")
   status text not null default '작성중' check (status in ('작성중', '검토', '확정')),
   updated_at timestamptz not null default now(),
   unique (student_id, year)

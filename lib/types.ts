@@ -525,7 +525,9 @@ export interface SchoolRecordSubject {
   detail: string; // 세부능력 및 특기사항
   note?: string;
 }
-export interface SrBook { area: string; semester: string; books: string } // 독서활동: 영역(공통·문학·신앙 …), 학기, 책(지은이)
+export interface SrBook { area: string; semester: string; books: string }
+export type SrCause = { 질병: number; 미인정: number; 기타: number };
+export interface SrAttendance { days: number; perfect: boolean; grid: { 결석: SrCause; 지각: SrCause; 조퇴: SrCause; 결과: SrCause } } // 독서활동: 영역(공통·문학·신앙 …), 학기, 책(지은이)
 export interface SchoolRecordDoc {
   id: string;
   studentId: string;
@@ -540,6 +542,9 @@ export interface SchoolRecordDoc {
   reading: SrBook[];
   behavior: string; // 행동특성 및 종합의견
   writer?: string; // 작성 교사 id — 머리 표 "담당 교사" 칸 (오더 Z, 예전 "담임성명")
+  // "기록 반영" 단추 (오더 AD 나 5): 누른 때의 출결을 저장해 화면 · Word가 같은 숫자. 없으면(예전 기록) 열 때 출석 기록에서 계산
+  attendance?: SrAttendance;
+  syncedAt?: string; // 마지막으로 기록 반영한 때
   status: '작성중' | '검토' | '확정';
   updatedAt: string;
 }

@@ -88,7 +88,7 @@ export async function studentArchive(s: Student, hub: HubState, mode: ArchiveMod
     const sr = hub.schoolRecords.find(d => d.studentId === s.id && String(d.year) === y);
     if (sr) {
       const head = { name: s.name, gender: s.gender || '', grade: gradeLabel(s.birthYear, Number(y)), classGroup: s.classGroup || s.schoolLevel, admittedAt: s.admittedAt || '', teacher: recordTeacher(sr, s.homeroom, tname) };
-      yDir(y).file(`학교생활기록부_${y}학년도.docx`, await schoolRecordDocx(sr, head, attendanceOf(hub, s.id, Number(y))));
+      yDir(y).file(`학교생활기록부_${y}학년도.docx`, await schoolRecordDocx(sr, head, sr.attendance || attendanceOf(hub, s.id, Number(y))));
     }
   }
 
