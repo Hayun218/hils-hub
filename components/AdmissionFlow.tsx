@@ -13,7 +13,7 @@ import { useAuth } from '@/lib/auth';
 import { today } from '@/lib/rules';
 import { pickable } from '@/lib/staff';
 import { ro, stageOf } from '@/lib/admission';
-import { STEPS, DOC_TITLE, WORD_TONE, canRedecide, decide, formHref, formOf, isClosed, nextAction, partWord, removeConsult, resume, saveConsult, startTrial, stepOf, wordOf, type Action, type Decision, type DocNo, type Step, type Word, trialPeriod, trialLastWeek } from '@/lib/admissionFlow';
+import { STEPS, DOC_TITLE, WORD_TONE, canRedecide, decide, formHref, formOf, isClosed, nextAction, partWord, removeConsult, resume, saveConsult, startTrial, stepOf, wordOf, type Action, type Decision, type DocNo, type Step, type Word, trialPeriod, trialLastWeek, setTrialPeriod, trialEndDefault } from '@/lib/admissionFlow';
 import { trialForms, trialHref, trialStatus } from '@/lib/trialForm';
 import { toast } from '@/lib/toast';
 import type { AdmissionConsult, Student } from '@/lib/types';
@@ -63,8 +63,11 @@ function TrialLines({ s, live }: { s: Student; live: boolean }) {
   const p = trialPeriod(s.admission);
   const fin = trialStatus(f?.values)[4];
   const early = live && !f && !trialLastWeek(s.admission, today());
+  const [editing, setEditing] = useState(false);
   return <>
-    {p && <li><div className="af-doc af-static"><span aria-hidden /><span className="af-doc-label">체험 기간</span><span className="af-doc-state">{md(p.from)} ~ {md(p.to)}</span></div></li>}
+    {p && <li><div className="af-doc af-static"><span aria-hidden /><span className="af-doc-label">체험 기간</span><span className="af-doc-state">{md(p.from)} ~ {md(p.to)}{live && <> · <button type="button" className="linklike small" onClick={() => setEditing(true)}>고치기</button></>}</span></div></li>}
+    {editing && p && <TrialPeriodDialog title="체험 기간" ok="저장" from={p.from} to={p.to} onClose={() => setEditing(false)}
+      onSave={(f, t) => { const r = setTrialPeriod(s, f, t); if ('error' in r) return; hub.updateStudent(s.id, r); setEditing(false); toast('체험 기간을 고쳤습니다', 'ok'); }} />}
     <DocLine href={trialHref(s.id)} label="체험 입학 진단 (별지 2)" word={wordOf(f, live && !early)}
       extra={early ? '마지막 주에 작성합니다.' : fin.written ? [fin.who, fin.date].filter(Boolean).join(' · ') : undefined} />
   </>;
@@ -178,6 +181,35 @@ export function AdmissionDocsFold({ s }: { s: Student }) {
   );
 }
 
+/** 체험 기간 두 칸 (오더 AE 추가 2): 끝 기본값 = 시작 + 3주(끝을 손대기 전까지 시작을 따라감), 끝 < 시작이면 막고 한 줄 */
+function TrialPeriodDialog({ title, ok, from: f0, to: t0, onSave, onClose }: { title: string; ok: string; from: string; to?: string; onSave: (from: string, to: string) => void; onClose: () => void }) {
+  const [from, setFrom] = useState(f0);
+  const [to, setTo] = useState(t0 || trialEndDefault(f0));
+  const [touched, setTouched] = useState(!!t0);
+  const [err, setErr] = useState('');
+  const save = () => {
+    if (!from || !to) { setErr('시작과 끝 날짜를 모두 적어 주세요.'); return; }
+    if (to < from) { setErr('끝 날짜가 시작보다 빠릅니다.'); return; }
+    onSave(from, to);
+  };
+  return (
+    <div className="modal-bg" onClick={e => { if (e.target === e.currentTarget) onClose(); }} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
+      <div className="modal confirm-dialog" role="dialog" aria-modal="true" aria-label={title}>
+        <h2>{title}</h2>
+        <div className="confirm-body af-period">
+          <label className="field">시작<input className="input" type="date" value={from} autoFocus onChange={e => { setFrom(e.target.value); setErr(''); if (!touched && e.target.value) setTo(trialEndDefault(e.target.value)); }} /></label>
+          <label className="field">끝<input className="input" type="date" value={to} aria-invalid={!!err} onChange={e => { setTo(e.target.value); setTouched(true); setErr(''); }} /></label>
+          {err ? <p className="field-err" role="alert">{err}</p> : <p className="tiny muted">기본은 3주입니다. 마지막 주(끝 6일 전부터)에 체험 입학 진단을 씁니다.</p>}
+        </div>
+        <div className="row confirm-acts">
+          <button className="btn" onClick={onClose}>취소</button>
+          <button className="btn primary" onClick={save}>{ok}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** 단계의 다음 할 일 단추 하나 (+ 그 단추가 여는 창). 보류는 문의 · 상담 · 체험 입학 줄에서 옆 흐린 단추로 */
 export function AdmissionAction({ s, primary, onAdmit, admitHref, onChanged, withHold }: {
   s: Student; primary?: boolean; onAdmit?: () => void; admitHref?: string; onChanged?: () => void; withHold?: boolean;
@@ -185,6 +217,7 @@ export function AdmissionAction({ s, primary, onAdmit, admitHref, onChanged, wit
   const hub = useHub();
   const [consult, setConsult] = useState(false);
   const [deciding, setDeciding] = useState(false);
+  const [starting, setStarting] = useState(false);
   const act: Action | null = nextAction(s, hub.forms);
   const cls = `btn${primary ? ' primary' : ' sm'}`;
   const change = (p: Partial<Student>, msg: string) => { undoableChange(hub, s, p, msg); onChanged?.(); };
@@ -195,7 +228,9 @@ export function AdmissionAction({ s, primary, onAdmit, admitHref, onChanged, wit
     {hold && <button type="button" className="btn sm ghost" onClick={() => change(decide(s, '보류', today()), '보류로 바꿨습니다')}>보류</button>}
     {act.kind === 'href' && <Link className={cls} href={act.href}>{act.label}</Link>}
     {act.kind === 'consult' && <button type="button" className={cls} onClick={() => setConsult(true)}>{act.label}</button>}
-    {act.kind === 'start-trial' && <button type="button" className={cls} onClick={() => change(startTrial(s, today()), '체험 입학을 시작했습니다')}>{act.label}</button>}
+    {act.kind === 'start-trial' && <button type="button" className={cls} onClick={() => setStarting(true)}>{act.label}</button>}
+    {starting && <TrialPeriodDialog title="체험 입학 시작" ok="체험 입학 시작" from={today()} onClose={() => setStarting(false)}
+      onSave={(f, t) => { setStarting(false); change(startTrial(s, today(), t, f), '체험 입학을 시작했습니다'); }} />}
     {act.kind === 'decide' && <button type="button" className={cls} onClick={() => setDeciding(true)}>{act.label}</button>}
     {act.kind === 'resume' && <button type="button" className={cls} onClick={() => change(resume(s), '입학 절차를 다시 진행합니다')}>{act.label}</button>}
     {act.kind === 'resume' && canRedecide(s) && <button type="button" className="btn sm ghost" onClick={() => setDeciding(true)}>결과 바꾸기</button>}

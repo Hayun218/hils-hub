@@ -146,7 +146,7 @@ function AddStudent({ onClose }: { onClose: () => void }) {
     <div className="modal-bg" onClick={backdropClose(onClose)}>
       <div className="modal" onClick={e => e.stopPropagation()}>
         <h2>학생 추가</h2>
-        <p className="small muted" style={{ marginTop: 0 }}>체험 입학으로 등록하면 3주 동안 별지 2 진단을 기록하고, 교사회 심사 후 재학으로 바꿉니다. <ArtLink no={28} /></p>
+        <p className="small muted" style={{ marginTop: 0 }}>체험 입학으로 등록하면 체험 마지막 주에 별지 2 진단을 한 번 기록하고, 교사회 심사 후 재학으로 바꿉니다. <ArtLink no={28} /></p>
         <div className="grid g2">
           <label className="field">이름<input ref={nameRef} value={name} onChange={e => { setName(e.target.value); setNameErr(''); }} aria-invalid={!!nameErr} autoFocus />{nameErr && <span className="field-err" role="alert">{nameErr}</span>}</label>
           <label className="field">출생 연도

@@ -119,10 +119,18 @@ export function removeConsult(s: Student, id: string): Partial<Student> {
   return { admission: { ...a, consults: (a.consults || []).filter(x => x.id !== id) } };
 }
 
-export const startTrial = (s: Student, today: string): Partial<Student> => {
-  const from = s.admission?.trialFrom || today;
-  return { status: '체험입학', admission: { inquiredAt: today, ...s.admission, stage: '체험', trialFrom: from, trialTo: s.admission?.trialTo || addDays(from, TRIAL_DAYS - 1) } };
+/** 체험 시작: 시작 · 끝 두 칸(끝 기본값 = 시작 + 3주, 오더 AE 추가 2) */
+export const startTrial = (s: Student, today: string, to?: string, start?: string): Partial<Student> => {
+  const from = start || s.admission?.trialFrom || today;
+  return { status: '체험입학', admission: { inquiredAt: today, ...s.admission, stage: '체험', trialFrom: from, trialTo: to || s.admission?.trialTo || trialEndDefault(from) } };
 };
+export const trialEndDefault = (from: string) => addDays(from, TRIAL_DAYS - 1);
+/** 체험 기간 고치기: 끝 < 시작이면 막는다. 단계 변화가 아니라 학적 이력에는 남지 않는다(withHistory는 단계 · 상태가 바뀔 때만) */
+export function setTrialPeriod(s: Student, from: string, to: string): Partial<Student> | { error: string } {
+  if (!from || !to) return { error: '시작과 끝 날짜를 모두 적어 주세요.' };
+  if (to < from) return { error: '끝 날짜가 시작보다 빠릅니다.' };
+  return { admission: { ...s.admission!, trialFrom: from, trialTo: to } };
+}
 
 /** 합격 여부의 결과: 합격 → 입학 단계, 불합격 · 보류 → status 문의(체험 목록에서 빠짐) */
 export function decide(s: Student, d: Decision, today: string): Partial<Student> {

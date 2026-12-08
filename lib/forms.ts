@@ -15,7 +15,7 @@ export interface FormMeta {
 
 export const FORMS: FormMeta[] = [
   { no: 1, title: '도입 심사표', articles: [12], when: '새 과목·프로그램·행사 제안 시, 매년 12월', writer: '제안자', stage: '학교 운영', web: '서식 템플릿으로 작성' },
-  { no: 2, title: '체험 입학 진단·심사표', articles: [15, 28], when: '체험 입학 3주 동안', writer: '교사', stage: '체험입학', web: '서식 템플릿으로 작성, 학생 상세에서 주차별 진단', student: true },
+  { no: 2, title: '체험 입학 진단·심사표', articles: [15, 28], when: '체험 입학 마지막 주', writer: '교사', stage: '체험입학', web: '서식 템플릿으로 작성, 학생 상세 입학 절차에서 마지막 주에 한 번', student: true },
   { no: 3, title: '학습 진도 보고서', articles: [29], when: '매 쿼터 마지막 주', writer: '교사 (과목 평가는 교과 교사)', stage: '재학', web: '학습 진도 보고서 화면 (로드맵·성적 자동)', student: true, flow: { href: '/reports', label: '학습 진도 보고서에서 작성' } },
   { no: 4, title: '생활지도 기록', articles: [31, 32, 33, 38], when: '지도 사유 발생 당일', writer: '발견한 교사', stage: '재학', web: '생활 기록 화면 (지도 단계 자동 계산) 또는 서식 템플릿', student: true, privateForm: true, flow: { href: '/records/life', label: '생활 기록에서 작성' } },
   { no: 5, title: '졸업 심사표', articles: [16, 30], when: '졸업 심사 시', writer: '전 교사', stage: '졸업 심사', web: '서식 템플릿으로 작성', student: true },

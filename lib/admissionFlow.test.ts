@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canRedecide, decide, missingDocs, nextAction, nowLine, removeConsult, resume, saveConsult, startTrial, stepOf, isClosed, wordOf, trialPeriod, trialLastWeek, trialDue } from './admissionFlow.ts';
+import { canRedecide, decide, missingDocs, nextAction, nowLine, removeConsult, resume, saveConsult, startTrial, stepOf, isClosed, wordOf, trialPeriod, trialLastWeek, trialDue, setTrialPeriod, trialEndDefault } from './admissionFlow.ts';
 import { stageOf, withHistory } from './admission.ts';
 import type { AdmissionConsult, FormRecord, Student } from './types';
 
@@ -40,6 +40,14 @@ test('다섯 단계를 가상 학생 하나로 처음부터 끝까지 (문의 �
   assert.equal(nowLine(s, forms, '2027-02-27'), '체험 입학 진단 다음에 쓸 것');
   assert.equal(trialDue(s, forms, '2027-02-20'), false);
   assert.equal(trialDue(s, forms, '2027-02-27'), true);
+  // 체험 기간 고치기 (오더 AE 추가 2): 끝 < 시작이면 막는다, 끝이 바뀌면 마지막 주도 따라간다, 이력은 남기지 않는다
+  assert.deepEqual(setTrialPeriod(s, '2027-02-12', '2027-02-10'), { error: '끝 날짜가 시작보다 빠릅니다.' });
+  const moved = setTrialPeriod(s, '2027-02-12', '2027-02-20');
+  assert.ok(!('error' in moved));
+  const s2 = apply(s, moved as Partial<Student>, '2027-02-13');
+  assert.equal(s2.history?.length, s.history?.length);
+  assert.equal(trialLastWeek(s2.admission, '2027-02-14'), true);
+  assert.deepEqual(startTrial(base(), '2027-02-12', '2027-02-25').admission?.trialTo, '2027-02-25');
   // 끝을 기록하지 않은 예전 학생: 시작 + 3주
   assert.deepEqual(trialPeriod({ stage: '체험', inquiredAt: '2027-02-01', trialFrom: '2027-02-12' }), { from: '2027-02-12', to: '2027-03-04' });
 
