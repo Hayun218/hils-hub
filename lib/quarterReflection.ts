@@ -89,10 +89,10 @@ export function reflectionOnlyConfirm(o: ReflectionCloseIn): boolean {
  *  이 묶음은 KPI 칸 · 초안 · 승인 · 돌려보내기를 내지 않고, 주요 단추는 "돌아보기만 확인" */
 export function endedKpiNote(status: QuarterKpi['status'] | undefined, ended: boolean): string | null {
   if (!ended) return null;
-  if (!status) return '이 쿼터에는 KPI를 쓰지 않았습니다.';
-  if (status === '작성 중') return '이 쿼터 KPI는 쓰는 중인 채 끝났습니다.';
-  if (status === '돌려받음') return '이 쿼터 KPI는 돌려보낸 채 끝났습니다.';
-  if (status === '검토 대기') return '이 쿼터 KPI는 검토를 기다리다 끝났습니다.';
+  if (!status) return '이 쿼터에는 성장 목표를 쓰지 않았습니다.';
+  if (status === '작성 중') return '이 쿼터 성장 목표는 작성 중인 채 끝났습니다.';
+  if (status === '돌려받음') return '이 쿼터 성장 목표는 반려한 채 끝났습니다.';
+  if (status === '검토 대기') return '이 쿼터 성장 목표는 승인 대기 중에 끝났습니다.';
   return null;
 }
 export function reflectionCloseHint(o: ReflectionCloseIn): string | null {

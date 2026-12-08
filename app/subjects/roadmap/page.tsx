@@ -93,7 +93,7 @@ export default function TemplatePage() {
         </div>
         <div className="cur-head-tools">
           <div className="seg">
-            <button className={ver === '현행' ? 'on' : ''} onClick={() => setVer('현행')} title="학습 진도 보고서가 쓰는 지금 커리큘럼">현행</button>
+            <button className={ver === '현행' ? 'on' : ''} onClick={() => setVer('현행')} title="학습 진도 보고서가 쓰는 현재 커리큘럼">현행</button>
             <button className={ver === '제안' ? 'on' : ''} onClick={() => setVer('제안')} title="바꿔 보고 싶은 안">제안</button>
           </div>
           <div className="more">
@@ -104,7 +104,7 @@ export default function TemplatePage() {
                 {hasProp && <button onClick={() => { setVer(ver === '비교' ? '현행' : '비교'); setMore(false); }}>{ver === '비교' ? '비교 닫기' : '현행 · 제안 비교'}</button>}
                 {editable && ver === '제안' && hasProp && <>
                   <button onClick={() => {
-                    if (!confirm('제안을 현행으로 채택할까요? 지금 현행은 보관함에 남기고, 학습 진도 보고서는 새 현행을 씁니다.')) return;
+                    if (!confirm('제안을 현행으로 채택할까요? 기존 현행은 보관함에 남기고, 학습 진도 보고서는 새 현행을 씁니다.')) return;
                     hub.saveArchive({ kind: 'roadmaps', year: schoolYear(), label: `${schoolYear()}학년도 교과 로드맵 (채택 전 현행)`, data: hub.roadmaps });
                     hub.setRoadmaps(hub.roadmapProposal!); hub.setRoadmapProposal(undefined); setVer('현행'); setMore(false);
                   }}>제안을 현행으로 채택</button>
@@ -116,7 +116,7 @@ export default function TemplatePage() {
                 <Link href="/subjects/books">교재</Link>
                 <hr />
                 <div className="more-archive">
-                  <ArchiveBar saveLabel="지금 로드맵 보관하기" openLabel="보관함 열기" kind="roadmaps" year={schoolYear()} years={[schoolYear() + 1, schoolYear()]} label={y => `${y}학년도 교과 로드맵`} current={hub.roadmaps}
+                  <ArchiveBar saveLabel="현재 로드맵 보관" openLabel="보관함 열기" kind="roadmaps" year={schoolYear()} years={[schoolYear() + 1, schoolYear()]} label={y => `${y}학년도 교과 로드맵`} current={hub.roadmaps}
                     onRestore={d => hub.setRoadmaps(d as RD[])}
                     renderView={d => <div className="stack">{(d as RD[]).map(r => <RoadmapView key={r.id} rm={r} />)}</div>} />
                 </div>

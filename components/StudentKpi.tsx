@@ -24,7 +24,7 @@ const GUIDE: Record<KpiKind, string> = {
   '성장·진로': '진로 목표를 이번 쿼터에 셀 수 있게 자른 것',
 };
 const md = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일`;
-const qName = (p: string) => `${Number(p.slice(-1))}쿼터 KPI`;
+const qName = (p: string) => `${Number(p.slice(-1))}쿼터 성장 목표`;
 /** 진행 글자: 막대 대신 한 마디 */
 export const rateWord = (r: number | null) => (r === null ? '아직 기록 없음' : r >= 1 ? (r > 1 ? '목표 넘음' : '목표 도달') : `${Math.round(r * 100)}% 왔어요`);
 const now = (x: KpiItem) => { const c = currentOf(x); return c === null ? '–' : String(c); };
@@ -281,7 +281,7 @@ function Progress({ k, kpi, week, final, post, goPlan }: {
       {/* 돌이킬 수 없는 일이라 화면 안 창으로 묻는다 (manager · check Q 권장 7). 최종 값이 빈 KPI는 0%로 계산된다고 함께 알린다 */}
       {askClose && <ConfirmDialog title="마감 제출할까요?" ok="마감 제출" onClose={() => setAskClose(false)}
         onOk={async () => { if (await saveAll()) await post({ op: 'close' }); }}>
-        <p>{empty.length ? `최종 값을 안 적은 KPI가 ${empty.length}개 있어요(${empty.map(x => x.name).join(', ')}). 0%로 계산돼요. ` : ''}제출하면 고칠 수 없어요. 선생님이 발표를 듣고 평가해요.</p>
+        <p>{empty.length ? `최종 값을 안 적은 목표가 ${empty.length}개 있어요(${empty.map(x => x.name).join(', ')}). 0%로 계산돼요. ` : ''}제출하면 고칠 수 없어요. 선생님이 발표를 듣고 평가해요.</p>
       </ConfirmDialog>}
     </div>
   );

@@ -7,7 +7,7 @@
 //     생활/              출석부 · 생활기록(상점·벌점·레벨)
 //   졸업과제/종류/       독서록(웹 작성은 Word, 올린 파일은 원본) · 포트폴리오 PDF 등
 //   원자료/              CSV·JSON (데이터베이스로 옮길 때 쓰는 데이터)
-//   면담·지도기록_비공개/ 면담 일지(정기·신청·지도), 지도 사유, 생활·훈육 기록지 — 학교 보관용에만 (제38조 제2항)
+//   면담·지도기록_비공개/ 면담 일지(정기·신청·지도), 지도 사유, 생활지도 기록 — 학교 보관용에만 (제38조 제2항)
 // mode '보관': 학교 보관용 전체 (교직원 전용 드라이브). mode '전달': 졸업생·학부모 전달용 (면담·지도 기록과 원자료를 뺀다)
 import JSZip from 'jszip';
 import { createElement } from 'react';
@@ -80,7 +80,7 @@ export async function studentArchive(s: Student, hub: HubState, mode: ArchiveMod
     const yk = kpis.filter(k => k.period.startsWith(y));
     // 쿼터 돌아보기(제출된 것)도 같은 문서에 (KPI 장이 없는 쿼터도) — 오더 Q
     const yr = (hub.interviewRequests || []).filter(r => r.studentId === s.id && r.kind === '자기 평가' && r.period.startsWith(y) && reflectionSubmitted(r));
-    if (yk.length || yr.length) edu(y).file('쿼터 KPI.docx', await kpiDocx(s, y, yk, periodOf(today()), yr, tname));
+    if (yk.length || yr.length) edu(y).file('쿼터 성장 목표.docx', await kpiDocx(s, y, yk, periodOf(today()), yr, tname));
     const lifeRecs = open.filter(r => r.date.startsWith(y) && r.type !== 'interview');
     const pl = privRecs.filter(r => r.date.startsWith(y) && r.type !== 'interview');
     if (talk && pl.length) talk.file(`지도사유_${y}학년도.docx`, await lifeDocx(s, y, pl, tname, '지 도 사 유'));
@@ -88,7 +88,7 @@ export async function studentArchive(s: Student, hub: HubState, mode: ArchiveMod
     const sr = hub.schoolRecords.find(d => d.studentId === s.id && String(d.year) === y);
     if (sr) {
       const head = { name: s.name, gender: s.gender || '', grade: gradeLabel(s.birthYear, Number(y)), classGroup: s.classGroup || s.schoolLevel, admittedAt: s.admittedAt || '', teacher: recordTeacher(sr, s.homeroom, tname) };
-      yDir(y).file(`학교생활기록부_${y}학년도.docx`, await schoolRecordDocx(sr, head, attendanceOf(hub, s.id, Number(y))));
+      yDir(y).file(`학교생활기록부_${y}학년도.docx`, await schoolRecordDocx(sr, head, sr.attendance || attendanceOf(hub, s.id, Number(y))));
     }
   }
 
@@ -123,8 +123,8 @@ export async function studentArchive(s: Student, hub: HubState, mode: ArchiveMod
     if (x.url) dir.file(`${base}_링크.txt`, x.url);
   }
 
-  // 별지 서식: 입학·체험 입학·졸업 심사는 학적, 생활·훈육 기록지와 면담 일지는 생활, 나머지는 교과 (모두 작성한 학년도)
-  // 별지 4 생활·훈육 기록지, 별지 8 면담 일지, 비공개 서식은 면담·지도 기록 폴더 (학교 보관용에만)
+  // 별지 서식: 입학·체험 입학·졸업 심사는 학적, 생활지도 기록과 면담 일지는 생활, 나머지는 교과 (모두 작성한 학년도)
+  // 별지 4 생활지도 기록, 별지 8 면담 일지, 비공개 서식은 면담·지도 기록 폴더 (학교 보관용에만)
   const isTalk = (f: { private?: boolean; formNo: number }) => f.private || f.formNo === 4 || f.formNo === 8;
   const forms = hub.forms.filter(f => f.studentId === s.id && (keepAll || !isTalk(f)));
   if (forms.length) {
@@ -178,11 +178,11 @@ ${hub.prayers[r.period] ? `<h2>기도제목</h2><p>${esc(hub.prayers[r.period])}
     '폴더 구조',
     '- 학적/ : 학생정보, 졸업·수료 지표 점검, 입학서류, 검정고시(성적표 원본 포함), 졸업 심사표',
     '- NNNN학년도/ : 학교생활기록부',
-    '  - 교과/ : 진단평가, 성적표, 쿼터 KPI, 학습 진도 보고서(쿼터별)',
+    '  - 교과/ : 진단평가, 성적표, 쿼터 성장 목표, 학습 진도 보고서(쿼터별)',
     '  - 생활/ : 출석부, 생활기록(상점·벌점)',
     '- 졸업과제/ : 독서록·포트폴리오 등 제출물 (올린 원본 그대로)',
     ...(keepAll
-      ? ['- 면담·지도기록_비공개/ : 면담 일지(정기·신청·지도), 지도 사유, 생활·훈육 기록지. 교직원 전용으로 보관하고 공유하지 않습니다 (제38조 제2항)', '- 원자료/ : CSV·JSON (데이터베이스로 옮길 때 사용)']
+      ? ['- 면담·지도기록_비공개/ : 면담 일지(정기·신청·지도), 지도 사유, 생활지도 기록. 교직원 전용으로 보관하고 공유하지 않습니다 (제38조 제2항)', '- 원자료/ : CSV·JSON (데이터베이스로 옮길 때 사용)']
       : ['졸업생·학부모 전달용입니다. 면담·지도 기록과 원자료는 넣지 않았습니다 (제38조 제2항).']),
     '- 원자료/ : CSV·JSON (데이터베이스로 옮길 때 사용)',
     ...(missing.length ? ['', '이 브라우저에 없어 넣지 못한 파일 (다른 기기에서 올림):', ...missing.map(m => `- ${m}`)] : []),

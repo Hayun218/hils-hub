@@ -18,7 +18,7 @@ export const MENU: Node[] = [
       { href: '/records/attendance', label: '출석' },
       { href: '/records/life', label: '생활 기록' },
       { href: '/records/interviews', label: '면담 일지' },
-      { href: '/students/kpi', label: '쿼터 KPI' },
+      { href: '/students/kpi', label: '쿼터 성장 목표' },
       { href: '/students/materials', label: '학생 자료' }, // 독서록 · 발표 · 과제 보관 (예전 졸업 요건의 "학생 기록" 탭)
       { href: '/records/schoolrecord', label: '학교생활기록부' },
       { href: '/students/plans', label: '주간 계획', more: true }, // 학생이 쓰는 계획, 교사는 필요할 때 점검만

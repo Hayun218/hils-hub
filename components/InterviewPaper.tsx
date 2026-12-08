@@ -72,8 +72,8 @@ export default function InterviewPaper({ record, studentId, initialKind, initial
   const save = () => {
     if (noReason) return;
     const miss: { field: 'student' | 'body'; msg: string }[] = [];
-    if (!s) miss.push({ field: 'student', msg: '학생을 고르세요' });
-    if (!d.story.trim() && !d.guidance.trim()) miss.push({ field: 'body', msg: '학생의 이야기나 교사의 권면과 지도를 적으세요' });
+    if (!s) miss.push({ field: 'student', msg: '학생을 골라 주세요.' });
+    if (!d.story.trim() && !d.guidance.trim()) miss.push({ field: 'body', msg: '학생의 이야기나 교사의 권면과 지도를 적어 주세요.' });
     if (miss.length || !s) { setErrs(miss); (miss[0].field === 'student' ? studentRef.current : storyRef.current)?.focus(); return; }
     setErrs([]);
     const data = { ...interviewData(d), ...(d.kind === '지도' ? { step, reason } : {}), place: d.place, story: d.story, guidance: d.guidance, promise: d.promise, follow: d.follow };
@@ -150,8 +150,8 @@ export default function InterviewPaper({ record, studentId, initialKind, initial
               <td colSpan={3}>
                 <div className="callout gold small" style={{ margin: 0 }}>
                   {s.name} 학생은 이번 학년도 지도 사유가 없습니다. 지도 면담은 지도 사유가 생겼을 때 그 단계(1단계 교사 → 2단계 학교장 → 3단계 학부모·학교장)에 맞춰 합니다 <ArtLink no={33} />.
-                  <div style={{ marginTop: 6 }}><Link className="btn sm primary" href={`/records/life?sheet=incident&student=${s.id}`}>생활·훈육 기록지(별지 4)에 지도 사유 쓰기 →</Link></div>
-                  <div className="tiny muted" style={{ marginTop: 4 }}>지도 사유 없이 생활·학습 이야기를 나눈 것이면 정기 면담이나 신청 면담으로 남기세요.</div>
+                  <div style={{ marginTop: 6 }}><Link className="btn sm primary" href={`/records/life?sheet=incident&student=${s.id}`}>생활지도 기록(별지 4)에 지도 사유 쓰기 →</Link></div>
+                  <div className="tiny muted" style={{ marginTop: 4 }}>지도 사유 없이 생활·학습 이야기를 나눈 것이면 정기 면담이나 신청 면담으로 남겨 주세요.</div>
                 </div>
               </td>
             </tr>

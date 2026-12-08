@@ -9,8 +9,8 @@ const range = { start: '2027-03-02', end: '2027-05-31' };
 const kpi: QuarterKpi = {
   id: 'kpi-s1-2027-Q1', studentId: 's1', period: '2027-Q1', status: '승인', history: [], updatedAt: '',
   items: [
-    { id: 'k1', kind: '학업 결과', name: '가상 KPI 1', measure: '', unit: '쪽', start: 0, target: 20, log: { '2027-03-01': 2, '2027-03-15': 9 } },
-    { id: 'k2', kind: '학업 과정', name: '가상 KPI 2', measure: '', unit: '회', start: 10, target: 4, log: {} },
+    { id: 'k1', kind: '학업 결과', name: '가상 목표 1', measure: '', unit: '쪽', start: 0, target: 20, log: { '2027-03-01': 2, '2027-03-15': 9 } },
+    { id: 'k2', kind: '학업 과정', name: '가상 목표 2', measure: '', unit: '회', start: 10, target: 4, log: {} },
   ],
 };
 const input = {
@@ -74,7 +74,7 @@ test('지표: 출결은 수업 있는 날만 (주말 · 휴일에 찍힌 값은 
   assert.deepEqual(quarterMetrics({ ...input, attendance: att } as never, 's1', range, '2027-03-19', cal, kpi).attendance, { absent: 0, late: 1, early: 0 });
 });
 
-test('지표: KPI는 승인된 장만 (초안 · 돌려받음은 돌아보기에 안 뜬다)', () => {
+test('지표: 목표는 승인된 장만 (초안 · 돌려받음은 돌아보기에 안 뜬다)', () => {
   const h = (status: string) => ({ ...input, calendar: [], quarterKpis: [{ ...kpi, status }] }) as never;
   assert.equal(metricsFor(h('작성 중'), 's1', '2027-Q1', '2027-03-19').kpis.length, 0);
   assert.equal(metricsFor(h('돌려받음'), 's1', '2027-Q1', '2027-03-19').kpis.length, 0);
@@ -84,7 +84,7 @@ test('지표: KPI는 승인된 장만 (초안 · 돌려받음은 돌아보기에
 // ───────── 쓰기 규칙 ─────────
 const ctx = (p: Partial<SelfEvalCtx> = {}): SelfEvalCtx => ({ sid: 's1', period: '2027-Q1', now: 't', newId: 'n1', finalOpen: true, kpiItemIds: ['k1', 'k2'], young: false, ...p });
 
-test('돌아보기: 끝 2주 전부터, 저장 = 쓰는 중, 제출 = submittedAt, 남의 KPI id는 버림', () => {
+test('돌아보기: 끝 2주 전부터, 저장 = 쓰는 중, 제출 = submittedAt, 남의 목표 id는 버림', () => {
   assert.ok('error' in (upsertSelfEval([], { part: 'reflection', good: '가상' }, ctx({ finalOpen: false })) as object));
   let l = upsertSelfEval([], { part: 'reflection', good: '가상 잘한 것', kpiNotes: { k1: '가상 까닭', zz: '남의 것' } }, ctx()) as InterviewRequest[];
   assert.equal(l[0].draft, true);
@@ -117,7 +117,7 @@ test('잠김: 돌아보기는 확정만, 묻고 싶은 것은 면담 완료만',
   assert.ok(!('error' in (upsertSelfEval(l, { part: 'reflection', good: '가상 고침' }, ctx()) as object)));
 });
 
-test('학생이 보낸 피드백 · 확정 · 대신 적기 표시는 버리고, 저학년은 다음 쿼터 · KPI별 칸을 무시', () => {
+test('학생이 보낸 피드백 · 확정 · 대신 적기 표시는 버리고, 저학년은 다음 쿼터 · 목표별 칸을 무시', () => {
   const l = upsertSelfEval([], { part: 'reflection', good: '가상', next: '가상 다음', kpiNotes: { k1: '가상' }, feedback: '가짜', confirmedAt: 'x', writtenBy: 'x' } as never, ctx({ young: true })) as InterviewRequest[];
   assert.equal(l[0].feedback, undefined);
   assert.equal(l[0].confirmedAt, undefined);
@@ -141,7 +141,7 @@ test('교사: 피드백 저장 ≠ 확정, 대신 적기는 writtenBy · 제출�
   assert.ok(reflectionSubmitted(w[0]));
 });
 
-test('지난 쿼터: 이번 쿼터 전의 KPI 달성 · 발표 평가 · 돌아보기 · 피드백을 최근 것부터, KPI 없는 옛 자기 평가도', () => {
+test('지난 쿼터: 이번 쿼터 전의 목표 달성 · 발표 평가 · 돌아보기 · 피드백을 최근 것부터, 목표 없는 옛 자기 평가도', () => {
   const kpis = [
     { ...kpi, id: 'a', period: '2026-Q4', status: '확정', presentation: { grade: '충족', by: 't', at: '' }, items: [{ ...kpi.items[0], log: { '2026-12-01': 20 } }] },
     { ...kpi, id: 'b', period: '2027-Q1' },
@@ -167,7 +167,7 @@ test('돌아보기 글은 월간 일지 · 진도 보고서 · AI가 읽지 않�
 });
 
 // manager Q 12:08: 학생 계획 탭 · 학생 돌아보기 · 교사 점검 창의 KPI "지금" 값과 달성은 같은 숫자 (최종 값을 저장한 직후에도)
-test('KPI 숫자: 계획 탭 · 돌아보기 · 교사 점검 창이 같다 (최종 값 저장 직후)', () => {
+test('목표 숫자: 계획 탭 · 돌아보기 · 교사 점검 창이 같다 (최종 값 저장 직후)', () => {
   const today = '2027-03-22'; // 쿼터 끝 2주 안 (일정 없으면 1쿼터 = 1~3월, 월요일)
   const h0 = { ...input, calendar: [], quarterKpis: [kpi] } as never;
   const stale = metricsFor(h0, 's1', '2027-Q1', today); // 학생 화면을 불러올 때 서버가 만든 지표
@@ -185,7 +185,7 @@ test('KPI 숫자: 계획 탭 · 돌아보기 · 교사 점검 창이 같다 (최
   assert.deepEqual(kpiRows({ ...live, status: '작성 중' }, 's1', stale.weeks), []);
 });
 
-test('교사 창 돌아보기 닫는 길: 끝난 쿼터는 KPI 상태와 무관하게 "돌아보기만 확인", 진행 중이면 안내가 다르다', () => {
+test('교사 창 돌아보기 닫는 길: 끝난 쿼터는 목표 상태와 무관하게 "돌아보기만 확인", 진행 중이면 안내가 다르다', () => {
   const o = (status: QuarterKpi['status'] | undefined, ended: boolean, extra: Partial<{ sent: boolean; confirmed: boolean }> = {}) => ({ sent: true, confirmed: false, status, ended, ...extra });
   // 이번 쿼터: 진행 중 · 마감 제출 · 확정이면 없음 (확정은 발표 평가 때)
   assert.equal(reflectionOnlyConfirm(o('승인', false)), false);
@@ -203,10 +203,10 @@ test('교사 창 돌아보기 닫는 길: 끝난 쿼터는 KPI 상태와 무관�
 });
 
 test('endedKpiNote: 끝난 쿼터의 승인 전 상태 넷은 한 묶음(검토 대기 포함), 그 밖 · 이번 쿼터는 없음', () => {
-  assert.equal(endedKpiNote('검토 대기', true), '이 쿼터 KPI는 검토를 기다리다 끝났습니다.');
-  assert.equal(endedKpiNote(undefined, true), '이 쿼터에는 KPI를 쓰지 않았습니다.');
-  assert.equal(endedKpiNote('작성 중', true), '이 쿼터 KPI는 쓰는 중인 채 끝났습니다.');
-  assert.equal(endedKpiNote('돌려받음', true), '이 쿼터 KPI는 돌려보낸 채 끝났습니다.');
+  assert.equal(endedKpiNote('검토 대기', true), '이 쿼터 성장 목표는 승인 대기 중에 끝났습니다.');
+  assert.equal(endedKpiNote(undefined, true), '이 쿼터에는 성장 목표를 쓰지 않았습니다.');
+  assert.equal(endedKpiNote('작성 중', true), '이 쿼터 성장 목표는 작성 중인 채 끝났습니다.');
+  assert.equal(endedKpiNote('돌려받음', true), '이 쿼터 성장 목표는 반려한 채 끝났습니다.');
   for (const st of ['승인', '마감 제출', '확정'] as const) assert.equal(endedKpiNote(st, true), null);
   assert.equal(endedKpiNote('검토 대기', false), null);
 });

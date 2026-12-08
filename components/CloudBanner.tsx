@@ -23,7 +23,7 @@ export default function CloudBanner() {
   return (
     <div className="demo-banner no-print">
       Supabase가 아직 비어 있습니다. {admin
-        ? <>지금 보이는 것은 이 브라우저에 저장된 기록입니다 (아직 저장되지 않음). <button className="btn sm primary" onClick={upload} disabled={!!step}>{step || '이 브라우저 기록을 Supabase로 올리기'}</button></>
+        ? <>화면의 기록은 이 브라우저에 저장된 기록입니다 (아직 저장되지 않음). <button className="btn sm primary" onClick={upload} disabled={!!step}>{step || '이 브라우저 기록을 Supabase로 올리기'}</button></>
         : '관리자가 기록을 올릴 때까지 기다려 주세요.'}
     </div>
   );

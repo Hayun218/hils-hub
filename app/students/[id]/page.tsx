@@ -19,6 +19,7 @@ import GedPanel from '@/components/GedPanel';
 import { TYPE_LABEL, RecordItem } from '@/components/RecordForms';
 import { useOpenReport } from '@/components/useOpenReport';
 import { periodOf, gradesFor, periodLabel } from '@/lib/reports';
+import { gradeRows } from '@/lib/schoolRecordFill';
 import { currentItems } from '@/lib/roadmaps';
 import { defaultTeacher, optionLabel } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
@@ -66,7 +67,7 @@ function StudentPage() {
   // 학생 상세 (오더 M 2단계, check 목록 2 E): 머리(주요 버튼 하나: 재학 = 기록 쓰기, 체험 = 입학 처리) → 재학 한 줄 → 요약 한 줄
   // → [왼쪽 학생 기록 | 오른쪽 이번 쿼터(줄을 누르면 그 화면) · 학적]. 바로 가기 구역은 없앴고, 검정고시는 응시 대상이 있을 때만 펼친다.
   const writeLinks: [string, string][] = [[`/records/interviews?new=1&student=${s.id}`, '면담 일지 쓰기'], [`/records/life?student=${s.id}`, '상점 · 벌점'],
-    [`/records/life?sheet=incident&student=${s.id}`, '생활 · 훈육 기록지']];
+    [`/records/life?sheet=incident&student=${s.id}`, '생활지도 기록']];
   const hasGed = (s.gedLevels || []).length > 0 || hub.gedExams.some(g => g.studentId === s.id);
   const showGed = hasGed || gedOpen;
   return (
@@ -235,16 +236,21 @@ function QuarterSummary({ s, onReport }: { s: Student; onReport: () => void }) {
   const rep = hub.reports.find(r => r.studentId === s.id && r.period === period);
   const now = hub.roadmaps.flatMap(rm => currentItems(rm, hub.progress[s.id]).map(x => `${rm.subject} · ${x}`));
   const { ged, month } = gradesFor(s.id, period, hub.grades);
+  // 과목별 평균: 학기가 둘이면 같은 과목을 합쳐 한 값
+  const yearRows = Object.values(gradeRows(hub.grades, s.id, Number(today().slice(0, 4)), []).reduce<Record<string, { subject: string; xs: number[] }>>((a, r) => {
+    (a[r.subject] ||= { subject: r.subject, xs: [] }).xs.push(Number(r.score)); return a;
+  }, {})).map(x => ({ subject: x.subject, score: Math.round(x.xs.reduce((a, b) => a + b, 0) / x.xs.length) }));
   return (
     <section>
       <h2>{periodLabel(period)}</h2>
-      {!(days.length || rep || now.length || month.length || ged.length)
-        ? <p className="muted small" style={{ margin: 0 }}>이번 쿼터 기록이 아직 없습니다.</p>
+      {!(days.length || rep || now.length || month.length || ged.length || yearRows.length)
+        ? <p className="muted small" style={{ margin: 0 }}>{q}쿼터 기록이 아직 없습니다.</p>
         : <nav className="sd-links sd-quarter">
           {days.length > 0 && <Link href="/records/attendance"><span className="sd-q-k">출결</span><span className="sd-q-v">{days.length}일 · 지각 {cnt('지각')} · 결석 {cnt('결석')} · 조퇴 {cnt('조퇴')}</span><span aria-hidden="true">›</span></Link>}
           {rep && <button type="button" onClick={onReport}><span className="sd-q-k">진도 보고서</span><span className="sd-q-v">{rep.status} · 과목 평가 {rep.comments.filter(c => c.text.trim()).length}/{rep.comments.length}</span><span aria-hidden="true">›</span></button>}
           {now.length > 0 && <Link href="/subjects/roadmap"><span className="sd-q-k">배우는 것</span><span className="sd-q-v">{now.join(', ')}</span><span aria-hidden="true">›</span></Link>}
-          {(month.length > 0 || ged.length > 0) && <Link href="/records/grades"><span className="sd-q-k">평가</span><span className="sd-q-v">{month.map(g => `${g.subject} ${g.title} ${g.columns.map(c => g.scores[s.id]?.[c]).filter(Boolean).join('/')}`).join(' · ')}{ged.length ? `${month.length ? ' · ' : ''}검정고시 진단 ${ged.length}회` : ''}</span><span aria-hidden="true">›</span></Link>}
+          {/* 성적 (오더 AD 가 8): 읽기 전용 요약 — 이 학년도 과목별 평균(100점 환산, 생기부와 같은 식) + 이번 쿼터 평가 수, 누르면 성적 화면 */}
+          {(yearRows.length > 0 || month.length > 0 || ged.length > 0) && <Link href="/records/grades"><span className="sd-q-k">성적</span><span className="sd-q-v">{yearRows.length ? yearRows.map(r => `${r.subject} ${r.score}`).join(' · ') : '과목 평균 없음'}{month.length ? ` · 이번 쿼터 평가 ${month.length}건` : ''}{ged.length ? ` · 검정고시 진단 ${ged.length}건` : ''}</span><span aria-hidden="true">›</span></Link>}
         </nav>}
       {/* 진도 보고서가 아직 없으면 쓰러 가는 줄 하나 (재학) */}
       {s.status === '재학' && !rep && <button type="button" className="linklike small" style={{ marginTop: 8 }} onClick={onReport}>{q}쿼터 학습 진도 보고서 열기 ›</button>}

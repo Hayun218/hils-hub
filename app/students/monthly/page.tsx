@@ -118,7 +118,7 @@ function LogPanel({ sid, month, withBilling, onClose }: { sid: string; month: st
       </div>
       {!sent && <label className="field">
         <span>{hrText('담임', '교사')} 한마디 <span className="tiny muted">학부모에게 그대로 갑니다</span></span>
-        <textarea className="input" rows={3} value={note} autoFocus onChange={e => setNote(e.target.value)} placeholder="이번 달 아이의 좋은 변화 한 가지, 집에서 함께 봐 주실 것 한 가지" />
+        <textarea className="input" rows={3} value={note} autoFocus onChange={e => setNote(e.target.value)} placeholder="그달 아이의 좋은 변화 한 가지, 집에서 함께 봐 주실 것 한 가지" />
       </label>}
       <div className="row">
         {sent ? (

@@ -63,7 +63,7 @@ export default function StudentEdit({ s, onClose }: { s: Student; onClose: () =>
             <div className="row" style={{ paddingTop: 6 }}>
               <label className="check small"><input type="checkbox" checked={v.boarding} onChange={e => set({ boarding: e.target.checked })} /> 기숙</label>
               <label className="check small"><input type="checkbox" checked={!v.dutyExempt} onChange={e => set({ dutyExempt: !e.target.checked })} /> 당번 참여</label>
-              <label className="check small" title="제24조 제3항: 시험이 있는 쿼터에는 개별 집중학습 시간표"><input type="checkbox" checked={!!v.gedThisQuarter} onChange={e => set({ gedThisQuarter: e.target.checked })} /> 이번 쿼터 개별 시간표</label>
+              <label className="check small" title="제24조 제3항: 시험이 있는 쿼터에는 개별 집중학습 시간표"><input type="checkbox" checked={!!v.gedThisQuarter} onChange={e => set({ gedThisQuarter: e.target.checked })} /> 현재 쿼터 개별 시간표</label>
             </div>
           </div>
         </div>

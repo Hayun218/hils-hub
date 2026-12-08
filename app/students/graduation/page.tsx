@@ -187,7 +187,7 @@ function SettingsTab() {
           <tr key={i.key}><td className="muted">{i.area}</td><td><b>{i.label}</b></td>{(['초등', '중등', '고등'] as GradTrack[]).map(t => <td key={t}>{i.target[t] ?? <span className="muted">-</span>}</td>)}<td className="tiny muted">{i.source}</td></tr>
         ))}</tbody>
       </table>
-      <p className="small muted">지금 값은 학교장이 확정하기 전의 별표 2 초안입니다. 수량 지표는 학교장이 정해 별표 2에 적고, 바꿀 때는 제5조의 개정 절차를 거쳐 다음 입학생부터 적용합니다 (제16조 제2항, 제6조).</p>
+      <p className="small muted">현재 값은 학교장이 확정하기 전의 별표 2 초안입니다. 수량 지표는 학교장이 정해 별표 2에 적고, 바꿀 때는 제5조의 개정 절차를 거쳐 다음 입학생부터 적용합니다 (제16조 제2항, 제6조).</p>
     </div>
   );
 }

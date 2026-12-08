@@ -10,6 +10,7 @@ import { undoToast } from '@/lib/toast';
 import { myHomeroomStudents, homeroomAuthors } from '@/lib/homeroom';
 
 const STATUSES: AttendanceStatus[] = ['출석', '지각', '결석', '조퇴', '외출'];
+const MORE: AttendanceStatus[] = ['조퇴', '외출']; // 휴대폰에서 "더" 안에 두는 값
 const MARK: Record<AttendanceStatus, string> = { 출석: '○', 지각: '지', 결석: '결', 조퇴: '조', 외출: '외' };
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -59,7 +60,7 @@ export default function AttendancePage() {
           ids.forEach(id => hub.setAttendance(date, id, { status: '출석' }));
           // 되돌릴 때는 아직 이 단추가 넣은 그대로(출석 · 메모 없음)인 줄만 미기록으로 — 그 뒤 손댄 줄은 건너뜀 (check U1 권장 3)
           undoToast(`${ids.length}명을 출석으로 기록했습니다`, () => ids.forEach(id => { const now = hubRef.current.attendance[date]?.[id]; if (now?.status === '출석' && !now.note) hub.setAttendance(date, id, null); }));
-        }}>미기록 모두 출석</button>}
+        }}>{/* 반마다 등교 시간이 달라 반으로 좁힌 채 그 반만 (오더 AD 가 2) */}{cls === '전체' ? '미기록 모두 출석' : `${cls} 미기록 ${students.filter(s => !day[s.id]).length}명 출석`}</button>}
       </div>
       <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={v => { setPicked(true); setCls(v); }} /></FilterBar>
 
@@ -105,6 +106,12 @@ function AttRow({ s, date }: { s: Student; date: string }) {
     hub.setAttendance(date, s.id, null);
     if (!dropLate(`${s.name} 출결과 지각 벌점을 지웠습니다`, e)) undoToast(`${s.name} 출결을 지웠습니다`, () => hub.setAttendance(date, s.id, e));
   };
+  const pick = (st: AttendanceStatus) => {
+    if (e?.status === st) return; // 같은 칸을 다시 눌러도 지우지 않는다 (휴대폰에서 두 번 눌러 사라지는 일 방지). 지우기는 줄 끝 "지우기"
+    // 지각을 다른 것으로 바꾸면 그날 지각 벌점(설거지)도 지우고 알림에 되돌리기 (전: 브라우저 confirm, 오더 U 패턴 5)
+    if (e?.status === '지각') dropLate(`${s.name} 출결을 ${st}으로 바꾸고 지각 벌점 1점 · 저녁 설거지를 지웠습니다`, { status: '지각', note: e.note });
+    hub.setAttendance(date, s.id, { status: st, note: e?.note });
+  };
   return (
     <tr>
       <td className="att-name"><b>{s.name}</b> <span className="tiny muted">{gradeLabel(s.birthYear)} · {s.classGroup || s.schoolLevel}</span></td>
@@ -112,13 +119,15 @@ function AttRow({ s, date }: { s: Student; date: string }) {
         <div className="att-status-line">
         <div className="seg att">
           {STATUSES.map(st => (
-            <button key={st} className={e?.status === st ? `on s-${st}` : ''} onClick={() => {
-              if (e?.status === st) return; // 같은 칸을 다시 눌러도 지우지 않는다 (휴대폰에서 두 번 눌러 사라지는 일 방지). 지우기는 줄 끝 "지우기"
-              // 지각을 다른 것으로 바꾸면 그날 지각 벌점(설거지)도 지우고 알림에 되돌리기 (전: 브라우저 confirm, 오더 U 패턴 5)
-              if (e?.status === '지각') dropLate(`${s.name} 출결을 ${st}으로 바꾸고 지각 벌점 1점 · 저녁 설거지를 지웠습니다`, { status: '지각', note: e.note });
-              hub.setAttendance(date, s.id, { status: st, note: e?.note });
-            }}>{st}</button>
+            <button key={st} className={`${e?.status === st ? `on s-${st}` : ''}${MORE.includes(st) ? ' att-more-v' : ''}`} onClick={() => pick(st)}>{st}</button>
           ))}
+          {/* 휴대폰(≤760): 덜 쓰는 값(조퇴 · 외출)과 지우기는 "더" 안으로 — 이름과 출결이 한 줄에 (오더 AD 가 1) */}
+          <select className={`att-more${e && MORE.includes(e.status) ? ` on s-${e.status}` : ''}`} value={e && MORE.includes(e.status) ? e.status : ''} aria-label={`${s.name} 출결 더`}
+            onChange={ev => { const v = ev.target.value; if (v === '지우기') clear(); else if (v) pick(v as AttendanceStatus); }}>
+            <option value="">더</option>
+            {MORE.map(st => <option key={st} value={st}>{st}</option>)}
+            {e && <option value="지우기">지우기</option>}
+          </select>
         </div>
         {/* 출결이 없어도 자리를 비워 둔다: 생길 때 사유 칸이 오른쪽으로 밀리지 않게 (check U1 권장 7) */}
         <button type="button" className="btn sm ghost att-clear" onClick={clear} aria-label={`${s.name} 출결 지우기`} style={e ? undefined : { visibility: 'hidden' }} tabIndex={e ? undefined : -1} aria-hidden={e ? undefined : true}>지우기</button>

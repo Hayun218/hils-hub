@@ -7,7 +7,7 @@ const g = (id: string) => [...MENU, accountsGroup(2)].find(n => isGroup(n) && n.
 
 test('묶음 안 핵심 → 보조: 생활 · 기록 6 ┃ 2 · 학적 4 · 교과 4 ┃ 2 · 행정 2 ┃ 1, 학적 · 재무 · 계정 · 학칙은 보조 없음 (오더 AB 2026-12-08)', () => {
   const sp = (id: string) => { const x = sections(g(id).items); return [labels(x.core), labels(x.more)]; };
-  assert.deepEqual(sp('students'), [['출석', '생활 기록', '면담 일지', '쿼터 KPI', '학생 자료', '학교생활기록부'], ['주간 계획', '월간 일지']]);
+  assert.deepEqual(sp('students'), [['출석', '생활 기록', '면담 일지', '쿼터 성장 목표', '학생 자료', '학교생활기록부'], ['주간 계획', '월간 일지']]);
   assert.deepEqual(sp('hakjeok'), [['학생 명단', '입학', '졸업 요건', '증명서'], []]);
   assert.equal(g('hakjeok').home, '/students'); // 학적 탭을 누르면 학생 명단
   assert.equal(g('students').home, '/records/attendance'); // 생활 · 기록 탭을 누르면 출석

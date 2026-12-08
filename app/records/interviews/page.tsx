@@ -6,10 +6,11 @@ import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { today, guidanceCount, quarterOf, stageFor } from '@/lib/rules';
 import InterviewPaper from '@/components/InterviewPaper';
-import { fromRequestData, openRequests, readFromRequest } from '@/lib/interviewRequest';
+import { fromRequestData, readFromRequest } from '@/lib/interviewRequest';
 import { useSearchParams } from 'next/navigation';
 import { useFormRoute } from '@/lib/useFormRoute';
-import { PageHead, Badge, FilterChips, Select, ConfirmDialog } from '@/components/ui';
+import { PageHead, Badge, FilterChips, ListTabs, Select, ConfirmDialog } from '@/components/ui';
+import StudentRequests, { requestRows } from '@/components/StudentRequests';
 import { toast } from '@/lib/toast';
 import { TOPICS, matchInterview, readInterview } from '@/lib/interviewKind';
 import type { InterviewTopic } from '@/lib/types';
@@ -77,10 +78,9 @@ function Interviews() {
     return done ? [] : [{ s, st }];
   });
 
-  // 학생이 보낸 자기 평가 · 면담 신청 (아직 면담 전). 담임이면 내 담임 학생 것만
-  const myStudents = myHome ? new Set(hub.students.filter(s => s.homeroom === mine).map(s => s.id)) : null;
-  const requests = openRequests(hub.interviewRequests).filter(r => !myStudents || myStudents.has(r.studentId));
   const req = fromReq ? (hub.interviewRequests || []).find(r => r.id === fromReq) : undefined;
+  const [tab, setTab] = useState<'면담 일지' | '학생 신청'>(params.get('tab') === 'requests' ? '학생 신청' : '면담 일지');
+  const waiting = requestRows(hub.interviewRequests, hub.certRequests, hub.quarterKpis).filter(x => x.status === '대기' && hub.students.some(s => s.id === x.sid)).length;
   const nameOf = (id: string) => hub.students.find(s => s.id === id)?.name || '';
 
   return (
@@ -102,7 +102,7 @@ function Interviews() {
       {/* 요약과 할 일을 한 줄로 (check 목록 3 H-2 · 3): 수를 누르면 남은 학생, 학생을 누르면 바로 쓰기. 기록 건수는 표가 바로 아래라 뺌 */}
       {!writing && <p className="summary-line iv-summary">
         <span>지도 면담은 비공개</span>
-        <span>{myHome ? '내 담임 ' : ''}이번 쿼터 정기 면담 남음 {noRegular.length
+        <span>{myHome ? '내 담임 ' : ''}{q}쿼터 정기 면담 미실시 {noRegular.length
           ? <button type="button" className="linklike" aria-expanded={pick === '정기'} onClick={() => setPick(pick === '정기' ? null : '정기')}><b>{noRegular.length}</b>명 {pick === '정기' ? '▴' : '▾'}</button>
           : <b>0</b>}</span>
         <span className={pendingGuidance.length ? 'over' : ''}>지도 면담 대기 {pendingGuidance.length
@@ -119,25 +119,14 @@ function Interviews() {
             : pendingGuidance.map(({ s, st }) => <button key={s.id} className="chip" onClick={() => { setOpenId(null); setFlash(''); setSid(s.id); setNewKind('지도'); setPick(null); setWriting(true); }}>{s.name} · 지도 면담 {st.step}단계 쓰기</button>)}
         </div>
       )}
-      {requests.length > 0 && !writing && (
-        <section className="iv-requests">
-          <h2>학생이 보낸 자기 평가 · 면담 신청 <span className="sd-count">{requests.length}</span></h2>
-          <ul>{requests.map(r => (
-            <li key={r.id}>
-              {/* 자기 평가 장은 쿼터 이름으로 ("1쿼터 정기 면담 질문"): 지난 쿼터 것이 남아 있어도 지금 쿼터 것과 구분, 학생 신청 내역의 "면담 신청(정기 · 1쿼터)"와 같은 사실 (manager 13:45) */}
-              <div><b>{nameOf(r.studentId)}</b> <span className="tiny muted">{r.kind === '면담 신청' ? '면담 신청(별도)' : `${r.period.slice(0, 4) === today().slice(0, 4) ? '' : `${r.period.slice(0, 4)}학년도 `}${Number(r.period.slice(6))}쿼터 ${r.ask || r.wantDiagnosis ? '정기 면담 질문' : '돌아보기'}`} · {r.createdAt.slice(5, 10).replace('-', '/')}{r.wantDiagnosis ? ` · 추가 진단평가(${r.wantDiagnosis}) 신청` : ''}</span>
-                <p className="small clamp-2">{r.kind === '면담 신청' ? r.ask : [r.ask && `질문: ${r.ask}`, r.good && `잘한 것: ${r.good}`, r.hard && `어려운 것: ${r.hard}`].filter(Boolean).join(' / ')}</p></div>
-              <button className="btn sm" onClick={() => { setOpenId(null); setSid(r.studentId); setNewKind(undefined); setFromReq(r.id); setWriting(true); }}>면담 쓰기</button>
-            </li>
-          ))}</ul>
-        </section>
-      )}
+      {/* 탭 둘 (오더 AD 나 3): 대면 면담 기록 | 학생이 보낸 것(자기 평가 · 면담 신청 · 추가 진단 · 증명서) */}
+      {!writing && <ListTabs items={[{ key: '면담 일지' as const }, { key: '학생 신청' as const, count: waiting }]} value={tab} onChange={setTab} />}
 
       {writing ? (
         <div className="paper-wrap">
           <div className="paper-top no-print">
             <button className="btn sm" onClick={() => (dirty.current ? setAskLeave(true) : leave())}>← 목록</button>
-            {askLeave && <ConfirmDialog title="적어 둔 글이 사라집니다. 목록으로 갈까요?" ok="목록으로" danger onOk={leave} onClose={() => setAskLeave(false)}><p className="small">저장하려면 취소하고 아래 저장 버튼을 누르세요.</p></ConfirmDialog>}
+            {askLeave && <ConfirmDialog title="적어 둔 글이 사라집니다. 목록으로 갈까요?" ok="목록으로" danger onOk={leave} onClose={() => setAskLeave(false)}><p className="small">저장하려면 취소하고 아래 저장 버튼을 눌러 주세요.</p></ConfirmDialog>}
             {flash && <span className="callout gold small">{flash}</span>}
           </div>
           {req && !openRec && <div className="callout small iv-from-req">
@@ -164,6 +153,8 @@ function Interviews() {
             if (req && req.status === '신청') hub.saveInterviewRequest({ ...req, status: '면담 완료', interviewId: id });
           }} />
         </div>
+      ) : tab === '학생 신청' ? (
+        <StudentRequests onInterview={r => { setOpenId(null); setFlash(''); setSid(r.studentId); setNewKind(undefined); setFromReq(r.id); setWriting(true); }} />
       ) : (
         <div className="table-wrap">
           <div className="toolbar">
@@ -183,7 +174,7 @@ function Interviews() {
                   <td className="chev">›</td>
                 </tr>
               ))}
-              {all.length === 0 && <tr><td colSpan={5} className="empty-cell">아직 면담 일지가 없습니다. 위 오른쪽 “+ 새 면담 일지”로 첫 기록을 남기세요.</td></tr>}
+              {all.length === 0 && <tr><td colSpan={5} className="empty-cell">아직 면담 일지가 없습니다. 위 오른쪽 “+ 새 면담 일지”로 첫 기록을 남겨 주세요.</td></tr>}
             </tbody>
           </table>
         </div>

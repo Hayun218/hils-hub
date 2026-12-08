@@ -1,6 +1,6 @@
 'use client';
 // 학생 기록 입력 폼 (학생 상세, 면담 일지, 생활 기록 화면이 함께 쓴다)
-// 별지 2 체험 입학 진단, 별지 4 생활·훈육 기록(지도 사유), 별지 8 면담 일지, 별표 8 상점·벌점
+// 별지 2 체험 입학 진단, 별지 4 생활지도 기록(지도 사유), 별지 8 면담 일지, 별표 8 상점·벌점
 import Link from 'next/link';
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
@@ -116,7 +116,7 @@ export function MeritForm({ s, onDone }: { s: Student; onDone: (m: string) => vo
         <div className="callout small">
           {triggers
             ? <>이 항목은 그 자체로 <b>지도 사유 1건</b>입니다 (제33조 제1항). 저장하면 지도 사유가 함께 기록됩니다.</>
-            : <>이번 쿼터 벌점 {before}점 → 저장 후 {before + pts}점. {Math.floor((before + pts) / 5) > Math.floor(before / 5) ? <b>5점 단위를 넘어 지도 사유 1건이 자동 생성됩니다.</b> : `5점마다 지도 사유 1건.`}</>}
+            : <>{quarterOf(b.date)}쿼터 벌점 {before}점 → 저장 후 {before + pts}점. {Math.floor((before + pts) / 5) > Math.floor(before / 5) ? <b>5점 단위를 넘어 지도 사유 1건이 자동 생성됩니다.</b> : `5점마다 지도 사유 1건.`}</>}
         </div>
       )}
       <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn primary" onClick={save}>기록</button></div>
@@ -136,7 +136,7 @@ export function IncidentForm({ s, onDone }: { s: Student; onDone: (m: string) =>
     if (!fact.trim()) return;
     hub.addRecord({ studentId: s.id, type: 'incident', date: b.date, title: `${reason} 지도 사유`, author: b.author, private: true, data: { reason, fact, step: next.step, safety } });
     setFact(''); setSafety(false);
-    onDone(`지도 사유를 기록했습니다 → ${next.label} (${next.who}). 그 주 안에 면담하세요.${safety ? ' 안전 사안: 오늘 보호자에게 알리세요 (제33조 제4항).' : ''}`);
+    onDone(`지도 사유를 기록했습니다 → ${next.label} (${next.who}). 그 주 안에 면담해 주세요.${safety ? ' 안전 사안은 오늘 보호자에게 알려 주세요. (제33조 제4항)' : ''}`);
   };
 
   return (

@@ -440,8 +440,12 @@ export interface QuarterKpi {
   closedBy?: string;
   presentation?: { grade: string; note?: string; by: string; at: string };
   history: { at: string; by: string; text: string; toStudent?: boolean }[];
+  /** 성장 목표 변경 요청서 (오더 AD 나 4): 승인 뒤 학생은 목표를 직접 못 고치고 요청한다. 한 번에 하나, 끝난 요청은 이력에 한 줄 */
+  changeRequest?: KpiChangeRequest;
   updatedAt: string;
 }
+export type KpiChangeField = 'target' | 'measure' | 'name';
+export interface KpiChangeRequest { itemId: string; field: KpiChangeField; from: string; to: string; why: string; at: string; status: '대기' | '승인' | '반려'; note?: string; by?: string; decidedAt?: string }
 
 /** 학생이 면담 전에 보내는 것 (기획 U3): 쿼터 정기 면담 전 자기 평가, 또는 따로 면담 신청.
  *  추가 진단평가는 쿼터 정기 면담에서 신청한다 (제20조 · 별표 7) — wantDiagnosis로 함께 보낸다 */
@@ -465,6 +469,8 @@ export interface InterviewRequest {
   writtenBy?: string; // 담임이 대신 적었으면 교사 id (초1 · 2)
   feedback?: string; feedbackBy?: string; feedbackAt?: string; // 교사 피드백(학생에게 보임). 저장 ≠ 확정
   confirmedAt?: string; confirmedBy?: string;
+  // 추가 진단평가 신청 결정 (오더 AD 나 3, 면담 일지 "학생 신청" 탭): 반려는 사유 필수, 학생 화면에 보임
+  diagnosisDecision?: '승인' | '반려'; diagnosisNote?: string; diagnosisBy?: string; diagnosisAt?: string;
 }
 /** 학부모 월간 일지 (기획 7장 4번): 숫자 · 목록은 기록에서 매번 다시 계산하고, 담임이 쓴 한마디와 상태만 저장한다.
  *  보낼 때(발송) 그때의 글 전체를 sentText로 남긴다 (나중에 기록이 바뀌어도 보낸 것은 그대로). 비공개 기록(제38조)은 절대 들어가지 않는다 */
@@ -519,7 +525,9 @@ export interface SchoolRecordSubject {
   detail: string; // 세부능력 및 특기사항
   note?: string;
 }
-export interface SrBook { area: string; semester: string; books: string } // 독서활동: 영역(공통·문학·신앙 …), 학기, 책(지은이)
+export interface SrBook { area: string; semester: string; books: string }
+export type SrCause = { 질병: number; 미인정: number; 기타: number };
+export interface SrAttendance { days: number; perfect: boolean; grid: { 결석: SrCause; 지각: SrCause; 조퇴: SrCause; 결과: SrCause } } // 독서활동: 영역(공통·문학·신앙 …), 학기, 책(지은이)
 export interface SchoolRecordDoc {
   id: string;
   studentId: string;
@@ -534,6 +542,9 @@ export interface SchoolRecordDoc {
   reading: SrBook[];
   behavior: string; // 행동특성 및 종합의견
   writer?: string; // 작성 교사 id — 머리 표 "담당 교사" 칸 (오더 Z, 예전 "담임성명")
+  // "기록 반영" 단추 (오더 AD 나 5): 누른 때의 출결을 저장해 화면 · Word가 같은 숫자. 없으면(예전 기록) 열 때 출석 기록에서 계산
+  attendance?: SrAttendance;
+  syncedAt?: string; // 마지막으로 기록 반영한 때
   status: '작성중' | '검토' | '확정';
   updatedAt: string;
 }

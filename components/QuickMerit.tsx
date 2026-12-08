@@ -7,8 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { today, DEMERIT_ITEMS, MERIT_ITEMS } from '@/lib/rules';
-import { defaultTeacher } from '@/lib/staff';
-import { homeroomAuthors } from '@/lib/homeroom';
+import { optionLabel, pickable } from '@/lib/staff';
 
 type Item = { area: string; label: string; points: number; action?: string };
 
@@ -41,24 +40,31 @@ function QuickMeritRow({ onSaved, onClose, studentId }: { onSaved: (recordId: st
   useEffect(() => { first.current?.focus(); }, []);
   const points = pts ?? item.points;
   const students = hub.students.filter(x => x.status === '재학').sort((a, b) => a.name.localeCompare(b.name));
-  // 기록 교사: 내 연결 교사 → 학생 담임 → 담임 교사들, 퇴직자는 건너뜀 (lib/staff.ts defaultTeacher)
-  const author = defaultTeacher(hub.teachers, today(), auth.me?.teacherId, ...homeroomAuthors(hub.students.find(x => x.id === sid), hub.teachers));
+  // 기록 교사 = 로그인한 계정에 연결된 교사(바꿀 수 있음). 연결이 없는 계정(관리자)은 고른다 (오더 AD 가 3)
+  const mine = auth.me?.teacherId && hub.teachers.some(t => t.id === auth.me?.teacherId) ? auth.me.teacherId : '';
+  const [author, setAuthor] = useState(mine);
+  const [tErr, setTErr] = useState('');
+  const teacherRef = useRef<HTMLSelectElement>(null);
+  // 비고: 기본 접힘, 펼치면 표 아래 한 줄 (칸 너비는 그대로, 오더 AD 가 4)
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [note, setNote] = useState('');
 
   const save = () => {
     const s = hub.students.find(x => x.id === sid);
     // 빠진 칸 = 단추는 늘 눌리고 그 칸 아래 한 줄 + 그 칸 포커스 (패턴 4-1)
-    if (!s) { setErr('학생을 고르세요'); first.current?.focus(); return; }
+    if (!s) { setErr('학생을 골라 주세요.'); first.current?.focus(); return; }
+    if (!author) { setTErr('교사를 골라 주세요.'); teacherRef.current?.focus(); return; }
     const triggers = kind === 'demerit' ? (item.area === '공동체' ? '제32조 행동' : item.area === '전자기기' ? '전자기기' : '') : '';
     const created = hub.addRecord({
       studentId: s.id, type: kind, date, title: item.label, author, private: false,
-      data: { points, area: item.area, ...(triggers ? { triggers } : {}), ...(item.action ? { action: item.action } : {}) },
+      data: { points, area: item.area, ...(triggers ? { triggers } : {}), ...(item.action ? { action: item.action } : {}), ...(note.trim() ? { note: note.trim() } : {}) },
     });
     const main = created.find(r => r.type === kind);
     const inc = created.filter(r => r.type === 'incident').length;
     toast(`${s.name} ${kind === 'merit' ? '상점' : '벌점'} ${points}점을 기록했습니다${item.action ? ` · 즉시 조치: ${item.action}` : ''}. 학생에게 그 자리에서 이유를 말해 주세요`, 'ok');
     onSaved(main?.id || '', inc ? s.id : undefined);
     // 이어 적기: 학생 칸만 비운다(구분 · 기준 · 날짜는 그대로). 같은 학생에게 같은 기록이 한 번 더 들어가지 않게
-    setSid(''); setPts(null); setEditPts(false); setErr('');
+    setSid(''); setPts(null); setEditPts(false); setErr(''); setNote('');
     first.current?.focus();
   };
   const onKey = (e: React.KeyboardEvent) => {
@@ -67,7 +73,7 @@ function QuickMeritRow({ onSaved, onClose, studentId }: { onSaved: (recordId: st
     if (e.key === 'Escape') { e.preventDefault(); onClose(); }
   };
 
-  return (
+  return (<>
     <tr className="t-add quick-merit-row" onKeyDown={onKey}>
       <td className="small date"><input className="input" type="date" value={date} onChange={e => setDate(e.target.value)} aria-label="날짜" /></td>
       <td>
@@ -88,13 +94,24 @@ function QuickMeritRow({ onSaved, onClose, studentId }: { onSaved: (recordId: st
           {editPts
             ? <input className="input" style={{ width: 64 }} type="number" min={1} max={5} value={points} onChange={e => setPts(Number(e.target.value))} aria-label="점수" autoFocus />
             : <button type="button" className="linklike tiny" onClick={() => setEditPts(true)}>점수 바꾸기</button>}
+          <button type="button" className="linklike tiny" aria-expanded={noteOpen} onClick={() => setNoteOpen(o => !o)}>{noteOpen ? '비고 접기' : '+ 비고'}</button>
         </div>
       </td>
-      <td className="small muted">{sid ? hub.teacherName(author) : '–'}</td>
+      <td>
+        <select ref={teacherRef} className="input" value={author} onChange={e => { setAuthor(e.target.value); setTErr(''); }} aria-label="교사" aria-invalid={!!tErr}>
+          <option value="">교사</option>
+          {pickable(hub.teachers, today(), author).map(t => <option key={t.id} value={t.id}>{optionLabel(t, today())}</option>)}
+        </select>
+        {tErr && <p className="field-err quick-merit-err" role="alert">{tErr}</p>}
+      </td>
       <td className="num nowrap">
         <button type="button" className="btn sm ghost" onClick={onClose}>닫기</button>
         <button type="button" className="btn sm primary" onClick={save}>기록</button>
       </td>
     </tr>
-  );
+    {noteOpen && <tr className="t-add quick-merit-note" onKeyDown={onKey}>
+      <td />
+      <td colSpan={5}><input className="input" value={note} onChange={e => setNote(e.target.value)} placeholder="비고" aria-label="비고" autoFocus /></td>
+    </tr>}
+  </>);
 }

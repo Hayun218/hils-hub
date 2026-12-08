@@ -51,7 +51,7 @@ export default function AdmissionPage() {
       <div className="table-wrap"><table className="t adm-t">
         {/* 열 너비 고정: 탭을 바꿔도 · 아래 불합격 · 보류 목록도 같은 열 (check AA 2라운드 권장 2) */}
         <colgroup><col className="adm-c-name" /><col /><col className="adm-c-date" /><col className="adm-c-act" /></colgroup>
-        <thead><tr><th>이름</th><th>지금</th><th>날짜</th><th /></tr></thead>
+        <thead><tr><th>이름</th><th>현재 단계</th><th>날짜</th><th /></tr></thead>
         <tbody>
           {shown.map(({ s, step }) => (
             <tr key={s.id} className={step !== view ? 'moved' : undefined}>

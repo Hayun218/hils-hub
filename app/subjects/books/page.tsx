@@ -63,7 +63,7 @@ export default function BooksPage() {
     if (!f.editions.length) { setMsg(f.errors.at(-1) || '찾은 판이 없습니다. 서점 검색 링크로 확인하세요.'); return; }
     const n = newerEdition(t, f.editions);
     hub.saveTextbook({ ...t, checkedYear: schoolYear(), checkedAt: new Date().toISOString(), newer: n });
-    setMsg(n ? `「${t.title}」 새 판이 있습니다 (${n.date})` : `「${t.title}」 지금 쓰는 판이 최신입니다`);
+    setMsg(n ? `「${t.title}」 새 판이 있습니다 (${n.date})` : `「${t.title}」 현재 판이 최신입니다`);
   };
   const checked = hub.textbooks.filter(t => t.checkedYear === schoolYear()).length;
 
@@ -123,7 +123,7 @@ function BookCard({ t, editable, subjects, onCheck, busy }: { t: Textbook; edita
         </div>
         <div className="row tiny muted" style={{ marginTop: 6 }}>
           {t.checkedYear ? `최신판 확인 ${t.checkedAt?.slice(0, 10)}` : '최신판 확인 전'}
-          <button className="linklike tiny" onClick={onCheck} disabled={busy}>{busy ? '확인 중…' : '지금 확인'}</button>
+          <button className="linklike tiny" onClick={onCheck} disabled={busy}>{busy ? '확인 중…' : '최신판 확인'}</button>
           {editable && <><button className="linklike tiny" onClick={() => setEdit(true)}>고치기</button>
             <button className="linklike tiny" onClick={() => { if (confirm(`「${t.title}」을(를) 지울까요?`)) hub.removeTextbook(t.id); }}>지우기</button></>}
         </div>

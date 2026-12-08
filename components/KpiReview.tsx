@@ -16,6 +16,7 @@ import { gradeLabel } from '@/lib/rules';
 import { periodLabel, periodOf } from '@/lib/reports';
 import { trackOf } from '@/lib/graduation';
 import { achievement, currentOf, exampleItems, missingFinal, kpiId, KPI_KINDS, PRESENT_GRADES, quarterRate, sameStartTarget, staffKpi, type PresentGrade, type StaffKpiOp } from '@/lib/quarterKpi';
+import KpiChangeDecide from './KpiChangeDecide';
 import type { KpiItem, KpiKind } from '@/lib/types';
 import { askDiscard, backdropClose, ConfirmDialog, rebaseOpenValues } from './ui';
 import { toast } from '@/lib/toast';
@@ -81,7 +82,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
     rebaseOpenValues(boxRef.current); // 창을 닫지 않고 저장: 이 값이 기준 → 닫을 때 묻지 않는다
     return true;
   };
-  const nameOf = (itemId: string) => k?.items.find(x => x.id === itemId)?.name || 'KPI';
+  const nameOf = (itemId: string) => k?.items.find(x => x.id === itemId)?.name || '목표';
 
   /** 지금 저장된 장으로 다시 검사하고 저장. 다음 학생이 있으면 넘어간다 */
   const run = (op: StaffKpiOp, done: string, next = true, also?: () => void, stay = false) => {
@@ -109,8 +110,8 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
               <div key={x.id} className="kpi-edit-item">
                 <div className="kpi-edit-row">
                   <select className="input compact" value={x.kind} onChange={e => set(i, { kind: e.target.value as KpiKind })} aria-label="종류">{KPI_KINDS.map(t => <option key={t}>{t}</option>)}</select>
-                  <input className="input compact grow" value={x.name} onChange={e => set(i, { name: e.target.value })} placeholder="KPI 이름" aria-label="KPI 이름" />
-                  <button className="btn sm" onClick={() => setItems(xs => xs.filter((_, j) => j !== i))} aria-label="이 KPI 빼기">빼기</button>
+                  <input className="input compact grow" value={x.name} onChange={e => set(i, { name: e.target.value })} placeholder="목표 이름" aria-label="목표 이름" />
+                  <button className="btn sm" onClick={() => setItems(xs => xs.filter((_, j) => j !== i))} aria-label="이 목표 빼기">빼기</button>
                 </div>
                 <div className="kpi-edit-row">
                   <input className="input compact grow" value={x.measure} onChange={e => set(i, { measure: e.target.value })} placeholder="어떻게 세나요" aria-label="측정 방법" />
@@ -120,12 +121,12 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
                 </div>
               </div>
             ))}
-            {items.length < 3 && <button className="linklike small" onClick={() => setItems(xs => [...xs, { id: `k${Date.now()}`, kind: KPI_KINDS.find(t => !xs.some(x => x.kind === t)) || '학업 결과', name: '', measure: '', unit: '', start: 0, target: 0, log: {} }])}>+ KPI 더하기</button>}
+            {items.length < 3 && <button className="linklike small" onClick={() => setItems(xs => [...xs, { id: `k${Date.now()}`, kind: KPI_KINDS.find(t => !xs.some(x => x.kind === t)) || '학업 결과', name: '', measure: '', unit: '', start: 0, target: 0, log: {} }])}>+ 목표 더하기</button>}
             {st === '검토 대기' && same.length > 0 && <p className="tiny caution-text">출발과 목표가 같습니다(유지형): {same.join(', ')}</p>}
           </div>
         ) : k && (
           <table className="t small kpi-table">
-            <thead><tr><th>KPI</th><th className="num">출발</th><th className="num">지금</th><th className="num">목표</th><th className="num">달성</th>{st === '승인' && <th />}</tr></thead>
+            <thead><tr><th>목표</th><th className="num">출발</th><th className="num">현재</th><th className="num">목표 값</th><th className="num">달성</th>{st === '승인' && <th />}</tr></thead>
             <tbody>{k.items.map(x => (
               <tr key={x.id}>
                 <td><b>{x.name}</b><div className="tiny muted">{x.kind} · {x.measure}</div>
@@ -138,6 +139,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
           </table>
         )}
 
+        {k && <KpiChangeDecide k={k} onDecide={op => run(op, op.op === 'approveChange' ? '변경 요청을 승인했습니다' : '변경 요청을 반려했습니다', false, undefined, true)} />}
         {edit && (
           <div className="kpi-sub">
             <b className="small">{k?.items.find(i => i.id === edit.itemId)?.name}</b>
@@ -157,7 +159,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
 
         {/* 이번 쿼터 돌아보기: 제출된 것만 글을 보인다(쓰는 중은 아직 보낸 것이 아니다) */}
         <div className="kpi-self">
-          <h3 className="small">{ended ? `${periodLabel(period)} 돌아보기` : '이번 쿼터 돌아보기'} <span className="tiny muted">{!selfEval || (!sent && !selfEval.draft) ? '아직 안 씀' : !sent ? '아직 제출 전 (쓰는 중)' : selfEval.confirmedAt ? '확정됨' : selfEval.writtenBy ? '제출됨 · 선생님이 받아 적음' : '제출됨'}</span></h3>
+          <h3 className="small">{periodLabel(period)} 돌아보기 <span className="tiny muted">{!selfEval || (!sent && !selfEval.draft) ? '아직 안 씀' : !sent ? '아직 제출 전 (쓰는 중)' : selfEval.confirmedAt ? '확정됨' : selfEval.writtenBy ? '제출됨 · 선생님이 받아 적음' : '제출됨'}</span></h3>
           {sent && selfEval && <>
             {Object.entries(selfEval.kpiNotes || {}).map(([id, t]) => <p key={id} className="small"><b>{nameOf(id)}</b> {t}</p>)}
             {selfEval.good && <p className="small"><b>잘한 것</b> {selfEval.good}</p>}
@@ -206,7 +208,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
 
   return (
     <div className="modal-bg" onClick={backdropClose(onClose)}>
-      <div className="modal kpi-modal" role="dialog" aria-label={`${s.name} 쿼터 KPI`} ref={boxRef} tabIndex={-1}>
+      <div className="modal kpi-modal" role="dialog" aria-label={`${s.name} 쿼터 성장 목표`} ref={boxRef} tabIndex={-1}>
         <div className="spread">
           <h2>{s.name} <span className="tiny muted">{gradeLabel(s.birthYear)} · {periodLabel(period)}</span></h2>
           <span className="tiny muted kpi-head-side">
@@ -218,7 +220,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
         <p className="small muted" style={{ margin: '0 0 12px' }}>
           {endedNote ? endedNote
             : !k ? '아직 쓰지 않았습니다. 예시로 초안을 넣어 줄 수 있어요(학생이 고쳐서 보냅니다).'
-            : st === '작성 중' ? '학생이 쓰는 중입니다.' : st === '돌려받음' ? `돌려보냄: ${k.returnNote || ''}`
+            : st === '작성 중' ? '학생이 작성 중입니다.' : st === '돌려받음' ? `반려: ${k.returnNote || ''}`
             : st === '검토 대기' ? '학생이 보냈습니다. 칸을 고쳐서 승인할 수 있습니다.'
             : st === '승인' ? `진행 중 · 쿼터 달성률 ${pct(quarterRate(k))}`
             : st === '마감 제출' ? `마감 제출 · 쿼터 달성률 ${pct(quarterRate(k))}. 발표를 듣고 평가해 확정합니다.`
@@ -228,7 +230,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
         {!rfOnly && !noDraft && kpiArea}
         {reflArea}
         {rfOnly && !noDraft && <div className="kpi-self">
-          <button className="linklike small" aria-expanded={draftOpen} onClick={() => setDraftOpen(!draftOpen)}>KPI 초안 넣기 {draftOpen ? '▴' : '▾'}</button>
+          <button className="linklike small" aria-expanded={draftOpen} onClick={() => setDraftOpen(!draftOpen)}>목표 초안 넣기 {draftOpen ? '▴' : '▾'}</button>
           {draftOpen && <>{kpiArea}
             <div className="row kpi-refl-acts"><button className="btn sm" onClick={() => run({ op: 'draft', items }, '초안을 넣었습니다. 학생이 고쳐서 보냅니다', false)}>초안 넣기</button></div>
           </>}
@@ -267,10 +269,10 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
             ? <button className="btn" onClick={() => { setReturning(false); setNote(''); }}>취소</button>
             : <button className="btn" onClick={onClose}>닫기</button>}
           {st === '검토 대기' && !returning && !noDraft && <>
-            <button className="btn" onClick={() => setReturning(true)}>돌려보내기</button>
+            <button className="btn" onClick={() => setReturning(true)}>반려</button>
             <button className="btn primary" onClick={() => run({ op: 'approve', seen, ...(changed ? { items } : {}) }, changed ? '고쳐서 승인했습니다' : '승인했습니다')}>{changed ? '고쳐서 승인' : '승인'}</button>
           </>}
-          {st === '검토 대기' && returning && !noDraft && <button className="btn primary" onClick={() => run({ op: 'return', note }, '돌려보냈습니다')}>돌려보내기</button>}
+          {st === '검토 대기' && returning && !noDraft && <button className="btn primary" onClick={() => run({ op: 'return', note }, '반려했습니다')}>반려</button>}
           {!rfOnly && !noDraft && (!k || st === '작성 중' || st === '돌려받음') && draftOpen && <button className="btn primary" onClick={() => run({ op: 'draft', items }, '초안을 넣었습니다. 학생이 고쳐서 보냅니다', false)}>초안 넣기</button>}
           {/* 대신 마감: 쿼터 끝 14일 전부터만, 한 번 묻는다(학생은 더 적을 수 없음) */}
           {st === '승인' && finalOpen && <button className="btn" onClick={() => setAskClose(true)}>대신 마감</button>}
@@ -279,8 +281,8 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
           {st === '확정' && !returning && <button className="btn" onClick={() => setReturning(true)}>확정 풀기</button>}
           {st === '확정' && returning && <button className="btn primary" onClick={() => run({ op: 'reopen', reason: note }, selfEval?.confirmedAt ? '확정을 풀었습니다 (돌아보기도)' : '확정을 풀었습니다', false, selfEval?.confirmedAt ? () => saveRefl(unconfirmReflection) : undefined)}>사유 적고 확정 풀기</button>}
         </div>
-        {askClose && <ConfirmDialog title={`${s.name} 학생의 KPI를 대신 마감할까요?`} ok="대신 마감" onClose={() => setAskClose(false)} onOk={() => run({ op: 'closeFor' }, ended ? '대신 마감했습니다. 발표 평가를 고르세요' : '대신 마감했습니다', false, undefined, ended)}>
-          <p>학생은 더 적을 수 없습니다.{k && missingFinal(k).length ? ` 최종 값을 안 적은 KPI ${missingFinal(k).length}개는 0%로 계산됩니다.` : ''}</p>
+        {askClose && <ConfirmDialog title={`${s.name} 학생의 목표를 대신 마감할까요?`} ok="대신 마감" onClose={() => setAskClose(false)} onOk={() => run({ op: 'closeFor' }, ended ? '대신 마감했습니다. 발표 평가를 고르세요' : '대신 마감했습니다', false, undefined, ended)}>
+          <p>학생은 더 적을 수 없습니다.{k && missingFinal(k).length ? ` 최종 값을 안 적은 목표 ${missingFinal(k).length}개는 0%로 계산됩니다.` : ''}</p>
         </ConfirmDialog>}
       </div>
     </div>

@@ -73,7 +73,7 @@ export function monthlyText(name: string, month: string, d: MonthlyDraft, note: 
   if (note.trim()) lines.push('', `■ ${hrText('담임', '교사')} 한마디`, note.trim());
   if (d.next.length) lines.push('', `■ 다음 달 일정`, ...d.next.slice(0, 8).map(e => `- ${md(e.date)} ${e.title}`));
   if (d.billing?.items.length) {
-    lines.push('', `■ 이번 달 교육비`, ...d.billing.items.map(i => `- ${i.name} ${won(i.amount)}${i.paid >= i.amount ? ' (납부 완료)' : ` (납부 기한 ${md(i.due)})`}`));
+    lines.push('', `■ ${Number(month.slice(5))}월 교육비`, ...d.billing.items.map(i => `- ${i.name} ${won(i.amount)}${i.paid >= i.amount ? ' (납부 완료)' : ` (납부 기한 ${md(i.due)})`}`));
     if (d.billing.unpaid) lines.push(`  남은 금액 ${won(d.billing.unpaid)} · 입금자명은 학생 이름으로 부탁드립니다.`);
   }
   return lines.join('\n');

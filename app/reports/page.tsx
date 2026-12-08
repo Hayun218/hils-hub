@@ -36,7 +36,7 @@ export default function ReportsPage() {
         refs={<ArtLink no={29} />}
         right={<>
           <Link className="btn" href={`/reports/print?period=${period}`}>검토 완료분 인쇄</Link>
-          <button className="btn primary" onClick={createAll}>이번 쿼터 모두 만들기</button>
+          <button className="btn primary" onClick={createAll}>{periodLabel(period)} 모두 만들기</button>
         </>}
       />
 
@@ -64,7 +64,7 @@ export default function ReportsPage() {
       {tab === '학생별' && (
         <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
           <table className="t">
-            <thead><tr><th>이름</th><th>지금 배우는 것</th><th>과목 평가</th><th>상태</th><th /></tr></thead>
+            <thead><tr><th>이름</th><th>현재 과정</th><th>과목 평가</th><th>상태</th><th /></tr></thead>
             <tbody>
               {shown.map(s => {
                 const r = reportOf(s);

@@ -90,7 +90,7 @@ export default function GradRecords({ students, initial, onPick }: { students: S
             <h2><Link href={`/students/${s.id}`}>{s.name}</Link></h2>
             <p>{s.classGroup || s.schoolLevel} · {TRACK_LABEL[t]} 목표 · 지표 충족 {sum.met}/{sum.total}</p>
             {/* 쿼터 KPI (묶음 K5): 확정된 장만, 쿼터마다 "1쿼터 달성 78% · 발표 충족". 없으면 줄을 뺀다 (check 학적 권장) */}
-            {kpiLine(hub.quarterKpis || [], s.id) !== '—' && <p className="rec-kpi">쿼터 KPI · {kpiLine(hub.quarterKpis || [], s.id)}</p>}
+            {kpiLine(hub.quarterKpis || [], s.id) !== '—' && <p className="rec-kpi">쿼터 성장 목표 · {kpiLine(hub.quarterKpis || [], s.id)}</p>}
           </div>
         </header>
 
@@ -209,7 +209,7 @@ function AddRow({ studentId, kinds, present, titleHolder, extra, onClose }: { st
   useEffect(() => { titleRef.current?.focus(); }, []);
   const add = async () => {
     // 빠진 칸 = "추가"는 늘 눌리고 칸 아래 한 줄 + 포커스 (패턴 4-1, check 학적 권장)
-    if (!name) { setErr(`${titleHolder}을 적거나 파일을 고르세요`.replace('목을', '목을')); titleRef.current?.focus(); return; }
+    if (!name) { setErr(`${titleHolder}을 적거나 파일을 골라 주세요.`); titleRef.current?.focus(); return; }
     if (bad) { setErr('포트폴리오는 PDF만 올립니다'); return; }
     setErr('');
     setBusy(true);

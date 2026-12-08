@@ -73,13 +73,13 @@ export function gradesDocx(s: Student, year: string, sheets: GradeSheet[]) {
  *  KPI 장이 없는 쿼터도 돌아보기가 제출됐으면 구역을 만든다. 쓰는 중(제출 전) 돌아보기는 넣지 않는다. 묻고 싶은 것 · 진단평가 신청은 면담 쪽 글이라 넣지 않는다 */
 export function kpiDocx(s: Student, year: string, sheets: QuarterKpi[], current: string, reflections: InterviewRequest[] = [], tname: (id: string) => string = id => id) {
   // 쿼터 제목은 화면 말로: 승인 = 진행 중(지난 쿼터면 마감 안 함), 마감 제출 = 발표 평가 대기
-  const word = (k: QuarterKpi) => k.status === '승인' ? (k.period < current ? '마감 안 함' : '진행 중') : k.status === '마감 제출' ? '발표 평가 대기' : k.status;
+  const word = (k: QuarterKpi) => k.status === '승인' ? (k.period < current ? '마감 안 함' : '진행 중') : k.status === '마감 제출' ? '평가 대기' : k.status === '검토 대기' ? '승인 대기' : k.status === '돌려받음' ? '반려' : k.status;
   const pct = (r: number | null) => (r === null ? '' : `${Math.round(r * 100)}%`);
   const refl = reflections.filter(r => r.studentId === s.id && r.kind === '자기 평가' && r.period.startsWith(year) && reflectionSubmitted(r));
   const periods = [...new Set([...sheets.map(k => k.period), ...refl.map(r => r.period)])].sort();
   const reflBlock = (r: InterviewRequest, k?: QuarterKpi) => {
     const rows: string[][] = [
-      ...Object.entries(r.kpiNotes || {}).map(([id, t]) => [k?.items.find(x => x.id === id)?.name || 'KPI', t]),
+      ...Object.entries(r.kpiNotes || {}).map(([id, t]) => [k?.items.find(x => x.id === id)?.name || '목표', t]),
       ...(r.good ? [['잘한 것', r.good]] : []), ...(r.hard ? [['어려웠던 것', r.hard]] : []), ...(r.next ? [['다음 쿼터에 바꿀 것', r.next]] : []),
       ...(r.feedback ? [['교사 피드백', `${r.feedback}${r.feedbackBy ? ` (${tname(r.feedbackBy)})` : ''}`]] : []),
       ['확정', r.confirmedAt ? `${r.confirmedAt.slice(0, 10)}${r.confirmedBy ? ` · ${tname(r.confirmedBy)}` : ''}` : '확정 전'],
@@ -93,9 +93,9 @@ export function kpiDocx(s: Student, year: string, sheets: QuarterKpi[], current:
       const k = sheets.find(x => x.period === per);
       const r = refl.find(x => x.period === per);
       return [
-        h(`${Number(per.slice(-1))}쿼터${k ? ` · ${word(k)}` : ' · KPI 없음'}`),
+        h(`${Number(per.slice(-1))}쿼터${k ? ` · ${word(k)}` : ' · 목표 없음'}`),
         ...(k ? [
-          table([['종류', 'KPI', '측정 방법', '출발', '최종', '목표', '달성'], ...k.items.map(x => [x.kind, x.name, x.measure, String(x.start), currentOf(x) === null ? '최종 값 없음' : String(currentOf(x)), `${x.target} ${x.unit}`, currentOf(x) === null ? '0%' : pct(achievement(x))])]),
+          table([['종류', '목표', '측정 방법', '출발', '최종', '목표 값', '달성'], ...k.items.map(x => [x.kind, x.name, x.measure, String(x.start), currentOf(x) === null ? '최종 값 없음' : String(currentOf(x)), `${x.target} ${x.unit}`, currentOf(x) === null ? '0%' : pct(achievement(x))])]),
           p(`쿼터 달성 ${pct(quarterRate(k)) || '–'}${k.presentation ? ` · 발표 평가 ${k.presentation.grade}${k.presentation.note ? ` (${k.presentation.note})` : ''}` : ''}`),
         ] : []),
         ...(r ? reflBlock(r, k) : []),

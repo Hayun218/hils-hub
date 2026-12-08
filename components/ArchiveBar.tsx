@@ -23,7 +23,7 @@ export default function ArchiveBar({ kind, label, year, years, current, onRestor
     <>
       <span className="archive-bar">
         {years && years.length > 1 && <YearSelect value={y} onChange={setY} years={years} />}
-        <button className={size === 'md' ? 'btn' : 'btn sm'} onClick={() => { hub.saveArchive({ kind, year: y, label: name, data: JSON.parse(JSON.stringify(current)) }); setShow(true); }} title="지금 판을 보관함에 남깁니다">{saveLabel}</button>
+        <button className={size === 'md' ? 'btn' : 'btn sm'} onClick={() => { hub.saveArchive({ kind, year: y, label: name, data: JSON.parse(JSON.stringify(current)) }); setShow(true); }} title="현재 판을 보관함에 남깁니다">{saveLabel}</button>
         <button className={size === 'md' ? 'btn' : 'btn sm'} onClick={() => setShow(true)}>{openLabel} {list.length || ''}</button>
       </span>
       {show && (
@@ -38,7 +38,7 @@ export default function ArchiveBar({ kind, label, year, years, current, onRestor
                   <span><b>{a.label}</b> <span className="tiny muted">{a.savedAt.slice(0, 16).replace('T', ' ')} 보관</span></span>
                   <span className="row" style={{ gap: 4 }}>
                     {renderView && <button className="btn sm" onClick={() => setOpen(open?.id === a.id ? null : a)}>{open?.id === a.id ? '닫기' : '보기'}</button>}
-                    <button className="btn sm primary" onClick={() => { if (confirm(`${a.label} 판을 지금 판으로 불러올까요? (⌘Z로 되돌릴 수 있습니다)`)) { onRestore(JSON.parse(JSON.stringify(a.data))); setShow(false); } }}>불러오기</button>
+                    <button className="btn sm primary" onClick={() => { if (confirm(`${a.label} 판을 현재 판으로 불러올까요? (⌘Z로 되돌릴 수 있습니다)`)) { onRestore(JSON.parse(JSON.stringify(a.data))); setShow(false); } }}>불러오기</button>
                     <button className="btn sm warn" onClick={() => { if (confirm('보관한 판을 지울까요?')) hub.removeArchive(a.id); }}>삭제</button>
                   </span>
                 </div></li>

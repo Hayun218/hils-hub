@@ -1,7 +1,7 @@
 // 쿼터 KPI 규칙 (묶음 K, spec docs/superpowers/specs/2026-12-05-quarter-kpi-design.md).
 // 서버(/api/me 학생 쓰기)와 담임 화면이 같은 순수 함수를 쓴다. 화면에서 상태를 직접 바꾸지 않는다.
 // 진도 보고서 · 월간 일지 · AI는 이 모음을 읽지 않는다 (테스트).
-import type { CalendarEvent, GradTrack, KpiItem, KpiKind, QuarterKpi, ShownStatus } from './types';
+import type { CalendarEvent, GradTrack, KpiChangeField, KpiItem, KpiKind, QuarterKpi, ShownStatus } from './types';
 import { quarterRange, isNoClassDay } from './weeks.ts';
 import { quarterEnd } from './rules.ts';
 import { hrText } from './homeroom.ts';
@@ -13,6 +13,9 @@ export const kpiId = (sid: string, period: string) => `kpi-${sid}-${period}`;
 
 const EXAMPLE = '예시 · ';
 const NO = '지금은 고칠 수 없어요';
+/** 성장 목표 변경 요청서에서 바꿀 수 있는 것 (오더 AD 나 4) */
+export const CHANGE_FIELDS: KpiChangeField[] = ['target', 'measure', 'name'];
+export const CHANGE_LABEL: Record<KpiChangeField, string> = { target: '목표 값', measure: '측정 방법', name: '이름' };
 const d2s = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const addDays = (s: string, n: number) => { const d = new Date(`${s}T00:00:00`); d.setDate(d.getDate() + n); return d2s(d); };
 /** 받침에 맞는 "(으)로" */
@@ -53,14 +56,14 @@ export function missingFinal(s: Pick<QuarterKpi, 'items'>): KpiItem[] {
 }
 
 export function validateItems(items: KpiItem[], calling: boolean): string | null {
-  if (!items.length) return 'KPI를 하나 이상 적어 주세요';
-  if (items.length > 3) return 'KPI는 3개까지예요';
+  if (!items.length) return '목표를 하나 이상 적어 주세요';
+  if (items.length > 3) return '목표는 3개까지예요';
   if (items.some(x => !KPI_KINDS.includes(x.kind))) return '종류를 골라 주세요';
   if (new Set(items.map(x => x.kind)).size !== items.length) return '종류마다 하나씩 적어요';
   if (items.some(x => !x.name?.trim() || !x.measure?.trim() || !x.unit?.trim())) return '이름 · 측정 방법 · 단위를 적어 주세요';
   if (items.some(x => x.name.trim().startsWith(EXAMPLE.trim()))) return '예시를 내 목표로 고쳐 주세요';
   if (items.some(x => !Number.isFinite(x.start) || !Number.isFinite(x.target))) return '출발 · 목표는 숫자로 적어요';
-  if (calling && !items.some(x => x.kind === '성장·진로')) return '콜링반은 성장·진로 KPI가 꼭 있어야 해요';
+  if (calling && !items.some(x => x.kind === '성장·진로')) return '콜링반은 성장·진로 목표가 꼭 있어야 해요';
   return null;
 }
 
@@ -135,7 +138,9 @@ export type StudentKpiOp =
   | { op: 'send'; items?: KpiItem[] }
   | { op: 'recall' }
   | { op: 'log'; itemId: string; week: string; value: number | null } // null = 그 주 값 지움 (없는 것과 0은 다르다)
-  | { op: 'close' };
+  | { op: 'close' }
+  | { op: 'requestChange'; itemId: string; field: KpiChangeField; to: string; why: string }
+  | { op: 'cancelChange' };
 export interface StudentCtx { sid: string; period: string; calling: boolean; now: string; week: string; finalOpen: boolean; range: { start: string; end: string } }
 
 /** 학생 쓰기: 학생 자신의 이번 쿼터 장 하나만 바꾼 전체 목록 */
@@ -157,7 +162,7 @@ export function studentKpi(list: QuarterKpi[], req: StudentKpiOp, ctx: StudentCt
   if (req.op === 'save') {
     if (!editable) return { error: NO };
     const items = cleanItems(req.items, base.items);
-    if (items.length > 3) return { error: 'KPI는 3개까지예요' };
+    if (items.length > 3) return { error: '목표는 3개까지예요' };
     return put({ ...base, items, updatedAt: ctx.now });
   }
   if (req.op === 'send') {
@@ -176,7 +181,7 @@ export function studentKpi(list: QuarterKpi[], req: StudentKpiOp, ctx: StudentCt
   if (req.op === 'log') {
     if (cur.status !== '승인') return { error: NO };
     const item = cur.items.find(x => x.id === req.itemId);
-    if (!item) return { error: 'KPI를 찾을 수 없어요' };
+    if (!item) return { error: '목표를 찾을 수 없어요' };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(req.week))) return { error: '주를 알 수 없어요' };
     if (req.week > ctx.week) return { error: '아직 오지 않은 주예요' };
     if (!weekInQuarter(req.week, ctx.range)) return { error: '이번 쿼터의 주가 아니에요' };
@@ -189,6 +194,26 @@ export function studentKpi(list: QuarterKpi[], req: StudentKpiOp, ctx: StudentCt
     // "지금까지" 값(센 수 · 비율)은 줄이는 목표여도 0 아래로 내려가지 않는다
     if (value < 0) return { error: '0 이상인 숫자로 적어 주세요' };
     return put({ ...cur, items: cur.items.map(x => (x.id === item.id ? { ...x, log: { ...x.log, [req.week]: value } } : x)), updatedAt: ctx.now });
+  }
+  if (req.op === 'requestChange') {
+    if (cur.status !== '승인') return { error: NO };
+    if (cur.changeRequest?.status === '대기') return { error: '기다리는 변경 요청이 있어요' };
+    const item = cur.items.find(x => x.id === req.itemId);
+    if (!item) return { error: '목표를 찾을 수 없어요' };
+    if (!CHANGE_FIELDS.includes(req.field)) return { error: '바꿀 것을 골라 주세요' };
+    const to = String(req.to ?? '').trim().slice(0, 200);
+    const why = String(req.why ?? '').trim().slice(0, 500);
+    if (!to) return { error: '바꿀 값을 적어 주세요' };
+    if (req.field === 'target' && !Number.isFinite(Number(to))) return { error: '목표 값은 숫자로 적어 주세요' };
+    if (!why) return { error: '바꾸려는 까닭을 적어 주세요' };
+    const from = String(item[req.field]);
+    if (from === to) return { error: '지금과 같은 값이에요' };
+    return put({ ...cur, changeRequest: { itemId: item.id, field: req.field, from, to, why, at: ctx.now, status: '대기' }, history: [...cur.history, log(`변경 요청: ${item.name} ${CHANGE_LABEL[req.field]} ${from} → ${to}`)], updatedAt: ctx.now });
+  }
+  if (req.op === 'cancelChange') {
+    if (cur.changeRequest?.status !== '대기') return { error: NO };
+    const { changeRequest: _gone, ...rest } = cur;
+    return put({ ...rest, history: [...cur.history, log('변경 요청 거둠')], updatedAt: ctx.now });
   }
   if (req.op === 'close') {
     if (cur.status !== '승인') return { error: NO };
@@ -205,7 +230,9 @@ export type StaffKpiOp =
   | { op: 'editTarget'; itemId: string; target: number; reason: string }
   | { op: 'closeFor' }
   | { op: 'evaluate'; grade: PresentGrade; note?: string }
-  | { op: 'reopen'; reason: string };
+  | { op: 'reopen'; reason: string }
+  | { op: 'approveChange' }
+  | { op: 'rejectChange'; note: string };
 export interface StaffCtx { sid: string; period: string; by: string; byName: string; now: string; calling: boolean; finalOpen?: boolean } // finalOpen: 쿼터 끝 14일 전부터(대신 마감)
 
 /** 담임(교직원) 동작. 늘 그 순간 저장된 장을 넘긴다 */
@@ -218,7 +245,7 @@ export function staffKpi(s: QuarterKpi | undefined, op: StaffKpiOp, ctx: StaffCt
     if (s && st !== '작성 중' && st !== '돌려받음') return { error: NO };
     const base = s || blank(ctx.sid, ctx.period, ctx.now);
     const items = cleanItems(op.items, base.items);
-    if (items.length > 3) return { error: 'KPI는 3개까지예요' };
+    if (items.length > 3) return { error: '목표는 3개까지예요' };
     return { ...base, items, status: '작성 중', draftedBy: ctx.by, history: [...base.history, h(`${hrText('담임이', '교사가')} 초안을 넣음`)], updatedAt: ctx.now };
   }
   if (!s) return { error: NO };
@@ -245,12 +272,26 @@ export function staffKpi(s: QuarterKpi | undefined, op: StaffKpiOp, ctx: StaffCt
   if (op.op === 'editTarget') {
     if (st !== '승인') return { error: NO };
     const item = s.items.find(x => x.id === op.itemId);
-    if (!item) return { error: 'KPI를 찾을 수 없어요' };
+    if (!item) return { error: '목표를 찾을 수 없어요' };
     if (!Number.isFinite(op.target)) return { error: '목표는 숫자로 적어요' };
     const reason = String(op.reason || '').trim();
     if (!reason) return { error: '목표를 고친 까닭을 적어 주세요' };
     const unitPart = `${op.target} ${item.unit}`;
     return { ...s, items: s.items.map(x => (x.id === item.id ? { ...x, target: op.target } : x)), history: [...s.history, h(`${hrText('담임이', '교사가')} ${item.name} 목표 ${item.target} → ${unitPart}${ro(unitPart)} 고침 (${reason})`, true)], updatedAt: ctx.now };
+  }
+  if (op.op === 'approveChange' || op.op === 'rejectChange') {
+    const r = s.changeRequest;
+    if (st !== '승인' || r?.status !== '대기') return { error: NO };
+    const item = s.items.find(x => x.id === r.itemId);
+    if (!item) return { error: '목표를 찾을 수 없어요' };
+    const what = `${item.name} ${CHANGE_LABEL[r.field]} ${r.from} → ${r.to}`;
+    if (op.op === 'rejectChange') {
+      const note = String(op.note || '').trim();
+      if (!note) return { error: '반려 사유를 적어 주세요' };
+      return { ...s, changeRequest: { ...r, status: '반려', note, by: ctx.by, decidedAt: ctx.now }, history: [...s.history, h(`변경 요청 반려: ${what} (${note})`, true)], updatedAt: ctx.now };
+    }
+    const value = r.field === 'target' ? Number(r.to) : r.to;
+    return { ...s, items: s.items.map(x => (x.id === item.id ? { ...x, [r.field]: value } : x)), changeRequest: { ...r, status: '승인', by: ctx.by, decidedAt: ctx.now }, history: [...s.history, h(`변경 요청 승인: ${what} (${r.why})`, true)], updatedAt: ctx.now };
   }
   if (op.op === 'closeFor') {
     if (st !== '승인') return { error: NO };

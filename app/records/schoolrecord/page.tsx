@@ -11,8 +11,8 @@ import { EXAMPLE, EXAMPLE_STUDENT, GUIDE, LIMITS, SUBJECT_KINDS, attendanceOf, b
 import { useAuth } from '@/lib/auth';
 import type { HubState, SchoolRecordDoc, SchoolRecordSubject, SrActivity, SrSubjectKind, Student } from '@/lib/types';
 import { PageHead, Badge, ClassFilter, ConfirmDialog, FilterBar, YearSelect } from '@/components/ui';
-import { toast, undoToast } from '@/lib/toast';
-import { gedLine, gradeRows, readingRows } from '@/lib/schoolRecordFill';
+import { toast } from '@/lib/toast';
+import { applySync, gedLine, gradeRows, readingRows, syncPlan, takenSubjects, type SyncConflict, type SyncFresh } from '@/lib/schoolRecordFill';
 import CellInput from '@/components/CellInput';
 import { useFormRoute } from '@/lib/useFormRoute';
 
@@ -115,7 +115,9 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
   const auth = useAuth();
   // 작성 교사가 비어 있으면 고치는 교사로 채운다(확정본은 고칠 수 없어 그대로)
   const up = (p: Partial<SchoolRecordDoc>) => hub.saveSchoolRecord({ ...d, ...(!d.writer && auth.me?.teacherId ? { writer: auth.me.teacherId } : {}), ...p, updatedAt: new Date().toISOString() });
-  const att = attendanceOf(hub, s.id, d.year);
+  // 출결: "기록 반영"을 누른 때 저장한 값. 예전 기록(저장 값 없음)은 열 때 출석 기록에서 계산 (오더 AD 나 5)
+  const liveAtt = attendanceOf(hub, s.id, d.year);
+  const att = d.attendance || liveAtt;
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState('');
   const [more, setMore] = useState(false);
@@ -150,22 +152,15 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
     setBusy(null);
   };
   // 성적 · 독서록 · 검정고시는 기록을 처음 만들 때 채운다(목록의 open). 다시 가져오기는 "⋯" (check 목록 1 A-2 ④)
-  const gedText = gedLine(hub.gedExams, s.id, d.year);
-  const fromGrades = () => {
-    const rows = gradeRows(hub.grades, s.id, d.year, d.subjects);
-    if (!rows.length) { setErr('이 학년도 성적 입력에 새로 가져올 과목이 없습니다'); return; }
-    up({ subjects: [...d.subjects, ...rows] });
-  };
+  // 기록 반영 (오더 AD 나 5): 출결 · 성적 · 독서록 · 검정고시 · 듣는 수업을 한 번에. 바뀌는 것을 먼저 보이고, 손으로 고친 칸은 골라서 덮는다
+  const fresh = (): SyncFresh => ({
+    attendance: liveAtt, subjects: gradeRows(hub.grades, s.id, d.year, []), reading: readingRows(hub.submissions, s.id, d.year),
+    special: gedLine(hub.gedExams, s.id, d.year), taken: takenSubjects(hub.timetable, hub.archives || [], s.id, d.year, todayKst()),
+  });
+  const [sync, setSync] = useState<null | { f: SyncFresh; summary: string[]; conflicts: SyncConflict[]; chosen: Set<string> }>(null);
+  const openSync = () => { const f = fresh(); const pl = syncPlan(d, f); setSync({ f, ...pl, chosen: new Set() }); };
   const [askFinal, setAskFinal] = useState(0); // 빈 서술 항목 수 (확정 확인 창)
   const [noWriter, setNoWriter] = useState(false); // 담당 교사 없이 확정을 누름
-  const fromReading = () => {
-    const rows = readingRows(hub.submissions, s.id, d.year);
-    if (!rows.length) { setErr(`${d.year}년에 제출한 독서록이 없습니다 (졸업 요건 · 학생 기록)`); return; }
-    // 묻지 않고 바꾸고 알림에 되돌리기 (오더 U 패턴 5-1 · 5-2): 손으로 고친 목록이 있었으면 그대로 돌려놓는다
-    const prev = d.reading;
-    up({ reading: rows });
-    if (prev.length) undoToast(`독서활동상황을 독서록 ${rows.length}건으로 바꿨습니다`, () => up({ reading: prev }));
-  };
 
   const download = async () => {
     const { schoolRecordDocx } = await import('@/lib/schoolRecord');
@@ -178,7 +173,7 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
         <div className="paper-top sr-top no-print">
           <button className="btn sm" onClick={onBack}>← 목록</button>
           {/* 누구 것인지 위 줄에 (check A-2 ①) */}
-          <span className="sr-who"><b>{s.name}</b> · {head.grade} · {d.year}학년도</span>
+          <span className="sr-who"><b>{s.name}</b> · {head.grade} · {d.year}학년도{d.syncedAt && <span className="small muted"> · 기록 반영 {Number(d.syncedAt.slice(5, 7))}/{Number(d.syncedAt.slice(8, 10))}</span>}</span>
           <span style={{ flex: 1 }} />
           {/* 칸에 적으면 바로 저장된다: 머리 오른쪽에 "저장됨" 한 줄 (check 학적 권장) */}
           {d.updatedAt && <span className="small muted sr-saved" aria-live="polite">저장됨 {new Date(d.updatedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false })}</span>}
@@ -196,7 +191,26 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
           {askFinal > 0 && <ConfirmDialog title={`서술 항목 ${askFinal}개가 비어 있습니다. 확정할까요?`} ok="확정" onClose={() => setAskFinal(0)} onOk={() => { setAskFinal(0); up({ status: '확정' }); }}>
             <p>확정하면 잠깁니다.</p>
           </ConfirmDialog>}
-          {/* Word · 인쇄 · 요령 · 예시 · 다시 가져오기는 "⋯" 하나 (check A-2 ②③④) */}
+          {/* 기록 반영 (오더 AD 나 5): 확정이면 꺼지고 까닭 한 줄 */}
+          <button className="btn sm" onClick={openSync} disabled={d.status === '확정'}>기록 반영</button>
+          {d.status === '확정' && <span className="tiny muted">확정을 풀면 반영할 수 있습니다.</span>}
+          {sync && (sync.summary.length === 0 && sync.conflicts.length === 0
+            ? <ConfirmDialog title="새로 반영할 기록이 없습니다." ok="확인" onOk={() => { up({ syncedAt: new Date().toISOString(), attendance: sync.f.attendance }); setSync(null); }} onClose={() => setSync(null)}>
+                <p>출결 · 성적 · 독서록 · 검정고시 · 듣는 수업이 이미 반영되어 있습니다.</p>
+              </ConfirmDialog>
+            : <ConfirmDialog title="기록 반영" ok="반영" onClose={() => setSync(null)} onOk={() => {
+                hub.saveSchoolRecord({ ...applySync(d, sync.f, sync.chosen, new Date().toISOString()), ...(!d.writer && auth.me?.teacherId ? { writer: auth.me.teacherId } : {}), updatedAt: new Date().toISOString() });
+                setSync(null); toast('기록을 반영했습니다', 'ok');
+              }}>
+                {sync.summary.length > 0 && <ul className="sr-sync-list">{sync.summary.map(x => <li key={x}>{x}</li>)}</ul>}
+                {sync.conflicts.length > 0 && <>
+                  <p className="small">손으로 고친 칸입니다. 새 값으로 바꿀 칸만 골라 주세요.</p>
+                  <ul className="sr-sync-list">{sync.conflicts.map(c => (
+                    <li key={c.key}><label className="check small"><input type="checkbox" checked={sync.chosen.has(c.key)} onChange={e => setSync(v => { if (!v) return v; const n = new Set(v.chosen); if (e.target.checked) n.add(c.key); else n.delete(c.key); return { ...v, chosen: n }; })} /> {c.label}: <span className="muted">{c.from}</span> → <b>{c.to}</b></label></li>
+                  ))}</ul>
+                </>}
+              </ConfirmDialog>)}
+          {/* Word · 인쇄 · 요령 · 예시는 "⋯" 하나 (check A-2 ②③④) */}
           <div className="more">
             <button className="btn sm icon" onClick={() => setMore(!more)} aria-label="더보기" aria-expanded={more}>⋯</button>
             {more && (
@@ -208,9 +222,6 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
                 <button onClick={onExample}>작성 예시 보기 (가상 학생)</button>
                 {d.status !== '확정' && <>
                   <hr />
-                  <button onClick={fromGrades}>성적 입력에서 다시 가져오기</button>
-                  <button onClick={fromReading}>독서록에서 다시 가져오기</button>
-                  {gedText && !d.special.includes(gedText) && <button onClick={() => up({ special: [d.special, gedText].filter(Boolean).join('\n') })}>검정고시 합격 넣기</button>}
                   <label style={{ cursor: 'pointer' }}>{busy === '성적표' ? '읽는 중…' : '성적표 파일에서 읽기 (AI)'}<input type="file" accept="image/*,application/pdf" hidden onChange={e => { importGrades(e.target.files?.[0]); e.target.value = ''; }} /></label>
                 </>}
               </div>
@@ -277,7 +288,7 @@ function Sheet({ d, head, att, up, ro, busy, draft, guideAll = false, example = 
         </tbody></table>
       </Sec>
 
-      <Sec n={2} title="출결상황" note="출석 화면에서 자동">
+      <Sec n={2} title="출결상황" note={d.attendance ? "기록 반영 때 출석 기록에서 가져옴" : "출석 기록에서 계산 · 기록 반영을 누르면 저장"}>
         <table className="paper-table center sr-att">
           <thead>
             <tr><th rowSpan={2}>수업일수</th><th colSpan={3}>결석일수</th><th colSpan={3}>지각</th><th colSpan={3}>조퇴</th><th colSpan={3}>결과</th><th rowSpan={2}>특기사항</th></tr>
@@ -322,7 +333,7 @@ function Sheet({ d, head, att, up, ro, busy, draft, guideAll = false, example = 
         {SUBJECT_KINDS.map(kind => <SubjectBlock key={kind} kind={kind} d={d} up={up} ro={ro} busy={busy} draft={draft} />)}
       </Sec>
 
-      <Sec n={7} title="독서활동상황" note="독서록에서 자동" {...sec} help={hint('reading', <Mini rows={EXAMPLE.reading.map(r => `${r.area} (${r.semester}학기) ${r.books}`)} />)}>
+      <Sec n={7} title="독서활동상황" note="처음 만들 때 · 기록 반영 때 독서록에서 가져옴" {...sec} help={hint('reading', <Mini rows={EXAMPLE.reading.map(r => `${r.area} (${r.semester}학기) ${r.books}`)} />)}>
         <Rows ro={ro} rows={d.reading} onChange={reading => up({ reading })} blank={() => ({ area: '공통', semester: '1', books: '' })}
           cols={[{ k: 'area', label: '과목 또는 영역', w: 110, ph: '공통·문학·신앙' }, { k: 'semester', label: '학기', w: 48 }, { k: 'books', label: '독서 활동 상황 (책 제목(지은이), …)', area: true }]} />
       </Sec>
@@ -330,7 +341,7 @@ function Sheet({ d, head, att, up, ro, busy, draft, guideAll = false, example = 
       <Sec n={8} title="행동특성 및 종합의견" {...sec} help={hint('behavior', <p>{EXAMPLE.behavior}</p>)}>
         <TextBox value={d.behavior} onChange={v => up({ behavior: v })} limit={LIMITS.behavior} ro={ro} busy={busy} draft={draft} section="행동특성 및 종합의견" />
       </Sec>
-      {!example && <p className="tiny muted no-print">AI 초안은 학생 이름을 &apos;학생&apos;으로 바꾸고 비공개 기록(지도 사유·지도 면담)은 빼고 보냅니다. 초안은 반드시 교사가 사실과 맞는지 확인하고 고칩니다. 글자 수 한도는 해당 학년도 기재요령으로 확인하세요.</p>}
+      {!example && <p className="tiny muted no-print">AI 초안은 학생 이름을 &apos;학생&apos;으로 바꾸고 비공개 기록(지도 사유·지도 면담)은 빼고 보냅니다. 초안은 반드시 교사가 사실과 맞는지 확인하고 고칩니다. 글자 수 한도는 해당 학년도 기재요령으로 확인해 주세요.</p>}
     </div>
   );
 }

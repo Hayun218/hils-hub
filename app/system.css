@@ -403,7 +403,7 @@ table.t.t-fixed td, table.t.t-fixed th { overflow: hidden; text-overflow: ellips
 table.t.t-fixed tr.t-add td { overflow: visible; }
 table.t.t-fixed tr.t-add .input { width: 100%; min-width: 0; }
 .life-table .c-date { width: 148px; } .life-table .c-student { width: 132px; } .life-table .c-kind { width: 136px; }
-.life-table .c-teacher { width: 96px; } .life-table .c-act { width: 136px; }
+.life-table .c-teacher { width: 120px; } .life-table .c-act { width: 136px; }
 table.t tr.t-add-open td { padding-top: 0; padding-bottom: 0; }
 .row-add { width: 100%; height: 48px; padding: 0; border: 0; background: none; color: var(--brand); font: 600 var(--t-body2); text-align: left; cursor: pointer; }
 .row-add:hover, .row-add:focus-visible { background: var(--surface-tertiary); }
@@ -1240,17 +1240,28 @@ table.t td { height: var(--table-row-h); padding: 0 var(--table-cell-pad); }
 .att-table th:nth-child(1) { width: 220px; }
 .att-table th:nth-child(2) { width: 300px; }
 .att-table .att-note .input { max-width: 420px; }
+.att-table .att-more { display: none; }
+/* 휴대폰(≤760): 한 줄 = 이름 | 출석 · 지각 · 결석 · 더(조퇴 · 외출 · 지우기), 사유 칸만 다음 줄 (오더 AD 가 1, 390 · 360 가로 넘침 0) */
 @media screen and (max-width: 760px) {
+  .att-table { table-layout: auto; min-width: 0 !important; }
   .att-table thead { display: none; }
-  .att-table, .att-table tbody, .att-table tr, .att-table td { display: block; width: 100%; }
-  .att-table tr { padding: 14px 0; border-bottom: 1px solid var(--line-secondary, #EEF0F3); }
-  .att-table td { padding: 0 !important; border: 0 !important; height: auto !important; }
-  .att-table .att-status { margin-top: 10px; }
-  .att-table .att-status .seg { display: flex; width: 100%; }
-  .att-table .att-status .seg button { flex: 1; padding: 0 4px; }
-  .att-table .att-note { margin-top: 10px; }
+  .att-table, .att-table tbody { display: block; width: 100%; }
+  .att-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line-secondary, #EEF0F3); }
+  .att-table td { display: block; padding: 0 !important; border: 0 !important; height: auto !important; width: auto !important; min-width: 0; }
+  .att-table .att-name { overflow: hidden; }
+  .att-table .att-name b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .att-table .att-name .tiny { display: block; white-space: nowrap; }
+  .att-table .att-status-line { gap: 0; }
+  .att-table .att-status .seg { display: inline-flex; }
+  .att-table .att-status .seg button { padding: 0 10px; min-width: 0; }
+  .att-table .att-status .seg .att-more-v, .att-table .att-clear { display: none; }
+  .att-table .att-more { display: block; height: var(--seg-h, 32px); border: 0; background: transparent; padding: 0 6px; font: inherit; font-size: 14px; color: var(--fg-secondary); border-radius: 8px; }
+  .att-table .att-more { color: var(--fg-tertiary); font: 600 var(--seg-font); border-radius: var(--btn-radius-sm); }
+  .att-table .att-more.on { background: var(--bg-primary); color: var(--fg-primary); font-weight: 700; box-shadow: var(--elev-xs), 0 0 0 1px var(--line-tertiary); }
+  .att-table .att-note { grid-column: 1 / -1; margin-top: 8px; }
   .att-table .att-note.empty { display: none; }
   .att-table .att-note .row { flex-wrap: wrap !important; }
+  .att-table .att-note .input { min-width: 0 !important; }
 }
 /* 목록 줄 전체를 누르는 표 (4차 검수: 줄마다 작성 · 열기 버튼 대신 줄 + 끝 ›) */
 .t tr.row-link { cursor: pointer; }
@@ -1945,3 +1956,29 @@ table.t.t-2line td { height: var(--table-row-h-2); }
   .af-doc-state { max-width: 16ch; }
 }
 @media print { .sf-screen > .page-head { position: static; } }
+/* 생활 기록 학생별 누적 (오더 AD 가 5): 전 재학생 줄, 누르면 그 학생 이번 쿼터 기록 */
+.life-sum col.c-num { width: 72px; }
+.life-sum col.c-result { width: 160px; }
+.life-sum tr.row-detail td { background: var(--bg-secondary, #F7F7F8); padding: 10px 12px; }
+.life-sum-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.quick-merit-note td { padding-top: 0 !important; }
+@media screen and (max-width: 760px) { .life-sum col.c-num { width: 52px; } .life-sum col.c-result { width: 96px; } }
+/* 면담 일지 "학생 신청" 탭 (오더 AD 나 3) */
+.req-table col.c-date { width: 88px; } .req-table col.c-student { width: 128px; } .req-table col.c-status { width: 108px; } .req-table col.c-chev { width: 32px; }
+.req-view { max-width: 720px; }
+.req-title { display: flex; align-items: center; gap: 8px; margin: 16px 0 4px; }
+.req-body { margin: 16px 0; display: grid; gap: 14px; }
+.req-body dt { font: 600 var(--t-label1); color: var(--fg-tertiary); margin-bottom: 4px; }
+.req-body dd { margin: 0; white-space: pre-wrap; line-height: 1.6; }
+.req-act { display: grid; gap: 8px; margin-top: 8px; }
+.req-act textarea { width: 100%; }
+@media screen and (max-width: 760px) { .req-table col.c-date { width: 52px; } .req-table col.c-student { width: 76px; } .req-table col.c-status { width: 84px; } }
+/* 성장 목표 변경 요청 결정 (오더 AD 나 4) */
+.kpi-change { display: grid; gap: 6px; margin: 12px 0; padding: 12px 14px; border-radius: 10px; background: var(--bg-secondary, #F7F7F8); }
+.kpi-change p { margin: 0; }
+/* 생기부 기록 반영 확인 창 (오더 AD 나 5) */
+.sr-sync-list { margin: 4px 0 12px; padding-left: 18px; display: grid; gap: 4px; }
+.sr-sync-list label { display: inline; }
+/* 상점 · 벌점 빠른 줄: 교사 칸 오류 글이 줄 높이를 바꾸지 않게 (check 권장 2) */
+.quick-merit-row td { position: relative; }
+.quick-merit-row .quick-merit-err { position: absolute; left: 0; right: 0; top: 100%; margin: 2px 0 0; z-index: 2; white-space: nowrap; }
