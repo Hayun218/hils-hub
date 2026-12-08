@@ -2,6 +2,7 @@
 // 교사는 한마디만 보탠다. 비공개 기록(제38조: 지도 사유 · 지도 면담)과 면담 내용은 넣지 않는다 — 상점 · 벌점 합계만.
 // 순수 함수라 화면 · 테스트 · (나중에) 알림톡 발송이 같은 글을 만든다.
 import type { AttendanceEntry, CalendarEvent, GradeSheet, Invoice, StudentRecord, StudyPlan } from './types';
+import { hrText } from './homeroom.ts';
 
 export interface MonthlyInput {
   student: { id: string; name: string };
@@ -69,7 +70,7 @@ export function monthlyText(name: string, month: string, d: MonthlyDraft, note: 
   if (d.plans.weeks) lines.push(`■ 자기주도 학습: ${d.plans.weeks}주 계획${d.plans.total ? `, 할 일 ${d.plans.total}개 중 ${d.plans.done}개 완료` : ''}`);
   if (d.reading.length) lines.push(`■ 독서: ${d.reading.length}권 (${d.reading.slice(0, 5).join(', ')}${d.reading.length > 5 ? ' 외' : ''})`);
   if (d.grades.length) lines.push(`■ 평가: ${d.grades.map(g => `${g.subject} ${g.title} ${g.score}`).join(' / ')}`);
-  if (note.trim()) lines.push('', `■ 교사 한마디`, note.trim());
+  if (note.trim()) lines.push('', `■ ${hrText('담임', '교사')} 한마디`, note.trim());
   if (d.next.length) lines.push('', `■ 다음 달 일정`, ...d.next.slice(0, 8).map(e => `- ${md(e.date)} ${e.title}`));
   if (d.billing?.items.length) {
     lines.push('', `■ 이번 달 교육비`, ...d.billing.items.map(i => `- ${i.name} ${won(i.amount)}${i.paid >= i.amount ? ' (납부 완료)' : ` (납부 기한 ${md(i.due)})`}`));

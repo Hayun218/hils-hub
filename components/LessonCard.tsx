@@ -13,6 +13,7 @@ import type { RoadmapDef, RoadmapGuide, StageRow } from '@/lib/types';
 import { subjectKey } from '@/lib/rules';
 import CellInput from './CellInput';
 import RoadmapView from './Roadmap';
+import { hrText } from '@/lib/homeroom';
 
 const BANDS: Band[] = ['초등', '중등', '고등'];
 const OTHER: { k: Exclude<SheetKey, 'books'>; label: string }[] = [
@@ -73,7 +74,7 @@ export function LessonCard({ rm, tid, editable, onChange, onClose }: { rm: Roadm
         })}</div>
       </Row>
       <Row label="시간 · 횟수" help="선택"><Text value={t.time || ''} editable={editable} onChange={v => set({ time: v })} ph="예) 매일 50분" /></Row>
-      <Row label="수업 방식" help="이 수업을 어떻게 하나요"><Text value={t.method} editable={editable} onChange={v => set({ method: v })} ph="예: 계획 → 혼자 공부 → 스스로 채점 → 교사 코칭" /></Row>
+      <Row label="수업 방식" help="이 수업을 어떻게 하나요"><Text value={t.method} editable={editable} onChange={v => set({ method: v })} ph={`예: 계획 → 혼자 공부 → 스스로 채점 → ${hrText('담임', '교사')} 코칭`} /></Row>
       <Row label="교재" help={multi ? '줄마다 단계 이름은 적고 싶을 때만' : undefined}>
         {!multi
           ? <Text value={rows[0]?.books ?? t.books} editable={editable} onChange={v => (rows.length ? lv(0, { books: v }) : set({ books: v }))} ph="교재 이름 · 권" />

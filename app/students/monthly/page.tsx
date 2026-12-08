@@ -11,7 +11,7 @@ import { buildMonthly, monthlyText } from '@/lib/monthlyLog';
 import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
 import { toast, undoToast } from '@/lib/toast';
 import type { MonthlyLog } from '@/lib/types';
-import { myHomeroomStudents } from '@/lib/homeroom';
+import { myHomeroomStudents, hrText } from '@/lib/homeroom';
 
 type St = MonthlyLog['status'];
 const STATES: (St | '전체')[] = ['전체', '작성중', '확인', '발송'];
@@ -62,7 +62,7 @@ export default function MonthlyPage() {
 
       <div className={openId ? 'plans-split' : ''}>
         <div className="table-wrap"><table className="t">
-          <thead><tr><th>이름</th><th>출결</th><th>상점 · 벌점</th><th>교사 한마디</th><th>상태</th><th /></tr></thead>
+          <thead><tr><th>이름</th><th>출결</th><th>상점 · 벌점</th><th>{hrText('담임', '교사')} 한마디</th><th>상태</th><th /></tr></thead>
           <tbody>
             {shown.map(({ s, l, st }) => {
               const d = draftOf(s.id);
@@ -117,7 +117,7 @@ function LogPanel({ sid, month, withBilling, onClose }: { sid: string; month: st
         <button className="btn sm" onClick={onClose}>닫기</button>
       </div>
       {!sent && <label className="field">
-        <span>교사 한마디 <span className="tiny muted">학부모에게 그대로 갑니다</span></span>
+        <span>{hrText('담임', '교사')} 한마디 <span className="tiny muted">학부모에게 그대로 갑니다</span></span>
         <textarea className="input" rows={3} value={note} autoFocus onChange={e => setNote(e.target.value)} placeholder="이번 달 아이의 좋은 변화 한 가지, 집에서 함께 봐 주실 것 한 가지" />
       </label>}
       <div className="row">
