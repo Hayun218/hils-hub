@@ -19,7 +19,7 @@ import { withCurrentStages } from './curriculum';
 import { seed } from './seed';
 import { dropStudents } from './quarterKpi';
 import { today, demeritsInQuarter, guidanceCount, quarterOf, setQuarterStarts, stageFor } from './rules';
-import { assignHomerooms } from './homeroom';
+import { HOMEROOM_ON, assignHomerooms } from './homeroom';
 import { toast } from '@/lib/toast';
 import { guardRecordPatch } from './interviewKind';
 
@@ -34,6 +34,7 @@ async function fetchRoster(): Promise<{ students: Student[]; teachers: Teacher[]
 
 /** 담임이 없는(또는 없는 교사를 가리키는) 재학생에게 제35조 규칙으로 담임을 정한다 */
 function fillHomerooms(students: Student[], teachers: Teacher[]): Student[] {
+  if (!HOMEROOM_ON) return students; // 담임 스위치가 꺼져 있으면 채우지 않는다 (오더 Z)
   const ids = new Set(teachers.map(t => t.id));
   const missing = students.filter(s => s.status === '재학' && !ids.has(s.homeroom));
   if (!missing.length) return students;
@@ -351,7 +352,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
     setRoadmapProposal: (roadmapProposal) => setState(x => ({ ...x, roadmapProposal })),
     setReportTemplate: (reportTemplate) => setState(x => ({ ...x, reportTemplate })),
     updateTeacher: (id, patch) => setState(x => ({ ...x, teachers: x.teachers.map(t => (t.id === id ? { ...t, ...patch } : t)) })),
-    removeTeacher: (id) => setState(x => ({ ...x, teachers: x.teachers.filter(t => t.id !== id), students: x.students.map(s => (s.homeroom === id ? { ...s, homeroom: '' } : s)) })),
+    removeTeacher: (id) => setState(x => ({ ...x, teachers: x.teachers.filter(t => t.id !== id), students: HOMEROOM_ON ? x.students.map(s => (s.homeroom === id ? { ...s, homeroom: '' } : s)) : x.students })), // 스위치가 꺼져 있으면 저장된 담임 값을 건드리지 않는다
     saveTextbook: (t) => setState(x => ({ ...x, textbooks: upsert(x.textbooks, t) })),
     removeTextbook: (id) => setState(x => ({ ...x, textbooks: x.textbooks.filter(v => v.id !== id) })),
     saveDiagnostic: (d) => setState(x => ({ ...x, diagnostics: upsert(x.diagnostics, d) })),

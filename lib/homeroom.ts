@@ -11,8 +11,9 @@ import type { Student, Teacher } from './types';
 import { isLeaving, isRetired } from './staff.ts';
 import { today as kstToday } from './rules.ts';
 
-/** 담임 스위치. false = 꺼 둠 (오더 Z, 2026-12-08) */
-export const HOMEROOM_ON = false;
+/** 담임 스위치 (값은 lib/homeroomSwitch.ts 한 곳) */
+import { HOMEROOM_ON } from './homeroomSwitch.ts';
+export { HOMEROOM_ON };
 
 /** 켰을 때 글자 / 껐을 때 글자 */
 export const hrText = <T,>(on: T, off: T, flag = HOMEROOM_ON): T => (flag ? on : off);
