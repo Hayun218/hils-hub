@@ -14,7 +14,7 @@ import CurriculumMap, { CurriculumPrint, type Open, type Entry } from '@/compone
 import ArchiveBar from '@/components/ArchiveBar';
 import { schoolYear } from '@/lib/rules';
 import type { RoadmapDef as RD } from '@/lib/types';
-import { Badge } from '@/components/ui';
+import { Badge, EmptyState } from '@/components/ui';
 import RoadmapCompare from '@/components/RoadmapCompare';
 import { STANDARD_SUBJECTS, newSubjectRoadmap, sortSubjects, withCurrentStages } from '@/lib/curriculum';
 import { subjectKey, subjectKind } from '@/lib/rules';
@@ -130,15 +130,13 @@ export default function TemplatePage() {
       </header>
 
       {ver === '제안' && !hasProp ? (
-        <div className="cur-empty">
-          <h2>아직 제안이 없습니다</h2>
-          <p>현행을 복사해 바꿀 칸만 고치거나, 과목만 있는 빈 지도에서 새로 그립니다. 채택하기 전에는 현행 · 학습 진도 보고서가 그대로입니다.</p>
-          {editable ? <div className="row" style={{ justifyContent: 'center' }}>
+        <EmptyState title="아직 제안이 없습니다" action={editable ? <>
             <button className="btn primary" onClick={() => hub.setRoadmapProposal(JSON.parse(JSON.stringify(hub.roadmaps)))}>현행 복사해서 시작</button>
             {/* 빈 지도: 과목 · 목표 · 보고서 칸은 두고 수업만 비운다 (키출판사 교재안은 2026-12-07 하윤 결정으로 화면에서 뺌) */}
             <button className="btn" onClick={() => hub.setRoadmapProposal((JSON.parse(JSON.stringify(hub.roadmaps)) as RoadmapDef[]).map(r => ({ ...r, tracks: [] })))}>빈 지도에서 시작</button>
-          </div> : <span className="small muted">관리자가 만듭니다.</span>}
-        </div>
+          </> : <span className="small muted">관리자가 만듭니다.</span>}>
+          현행을 복사해 바꿀 칸만 고치거나, 과목만 있는 빈 지도에서 새로 그립니다. 채택하기 전에는 현행 · 학습 진도 보고서가 그대로입니다.
+        </EmptyState>
       ) : ver === '비교' ? <RoadmapCompare cur={hub.roadmaps} prop={hub.roadmapProposal || []} /> : (<>
         {/* 교육과정 지도 (오더 R 방향 전환): 학교급 탭 · 과목 목록 없이 폭 전체. 수업 · 과목을 누르면 그 줄 아래 카드 */}
         {ver === '제안' && <p className="summary-line cur-prop-note"><Badge tone="gold">제안</Badge> 제안을 고치는 중입니다 · 현행은 그대로</p>}

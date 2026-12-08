@@ -127,7 +127,7 @@ function ScoreTable({ level, list, onOpen, openId }: { level: GedLevel; list: Ge
           {list.map(g => {
             const avg = gedAverage(g);
             return (
-              <tr key={g.id} className={`clickable${openId === g.id ? ' on' : ''}`} onClick={() => onOpen(g.id)}>
+              <tr key={g.id} className={`row-link${openId === g.id ? ' on' : ''}`} onClick={() => onOpen(g.id)}>
                 <td><b>{g.round || '회차 미정'}</b><div className="tiny muted">{g.date}</div></td>
                 {subs.map(k => {
                   const v = g.scores[k]; const n = num(v);

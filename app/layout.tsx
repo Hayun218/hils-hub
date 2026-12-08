@@ -19,7 +19,8 @@ export const metadata: Metadata = {
 };
 
 // 휴대폰에서 화면 너비에 맞추고, 주소창 색을 학교 색으로
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#ffffff' };
+// viewportFit cover: 아이폰에서 env(safe-area-inset-*)가 실제 값이 되어 아래 탭이 홈 표시줄 위로 올라간다 (하윤 2026-12-08). 확대 금지 옵션은 넣지 않는다
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#ffffff', viewportFit: 'cover' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

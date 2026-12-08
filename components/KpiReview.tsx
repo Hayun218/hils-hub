@@ -8,7 +8,7 @@
 // 쿼터 돌아보기 점검 (오더 Q 5-3): 지표(할 일은 주별) → 이번 쿼터 돌아보기 → 지난 쿼터(접힌 줄) → 피드백(저장 ≠ 확정) → 발표 평가 · 확정.
 // "확인 · 확정"은 KPI 평가와 돌아보기 확정을 함께, "확정 풀기"는 둘 다 푼다. KPI 장이 없는데 돌아보기를 냈으면 "돌아보기만 확인"(예외).
 import { useEffect, useRef, useState } from 'react';
-import { askDiscard, ConfirmDialog, rebaseOpenValues } from './ui';
+import { askDiscard, ConfirmDialog, rebaseOpenValues, EmptyState } from './ui';
 import { useAuth } from '@/lib/auth';
 import { gradeLabel as gl, today } from '@/lib/rules';
 import { confirmReflection, endedKpiNote, metricsFor, reflectionCloseHint, reflectionOnlyConfirm, pastQuarters, reflectionSubmitted, saveFeedback, unconfirmReflection, writeFor } from '@/lib/quarterReflection';
@@ -306,7 +306,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onGo, onBack }: 
 
           <div className="kpi-self">
             <h3 className="small">변경 요청 이력</h3>
-            {history.length ? history.map((h, n) => <p key={n} className="small"><span className="muted">{(h.at || '').slice(5, 10).replace('-', '/')}</span> {h.text}</p>) : <p className="small muted">없습니다.</p>}
+            {history.length ? history.map((h, n) => <p key={n} className="small"><span className="muted">{(h.at || '').slice(5, 10).replace('-', '/')}</span> {h.text}</p>) : <EmptyState size="sm">없습니다.</EmptyState>}
           </div>
         </details>
         {askClose && <ConfirmDialog title={`${s.name} 학생의 목표를 대신 마감하시겠습니까?`} ok="대신 마감" onClose={() => setAskClose(false)} onOk={() => run({ op: 'closeFor' }, ended ? '대신 마감했습니다. 발표 평가를 고르세요' : '대신 마감했습니다', false, undefined, ended)}>

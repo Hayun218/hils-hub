@@ -11,7 +11,7 @@ import { today, gradeLabel } from '@/lib/rules';
 import { DIAG_GUIDE, DIAG_ROUNDS, DIAG_SUBJECTS, ROUND_LABEL, currentOf, extraThisSemester, lastResult, newExam, semesterLabel } from '@/lib/diagnosis';
 import { deleteFile, openFile, putFile } from '@/lib/fileStore';
 import type { DiagRound, DiagSubject, DiagnosticExam, Student } from '@/lib/types';
-import { ArtLink, Badge, PageHead, YearSelect } from '@/components/ui';
+import { ArtLink, Badge, PageHead, YearSelect, EmptyState } from '@/components/ui';
 import CellInput from '@/components/CellInput';
 import { optionLabel, pickable } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
@@ -58,18 +58,21 @@ function Archive({ onOpen }: { onOpen: (id: string) => void }) {
   };
   return (
     <div className="stack">
-      <div className="card row">
+      <div className="card row diag-new">
         <b style={{ color: 'var(--deep)' }}>새 진단평가</b>
+        <span className="ctl-group">
         <div className="seg">{DIAG_SUBJECTS.map(x => <button key={x} className={subject === x ? 'on' : ''} onClick={() => setSubject(x)}>{x}</button>)}</div>
         <select className="input" value={round} onChange={e => setRound(e.target.value as DiagRound)} aria-label="회차">{DIAG_ROUNDS.map(r => <option key={r} value={r}>{ROUND_LABEL[r]}</option>)}</select>
         <input className="input" type="date" value={date} onChange={e => setDate(e.target.value)} aria-label="날짜" />
         <button className="btn primary" onClick={create}>만들기</button>
+        </span>
         <span className="tiny muted">정기는 재학생 전체가 들어가고, 추가·입학은 응시 학생을 골라 넣습니다.</span>
       </div>
-      <div className="row">
+      {/* 만들기 줄(양식) 아래는 구역 간격, 연도 고르기 → 표는 한 덩어리(--control-gap) (디자인 검수 묶음 1) */}
+      <div className="row diag-year">
         <YearSelect value={Number(year)} onChange={y => setYear(String(y))} years={(years.length ? years : [year]).map(Number)} />
       </div>
-      {list.length === 0 ? <div className="card muted">이 학년도의 진단평가가 없습니다.</div> : (
+      {list.length === 0 ? <EmptyState>이 학년도의 진단평가가 없습니다.</EmptyState> : (
         <div className="card" style={{ padding: 0 }}>
           <table className="t">
             <thead><tr><th>날짜</th><th>과목</th><th>진단평가</th><th>회차</th><th>담당</th><th>응시</th><th>판정</th><th>레벨 변화</th><th>문항지</th></tr></thead>
@@ -78,7 +81,7 @@ function Archive({ onOpen }: { onOpen: (id: string) => void }) {
                 const judged = d.students.filter(id => d.results[id]?.level).length;
                 const moved = d.subject === '문해력' ? 0 : d.students.filter(id => { const r = d.results[id]; const prev = lastResult(hub, id, d.subject, d.date); return r?.level && prev && prev.level !== r.level; }).length;
                 return (
-                  <tr key={d.id} className="clickable" onClick={() => onOpen(d.id)}>
+                  <tr key={d.id} className="row-link" onClick={() => onOpen(d.id)}>
                     <td className="date">{d.date}</td>
                     <td><Badge tone={TONE[d.subject]}>{d.subject}</Badge></td>
                     <td><b>{d.title}</b> <span className="tiny muted">{d.form}</span></td>

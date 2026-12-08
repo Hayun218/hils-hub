@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { useHub } from '@/lib/store';
 import { periodLabel } from '@/lib/reports';
 import ReportSheet from '@/components/ReportSheet';
+import { EmptyState } from '@/components/ui';
 
 function PrintAll() {
   const hub = useHub();
@@ -19,7 +20,7 @@ function PrintAll() {
         <div><Link href="/reports" className="small">← 목록</Link><h1 style={{ margin: '4px 0 0', fontSize: 20, color: 'var(--deep)' }}>{periodLabel(period)} 보고서 {list.length}장</h1></div>
         <button className="btn primary" onClick={() => window.print()} disabled={!list.length}>인쇄 · PDF</button>
       </div>
-      {list.length === 0 && <p className="muted">검토 완료나 발송 상태인 보고서가 없습니다.</p>}
+      {list.length === 0 && <EmptyState>검토 완료나 발송 상태인 보고서가 없습니다.</EmptyState>}
       {list.map(r => <div key={r.id} className="re-paper page-break"><ReportSheet report={r} /></div>)}
     </div>
   );

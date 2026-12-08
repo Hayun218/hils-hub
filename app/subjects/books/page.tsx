@@ -11,7 +11,7 @@ import { can } from '@/lib/permissions';
 import { schoolYear } from '@/lib/rules';
 import { newerEdition, storeLinks } from '@/lib/books';
 import type { BookEdition, Textbook, TextbookUse } from '@/lib/types';
-import { ArtLink, Badge, PageHead, FilterChips } from '@/components/ui';
+import { ArtLink, Badge, PageHead, FilterChips, EmptyState } from '@/components/ui';
 import CellInput from '@/components/CellInput';
 
 const USES: TextbookUse[] = ['주교재', '부교재', '필독서', '검정고시', '참고'];
@@ -76,13 +76,13 @@ export default function BooksPage() {
         refs={<ArtLink no={21} />}
         right={<><Link className="btn" href="/subjects/roadmap">← 교과 로드맵</Link>{editable && <button className="btn primary" onClick={() => setAdding(true)}>+ 교재 추가</button>}</>}
       />
-      <div className="row" style={{ marginBottom: 12 }}>
+      <div className="period-bar">{/* 과목 칩 ↔ 확인 글 = --bar-gap, 줄 → 목록 --control-gap (디자인 검수 묶음 1) */}
         <FilterChips label="과목" options={['전체', ...subjects]} value={subject} onChange={setSubject} />
         <span className="tiny muted">{schoolYear()}학년도 최신판 확인 {checked}/{hub.textbooks.length}{checking ? ` · 「${checking}」 확인 중…` : ''}</span>
       </div>
       {msg && <div className="callout gold small" style={{ marginBottom: 12 }}>{msg}</div>}
       {adding && <BookForm subjects={subjects} initial={{ subject: subject === '전체' ? subjects[0] || '' : subject }} onClose={() => setAdding(false)} />}
-      {list.length === 0 && !adding && <div className="card muted">아직 교재가 없습니다. &ldquo;+ 교재 추가&rdquo;에서 이름을 넣고 찾으면 출판사·판·구매 링크가 채워집니다.</div>}
+      {list.length === 0 && !adding && <EmptyState>아직 교재가 없습니다. &ldquo;+ 교재 추가&rdquo;에서 이름을 넣고 찾으면 출판사·판·구매 링크가 채워집니다.</EmptyState>}
       {groups.map(g => (
         <div key={g} className="stack" style={{ marginBottom: 16 }}>
           <h3 style={{ margin: '4px 0' }}>{g}</h3>

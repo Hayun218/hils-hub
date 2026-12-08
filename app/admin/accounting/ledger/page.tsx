@@ -9,8 +9,7 @@ export default function LedgerPage() {
   if (!can(auth.me, 'accounting')) return <div className="page flat"><PageHead title="회계 장부" /><div className="callout red">회계 승인 권한이 있는 교직원만 봅니다.</div></div>;
   return (
     <div className="page flat">
-      <PageHead title="회계 장부" />
-      <LedgerTab />
+      <LedgerTab title="회계 장부" />
     </div>
   );
 }

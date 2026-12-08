@@ -10,7 +10,7 @@ import { useHub } from '@/lib/store';
 import { today, gradeLabel } from '@/lib/rules';
 import { TRACK_CLASS, TRACK_LABEL, checkChanges, gradStatus, gradSummary, itemsOf, reviewedThisSemester, semesterOf, trackOf, type GradStatus } from '@/lib/graduation';
 import type { GradTrack, Student } from '@/lib/types';
-import { PageHead, ArtLink, Badge, ClassFilter, FilterBar } from '@/components/ui';
+import { PageHead, ArtLink, Badge, ClassFilter, FilterBar, EmptyState } from '@/components/ui';
 import { TeacherCheck, isTeacherKey } from '@/components/GradRecords';
 import GradMark, { GradLegend } from '@/components/GradMark';
 import { undoToast } from '@/lib/toast';
@@ -68,7 +68,7 @@ function Graduation() {
 
 function StatusTab({ students, open, setOpen }: { students: Student[]; open: Open; setOpen: (o: Open) => void }) {
   const tracks = (['초등', '중등', '고등'] as GradTrack[]).map(t => ({ t, list: students.filter(s => trackOf(s) === t) })).filter(x => x.list.length);
-  if (!tracks.length) return <div className="card muted">학생이 없습니다</div>;
+  if (!tracks.length) return <EmptyState>학생이 없습니다</EmptyState>;
   // 범례는 표 위 한 줄, 표(학교급)와 표 사이는 --section-gap (오더 Y)
   return <div className="grad-status">
     <p className="summary-line grad-legend-line"><GradLegend /> 테두리 있는 칸은 눌러서 교사가 확인합니다(교사 기입은 메모도). 숫자 칸을 누르면 그 학생의 학생 자료.</p>

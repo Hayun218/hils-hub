@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { useHub } from '@/lib/store';
 import { today as kstToday } from '@/lib/rules';
 import { daysBetween, dueState, expiryState, nextDue } from '@/lib/recurring';
-import { ListTabs, PageHead, backdropClose } from '@/components/ui';
+import { ListTabs, PageHead, backdropClose, EmptyState } from '@/components/ui';
 import { toast } from '@/lib/toast';
 import type { Cadence, RecurringTask, SchoolDocument } from '@/lib/types';
 import { optionLabel, pickable } from '@/lib/staff';
@@ -58,11 +58,10 @@ export default function RoutinePage() {
         <>
           {tasks.length === 0 ? (
             // 빈 상태: 빈 표 · 0 요약 대신 다음 행동 하나 (오더 M)
-            <div className="routine-empty">
-              <p><b>아직 정기 업무가 없습니다.</b></p>
-              <p className="small muted">처음이면 아래 예시를 눌러 넣어 보세요. 넣은 뒤에도 기한 · 담당을 고치거나 지울 수 있습니다. 직접 쓰려면 오른쪽 위 "+ 정기 업무".</p>
-              <div className="row">{SAMPLES.map(x => <button key={x.title} className="btn sm" onClick={() => hub.saveDuty({ ...x, id: hub.newId('duty') })}>{x.title}</button>)}</div>
-            </div>
+            <EmptyState title="아직 정기 업무가 없습니다."
+              action={SAMPLES.map(x => <button key={x.title} className="btn sm" onClick={() => hub.saveDuty({ ...x, id: hub.newId('duty') })}>{x.title}</button>)}>
+              처음이면 아래 예시를 눌러 넣어 보세요. 넣은 뒤에도 기한 · 담당을 고치거나 지울 수 있습니다. 직접 쓰려면 오른쪽 위 "+ 정기 업무".
+            </EmptyState>
           ) : <>
           <p className="summary-line">
             <span className={late ? 'over' : ''}>지남 <b>{late}</b></span>
@@ -88,10 +87,9 @@ export default function RoutinePage() {
       ) : (
         <>
           {docs.length === 0 ? (
-            <div className="routine-empty">
-              <p><b>아직 문서 · 계약이 없습니다.</b></p>
-              <p className="small muted">화재보험 · 임대차 계약 · 차량 보험 · 소방 점검처럼 만료일이 있는 것을 오른쪽 위 "+ 문서 · 계약"으로 넣으면, 만료 전(기본 30일 전)부터 홈에 뜹니다.</p>
-            </div>
+            <EmptyState title="아직 문서 · 계약이 없습니다.">
+              화재보험 · 임대차 계약 · 차량 보험 · 소방 점검처럼 만료일이 있는 것을 오른쪽 위 "+ 문서 · 계약"으로 넣으면, 만료 전(기본 30일 전)부터 홈에 뜹니다.
+            </EmptyState>
           ) : <>
           <p className="summary-line">
             <span className={expired ? 'over' : ''}>만료 <b>{expired}</b></span>

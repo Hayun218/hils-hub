@@ -12,7 +12,7 @@ import { EXPENSE_CATEGORIES, FIXED_CATEGORIES, autoCategorize, budgetReport, fis
 import { toast } from '@/lib/toast';
 import TuitionCert from '@/components/TuitionCert';
 import type { BankTx, BudgetLine, Discount, FeeCycle, FeeItem, Invoice } from '@/lib/types';
-import { Badge, CountStrip, FilterChips, ListTabs, Select, ask } from '@/components/ui';
+import { Badge, CountStrip, FilterChips, ListTabs, Select, ask, EmptyState } from '@/components/ui';
 import { askRemove } from '@/lib/messages';
 
 type Tab = '당월' | '거래 내역' | '청구' | '예산' | '결산' | '설정';
@@ -54,10 +54,10 @@ export default function Finance() {
       {/* 기간은 머리 아래 첫 줄 왼쪽, 탭을 바꿔도 이 자리는 늘 있다(탭 줄이 움직이지 않게, D1 재무 반드시 4): 예산은 학년도, 설정은 달과 상관없다는 안내 */}
       <div className="period-bar fin-period">
         {tab === '예산'
-          ? <Select label="학년도" value={String(year)} onChange={v => setYear(Number(v))} options={[thisYear + 1, thisYear, thisYear - 1, thisYear - 2].map(y => ({ value: String(y), label: `${y}학년도` }))} />
+          ? <Select title="학년도" value={String(year)} onChange={v => setYear(Number(v))} options={[thisYear + 1, thisYear, thisYear - 1, thisYear - 2].map(y => ({ value: String(y), label: `${y}학년도` }))} />
           : tab === '설정'
             ? <span className="small muted">설정은 모든 달에 적용됩니다</span>
-            : <Select label="달" value={month} onChange={setMonth} options={months.map(m => ({ value: m, label: monthLabel(m) }))} />}
+            : <Select title="달" value={month} onChange={setMonth} options={months.map(m => ({ value: m, label: monthLabel(m) }))} />}
       </div>
       <div className="fin-tabs"><ListTabs<Tab> value={tab} onChange={setTab} items={[
         { key: '당월', label: `${Number(month.slice(5))}월` }, // 고른 달 이름 (manager: "당월"은 딱딱함)
@@ -94,11 +94,9 @@ function MonthTab({ month, today, toCheck, unpaid, name, me, onSetup }: { month:
 
   // 아직 아무것도 없으면(비용표 · 청구 · 거래 내역 0) 안내 하나와 설정으로 가기만 (D1 행정 R1 권장 7)
   if (!f.feeItems.length && !f.invoices.length && !f.bankTx.length) return (
-    <div className="empty-cta">
-      <h3>아직 비용표가 없습니다</h3>
-      <p className="small muted">등록금 · 입학금 같은 비용을 먼저 정하면 학생별 청구가 자동으로 만들어집니다.</p>
-      <button className="btn primary" onClick={onSetup}>설정으로 가기</button>
-    </div>
+    <EmptyState title="아직 비용표가 없습니다" action={<button className="btn primary" onClick={onSetup}>설정으로 가기</button>}>
+      등록금 · 입학금 같은 비용을 먼저 정하면 학생별 청구가 자동으로 만들어집니다.
+    </EmptyState>
   );
 
   return (
@@ -260,7 +258,7 @@ function TxTab({ month, name }: { month: string; name: (id?: string) => string }
           <span className="summary-line">입금 {won(sumIn)} · 출금 {won(sumOut)}</span>
           <datalist id="fin-projects">{projects.map(p => <option key={p} value={p} />)}</datalist>
         </div>
-        {list.length === 0 ? <p className="small muted">{monthLabel(month)} 거래가 없습니다.</p> : (
+        {list.length === 0 ? <EmptyState>{monthLabel(month)} 거래가 없습니다.</EmptyState> : (
           <div className="table-wrap"><table className="t"><thead><tr><th>날짜</th><th>내용</th><th className="num">입금</th><th className="num">출금</th><th className="num">잔액</th><th>연결</th><th>지원사업</th></tr></thead>
             <tbody>{list.map(t => (
               <tr key={t.id}><td className="date" title={t.date}>{dayShort(t.date, kstToday())}</td><td className="tx-memo">{t.memo || '–'}<div className="tiny muted">{t.account}</div></td>
@@ -305,7 +303,7 @@ function InvoiceTab({ month, today, name }: { month: string; today: string; name
           <button className="btn" disabled={!sid || !fid} onClick={addOnce}>{monthLabel(month)}에 청구</button>
         </div>
       )}
-      {byStudent.length === 0 ? <p className="small muted">{monthLabel(month)} 청구가 없습니다. <b>{monthLabel(month)}</b> 탭에서 청구를 만드세요.</p> : (
+      {byStudent.length === 0 ? <EmptyState>{monthLabel(month)} 청구가 없습니다. <b>{monthLabel(month)}</b> 탭에서 청구를 만드세요.</EmptyState> : (
         <div className="table-wrap"><table className="t"><thead><tr><th>학생</th><th>비용</th><th className="num">금액</th><th className="num">낸 돈</th><th>기한</th><th>상태</th></tr></thead>
           <tbody>{byStudent.flatMap(({ s, list }) => list.map((i, k) => (
             <tr key={i.id}><td>{k === 0 ? <b>{s.name}</b> : ''}</td><td>{i.feeName}</td><td className="num">{won(i.amount)}</td><td className="num">{i.paid ? won(i.paid) : '–'}</td><td className="date" title={i.due}>{dayShort(i.due, today)}</td><td><InvoiceBadge i={i} today={today} /></td></tr>
@@ -334,7 +332,7 @@ function SettingsTab() {
       <section>
         <div className="spread"><h2>비용표</h2><button className="btn sm" onClick={addFee}>비용 더하기</button></div>
         <p className="small muted">매월 = 매달 청구, 쿼터 = 3 · 6 · 9 · 12월, 학기 = 3 · 9월, 한 번 = 입학금처럼 청구 탭에서 손으로. 기숙비는 "기숙만"을 켭니다.</p>
-        {f.feeItems.length === 0 ? <p className="small muted">비용이 없습니다. "비용 더하기"로 시작하세요.</p> : (
+        {f.feeItems.length === 0 ? <EmptyState>비용이 없습니다. "비용 더하기"로 시작하세요.</EmptyState> : (
           <div className="table-wrap"><table className="t rows-m"><thead><tr><th>이름</th><th className="num">금액(원)</th><th>주기</th><th className="num">기한(일)</th><th>기숙만</th><th>사용</th></tr></thead>
             <tbody>{f.feeItems.map(x => (
               <tr key={x.id}>
@@ -429,7 +427,7 @@ function BudgetTab({ year }: { year: number }) {
       </table></div>
       <section className="fin-projects">
         <h2>지원사업별</h2>
-        {projects.length === 0 ? <p className="small muted">아직 지원사업이 붙은 거래가 없습니다. 거래 내역의 "지원사업" 칸에 사업 이름을 적으면 여기서 사업별로 모입니다.</p> : (
+        {projects.length === 0 ? <EmptyState>아직 지원사업이 붙은 거래가 없습니다. 거래 내역의 "지원사업" 칸에 사업 이름을 적으면 여기서 사업별로 모입니다.</EmptyState> : (
           <div className="table-wrap"><table className="t">
             <thead><tr><th>사업</th><th className="num">들어온 돈</th><th className="num">쓴 돈</th><th className="num">남은 돈</th><th className="num">거래</th></tr></thead>
             <tbody>{projects.map(p => <tr key={p.project}><td><b>{p.project}</b></td><td className="num">{p.inAmount ? won(p.inAmount) : '–'}</td><td className="num">{p.outAmount ? won(p.outAmount) : '–'}</td><td className="num">{won(p.inAmount - p.outAmount)}</td><td className="num">{p.count}건</td></tr>)}</tbody>
@@ -465,7 +463,7 @@ function CloseTab({ month, today }: { month: string; today: string }) {
           c.toCheck.unpaidInvoices && `미납 청구 ${c.toCheck.unpaidInvoices}건`,
         ].filter(Boolean).join(' · ')}. 월 탭 · 거래 내역 탭에서 정리해 주세요.</div>
       ) : c.totalIn + c.totalOut > 0 ? <p className="small muted no-print">확인할 것이 없습니다. 인쇄해 보관해 주세요.</p> : null}
-      {c.totalIn + c.totalOut === 0 ? <p className="small muted">{monthLabel(month)} 거래가 없습니다. 거래 내역 탭에서 은행 파일을 올리세요.</p> : (
+      {c.totalIn + c.totalOut === 0 ? <EmptyState>{monthLabel(month)} 거래가 없습니다. 거래 내역 탭에서 은행 파일을 올리세요.</EmptyState> : (
         <div className="close-grid">
           <section>
             <h2>들어온 돈</h2>

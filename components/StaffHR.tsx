@@ -6,7 +6,7 @@ import { schoolYear, today as kstToday } from '@/lib/rules';
 import { useHub } from '@/lib/store';
 import { putFile, openFile } from '@/lib/fileStore';
 import type { EmployStatus, SchoolInfo, Teacher } from '@/lib/types';
-import { Badge, CountStrip } from './ui';
+import { Badge, CountStrip, EmptyState } from './ui';
 import CellInput from './CellInput';
 import CertIssue from './CertIssue';
 import { koDate, served } from '@/lib/certificates';
@@ -93,7 +93,7 @@ export function SchoolInfoPanel() {
         {certs.length ? <table className="t small"><thead><tr><th>발급번호</th><th>종류</th><th>대상</th><th>용도</th><th>발급일</th><th>발급자</th></tr></thead>
           <tbody>{certs.map(c => (
             <tr key={c.id}><td>{c.no}</td><td><Badge tone={c.teacherId ? 'green' : 'line'}>{c.kind}</Badge></td><td>{c.teacherId ? hub.teacherName(c.teacherId) : hub.students.find(x => x.id === c.studentId)?.name || ''}</td><td>{c.purpose}</td><td>{koDate(c.issuedAt.slice(0, 10))}</td><td>{c.issuedBy || ''}</td></tr>
-          ))}</tbody></table> : <p className="small muted">아직 발급한 증명서가 없습니다.</p>}
+          ))}</tbody></table> : <EmptyState>아직 발급한 증명서가 없습니다.</EmptyState>}
       </div>
     </>
   );

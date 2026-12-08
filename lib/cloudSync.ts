@@ -4,6 +4,7 @@
 import type { HubState } from './types';
 import { FILE_BUCKET, supabase } from './supabase';
 import { isPrivateKey, json, merge3, PRIVATE_PREFIX, snapshot, toStored, type Stored } from './kv';
+import { channelName } from './realtimeChannel';
 
 /** Supabase의 모든 모음을 읽는다 (RLS가 권한 없는 비공개 줄은 빼고 준다). 하나도 없으면 null (아직 올리기 전) */
 export async function loadCloud(): Promise<Stored | null> {
@@ -79,9 +80,10 @@ export async function pushChanged(local: Stored, prev: Record<string, string>) {
   return { snap, merged };
 }
 
-/** 다른 사람이 바꾼 모음 받기 (value가 undefined면 그 줄이 지워진 것) */
+/** 다른 사람이 바꾼 모음 받기 (value가 undefined면 그 줄이 지워진 것).
+ *  채널 이름은 구독마다 다르게: 같은 이름이면 realtime-js가 아직 안 지워진(이미 subscribe된) 채널을 돌려줘 .on이 던진다 (lib/realtimeChannel.ts) */
 export function subscribe(onChange: (key: string, value: unknown) => void) {
-  const ch = supabase!.channel('hub_kv').on('postgres_changes', { event: '*', schema: 'public', table: 'hub_kv' }, p => {
+  const ch = supabase!.channel(channelName('hub_kv')).on('postgres_changes', { event: '*', schema: 'public', table: 'hub_kv' }, p => {
     if (p.eventType === 'DELETE') {
       const key = (p.old as { key?: string })?.key;
       if (key) onChange(key, undefined);

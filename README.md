@@ -28,6 +28,7 @@ npm test           # 규칙 검사 (node --test, lib/*.test.ts)
 | **로컬** (시안) | 키 없음 | 이 브라우저 localStorage `hils-hub-demo-v2` · 파일은 IndexedDB `hils-hub-files` | 목업, 관리자로 자동 진입 (`NEXT_PUBLIC_AUTO_ADMIN=off`로 끔) |
 
 - 개발 · 검수(로컬 모드): `NEXT_PUBLIC_SUPABASE_URL= NEXT_PUBLIC_SUPABASE_ANON_KEY= SUPABASE_SERVICE_ROLE_KEY= npx next dev -p 3100` — 빈 값이 `.env.local`보다 앞서 운영 DB에 붙지 않는다. 위쪽 막대의 "시안 · 이 브라우저에만 저장" 배지(좁은 폭은 안내 띠)로 확인. 3000은 이관 원본 브라우저 저장소라 쓰지 않는다.
+- 실시간 받기(운영 모드): 다른 교사가 바꾼 모음은 Realtime 채널로 받는다(`lib/cloudSync.ts` subscribe). 채널 이름은 구독마다 다르게 만들고(`lib/realtimeChannel.ts` channelName), 불러오는 도중 정리된 구독은 걸지 않거나 바로 푼다(lateSubscription) — 같은 이름을 다시 쓰면 휴대폰에서 "cannot add postgres_changes callbacks … after subscribe()" 연결 오류가 났다(2026-12-08)
 - 오늘 날짜 `today()`(`lib/rules.ts`, 한국 시간): 운영 모드는 항상 실제 날짜. 로컬 모드는 `NEXT_PUBLIC_DEMO_TODAY`(Vercel 시안 배포용)가 있으면 그 날짜, 없으면 실제 날짜. 학년도 = 달력 해(`schoolYear()`)
 - 선택 키: `OPENAI_API_KEY`(AI 초안, 모델 `OPENAI_MODEL` 기본 gpt-5), `ALADIN_TTB_KEY` 또는 `KAKAO_REST_API_KEY`(교재 최신판 확인)
 
@@ -148,6 +149,13 @@ docs/log/             세션 로그 (날짜별, 오더 · 검수 · 판정 한 �
 docs/sessions.md      세션 운영 규칙 (manager · dev · check, 안전 장치) — 기준 문서
 docs/decisions/       결정 기록 (날짜별, 결정 · 영향 · 관련 오더)
 ```
+
+화면 공통 모양(2026-12-08 디자인 검수 묶음 1, 값은 `app/tokens.css` 컴포넌트 토큰 · 규칙은 `DESIGN.md`):
+- 빈 화면은 `EmptyState`(`components/ui.tsx`, 구역 안 작은 빈 줄은 `size="sm"`) 하나로. 제목 아래 줄 순서는 기간 고르기 + 요약 → 탭 → 반 칩 → 표, 주요 단추는 화면 머리 오른쪽, 기간 고르기 앞 이름표 없음. 한 줄 안 간격은 `--bar-gap`(20) · `--inline-gap`(8) 두 값.
+- 누르기 · 올리기 · 고르기로 크기 · 배치가 바뀌지 않는다(`lib/interactionStable.test.ts`가 상태 규칙을 검사): 탭 · 세그먼트는 굵기 고정, 색 · 바탕 · 밑줄로만 구분. 아이콘 단추(← → · ⋯)는 회색 상자 없는 `IconButton` 40 정사각.
+- 줄 hover: 누를 수 있는 줄(`tr.row-link`)에만, 줄 전체가 둥근 면 하나(좌우 12 바깥 · 모서리 8, `--row-hover*`). 터치에서는 누르는 동안만.
+- 출석: 휴대폰도 다섯 단추(출석 · 지각 · 결석 · 조퇴 · 외출) 한 줄, 지우기는 자리 고정 "×", 휴대폰에서는 사유 칸 · 벌점 단추 없이 체크만(웹은 그대로).
+- 휴대폰(≤760): 화면 머리 단추는 웹과 같은 40 · 내용 폭(안 들어가면 제목 아래 줄 왼쪽), 서랍은 아래 탭 "더보기" 쪽인 오른쪽에서 열림, 아래 탭 64 + 아이폰 안전 영역(`viewport-fit=cover`, `--safe-*` · `--tabbar-h`). 로그인 화면은 스크롤 없이 가운데보다 조금 위. 학생 상세의 상태 배지는 이름 옆(`PageHead` `badge`).
 
 창(`.modal-bg`)을 닫을 때: 바깥 누르기 · Esc · 창 안 "닫기 · 취소"(또는 aria-label 닫기 · data-close) 세 길이 같은 검사(`lib/discard.ts`)를 탄다. 창을 연 뒤 글 칸(글 · 숫자 · 날짜)을 고쳤으면 화면 안 창 "적어 둔 내용이 사라집니다"(계속 쓰기 / 버리고 닫기)로 묻고, 고르기 · 체크만 바꿨거나 원래 값으로 되돌렸거나 열 때 값 그대로면 바로 닫는다. 저장 단추로 닫으면 묻지 않는다 (`components/DiscardAsk.tsx`, app/layout에 한 번). 칸을 떠날 때 저장하는 창은 `.modal-bg`에 `data-autosave`(교직원 상세, Esc는 먼저 칸에서 포커스를 빼 저장한 뒤 닫는다), 창을 닫지 않고 저장하는 단추는 저장 뒤 `rebaseOpenValues(단추)`, "돌아가기" 같은 다른 글자의 닫는 단추는 `data-close`.
 

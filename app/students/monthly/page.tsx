@@ -50,7 +50,7 @@ export default function MonthlyPage() {
         title="월간 일지"
       />
       <div className="report-bar">
-        <Select label="달" value={month} onChange={v => { setMonth(v); setOpenId(null); }} options={list.map(m => ({ value: m, label: `${m.slice(0, 4)}년 ${Number(m.slice(5))}월` }))} />
+        <Select title="달" value={month} onChange={v => { setMonth(v); setOpenId(null); }} options={list.map(m => ({ value: m, label: `${m.slice(0, 4)}년 ${Number(m.slice(5))}월` }))} />
         <p className="summary-line">
           <span>확인 <b>{count('확인')}</b></span>
           <span>발송 <b>{count('발송')}</b> / {rows.length}</span>

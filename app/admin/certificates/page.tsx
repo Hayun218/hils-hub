@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { STAFF_KINDS, canDecide, kindsFor, koDate, rejectRequest } from '@/lib/certificates';
 import type { CertKind, CertRequest } from '@/lib/types';
-import { PageHead, ListTabs, Badge, backdropClose } from '@/components/ui';
+import { PageHead, ListTabs, Badge, backdropClose, EmptyState } from '@/components/ui';
 import { toast } from '@/lib/toast';
 import CertIssue, { reprintCert } from '@/components/CertIssue';
 import { SchoolInfoPanel } from '@/components/StaffHR';
@@ -66,7 +66,7 @@ export default function CertificatesPage() {
             ))}</tbody>
           </table>
         </div>
-      ) : <p className="rec-empty">{admin ? '아직 신청이 없습니다. 교직원은 마이페이지, 학생은 학생 화면에서 신청합니다.' : '아직 학생 신청이 없습니다. 학생은 학생 화면 "신청"에서 신청합니다.'}</p>)}
+      ) : <EmptyState>{admin ? '아직 신청이 없습니다. 교직원은 마이페이지, 학생은 학생 화면에서 신청합니다.' : '아직 학생 신청이 없습니다. 학생은 학생 화면 "신청"에서 신청합니다.'}</EmptyState>)}
       {tab === '발급 대장' && admin && <Ledger />}
       {tab === '내 신청' && <MyRequests head={false} />}
       {rejecting && <RejectDialog r={rejecting} by={auth.me?.name || ''} onClose={() => setRejecting(null)} />}
@@ -88,7 +88,7 @@ function Ledger() {
         ))}</tbody>
       </table>
     </div>
-  ) : <p className="rec-empty">아직 발급한 증명서가 없습니다.</p>;
+  ) : <EmptyState>아직 발급한 증명서가 없습니다.</EmptyState>;
 }
 
 /** 반려: 화면 안 창에서 사유를 적어야 반려된다 (오더 C, prompt 없앰) */
@@ -148,7 +148,7 @@ function MyRequests({ head = true }: { head?: boolean }) {
         </div>
         {mine.length ? <ul className="gr-list">{mine.map(r => (
           <li key={r.id}><span className="rec-date">{r.requestedAt.slice(0, 10)}</span><span className="rec-title">{r.kind} · {r.purpose}</span><span className="rec-files"><Badge tone={TONE[r.status]}>{r.status}</Badge>{r.note && <span className="tiny muted">{r.note}</span>}</span><span /></li>
-        ))}</ul> : <p className="rec-empty">신청한 증명서가 없습니다.</p>}
+        ))}</ul> : <EmptyState>신청한 증명서가 없습니다.</EmptyState>}
       </>}
     </div>
   );

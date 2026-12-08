@@ -93,7 +93,7 @@ export default function PlansPage() {
           <thead><tr><th>과목</th><th>대상</th><th>학년도</th><th>담당</th><th>주차 계획</th><th>상태</th><th /></tr></thead>
           <tbody>
             {hub.syllabi.filter(p => p.year === yf).map(p => (
-              <tr key={p.id} className="clickable" onClick={() => setOpenId(p.id)}>
+              <tr key={p.id} className="row-link" onClick={() => setOpenId(p.id)}>
                 <td><b>{p.subject}</b> <SubjectKindBadge kind={subjectKind(p.subject)} /></td><td className="small">{p.target || '-'}</td><td className="small">{p.year}</td>
                 <td className="small">{p.teacher ? hub.teacherName(p.teacher) : '-'}</td><td className="small">{filled(p)}주 작성</td>
                 <td><Badge tone={TONE[p.status]}>{p.status}</Badge></td>

@@ -11,6 +11,7 @@ import { Badge, FormLink } from './ui';
 import { defaultTeacher, optionLabel, pickable } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
 import { homeroomAuthors } from '@/lib/homeroom';
+import { recordDetail } from '@/lib/recordDetail';
 
 export const TYPE_LABEL: Record<RecordType, string> = {
   diagnosis: '진단', level: '레벨', reading: '독서', merit: '상점', demerit: '벌점', incident: '지도 사유', interview: '면담',
@@ -21,15 +22,7 @@ export const TYPE_TONE: Record<RecordType, 'green' | 'gold' | 'orange' | 'red' |
 
 export function RecordItem({ r, showStudent }: { r: StudentRecord; showStudent?: boolean }) {
   const hub = useHub();
-  const d = r.data;
-  const detail =
-    r.type === 'merit' || r.type === 'demerit' ? `${r.type === 'merit' ? '+' : '−'}${d.points}점 · ${d.area}${d.action ? ` · ${d.action}` : ''}`
-    : r.type === 'incident' ? `${d.reason} · ${stepLabel(d.step as number)} · ${d.fact}`
-    : r.type === 'interview' ? [d.story, d.guidance, d.summary, d.promise && `합의: ${d.promise}`].filter(Boolean).join(' / ')
-    : r.type === 'level' ? `${d.subject} ${d.from || '-'} → ${d.to}`
-    : r.type === 'reading' ? `${d.category}${d.report ? ' · 보고서 제출' : ''}`
-    : r.type === 'diagnosis' ? Object.entries(d).map(([k, v]) => `${k}: ${v}`).join(' / ')
-    : '';
+  const detail = recordDetail(r);
   return (
     <li>
       <span className="date">{r.date}</span>
@@ -40,7 +33,7 @@ export function RecordItem({ r, showStudent }: { r: StudentRecord; showStudent?:
           <span className="ttl">{r.title}</span>
           {r.private && <Badge tone="line">비공개</Badge>}
         </div>
-        <div className="small" style={{ marginTop: 2 }}>{detail}</div>
+        {detail && <div className="small" style={{ marginTop: 2 }}>{detail}</div>}
         <div className="meta">{hub.teacherName(r.author)}</div>
       </div>
     </li>

@@ -10,7 +10,7 @@ import { can } from '@/lib/permissions';
 import { invoiceFor } from '@/lib/finance';
 import type { RecordType, Student } from '@/lib/types';
 import { today, QUARTER_LABEL, age, demeritsInQuarter, gradeLabel, guidanceCount, meritsInQuarter, quarterOf, stageFor } from '@/lib/rules';
-import { backdropClose, PageHead, Badge, StatusBadge, ArtLink } from '@/components/ui';
+import { backdropClose, PageHead, Badge, StatusBadge, ArtLink, EmptyState } from '@/components/ui';
 import StudentEdit from '@/components/StudentEdit';
 import { toast } from '@/lib/toast';
 import StudentTop from '@/components/StudentFlow';
@@ -78,9 +78,9 @@ function StudentPage() {
         back={{ href: '/students', label: '학생 명단' }}
         title={s.name}
         desc={<>{gradeLabel(s.birthYear)}{gradeLabel(s.birthYear).startsWith('만') ? '' : ` · ${age(s.birthYear)}세`} · {s.schoolLevel} · {s.boarding ? '기숙' : '통학'}{HOMEROOM_ON && ` · 담임 ${hub.teacherName(s.homeroom)}`}</>}
+        /* 입학 절차 중이면 단계 낱말(상담 · 합격 …), 아니면 학적 상태. 표시는 이름 바로 옆, 머리 오른쪽에는 단추만 (하윤 2026-12-08). 입학 절차의 주요 단추는 아래 "입학 절차" 구역 하나 (오더 AA) */
+        badge={stageOf(s) ? <Badge tone={stageOf(s) === '합격' ? 'green' : stageOf(s) === '보류' || stageOf(s) === '불합격' ? 'line' : 'gold'}>{stageOf(s)}</Badge> : <StatusBadge s={s.status} />}
         right={<>
-          {/* 입학 절차 중이면 단계 낱말(상담 · 합격 …), 아니면 학적 상태. 입학 절차의 주요 단추는 아래 "입학 절차" 구역 하나 (오더 AA) */}
-          {stageOf(s) ? <Badge tone={stageOf(s) === '합격' ? 'green' : stageOf(s) === '보류' || stageOf(s) === '불합격' ? 'line' : 'gold'}>{stageOf(s)}</Badge> : <StatusBadge s={s.status} />}
           {s.status === '재학' && <div className="more">
             <button className="btn primary" onClick={() => { setWrite(!write); setMore(false); }} aria-expanded={write}>기록 쓰기 ▾</button>
             {write && <div className="more-menu" onMouseLeave={() => setWrite(false)} onClick={() => setWrite(false)}>
@@ -122,7 +122,7 @@ function StudentPage() {
           <ul className="timeline">
             {shown.map(r => <RecordItem key={r.id} r={r} />)}
           </ul>
-          {shown.length === 0 && <p className="sd-empty">아직 기록이 없습니다. 면담 · 상점 · 벌점 · 독서 기록이 여기에 날짜순으로 모입니다.</p>}
+          {shown.length === 0 && <EmptyState>아직 기록이 없습니다. 면담 · 상점 · 벌점 · 독서 기록이 여기에 날짜순으로 모입니다.</EmptyState>}
           {/* 검정고시는 학생 기록 아래 (오른쪽 칸만 길어져 왼쪽 아래가 비던 것) */}
           {showGed && <div className="sd-main-more"><GedPanel s={s} /></div>}
         </section>
@@ -247,7 +247,7 @@ function QuarterSummary({ s, onReport }: { s: Student; onReport: () => void }) {
     <section>
       <h2>{periodLabel(period)}</h2>
       {!(days.length || rep || now.length || month.length || ged.length || yearRows.length)
-        ? <p className="muted small" style={{ margin: 0 }}>{q}쿼터 기록이 아직 없습니다.</p>
+        ? <EmptyState size="sm">{q}쿼터 기록이 아직 없습니다.</EmptyState>
         : <nav className="sd-links sd-quarter">
           {days.length > 0 && <Link href="/records/attendance"><span className="sd-q-k">출결</span><span className="sd-q-v">{days.length}일 · 지각 {cnt('지각')} · 결석 {cnt('결석')} · 조퇴 {cnt('조퇴')}</span><span aria-hidden="true">›</span></Link>}
           {rep && <button type="button" onClick={onReport}><span className="sd-q-k">진도 보고서</span><span className="sd-q-v">{rep.status} · 과목 평가 {rep.comments.filter(c => c.text.trim()).length}/{rep.comments.length}</span><span aria-hidden="true">›</span></button>}

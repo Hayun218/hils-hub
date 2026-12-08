@@ -5,7 +5,7 @@ import { askRemove, askOverwrite } from '@/lib/messages';
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import type { ArchiveEntry } from '@/lib/types';
-import { YearSelect } from '@/components/ui';
+import { YearSelect, EmptyState } from '@/components/ui';
 
 /** years를 주면 "보관" 앞에서 학년도를 고른다 (준비 화면: 올해 · 다음 해). label은 고른 해로 만든다 */
 /** size 'md': 화면 머리 한 줄(높이 40)에 들어갈 때. 기본 'sm'(32)은 도구 줄 · ⋯ 메뉴 안 */
@@ -33,7 +33,7 @@ export default function ArchiveBar({ kind, label, year, years, current, onRestor
           <div className="modal wide" onClick={e => e.stopPropagation()}>
             <h2>보관함</h2>
             <p className="small muted" style={{ marginTop: 0 }}>학년도마다 보관해 두면 지난해 것을 보고 불러올 수 있습니다.</p>
-            {list.length === 0 && <p className="small muted">보관한 판이 없습니다.</p>}
+            {list.length === 0 && <EmptyState size="sm">보관한 판이 없습니다.</EmptyState>}
             <ul className="rec-list">
               {list.map(a => (
                 <li key={a.id}><div className="rec-row" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
