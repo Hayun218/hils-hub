@@ -91,7 +91,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
     if ('error' in r) { toast(r.error, 'error'); return; }
     hub.saveQuarterKpi(r);
     also?.(); // KPI가 저장된 뒤에만 (돌아보기 확정 · 풀기가 KPI와 어긋나지 않게)
-    toast(done);
+    toast(done, 'ok');
     const after = queue[pos + 1];
     // KPI는 저장됐다. 적어 둔 피드백을 함께 저장하지 않는 일이면 공통 묻는 창을 거쳐 넘어간다
     // 끝난 쿼터 대신 마감: 창을 연 채 발표 평가 칸으로 (manager 13:30), 포커스는 발표 평가 첫 단추 (check 권장, 패턴 3-4)
@@ -139,7 +139,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
           </table>
         )}
 
-        {k && <KpiChangeDecide k={k} onDecide={op => run(op, op.op === 'approveChange' ? '변경 요청을 승인했습니다' : '변경 요청을 반려했습니다', false, undefined, true)} />}
+        {k && <KpiChangeDecide k={k} onDecide={op => run(op, op.op === 'approveChange' ? `${s.name} 변경 요청을 승인했습니다` : `${s.name} 변경 요청을 반려했습니다`, false, undefined, true)} />}
         {edit && (
           <div className="kpi-sub">
             <b className="small">{k?.items.find(i => i.id === edit.itemId)?.name}</b>

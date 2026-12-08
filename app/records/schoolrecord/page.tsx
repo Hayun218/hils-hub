@@ -205,7 +205,7 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
                 {sync.summary.length > 0 && <ul className="sr-sync-list">{sync.summary.map(x => <li key={x}>{x}</li>)}</ul>}
                 {sync.conflicts.length > 0 && <>
                   <p className="small">손으로 고친 칸입니다. 새 값으로 바꿀 칸만 골라 주세요.</p>
-                  <ul className="sr-sync-list">{sync.conflicts.map(c => (
+                  <ul className="sr-sync-list picks">{sync.conflicts.map(c => (
                     <li key={c.key}><label className="check small"><input type="checkbox" checked={sync.chosen.has(c.key)} onChange={e => setSync(v => { if (!v) return v; const n = new Set(v.chosen); if (e.target.checked) n.add(c.key); else n.delete(c.key); return { ...v, chosen: n }; })} /> {c.label}: <span className="muted">{c.from}</span> → <b>{c.to}</b></label></li>
                   ))}</ul>
                 </>}

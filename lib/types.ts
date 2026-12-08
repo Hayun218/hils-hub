@@ -525,9 +525,9 @@ export interface SchoolRecordSubject {
   detail: string; // 세부능력 및 특기사항
   note?: string;
 }
-export interface SrBook { area: string; semester: string; books: string }
+export interface SrBook { area: string; semester: string; books: string } // 독서활동: 영역(공통·문학·신앙 …), 학기, 책(지은이)
 export type SrCause = { 질병: number; 미인정: number; 기타: number };
-export interface SrAttendance { days: number; perfect: boolean; grid: { 결석: SrCause; 지각: SrCause; 조퇴: SrCause; 결과: SrCause } } // 독서활동: 영역(공통·문학·신앙 …), 학기, 책(지은이)
+export interface SrAttendance { days: number; perfect: boolean; grid: { 결석: SrCause; 지각: SrCause; 조퇴: SrCause; 결과: SrCause } } // 기록 반영 때 저장한 출결
 export interface SchoolRecordDoc {
   id: string;
   studentId: string;
