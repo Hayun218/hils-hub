@@ -11,6 +11,7 @@ import { buildMonthly, monthlyText } from '@/lib/monthlyLog';
 import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
 import { toast, undoToast } from '@/lib/toast';
 import type { MonthlyLog } from '@/lib/types';
+import { myHomeroomStudents } from '@/lib/homeroom';
 
 type St = MonthlyLog['status'];
 const STATES: (St | '전체')[] = ['전체', '작성중', '확인', '발송'];
@@ -25,7 +26,7 @@ export default function MonthlyPage() {
   const list = useMemo(() => months(kstToday()), []);
   const [month, setMonth] = useState(list[0]);
   const myId = auth.me?.teacherId;
-  const hasMine = !!myId && hub.students.some(s => s.status === '재학' && s.homeroom === myId);
+  const hasMine = myHomeroomStudents(hub.students, myId).length > 0; // 담임 스위치가 꺼져 있으면 늘 false (오더 Z)
   const [cls, setCls] = useState(hasMine ? '내 담임' : '전체');
   const [state, setState] = useState<St | '전체'>('전체');
   const [openId, setOpenId] = useState<string | null>(null);

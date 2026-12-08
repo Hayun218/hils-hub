@@ -10,6 +10,7 @@ import { today, gradeLabel } from '@/lib/rules';
 import { mondayOf, planProgress, planState, type PlanState } from '@/lib/studyPlan';
 import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
 import { toast } from '@/lib/toast';
+import { myHomeroomStudents } from '@/lib/homeroom';
 
 const shift = (d: string, n: number) => {
   const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + n);
@@ -31,7 +32,7 @@ function PlansPage() {
   const weeks = useMemo(() => Array.from({ length: 8 }, (_, i) => shift(thisWeek, -7 * i)), [thisWeek]);
   const [week, setWeek] = useState(thisWeek);
   const myId = auth.me?.teacherId;
-  const hasMine = !!myId && hub.students.some(s => s.status === '재학' && s.homeroom === myId);
+  const hasMine = myHomeroomStudents(hub.students, myId).length > 0; // 담임 스위치가 꺼져 있으면 늘 false (오더 Z)
   // ?student=로 들어오면(쿼터 KPI 검토 창의 "주간 계획 보기") 그 학생을 연 채로, 반은 전체
   const initial = params.get('student');
   const [cls, setCls] = useState(hasMine && !initial ? '내 담임' : '전체');

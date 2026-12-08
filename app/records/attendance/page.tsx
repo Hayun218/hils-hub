@@ -7,6 +7,7 @@ import type { AttendanceStatus, Student } from '@/lib/types';
 import { PageHead, Badge, CLASS_OPTIONS, FilterBar, FilterChips, CountStrip, type Tone } from '@/components/ui';
 import { defaultTeacher } from '@/lib/staff';
 import { undoToast } from '@/lib/toast';
+import { myHomeroomStudents } from '@/lib/homeroom';
 
 const STATUSES: AttendanceStatus[] = ['출석', '지각', '결석', '조퇴', '외출'];
 const MARK: Record<AttendanceStatus, string> = { 출석: '○', 지각: '지', 결석: '결', 조퇴: '조', 외출: '외' };
@@ -26,7 +27,7 @@ export default function AttendancePage() {
   const auth = useAuth();
   // 담임 계정이면 "내 담임"을 먼저 보여 준다 (담임은 자기 학생만 체크하고 예외만 고친다)
   const myId = auth.me?.teacherId;
-  const hasMine = !!myId && hub.students.some(s => s.status === '재학' && s.homeroom === myId);
+  const hasMine = myHomeroomStudents(hub.students, myId).length > 0; // 담임 스위치가 꺼져 있으면 늘 false (오더 Z)
   const [cls, setCls] = useState('전체');
   const [picked, setPicked] = useState(false);
   useEffect(() => { if (hasMine && !picked) setCls('내 담임'); }, [hasMine, picked]);
