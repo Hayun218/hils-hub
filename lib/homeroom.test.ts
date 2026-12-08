@@ -26,3 +26,11 @@ test('끈 상태: 내 담임은 늘 비고, 범위는 전체 — 저장된 담�
   assert.equal(hrText('담임 한마디', '교사 한마디', false), '교사 한마디');
   assert.equal(hrText('담임 한마디', '교사 한마디'), '교사 한마디'); // 기본값 = 스위치
 });
+
+test('작성자 기본값의 담임 후보: 켜면 학생 담임(+담임 교사들), 끄면 없음', async () => {
+  const { homeroomAuthors } = await import('./homeroom.ts');
+  const ts = [{ id: 't1', homeroomFor: '중고등' }, { id: 't2' }] as never[];
+  assert.deepEqual(homeroomAuthors({ homeroom: 't2' }, ts, true, true), ['t2', 't1']);
+  assert.deepEqual(homeroomAuthors({ homeroom: 't2' }, ts, false, true), ['t2']);
+  assert.deepEqual(homeroomAuthors({ homeroom: 't2' }, ts, true, false), []);
+});

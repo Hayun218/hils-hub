@@ -24,6 +24,12 @@ export function myHomeroomStudents(students: Student[], teacherId: string | unde
   return students.filter(s => s.status === '재학' && s.homeroom === teacherId);
 }
 
+/** 새 기록 작성자 기본값의 담임 후보 (defaultTeacher에 펼쳐 넣는다): 켜져 있으면 학생의 담임(withAll이면 담임 교사들까지), 꺼져 있으면 없음 */
+export function homeroomAuthors(s: Pick<Student, 'homeroom'> | undefined, teachers: Teacher[], withAll = true, flag = HOMEROOM_ON): string[] {
+  if (!flag) return [];
+  return [s?.homeroom || '', ...(withAll ? teachers.filter(t => t.homeroomFor).map(t => t.id) : [])];
+}
+
 /** 할 일 · 목록 범위: 켜져 있고 내 담임 학생이 있으면 그 학생만, 아니면 넘긴 학생 전부 */
 export function scopeStudents<S extends Pick<Student, 'id' | 'homeroom'>>(students: S[], teacherId: string | undefined, all: Student[], flag = HOMEROOM_ON): S[] {
   const mine = myHomeroomStudents(all, teacherId, flag);

@@ -10,6 +10,7 @@ import { today, MERIT_ITEMS, DEMERIT_ITEMS, demeritsInQuarter, guidanceCount, qu
 import { Badge, FormLink } from './ui';
 import { defaultTeacher, optionLabel, pickable } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
+import { homeroomAuthors } from '@/lib/homeroom';
 
 export const TYPE_LABEL: Record<RecordType, string> = {
   diagnosis: '진단', level: '레벨', reading: '독서', merit: '상점', demerit: '벌점', incident: '지도 사유', interview: '면담',
@@ -62,7 +63,7 @@ function useBase(s: Student) {
   const hub = useHub();
   const auth = useAuth();
   // 기록 교사 기본값: 로그인한 교직원과 연결된 교사 → 담임 → 첫 교사 (퇴직자는 건너뜀, lib/staff.ts)
-  const [author, setAuthor] = useState(() => defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId, s.homeroom));
+  const [author, setAuthor] = useState(() => defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId, ...homeroomAuthors(s, hub.teachers, false)));
   const [date, setDate] = useState(today());
   return { author, setAuthor, date, setDate };
 }

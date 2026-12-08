@@ -7,7 +7,7 @@ import type { AttendanceStatus, Student } from '@/lib/types';
 import { PageHead, Badge, CLASS_OPTIONS, FilterBar, FilterChips, CountStrip, type Tone } from '@/components/ui';
 import { defaultTeacher } from '@/lib/staff';
 import { undoToast } from '@/lib/toast';
-import { myHomeroomStudents } from '@/lib/homeroom';
+import { myHomeroomStudents, homeroomAuthors } from '@/lib/homeroom';
 
 const STATUSES: AttendanceStatus[] = ['출석', '지각', '결석', '조퇴', '외출'];
 const MARK: Record<AttendanceStatus, string> = { 출석: '○', 지각: '지', 결석: '결', 조퇴: '조', 외출: '외' };
@@ -132,7 +132,7 @@ function AttRow({ s, date }: { s: Student; date: string }) {
           {e?.status === '지각' && (demerit
             ? <Badge tone="orange">벌점 1 · 저녁 설거지</Badge>
             : <button className="btn sm" title="별표 8: 지각 벌점 1점, 즉시 조치 당일 저녁 설거지" onClick={() => {
-              const created = hub.addRecord({ studentId: s.id, type: 'demerit', date, title: '지각', author: defaultTeacher(hub.teachers, today(), auth.me?.teacherId, s.homeroom), private: false, data: { points: 1, area: '생활', action: '당일 저녁 설거지' } });
+              const created = hub.addRecord({ studentId: s.id, type: 'demerit', date, title: '지각', author: defaultTeacher(hub.teachers, today(), auth.me?.teacherId, ...homeroomAuthors(s, hub.teachers, false)), private: false, data: { points: 1, area: '생활', action: '당일 저녁 설거지' } });
               // 기록 뒤 알림 + 되돌리기 (check 1차 (7)). 이 벌점으로 지도 사유가 생겼으면 그것도 같이 되돌림(removeRecord가 fromRecord도 지움)
               const inc = created.filter(r => r.type === 'incident').length;
               undoToast(`${s.name} 지각 벌점 1점 · 저녁 설거지를 기록했습니다${inc ? ` · 지도 사유 ${inc}건이 생겼습니다` : ''}`, () => hub.removeRecord(created[0].id));
