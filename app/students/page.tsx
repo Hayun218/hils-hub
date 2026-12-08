@@ -8,7 +8,7 @@ import { useAuth } from '@/lib/auth';
 import StudentEdit from '@/components/StudentEdit';
 import RosterExport from '@/components/RosterExport';
 import { HOMEROOM_ON, homeroomCandidates } from '@/lib/homeroom';
-import { schoolYear, age, gradeLabel } from '@/lib/rules';
+import { schoolYear, age, gradeLabel, schoolLevelOf } from '@/lib/rules';
 import { backdropClose, PageHead, Badge, StatusBadge, ArtLink, ListTabs, FilterBar, ClassFilter } from '@/components/ui';
 import { optionLabel, pickable } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
@@ -129,7 +129,7 @@ function AddStudent({ onClose }: { onClose: () => void }) {
   const [guardian, setGuardian] = useState('');
   const [phone, setPhone] = useState('');
   const [status, setStatus] = useState<StudentStatus>('체험입학');
-  const schoolLevel: SchoolLevel = schoolYear() - birthYear - 6 <= 6 ? '초등' : '중고등';
+  const schoolLevel: SchoolLevel = schoolLevelOf(birthYear);
   const teachers = homeroomCandidates(hub.teachers);
 
   // 빠진 칸이면 단추는 늘 눌리고 칸 아래 한 줄 + 그 칸 포커스 (오더 U 패턴 4-1, check 1차 (11))

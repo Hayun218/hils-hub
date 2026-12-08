@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useHub } from '@/lib/store';
-import { today, gradeLabel } from '@/lib/rules';
+import { today, gradeLabel, schoolLevelOf } from '@/lib/rules';
 import { advance, hold, ro, stageOf } from '@/lib/admission';
 import { Badge, ConfirmDialog, ListTabs, PageHead, backdropClose } from '@/components/ui';
 import { toast, undoToast } from '@/lib/toast';
@@ -111,9 +111,8 @@ function InquiryModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
     setErr(e);
     if (e.name) { nameRef.current?.focus(); return; }
     if (e.birthYear) { byRef.current?.focus(); return; }
-    const age = y - by;
     hub.addStudent({
-      name: f.name.trim(), birthYear: by, schoolLevel: age <= 13 ? '초등' : '중고등', boarding: false, status: '문의', homeroom: '',
+      name: f.name.trim(), birthYear: by, schoolLevel: schoolLevelOf(by, y), boarding: false, status: '문의', homeroom: '',
       guardian: f.guardian.trim(), guardianPhone: f.guardianPhone.trim(), consent: false, devicesSubmitted: false,
       admission: { stage: '문의', inquiredAt: today(), source: f.source.trim() || undefined, note: f.note.trim() || undefined },
     });
