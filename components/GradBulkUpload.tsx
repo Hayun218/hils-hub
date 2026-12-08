@@ -57,7 +57,7 @@ export default function GradBulkUpload({ onClose }: { onClose: () => void }) {
       {done && <p className="small" style={{ color: 'var(--brand)', margin: '8px 0 0' }}>{done}</p>}
       {pending.length > 0 && (
         <>
-          <table className="t small" style={{ marginTop: 10 }}>
+          <div className="table-wrap" style={{ marginTop: 10 }}><table className="t small">
             <thead><tr><th>파일</th><th>학생</th><th>종류</th><th>제목 (독서록은 책 제목)</th><th /></tr></thead>
             <tbody>
               {pending.map((p, i) => (
@@ -70,7 +70,7 @@ export default function GradBulkUpload({ onClose }: { onClose: () => void }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           <div className="row" style={{ justifyContent: 'flex-end', marginTop: 8 }}>
             {pending.some(p => !p.studentId) && <span className="tiny muted">학생을 고르지 않은 파일은 남겨 둡니다</span>}
             <button className="btn primary" onClick={save} disabled={busy || !pending.some(p => p.studentId)}>{busy ? '올리는 중…' : `${pending.filter(p => p.studentId).length}개 저장`}</button>

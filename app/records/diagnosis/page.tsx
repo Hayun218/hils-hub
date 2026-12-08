@@ -3,6 +3,7 @@
 // 그 밖에는 학생이 쿼터별 정기 면담에서 신청하고 면담한 교사가 과목 교사와 시행을 정하면 추가로 본다 (학기마다 1회까지).
 // 회차별로 문항지와 결과를 학년도별로 보관하고, 판정 레벨을 학생 레벨에 반영한다.
 import { ask } from '@/components/ui';
+import { rowLink } from '@/components/ui';
 import { askRemove } from '@/lib/messages';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
@@ -74,23 +75,24 @@ function Archive({ onOpen }: { onOpen: (id: string) => void }) {
       </div>
       {list.length === 0 ? <EmptyState>이 학년도의 진단평가가 없습니다.</EmptyState> : (
         <div className="card" style={{ padding: 0 }}>
-          <table className="t">
-            <thead><tr><th>날짜</th><th>과목</th><th>진단평가</th><th>회차</th><th>담당</th><th>응시</th><th>판정</th><th>레벨 변화</th><th>문항지</th></tr></thead>
+          <table className="t m-rows">
+            <thead><tr><th>날짜</th><th>과목</th><th>진단평가</th><th>회차</th><th>담당</th><th>응시</th><th>판정</th><th>레벨 변화</th><th>문항지</th><th /></tr></thead>
             <tbody>
               {list.map(d => {
                 const judged = d.students.filter(id => d.results[id]?.level).length;
                 const moved = d.subject === '문해력' ? 0 : d.students.filter(id => { const r = d.results[id]; const prev = lastResult(hub, id, d.subject, d.date); return r?.level && prev && prev.level !== r.level; }).length;
                 return (
-                  <tr key={d.id} className="row-link" onClick={() => onOpen(d.id)}>
+                  <tr key={d.id} {...rowLink(() => onOpen(d.id))}>
                     <td className="date">{d.date}</td>
-                    <td><Badge tone={TONE[d.subject]}>{d.subject}</Badge></td>
-                    <td><b>{d.title}</b> <span className="tiny muted">{d.form}</span></td>
+                    <td className="m-end"><Badge tone={TONE[d.subject]}>{d.subject}</Badge></td>
+                    <td className="m-main"><b>{d.title}</b> <span className="tiny muted">{d.form}</span></td>
                     <td className="small">{d.round}</td>
                     <td className="small">{hub.teacherName(d.teacher)}</td>
-                    <td>{d.students.length}명</td>
-                    <td>{judged}/{d.students.length}</td>
-                    <td>{d.subject === '문해력' ? '-' : moved ? <Badge tone="gold">{moved}명</Badge> : <span className="tiny muted">없음</span>}</td>
-                    <td className="small">{d.files.length ? `${d.files.length}개` : '-'}</td>
+                    <td data-label="응시">{d.students.length}명</td>
+                    <td data-label="판정">{judged}/{d.students.length}</td>
+                    <td data-label="레벨 변화">{d.subject === '문해력' ? '-' : moved ? <Badge tone="gold">{moved}명</Badge> : <span className="tiny muted">없음</span>}</td>
+                    <td className="small m-hide">{d.files.length ? `${d.files.length}개` : '-'}</td>
+                    <td className="chev" aria-hidden>›</td>
                   </tr>
                 );
               })}
@@ -180,7 +182,7 @@ function ExamSheet({ exam: d, onBack }: { exam: DiagnosticExam; onBack: () => vo
             {pending.length > 0 && <button className="btn sm" onClick={() => apply(pending)}>판정 레벨 모두 반영 ({pending.length})</button>}
           </div>
         </div>
-        <table className="t diag-table">
+        <div className="table-wrap"><table className="t diag-table">
           <thead>
             <tr>
               <th>학생</th>{d.round === '추가' && <th title="제20조 제3항: 쿼터별 정기 면담에서 신청, 면담한 교사가 과목 교사와 시행 결정. 학기마다 1회까지">정기 면담 · 학기 1회</th>}<th>현재 레벨</th>
@@ -216,7 +218,7 @@ function ExamSheet({ exam: d, onBack }: { exam: DiagnosticExam; onBack: () => vo
             })}
             {students.length === 0 && <tr><td colSpan={d.sections.length + 6} className="empty-cell">응시 학생을 넣으세요{d.round === '추가' ? ' (정기 면담에서 신청하고 교사가 시행을 정한 학생, 제20조 제3항)' : ''}</td></tr>}
           </tbody>
-        </table>
+        </table></div>
         <p className="tiny muted" style={{ padding: '8px 0', margin: 0 }}>
           {levelField ? '판정 레벨을 반영하면 학생 레벨이 바뀌고 생활 기록에 레벨 이동이 남습니다. ' : '문해력은 4단계 판정을 남기고 레벨은 바꾸지 않습니다. '}
           진단평가 결과는 학습 진도 보고서의 평가 결과에 넣지 않습니다 (제20조 제4항). 쿼터 목표와 함께 그 주 안에 학생·학부모와 공유합니다.
@@ -238,17 +240,17 @@ function History() {
         <select className="input" value={sid} onChange={e => setSid(e.target.value)} aria-label="학생">{active.map(x => <option key={x.id} value={x.id}>{x.name} ({x.classGroup})</option>)}</select>
         {s && <span className="small muted">현재 영어 {s.enLevel || '-'} · 수학 {s.mathLevel || '-'} · 문해력 {currentOf(hub, s.id, '문해력') || '-'}</span>}
       </div>
-      <table className="t">
+      <table className="t m-rows">
         <thead><tr><th>학기</th><th>날짜</th><th>과목</th><th>회차</th><th>영역별</th><th>판정</th><th>빈 단원·메모</th></tr></thead>
         <tbody>
           {rows.map(d => {
             const r = d.results[sid];
             return (
               <tr key={d.id}>
-                <td className="small">{semesterLabel(d.date)}</td><td className="date">{d.date}</td>
-                <td><Badge tone={TONE[d.subject]}>{d.subject}</Badge></td><td className="small">{d.round}</td>
+                <td className="small m-hide">{semesterLabel(d.date)}</td><td className="date m-main">{d.date}</td>
+                <td className="m-end"><Badge tone={TONE[d.subject]}>{d.subject}</Badge></td><td className="small">{d.round}</td>
                 <td className="tiny">{d.sections.map(x => `${x} ${r.scores[x] || '-'}`).join(' · ')}</td>
-                <td><b>{r.level || '-'}</b></td><td className="small">{[r.gaps, r.note].filter(Boolean).join(' / ')}</td>
+                <td data-label="판정"><b>{r.level || '-'}</b></td><td className="small">{[r.gaps, r.note].filter(Boolean).join(' / ')}</td>
               </tr>
             );
           })}
@@ -263,12 +265,12 @@ function Guide() {
   return (
     <div className="card">
       <h3>진단평가 운영 (별표 7 제4호, 초안)</h3>
-      <table className="t">
+      <table className="t m-rows">
         <thead><tr><th>진단평가</th><th>시기</th><th>방법</th><th>시간·장소</th><th>담당</th><th>결과</th></tr></thead>
         <tbody>
           {DIAG_SUBJECTS.map(k => {
             const g = DIAG_GUIDE[k];
-            return <tr key={k}><td><b>{k}</b></td><td className="small">입학 첫 주, 매년 1쿼터 첫 주 (추가: 학생 신청 · 교사 결정, 학기마다 1회까지)</td><td className="small">{g.method}</td><td className="small">{g.time}<br />{g.place}</td><td className="small">{g.teacher}</td><td className="small">{g.result}</td></tr>;
+            return <tr key={k}><td><b>{k}</b></td><td className="small" data-label="시기">입학 첫 주, 매년 1쿼터 첫 주 (추가: 학생 신청 · 교사 결정, 학기마다 1회까지)</td><td className="small" data-label="방법">{g.method}</td><td className="small" data-label="시간 · 장소">{g.time}<br />{g.place}</td><td className="small" data-label="담당">{g.teacher}</td><td className="small" data-label="결과">{g.result}</td></tr>;
           })}
         </tbody>
       </table>

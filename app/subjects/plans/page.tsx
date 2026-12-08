@@ -1,6 +1,7 @@
 'use client';
 // 과목 운영안 (별지 6, 제21조): 실라버스 형식. 주차별 계획은 학사일정에서 쿼터 주차를 만들어 채운다.
 import { ask } from '@/components/ui';
+import { rowLink } from '@/components/ui';
 import { askRemove, askOverwrite } from '@/lib/messages';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
@@ -89,18 +90,19 @@ export default function PlansPage() {
       />
       <div style={{ marginBottom: 16 }}><YearSelect value={yf} onChange={setYf} years={years} /></div>
       <div className="card" style={{ padding: 0 }}>
-        <table className="t">
-          <thead><tr><th>과목</th><th>대상</th><th>학년도</th><th>담당</th><th>주차 계획</th><th>상태</th><th /></tr></thead>
+        <table className="t m-rows">
+          <thead><tr><th>과목</th><th>대상</th><th>학년도</th><th>담당</th><th>주차 계획</th><th>상태</th><th /><th /></tr></thead>
           <tbody>
             {hub.syllabi.filter(p => p.year === yf).map(p => (
-              <tr key={p.id} className="row-link" onClick={() => setOpenId(p.id)}>
-                <td><b>{p.subject}</b> <SubjectKindBadge kind={subjectKind(p.subject)} /></td><td className="small">{p.target || '-'}</td><td className="small">{p.year}</td>
+              <tr key={p.id} {...rowLink(() => setOpenId(p.id))}>
+                <td><b>{p.subject}</b> <SubjectKindBadge kind={subjectKind(p.subject)} /></td><td className="small">{p.target || '-'}</td><td className="small m-hide">{p.year}</td>
                 <td className="small">{p.teacher ? hub.teacherName(p.teacher) : '-'}</td><td className="small">{filled(p)}주 작성</td>
-                <td><Badge tone={TONE[p.status]}>{p.status}</Badge></td>
-                <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}><button className="btn sm" onClick={e => { e.stopPropagation(); copyNext(p); }} title="목표·교재·평가는 그대로, 주차는 새 학사일정으로">{p.year + 1}학년도로 복사</button></td>
+                <td className="m-end"><Badge tone={TONE[p.status]}>{p.status}</Badge></td>
+                <td className="m-hide" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}><button className="btn sm" onClick={e => { e.stopPropagation(); copyNext(p); }} title="목표·교재·평가는 그대로, 주차는 새 학사일정으로">{p.year + 1}학년도로 복사</button></td>
+                <td className="chev" aria-hidden>›</td>
               </tr>
             ))}
-            {hub.syllabi.filter(p => p.year === yf).length === 0 && <tr><td colSpan={7} className="empty-cell">아직 이 학년도 운영안이 없습니다. 오른쪽 위 “새 과목 운영안”으로 시작하세요.</td></tr>}
+            {hub.syllabi.filter(p => p.year === yf).length === 0 && <tr><td colSpan={8} className="empty-cell">아직 이 학년도 운영안이 없습니다. 오른쪽 위 “새 과목 운영안”으로 시작하세요.</td></tr>}
           </tbody>
         </table>
       </div>

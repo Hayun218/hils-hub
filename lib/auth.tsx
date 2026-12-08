@@ -96,9 +96,9 @@ function LocalAuthProvider({ children }: { children: ReactNode }) {
       me,
       accounts: saved.accounts,
       signup: async (name, email, password) => {
-        if (!name.trim() || !email.trim()) return { ok: false, message: '이름과 이메일을 입력하세요' };
+        if (!name.trim() || !email.trim()) return { ok: false, message: '이름과 아이디를 입력해 주세요' };
         if (password.length < 8) return { ok: false, message: '비밀번호는 8자 이상으로 정하세요' };
-        if (saved.accounts.some(a => norm(a.email) === norm(email))) return { ok: false, message: '이미 가입한 이메일입니다' };
+        if (saved.accounts.some(a => norm(a.email) === norm(email))) return { ok: false, message: '이미 가입한 아이디입니다' };
         // 개발용 자동 관리자 계정은 '첫 계정' 판정에서 뺀다
         const first = !saved.accounts.some(a => a.email !== DEV_ADMIN_EMAIL);
         const firstAdmin = first && !saved.accounts.some(a => a.status === '승인' && a.permissions.includes('admin'));
@@ -119,8 +119,9 @@ function LocalAuthProvider({ children }: { children: ReactNode }) {
           : { ok: true, message: '가입 신청을 받았습니다. 관리자가 승인하면 로그인할 수 있습니다' };
       },
       login: async (email, password) => {
-        const a = saved.accounts.find(x => norm(x.email) === norm(email));
-        if (!a || !a.hash || (await hashPassword(password, a.salt)) !== a.hash) return { ok: false, message: '이메일 또는 비밀번호가 맞지 않습니다' };
+        // 아이디로 로그인 (운영 모드와 같게): @가 없으면 아이디@hils-hub.local, 있으면 그대로. 예전에 이메일 · 아이디 그대로 저장한 계정도 찾는다
+        const a = saved.accounts.find(x => norm(x.email) === toEmail(email)) || saved.accounts.find(x => norm(x.email) === norm(email));
+        if (!a || !a.hash || (await hashPassword(password, a.salt)) !== a.hash) return { ok: false, message: '아이디 또는 비밀번호가 맞지 않습니다' };
         if (a.status === '대기') return { ok: false, message: '관리자 승인을 기다리는 중입니다' };
         if (a.status === '거절') return { ok: false, message: '가입이 승인되지 않았습니다. 관리자에게 문의하세요' };
         setSaved(x => ({ ...x, session: a.id }));
@@ -185,7 +186,7 @@ function CloudAuthProvider({ children }: { children: ReactNode }) {
       token: async () => (await sb.auth.getSession()).data.session?.access_token || null,
       reloadAccounts: () => loadMe(me?.id),
       signup: async (name, email, password) => {
-        if (!name.trim() || !email.trim()) return { ok: false, message: '이름과 이메일을 입력하세요' };
+        if (!name.trim() || !email.trim()) return { ok: false, message: '이름과 아이디를 입력해 주세요' };
         if (password.length < 8) return { ok: false, message: '비밀번호는 8자 이상으로 정하세요' };
         const { data, error } = await sb.auth.signUp({ email: toEmail(email), password });
         if (error || !data.user) return { ok: false, message: error?.message || '가입하지 못했습니다' };

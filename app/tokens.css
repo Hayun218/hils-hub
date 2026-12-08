@@ -126,6 +126,7 @@
   --tab-font: var(--t-body2); --tab-ls: var(--ls-body2); --tab-gap: 24px;
   --seg-font: var(--t-label1); --seg-ls: var(--ls-label1);
   --badge-font: var(--t-caption1); --badge-ls: var(--ls-caption1); --badge-radius: var(--r-6);
+  --badge-pad-x-sm: 6px; --badge-h-sm: 20px;   /* 글자 옆 작은 표시(날짜의 "오늘" 등) */
   --table-font: var(--t-label1); --table-ls: var(--ls-label1);
   --table-head-font: var(--t-label2); --table-head-ls: var(--ls-label2);
   --table-cell-pad: 16px;
@@ -149,7 +150,7 @@
   --att-seg-pad: 3px;         /* 세그먼트 안쪽 (.seg와 같은 값) */
   --att-gap: var(--inline-gap); /* 세그먼트 ↔ × */
 
-  /* 휴대폰 서랍 (아래 탭 "더보기"): 오른쪽에서 나온다 → 그림자는 왼쪽으로 (태블릿 왼쪽 서랍의 4px 0 24px를 뒤집은 값) */
+  /* 휴대폰 서랍 (아래 탭 "메뉴"): 오른쪽에서 나온다 → 그림자는 왼쪽으로 (태블릿 왼쪽 서랍의 4px 0 24px를 뒤집은 값) */
   --drawer-shadow-right: -4px 0 24px rgba(0, 0, 0, 0.18);
 
   /* 로그인 · 첫 비밀번호 바꾸기 (AuthScreen .auth-wrap): 화면 높이에 맞춰 스크롤 없이, 가운데보다 살짝 위 (위 여백 : 아래 여백) */
@@ -165,6 +166,45 @@
   /* 창 */
   --modal-radius: var(--r-20);
   --modal-pad: 24px;
+
+  /* 휴대폰(≤760) 목록 표 두 줄 (.m-rows): 1줄 = 주 칸 굵게 + 오른쪽 끝 상태(.m-end), 2줄 = 나머지 칸을 " · "로 작은 회색 */
+  --m-row-pad-y: 12px;                 /* 줄 위아래 안쪽 */
+  --m-row-line-gap: 2px;               /* 1줄 → 2줄 */
+  --m-row-gap-x: 12px;                 /* 주 칸 ↔ 상태 */
+  --m-row-main-font: var(--t-body2);   --m-row-main-ls: var(--ls-body2);   /* 1줄 15 */
+  --m-row-sub-font: var(--t-label2);   --m-row-sub-ls: var(--ls-label2);   /* 2줄 13 */
+  --m-row-label-font: var(--t-caption1); /* 2줄 칸 이름표(data-label) 12 */
+
+  /* 휴대폰 학생 고르기 (StudentPicker) · 아래에서 올라오는 목록(.picker-sheet) */
+  --picker-h: var(--btn-h);
+  --sheet-radius: var(--r-20);
+  --sheet-pad: 20px;
+  --sheet-max-h: 80vh;
+  --m-row-sep-gap: 6px;         /* 휴대폰 목록 2줄 " · " 앞 간격 */
+  --sheet-max-w: 560px;         /* 아래에서 올라오는 목록 최대 폭 */
+  --cm-subj-m: 112px;           /* 휴대폰 교육과정 지도 과목 칸 폭 */
+  --qm-pts-w: 96px; --qm-num-w: 72px;  /* 생활 기록 입력 상자: 점수 고르기 · 점수 숫자 칸 폭 */
+  --m-row-h: 52px;              /* 휴대폰 목록 한 줄 높이 (학생 고르기 목록 등) */
+  --hr-col-min: 200px;          /* 교직원 인사 기록 격자 칸 최소 폭 (웹 3~4열) */
+  --score-col-w: 96px;          /* 성적 점수 칸 폭 (점수 입력 칸 72 + 칸 안쪽) */
+
+  /* 휴대폰 · 태블릿 메뉴 서랍(.nav-full): 큰 묶음 > 세부 (하윤 2026-12-08: 세부가 더 커 보였음) */
+  --drawer-group-font: var(--t-body1);  --drawer-group-ls: var(--ls-body1);  /* 큰 묶음 16 · 700 */
+  --drawer-leaf-font: var(--t-label1);  --drawer-leaf-ls: var(--ls-label1);  /* 세부 14 · 400 */
+  --drawer-group-h: 48px;
+  --drawer-leaf-h: 40px;
+  --drawer-leaf-indent: 24px;           /* 세부 글자 시작 (큰 묶음 12 + 12) */
+
+  /* 휴대폰(≤760) 화면 안 탭: 360 폭에서 한 줄 (높이 36 그대로) */
+  --m-tab-gap: 0px; --m-tab-pad: var(--s-2); --m-tab-font: var(--t-label2);
+
+  /* 선 아이콘 (Chevron · CloseIcon) */
+  --icon-md: 20px; --icon-sm: 16px; --icon-stroke: 1.8;
+
+  /* 날짜 고르기 (DateNav) · 달력 */
+  --date-label-w: 12em;                /* 날짜 글자 단추 고정 폭: "12월 30일 (수) 오늘 ▾" 기준 (다른 해는 짧은 꼴 "26. 12. 30 (화)"). 글자가 바뀌어도 ‹ › · 같은 줄 요약이 그대로 */
+  --cal-cell: 40px;                    /* 달력 날짜 칸 (누르는 크기) */
+  --cal-pad: 16px;
 }
 
 /* 거르기 (FilterChips · FilterBar · ListTabs) */
@@ -191,10 +231,17 @@
 
 /* 펼침 목록 (Select · YearSelect) */
 :root {
-  --pick-h: var(--btn-h);
-  --pick-radius: var(--btn-radius);
-  --pick-font: var(--t-label1); --pick-ls: var(--ls-label1);
-  --pick-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%2370737C' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  /* 화면 위 기간 · 버전 · 대상 고르기와 거르기 줄의 고르기 = 칩과 같은 꼴(높이 · 모서리 · 글자, 하윤 2026-12-08). 양식 안 입력 select는 --input-h 그대로 */
+  --pick-h: var(--chip-h);
+  --pick-radius: var(--r-full);
+  --pick-font: var(--chip-font); --pick-ls: var(--chip-ls);
+  /* 고르기 칸(select) 화살표 한 벌: Chevron(down) 아이콘과 같은 모양(24 판 · 선 1.8 · 둥근 끝). 좌우 여백 대칭, 글자 ↔ 아이콘 최소 간격 */
+  --pick-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%2370737C' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --pick-chevron-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%23C2C4C8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --select-icon: 18px;    --select-pad-x: 12px;    /* 40 · 52 칸: 아이콘 18, 오른쪽 여백 = 왼쪽 안쪽 여백 12 */
+  --select-icon-sm: 16px; --select-pad-x-sm: 10px; /* 32 칸(표 안 · compact) */
+  --select-pad-x-lg: 16px;                         /* 학생 화면 큰 칸 */
+  --select-icon-gap: 6px;                          /* 글자 끝 ↔ 아이콘 */
 }
 
 /* 휴대폰(≤760) 출석 줄: 다섯 단추 + × 가 360 폭(본문 320)에서 한 줄에 (디자인 검수 묶음 1 ⑪, 하윤 2026-12-08)

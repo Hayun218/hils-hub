@@ -9,8 +9,10 @@ import { can } from '@/lib/permissions';
 import { today, schoolYear, QUARTER_LABEL, accumulation, demeritsInQuarter, stepLabel, guidanceCount, lateDishes, meritsInQuarter, quarterOf, stageFor } from '@/lib/rules';
 import LifePaper, { type Sheet } from '@/components/LifePaper';
 import QuickMerit from '@/components/QuickMerit';
+import { pointLabel } from '@/lib/recordDetail';
 import type { StudentRecord } from '@/lib/types';
 import { PageHead, ArtLink, Badge, ClassFilter, FilterBar, FormLink, ListTabs } from '@/components/ui';
+import { rowLink } from '@/components/ui';
 import { UNDO } from '@/lib/messages';
 
 export default function LifePage() {
@@ -129,12 +131,11 @@ function Life() {
                     <td className="num"><button ref={gone.at(-1)?.rec.id === r.id ? undoBtn : undefined} type="button" className="btn sm ghost" onClick={() => { const g = gone.find(x => x.rec.id === r.id); if (g) { restore(g); toast('실행을 취소했습니다', 'ok'); } }}>{UNDO}</button></td>
                   </tr>
                 ) : (
-                  <tr key={r.id} data-rec={r.id} className={[r.id === fresh ? 'row-new' : '', r.type === 'incident' ? 'row-link' : ''].filter(Boolean).join(' ') || undefined}
-                    onClick={r.type === 'incident' ? () => setViewId(r.id) : undefined}>
+                  <tr key={r.id} data-rec={r.id} {...(r.type === 'incident' ? rowLink(() => setViewId(r.id), r.id === fresh ? 'row-new' : '') : { className: r.id === fresh ? 'row-new' : undefined })}>
                     <td className="small date">{r.date}</td>
                     {/* 이름만 학생 상세 링크, 줄을 누르면 그 기록지 (오더 AD 가 6) */}
                     <td><Link href={`/students/${r.studentId}`} onClick={e => e.stopPropagation()}><b>{name(r.studentId)}</b></Link></td>
-                    <td><Badge tone={r.type === 'merit' ? 'green' : r.type === 'demerit' ? 'orange' : 'red'}>{r.type === 'merit' ? `상점 +${r.data.points}` : r.type === 'demerit' ? `벌점 ${r.data.points}` : '지도 사유'}</Badge>{r.private && <> <Badge tone="line">비공개</Badge></>}</td>
+                    <td><Badge tone={r.type === 'merit' ? 'green' : r.type === 'demerit' ? 'orange' : 'red'}>{r.type === 'merit' ? `상점 ${pointLabel('merit', r.data.points)}` : r.type === 'demerit' ? `벌점 ${pointLabel('demerit', r.data.points)}` : '지도 사유'}</Badge>{r.private && <> <Badge tone="line">비공개</Badge></>}</td>
                     <td className="small">{r.title}{r.data.action ? ` · ${r.data.action}` : ''}{r.data.note ? <span className="muted"> · {String(r.data.note)}</span> : ''}</td>
                     <td className="small">{hub.teacherName(r.author)}</td>
                     {/* 묻지 않고 지우고 되돌리기 (오더 U 패턴 5, check 1차 (4)). 이 벌점으로 생긴 지도 사유도 같이 지우고 같이 되돌린다 */}
@@ -160,7 +161,7 @@ function Life() {
                     .filter(r => !r.private || seePrivate || (mine && r.author === mine)).sort((a, b) => b.date.localeCompare(a.date));
                   return (
                     <Fragment key={s.id}>
-                      <tr className="row-link" aria-expanded={open} onClick={() => setOpenSid(open ? '' : s.id)}>
+                      <tr {...rowLink(() => setOpenSid(open ? '' : s.id))} aria-expanded={open}>
                         <td><b>{s.name}</b> <span className="tiny muted">{s.classGroup || ''}</span></td>
                         <td className="num">{m}</td>
                         <td className="num" style={{ color: d % 5 >= 3 ? 'var(--red)' : undefined }}>{d}</td>
@@ -168,7 +169,7 @@ function Life() {
                       </tr>
                       {open && <tr className="row-detail"><td colSpan={4}>
                         {mineRecs.length === 0 ? <span className="small muted">{q}쿼터 기록 없음</span> : <ul className="life-sum-list">
-                          {mineRecs.map(r => <li key={r.id} className="small"><span className="muted">{r.date.slice(5).replace('-', '/')}</span> {r.type === 'merit' ? `상점 +${r.data.points}` : r.type === 'demerit' ? `벌점 ${r.data.points}` : '지도 사유'} · {r.title}{r.data.note ? ` · ${String(r.data.note)}` : ''}</li>)}
+                          {mineRecs.map(r => <li key={r.id} className="small"><span className="muted">{r.date.slice(5).replace('-', '/')}</span> {r.type === 'merit' ? `상점 ${pointLabel('merit', r.data.points)}` : r.type === 'demerit' ? `벌점 ${pointLabel('demerit', r.data.points)}` : '지도 사유'} · {r.title}{r.data.note ? ` · ${String(r.data.note)}` : ''}</li>)}
                         </ul>}
                         <div style={{ marginTop: 6 }}><Link className="tiny" href={`/students/${s.id}`}>학생 상세 ›</Link></div>
                       </td></tr>}

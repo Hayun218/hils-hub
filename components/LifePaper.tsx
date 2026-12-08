@@ -1,5 +1,6 @@
 'use client';
 // 생활 기록을 A4 기록지로 쓴다: 상점·벌점 기록(별표 8), 생활지도 기록(별지 4)
+import { pointLabel } from '@/lib/recordDetail';
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
@@ -63,7 +64,7 @@ export default function LifePaper({ sheet, onSheet, studentId, onSaved }: { shee
       data: { points, area: item.area, ...(triggers ? { triggers } : {}), ...(item.action ? { action: item.action } : {}), ...(memo ? { note: memo } : {}) },
     });
     const inc = created.filter(r => r.type === 'incident').length;
-    onSaved(`${s.name} ${kind === 'merit' ? '상점' : '벌점'} ${points}점${item.action ? ` · 즉시 조치: ${item.action}` : ''}${inc ? ` · 지도 사유 ${inc}건 생김 → 면담 일지` : ''}`);
+    onSaved(`${s.name} ${kind === 'merit' ? '상점' : '벌점'} ${pointLabel(kind, points)}점${item.action ? ` · 즉시 조치: ${item.action}` : ''}${inc ? ` · 지도 사유 ${inc}건 생김 → 면담 일지` : ''}`);
     setPts(null); setMemo('');
   };
   const saveIncident = () => {

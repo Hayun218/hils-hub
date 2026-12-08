@@ -1,5 +1,6 @@
 'use client';
 import { ask } from '@/components/ui';
+import { rowLink } from '@/components/ui';
 import { askRemove } from '@/lib/messages';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -115,27 +116,26 @@ export default function FormWorkspace({ no, md }: { no: number; md: string }) {
 
       {mode === 'list' && (
         <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
-          <table className="t">
-            <thead><tr><th>제목</th>{f.student && <th>학생</th>}<th>작성자</th><th>날짜</th><th>작성</th><th>상태</th><th /></tr></thead>
+          <table className="t m-rows">
+            <thead><tr><th>제목</th>{f.student && <th>학생</th>}<th>작성자</th><th>날짜</th><th>작성</th><th>상태</th><th /><th /></tr></thead>
             <tbody>
               {list.map(r => {
                 const c = completion(tpl.blocks, r.values);
                 return (
-                  <tr key={r.id}>
-                    <td>{inStudent(no) && r.studentId
-                      ? <Link href={studentFormHref(r.studentId, no)}>{r.title}</Link>
-                      : <button className="linklike" onClick={() => { setCur(r); setSaved(true); setMode('edit'); }}>{r.title}</button>}{r.private && <> <Badge tone="line">비공개</Badge></>}</td>
+                  <tr key={r.id} {...rowLink(() => { if (inStudent(no) && r.studentId) router.push(studentFormHref(r.studentId, no)); else { setCur(r); setSaved(true); setMode('edit'); } })}>
+                    <td><b>{r.title}</b>{r.private && <> <Badge tone="line">비공개</Badge></>}</td>
                     {f.student && <td>{nameOf(r.studentId) || <span className="muted">-</span>}</td>}
                     <td className="small">{r.author}</td>
                     <td className="small date">{r.date}</td>
-                    <td className="small">{c.done}/{c.total}칸</td>
-                    <td><Badge tone={r.status === '완료' ? 'green' : 'gold'}>{r.status}</Badge></td>
-                    <td style={{ textAlign: 'right' }}>{!f.original && <button className="btn sm" onClick={() => word(r)}>Word</button>}</td>
+                    <td className="small" data-label="작성">{c.done}/{c.total}칸</td>
+                    <td className="m-end"><Badge tone={r.status === '완료' ? 'green' : 'gold'}>{r.status}</Badge></td>
+                    <td className="m-hide" style={{ textAlign: 'right' }}>{!f.original && <button className="btn sm" onClick={() => word(r)}>Word</button>}</td>
+                    <td className="chev" aria-hidden>›</td>
                   </tr>
                 );
               })}
               {list.length === 0 && (
-                <tr><td colSpan={7} className="empty-cell">
+                <tr><td colSpan={8} className="empty-cell">
                   아직 기록이 없습니다. <button className="linklike" onClick={() => start()}>새로 작성</button>하거나 {f.original ? '원본 양식을' : '빈 양식을 Word로'} 내려받으세요.
                 </td></tr>
               )}

@@ -1,39 +1,51 @@
 'use client';
-import { ask } from '@/components/ui';
-import { askDo, eul } from '@/lib/messages';
-import { useState } from 'react';
+import { ask, ExpandItem, FilterBar, FilterChips, EmptyState, useExpand } from '@/components/ui';
+import { askDo, askRemove, eul } from '@/lib/messages';
+import { useEffect, useMemo, useState } from 'react';
+import { useAuth } from '@/lib/auth';
 import { useHub } from '@/lib/store';
 import { HOMEROOM_ON, assignHomerooms, homeroomWarnings } from '@/lib/homeroom';
 import { ROLE_HINTS } from '@/lib/strengths';
-import { effectiveStatus, isLeaving, isRetired, statusLabel } from '@/lib/staff';
+import { canRemoveTeacher, effectiveStatus, isLeaving, isRetired, statusLabel } from '@/lib/staff';
 import { today as kstToday } from '@/lib/rules';
-import type { StaffRole, Teacher } from '@/lib/types';
+import type { EmployStatus, StaffRole, Teacher } from '@/lib/types';
 import { PageHead, ArtLink, Badge, ListTabs } from '@/components/ui';
-import { StaffHR } from '@/components/StaffHR';
-import CellInput from '@/components/CellInput';
+import { StaffCerts, StaffHrFields } from '@/components/StaffHR';
 
 const ROLES: StaffRole[] = ['교사', '학교장', '목사', '행정'];
 const AREAS = ['교육과정(정)', '교육과정(부)', '생활교육(정)', '생활교육(부)', '행정·대외협력(정)', '행정·대외협력(부)'];
 const list = (s: string) => s.split(/[,/]/).map(x => x.trim()).filter(Boolean);
 
+const STATUS_CHIPS: EmployStatus[] = ['재직', '휴직', '이직 예정', '퇴직'];
+const TONE: Record<EmployStatus, 'green' | 'gold' | 'line'> = { 재직: 'green', 휴직: 'gold', '이직 예정': 'gold', 퇴직: 'line' };
+
 export default function StaffPage() {
   const hub = useHub();
   const [preview, setPreview] = useState<{ map: Record<string, string>; warnings: string[] } | null>(null);
-  // 담임 스위치가 꺼져 있으면 탭 이름은 "역할", 담임 열 · 고르기 · 다시 배정 · 경고를 숨긴다 (오더 Z)
-  const ROLE_TAB = HOMEROOM_ON ? '역할 · 담임' : '역할';
-  const [tab, setTab] = useState<string>(ROLE_TAB);
-  const [detail, setDetail] = useState<string | null>(null);
+  // 탭: 교직원(목록 · 줄 아래 펼침에서 역할 · 인사 기록) | 증명서(발급 · 대장) — 하윤 2026-12-08
+  const [tab, setTab] = useState<'교직원' | '증명서'>('교직원');
+  const [status, setStatus] = useState<EmployStatus>('재직');
   const [fresh, setFresh] = useState<string | null>(null); // "+ 교직원 추가"로 막 만든 줄: 이름 없이 닫으면 지운다
-  const closeDetail = () => {
-    const t = hub.teachers.find(x => x.id === detail);
-    if (t && detail === fresh && !t.name.trim()) hub.removeTeacher(t.id);
-    setFresh(null); setDetail(null);
+  const dropFresh = (id: string) => {
+    const t = hub.teachers.find(x => x.id === id);
+    if (t && id === fresh && !t.name.trim()) hub.removeTeacher(t.id);
+    if (id === fresh) setFresh(null);
   };
-  const count = (id: string) => hub.students.filter(s => s.status === '재학' && s.homeroom === id).length;
-  const warnings = HOMEROOM_ON ? homeroomWarnings(hub.students, hub.teachers) : [];
+  const { open, setOpen, toggle } = useExpand(dropFresh);
   const today = kstToday();
+  // 증명서 창의 "인사 기록 열기"(/admin/staff?open=id): 그 교직원 상태 칩 · 펼침
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('open');
+    const t = id ? hub.teachers.find(x => x.id === id) : undefined;
+    if (t) { setTab('교직원'); setStatus(effectiveStatus(t, today)); setOpen(t.id); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hub.teachers.length]);
+  const warnings = HOMEROOM_ON ? homeroomWarnings(hub.students, hub.teachers) : [];
   const out = (t: Teacher) => isLeaving(t, today) || isRetired(t, today);
   const areaOwner = (a: string) => hub.teachers.filter(t => !out(t) && t.areas.includes(a)).map(t => t.name);
+  const counts = Object.fromEntries(STATUS_CHIPS.map(st => [st, hub.teachers.filter(t => effectiveStatus(t, today) === st && t.id !== fresh).length])) as Record<EmployStatus, number>;
+  const shown = hub.teachers.filter(t => t.id === fresh || effectiveStatus(t, today) === status);
+  const add = () => { const t = hub.addTeacher({ name: '', subjects: [], areas: [], role: '교사' }); setTab('교직원'); setStatus('재직'); setFresh(t.id); setOpen(t.id); };
 
   return (
     <div className="page wide flat">
@@ -41,40 +53,36 @@ export default function StaffPage() {
         title="교직원"
         refs={<ArtLink no={35} />}
         right={<>
-          <button className={HOMEROOM_ON ? 'btn' : 'btn primary'} onClick={() => { const t = hub.addTeacher({ name: '', subjects: [], areas: [], role: '교사' }); setFresh(t.id); setDetail(t.id); }}>+ 교직원 추가</button>
+          <button className={HOMEROOM_ON ? 'btn' : 'btn primary'} onClick={add}>+ 교직원 추가</button>
           {HOMEROOM_ON && <button className="btn primary" onClick={() => setPreview(assignHomerooms(hub.students, hub.teachers))}>담임 다시 배정 (제35조)</button>}
         </>}
       />
 
-      <ListTabs items={[{ key: ROLE_TAB }, { key: '인사 · 증명서' }]} value={tab} onChange={setTab} />
-      {tab === '인사 · 증명서' && <StaffHR />}
-      {tab === ROLE_TAB && <>
+      <ListTabs items={[{ key: '교직원' as const, count: hub.teachers.length }, { key: '증명서' as const, count: (hub.certificates || []).filter(c => c.teacherId).length }]} value={tab} onChange={setTab} />
+      {tab === '증명서' && <StaffCerts />}
+      {tab === '교직원' && <>
       {warnings.map(w => <div key={w} className="callout gold small" style={{ marginBottom: 6 }}>{w}</div>)}
+      <FilterBar><FilterChips label="재직 상태" options={STATUS_CHIPS} value={status} onChange={v => { setStatus(v); setOpen(null); }} counts={counts} /></FilterBar>
 
-      {/* 표에는 주요 역할만, 강점 · 이직 · 비고 · 편집은 이름을 눌러 상세에서 (사용자 결정 2026-12-02) */}
-      <div className="card table-wrap">
-        <table className="t staff">
-          <thead><tr><th>이름</th><th>역할</th>{HOMEROOM_ON && <><th>담임</th><th className="num">담임 학생</th></>}<th>과목</th><th>운영 영역</th><th /></tr></thead>
-          <tbody>
-            {hub.teachers.map(t => {
-              const n = count(t.id);
-              return (
-                <tr key={t.id} className={`row-link${out(t) ? ' leaving' : ''}`} onClick={() => setDetail(t.id)}>
-                  <td><button type="button" className="linklike" style={{ fontWeight: 600 }} onClick={() => setDetail(t.id)}>{t.name}</button>{out(t) && <> <Badge tone={isRetired(t, today) ? 'line' : 'gold'}>{statusLabel(t, today)}</Badge></>}</td>
-                  <td>{t.role || '교사'}</td>
-                  {HOMEROOM_ON && <><td>{t.homeroomFor ? `${t.homeroomFor} 담임` : <span className="muted">-</span>}</td>
-                  <td className="num">{n ? <Badge tone="line">{n}명</Badge> : ''}</td></>}
-                  <td>{t.subjects.join(', ') || <span className="muted">-</span>}</td>
-                  <td>{t.areas.join(', ') || <span className="muted">-</span>}</td>
-                  <td className="chev" aria-hidden>›</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      {/* 줄 = 이름 · 역할 · 과목 · 재직 상태, 누르면 그 줄 바로 아래 펼침(역할 · 인사 기록 · 퇴직 처리) — 성적 화면과 같은 부품 */}
+      {shown.length === 0 ? <EmptyState>{status} 교직원이 없습니다.</EmptyState> : (
+        <ul className="x-list">
+          {shown.map(t => {
+            const st = effectiveStatus(t, today);
+            return (
+              <ExpandItem key={t.id} id={t.id} open={open === t.id} onToggle={toggle}
+                title={<><b>{t.name.trim() || '새 교직원'}</b><span className="muted"> · {t.role || '교사'}</span></>}
+                meta={t.subjects.join(', ') || undefined}
+                end={<Badge tone={TONE[st]}>{statusLabel(t, today)}</Badge>}>
+                <StaffPanel t={t} fresh={t.id === fresh}
+                  onGone={() => { hub.removeTeacher(t.id); setFresh(null); setOpen(null); }} />
+              </ExpandItem>
+            );
+          })}
+        </ul>
+      )}
 
-      <div className="grid g2" style={{ marginTop: 16 }}>
+      <div className="grid g2" style={{ marginTop: 'var(--section-gap)' }}>
         <div className="card">
           <h3>운영 영역 지정 현황 <span className="tiny muted">(제35조 제3항: 학년도 시작 전 학교장이 지정)</span></h3>
           <table className="t small"><tbody>
@@ -91,55 +99,13 @@ export default function StaffPage() {
             {ROLE_HINTS.map(h => {
               const fit = hub.teachers.filter(t => !out(t) && t.role !== '학교장' && t.role !== '목사')
                 .map(t => ({ t, n: (t.strengths || []).filter(x => h.themes.includes(x)).length })).filter(x => x.n).sort((a, b) => b.n - a.n);
-              // 역할 이름 한 줄 · 그 옆 후보와 아래 설명 한 줄 (좁은 왼쪽 칸에서 설명이 3줄씩 쪼개지던 것, check 권장)
               return <tr key={h.role}><td className="nowrap"><b>{h.role}</b></td><td>{fit.map(x => `${x.t.name}(${x.n})`).join(', ') || <span className="muted">-</span>}<div className="tiny muted">{h.why}</div></td></tr>;
             })}
           </tbody></table>
           <p className="tiny muted" style={{ margin: '6px 0 0' }}>괄호 안은 그 역할과 맞는 강점 수. 배치를 정할 때 참고만 하고, 결정은 학교장이 합니다.</p>
         </div>
       </div>
-
       </>}
-      {detail && (() => {
-        const t = hub.teachers.find(x => x.id === detail);
-        if (!t) return null;
-        const up = (p: Partial<Teacher>) => hub.updateTeacher(t.id, p);
-        // 칸을 고치는 순간 저장 → 닫을 때 묻지 않는다 (data-autosave, lib/discard.ts)
-        return (
-          <div className="modal-bg" data-autosave onClick={closeDetail}>
-            <div className="modal" onClick={e => e.stopPropagation()}>
-              <h2>{t.name.trim() || '새 교직원'}</h2>
-              {detail === fresh && <p className="small muted" style={{ margin: '0 0 12px' }}>이름부터 적어 주세요. 이름 없이 닫으면 추가하지 않습니다.</p>}
-              <div className="stack">
-                <label className="field">이름<input className="input" value={t.name} onChange={e => up({ name: e.target.value })} autoFocus={detail === fresh} placeholder="이름" /></label>
-                <div className="grid g2">
-                  <label className="field">역할<select className="input" value={t.role || '교사'} onChange={e => up({ role: e.target.value as StaffRole })}>{ROLES.map(r => <option key={r}>{r}</option>)}</select></label>
-                  {HOMEROOM_ON && <label className="field">담임<select className="input" value={t.homeroomFor || ''} onChange={e => up({ homeroomFor: (e.target.value || undefined) as Teacher['homeroomFor'] })}><option value="">안 함</option><option>초등</option><option>중고등</option></select></label>}
-                </div>
-                <label className="field">과목<CellInput className="input" defaultValue={t.subjects.join(', ')} onBlur={e => up({ subjects: list(e.target.value) })} placeholder="영어, 수학" /></label>
-                <div className="field">운영 영역
-                  <select className="input" value="" onChange={e => e.target.value && up({ areas: t.areas.includes(e.target.value) ? t.areas : [...t.areas, e.target.value] })}>
-                    <option value="">+ 영역 추가</option>{AREAS.map(a => <option key={a}>{a}</option>)}
-                  </select>
-                  {t.areas.length > 0 && <div className="chips-edit">{t.areas.map(a => <span key={a} className="chip-x">{a}<button onClick={() => up({ areas: t.areas.filter(x => x !== a) })} aria-label={`${a} 빼기`}>×</button></span>)}</div>}
-                </div>
-                <label className="field">강점 TOP 5 <span className="tiny muted">Gallup, 역할 배치 참고용</span>
-                  <CellInput className="input" defaultValue={(t.strengths || []).join(', ')} onBlur={e => up({ strengths: list(e.target.value) })} placeholder="신념, 지휘, …" />
-                </label>
-                <label className="field">비고<CellInput className="input" defaultValue={t.note || ''} onBlur={e => up({ note: e.target.value || undefined })} /></label>
-                <p className="small muted" style={{ margin: 0 }}>재직 상태: <b>{statusLabel(t, today)}</b> · 이직 예정 · 퇴직(예정)일은 <b>인사 · 증명서</b> 탭에서 바꿉니다{HOMEROOM_ON && effectiveStatus(t, today) === '이직 예정' ? ' (담임 자동 배정에서 뺌)' : ''}</p>
-              </div>
-              {/* 막 추가한 줄은 "취소"(묻지 않고 줄을 지우고 닫음) — 다른 창처럼 주요 단추 왼쪽 옆 40 (오더 Y #13). 이미 있는 교직원만 왼쪽 끝 "명단에서 빼기" */}
-              <div className={detail === fresh ? 'row' : 'spread'} style={{ marginTop: 24, justifyContent: detail === fresh ? 'flex-end' : undefined }}>
-                {detail === fresh
-                  ? <button className="btn" onClick={() => { hub.removeTeacher(t.id); setFresh(null); setDetail(null); }}>취소</button>
-                  : <button className="btn sm" onClick={async () => { if (await ask(askDo(`${eul(t.name)} 명단에서 삭제하시겠습니까?`, '삭제', HOMEROOM_ON ? '담임 학생은 미지정이 됩니다.' : undefined))) { hub.removeTeacher(t.id); setFresh(null); setDetail(null); } }}>명단에서 빼기</button>}
-                <button className="btn primary" onClick={closeDetail}>{detail === fresh ? '추가' : '닫기'}</button>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
       {preview && (
         <div className="modal-bg" onClick={() => setPreview(null)}>
           <div className="modal wide" onClick={e => e.stopPropagation()}>
@@ -164,6 +130,60 @@ export default function StaffPage() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** 교직원 펼침: 구역 1 역할(이름 · 역할 · 과목 · 운영 영역 · 강점 · 비고), 구역 2 인사 기록, 아래 단추(퇴직 처리 · 재직으로 되돌리기 · 완전 삭제 · 막 추가한 줄은 취소).
+ *  칸은 고치는 순간 저장. 완전 삭제는 어디에도 쓰이지 않은 교직원만(lib/staff.ts canRemoveTeacher), 그 밖에는 퇴직 처리 */
+function StaffPanel({ t, fresh, onGone }: { t: Teacher; fresh: boolean; onGone: () => void }) {
+  const hub = useHub();
+  const auth = useAuth();
+  // 계정의 연결 교사도 쓰임으로 본다. 펼친 줄에서만 계산
+  const linked = useMemo(() => !canRemoveTeacher(t.id, hub, auth.accounts.map(a => ({ teacherId: a.teacherId }))), [t.id, hub, auth.accounts]);
+  const up = (p: Partial<Teacher>) => hub.updateTeacher(t.id, p);
+  const today = kstToday();
+  const retired = effectiveStatus(t, today) === '퇴직';
+  const retire = async () => {
+    if (await ask(askDo(`${eul(t.name.trim() || '이 교직원')} 퇴직 처리하시겠습니까?`, '확인', `재직 상태를 퇴직으로, 퇴직일을 오늘(${today})로 바꿉니다. 퇴직일은 인사 기록에서 고칠 수 있습니다. 작성한 기록의 이름은 그대로 남습니다.`))) up({ employStatus: '퇴직', leaving: undefined, leaveDate: today });
+  };
+  const restore = async () => {
+    if (await ask(askDo(`${eul(t.name.trim() || '이 교직원')} 재직으로 되돌리시겠습니까?`, '확인', '재직 상태를 재직으로 바꾸고 퇴직일을 비웁니다.'))) up({ employStatus: '재직', leaving: undefined, leaveDate: undefined });
+  };
+  return (
+    <div className="staff-panel">
+      <section>
+        <h3>역할</h3>
+        {fresh && <p className="small muted" style={{ margin: '0 0 12px' }}>이름부터 적어 주세요. 이름 없이 닫으면 추가하지 않습니다.</p>}
+        <div className="hr-grid">
+          <label className="field">이름<input className="input" value={t.name} onChange={e => up({ name: e.target.value })} autoFocus={fresh} placeholder="이름" /></label>
+          <label className="field">역할<select className="input" value={t.role || '교사'} onChange={e => up({ role: e.target.value as StaffRole })}>{ROLES.map(r => <option key={r}>{r}</option>)}</select></label>
+          {HOMEROOM_ON && <label className="field">담임<select className="input" value={t.homeroomFor || ''} onChange={e => up({ homeroomFor: (e.target.value || undefined) as Teacher['homeroomFor'] })}><option value="">안 함</option><option>초등</option><option>중고등</option></select></label>}
+          <label className="field">과목<input className="input" defaultValue={t.subjects.join(', ')} onBlur={e => up({ subjects: list(e.target.value) })} placeholder="영어, 수학" /></label>
+          <div className="field hr-wide">운영 영역
+            <select className="input" value="" onChange={e => e.target.value && up({ areas: t.areas.includes(e.target.value) ? t.areas : [...t.areas, e.target.value] })}>
+              <option value="">+ 영역 추가</option>{AREAS.map(a => <option key={a}>{a}</option>)}
+            </select>
+            {t.areas.length > 0 && <div className="chips-edit">{t.areas.map(a => <span key={a} className="chip-x">{a}<button onClick={() => up({ areas: t.areas.filter(x => x !== a) })} aria-label={`${a} 빼기`}>×</button></span>)}</div>}
+          </div>
+          <label className="field hr-wide">강점 TOP 5 <span className="tiny muted">Gallup, 역할 배치 참고용</span>
+            <input className="input" defaultValue={(t.strengths || []).join(', ')} onBlur={e => up({ strengths: list(e.target.value) })} placeholder="신념, 지휘, …" />
+          </label>
+          <label className="field hr-wide">비고<input className="input" defaultValue={t.note || ''} onBlur={e => up({ note: e.target.value || undefined })} /></label>
+        </div>
+      </section>
+      {!fresh && <section>
+        <h3>인사 기록</h3>
+        <StaffHrFields t={t} />
+      </section>}
+      <div className="staff-panel-acts">
+        {fresh
+          ? <button className="btn sm" onClick={onGone}>취소</button>
+          : !linked && <button className="btn sm warn" onClick={async () => { if (await ask(askRemove(`${t.name.trim() || '이 교직원'}`, { extra: '아직 어떤 기록에도 쓰이지 않은 교직원이라 완전히 지울 수 있습니다.' }))) onGone(); }}>완전 삭제</button>}
+        {!fresh && (retired
+          ? <button className="btn sm" onClick={restore}>재직으로 되돌리기</button>
+          : <button className="btn sm" onClick={retire}>퇴직 처리</button>)}
+      </div>
     </div>
   );
 }

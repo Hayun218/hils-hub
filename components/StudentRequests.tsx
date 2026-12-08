@@ -12,6 +12,7 @@ import type { CertRequest, InterviewRequest, QuarterKpi } from '@/lib/types';
 import { CHANGE_LABEL, staffKpi } from '@/lib/quarterKpi';
 import KpiChangeDecide from './KpiChangeDecide';
 import { Badge, FilterChips } from './ui';
+import { rowLink } from './ui';
 
 export type ReqKind = '자기 평가' | '면담 신청' | '추가 진단 신청' | '증명서 신청' | '성장 목표 변경 요청';
 export type ReqStatus = '대기' | '확인' | '면담 완료' | '승인' | '반려' | '발급';
@@ -47,17 +48,17 @@ export default function StudentRequests({ onInterview }: { onInterview: (r: Inte
   return (
     <div className="table-wrap">
       <div className="toolbar"><FilterChips label="상태" options={['대기', '전체'] as const} value={filter} onChange={setFilter} /></div>
-      <table className="t t-fixed req-table">
+      <table className="t t-fixed req-table m-rows">
         <colgroup><col className="c-date" /><col className="c-student" /><col /><col className="c-status" /><col className="c-chev" /></colgroup>
         <thead><tr><th>받은 날</th><th>학생</th><th>종류</th><th>상태</th><th /></tr></thead>
         <tbody>
           {list.map(x => (
-            <tr key={x.key} className="row-link" onClick={() => setOpen(x.key)}>
+            <tr key={x.key} {...rowLink(() => setOpen(x.key))}>
               <td className="small date">{md(x.at)}</td>
-              <td><b>{name(x.sid)}</b></td>
+              <td className="m-main"><b>{name(x.sid)}</b></td>
               <td className="small">{x.kind}{x.k ? <span className="muted"> · {Number(x.k.period.slice(6))}쿼터</span> : ''}{x.r && x.kind !== '면담 신청' ? <span className="muted"> · {Number(x.r.period.slice(6))}쿼터</span> : ''}{x.c ? <span className="muted"> · {x.c.kind}</span> : ''}</td>
-              <td><Badge tone={TONE[x.status]}>{x.status}</Badge></td>
-              <td className="chev">›</td>
+              <td className="m-end"><Badge tone={TONE[x.status]}>{x.status}</Badge></td>
+              <td className="chev" aria-hidden>›</td>
             </tr>
           ))}
           {list.length === 0 && <tr><td colSpan={5} className="empty-cell">{filter === '대기' ? '기다리는 신청이 없습니다.' : '받은 신청이 없습니다.'}</td></tr>}

@@ -8,6 +8,7 @@ import { filled, newReport, periodLabel, periodOf, quarterPeriods } from '@/lib/
 import { useOpenReport } from '@/components/useOpenReport';
 import type { ProgressReport, Student } from '@/lib/types';
 import { PageHead, Badge, ClassFilter, ArtLink } from '@/components/ui';
+import { rowLink } from '@/components/ui';
 import ReportSettings from '@/components/ReportSettings';
 
 const TONE = { 작성중: 'gold', 검토완료: 'green', 발송: 'deep' } as const;
@@ -63,7 +64,7 @@ export default function ReportsPage() {
 
       {tab === '학생별' && (
         <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
-          <table className="t">
+          <table className="t m-rows">
             <thead><tr><th>이름</th><th>현재 과정</th><th>과목 평가</th><th>상태</th><th /></tr></thead>
             <tbody>
               {shown.map(s => {
@@ -71,11 +72,11 @@ export default function ReportsPage() {
                 const p = hub.progress[s.id];
                 const now = hub.roadmaps.flatMap(rm => currentItems(rm, p));
                 return (
-                  <tr key={s.id} className="row-link" onClick={() => open(s)}>
+                  <tr key={s.id} {...rowLink(() => open(s))}>
                     <td><b>{s.name}</b> <span className="tiny muted">{gradeLabel(s.birthYear)} · {s.classGroup || s.schoolLevel}</span></td>
                     <td className="small">{now.length ? `${now.slice(0, 2).join(', ')}${now.length > 2 ? ` 외 ${now.length - 2}` : ''}` : <span className="muted">-</span>}</td>
-                    <td className="small">{r ? `${filled(r)} / ${r.comments.length}` : <span className="muted">-</span>}</td>
-                    <td>{r ? <Badge tone={TONE[r.status]}>{r.status === '검토완료' ? '검토 완료' : r.status}</Badge> : <span className="small muted">미작성</span>}</td>
+                    <td className="small" data-label="과목 평가">{r ? `${filled(r)} / ${r.comments.length}` : <span className="muted">-</span>}</td>
+                    <td className="m-end">{r ? <Badge tone={TONE[r.status]}>{r.status === '검토완료' ? '검토 완료' : r.status}</Badge> : <span className="small muted">미작성</span>}</td>
                     <td className="chev" aria-hidden="true">›</td>
                   </tr>
                 );

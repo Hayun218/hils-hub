@@ -10,6 +10,7 @@ import RosterExport from '@/components/RosterExport';
 import { HOMEROOM_ON, homeroomCandidates } from '@/lib/homeroom';
 import { schoolYear, age, gradeLabel, schoolLevelOf } from '@/lib/rules';
 import { backdropClose, PageHead, Badge, StatusBadge, ArtLink, ListTabs, FilterBar, ClassFilter } from '@/components/ui';
+import { rowLink } from '@/components/ui';
 import { optionLabel, pickable } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
 
@@ -81,14 +82,14 @@ export default function StudentsPage() {
       )}
 
       <div className="card no-line" style={{ padding: 0, overflowX: 'auto' }}>
-        <table className="t">
+        <table className="t m-rows">
           <thead>
             {/* 재학 탭에서는 상태가 모두 재학이라 상태 칸을 뺀다 (manager 권장) */}
             <tr><th>이름</th><th>반</th><th>학년</th>{HOMEROOM_ON && <th>담임</th>}{status !== '재학' && <th>상태</th>}<th /></tr>
           </thead>
           <tbody>
             {list.map(s => (
-              <tr key={s.id} className={`row-link${mine && s.homeroom === mine ? ' mine' : ''}`} onClick={() => router.push(`/students/${s.id}`)}>
+              <tr key={s.id} {...rowLink(() => router.push(`/students/${s.id}`), mine && s.homeroom === mine ? 'mine' : '')}>
                 <td className="nowrap">
                   <Link href={`/students/${s.id}`} style={{ fontWeight: 600 }}>{s.name}</Link>
                   {!s.boarding && <span className="tiny muted"> · 통학</span>}
@@ -99,12 +100,12 @@ export default function StudentsPage() {
                 <td className="small">{s.classGroup || s.schoolLevel}</td>
                 <td className="small">{gradeLabel(s.birthYear)}{!gradeLabel(s.birthYear).startsWith('만') && <span className="muted"> {age(s.birthYear)}세</span>}</td>
                 {HOMEROOM_ON && <td className="small">{s.homeroom ? hub.teacherName(s.homeroom) : s.status === '재학' ? <Badge tone="gold">미지정</Badge> : <span className="muted">-</span>}</td>}
-                {status !== '재학' && <td>
+                {status !== '재학' && <td className="m-end">
                   <StatusBadge s={s.status} />
                   {s.status === '퇴교' && s.leaveType && <span className="tiny muted"> {s.leaveType}</span>}
                   {s.statusDate && s.status !== '재학' && <div className="tiny muted">{s.statusDate}</div>}
                 </td>}
-                <td className="chev-cell"><button className="btn sm ghost" onClick={e => { e.stopPropagation(); setEditing(s); }}>편집</button><span className="chev" aria-hidden>›</span></td>
+                <td className="chev-cell m-end"><button className="btn sm ghost" onClick={e => { e.stopPropagation(); setEditing(s); }}>편집</button><span className="chev" aria-hidden>›</span></td>
               </tr>
             ))}
             {list.length === 0 && <tr><td colSpan={(status === '재학' ? 4 : 5) + (HOMEROOM_ON ? 1 : 0)} className="empty-cell">조건에 맞는 학생이 없습니다. 반이나 상태를 바꿔 보세요.</td></tr>}

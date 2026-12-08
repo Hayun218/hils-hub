@@ -42,8 +42,8 @@ export default function AuthScreen() {
         {mode === 'signup' && (
           <label className="field">이름<input value={name} onChange={e => setName(e.target.value)} autoComplete="name" required /></label>
         )}
-        <label className="field">{auth.cloud && mode === 'login' ? '아이디' : '이메일'}
-          <input type={auth.cloud && mode === 'login' ? 'text' : 'email'} value={email} onChange={e => setEmail(e.target.value)} autoComplete="username" autoCapitalize="none" required />
+        <label className="field">아이디
+          <input type="text" value={email} onChange={e => setEmail(e.target.value)} autoComplete="username" autoCapitalize="none" required />
         </label>
         <label className="field">비밀번호
           <input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength={mode === 'signup' ? 8 : undefined} />

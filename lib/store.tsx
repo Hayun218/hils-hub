@@ -23,6 +23,7 @@ import { today, demeritsInQuarter, guidanceCount, quarterOf, setQuarterStarts, s
 import { HOMEROOM_ON, assignHomerooms } from './homeroom';
 import { toast } from '@/lib/toast';
 import { guardRecordPatch } from './interviewKind';
+import { issueDateOf } from './certificates';
 
 const KEY = 'hils-hub-demo-v2';
 
@@ -145,7 +146,8 @@ interface Hub extends HubState {
   saveDocument: (d: SchoolDocument) => void;
   removeDocument: (id: string) => void;
   saveCareerPlan: (p: CareerPlan) => void;
-  addCertificate: (c: Omit<CertificateIssue, 'id' | 'no' | 'issuedAt'>) => CertificateIssue;
+  /** issuedDate: 발급일(YYYY-MM-DD, 기본 오늘 — 교직원 증명서에서 고칠 수 있다). 번호는 그대로 오늘의 해 기준 */
+  addCertificate: (c: Omit<CertificateIssue, 'id' | 'no' | 'issuedAt'> & { issuedDate?: string }) => CertificateIssue;
   saveCertRequest: (r: CertRequest) => void;
   /** 재무 모음(비용표 · 감면 · 청구 · 은행 거래 · 규칙)을 한 번에 고친다. fn은 바뀐 모음만 돌려준다 */
   updateFinance: (fn: (f: FinanceState) => Partial<FinanceState>) => void;
@@ -388,7 +390,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
     putPreview: (patch) => { if (CLOUD) return; setState(x => ({ ...x, ...patch })); },
     saveStudyPlan: (p) => setState(x => ({ ...x, studyPlans: upsert(x.studyPlans || [], { ...p, updatedAt: new Date().toISOString() }) })),
     saveCareerPlan: (p) => setState(x => ({ ...x, careerPlans: { ...(x.careerPlans || {}), [p.studentId]: { ...p, updatedAt: new Date().toISOString() } } })),
-    addCertificate: (c) => {
+    addCertificate: ({ issuedDate, ...c }) => {
       const year = Number(today().slice(0, 4)); // 번호는 달력 해마다 새로 (한국 시간)
       // 원본 양식 번호 HILS-연도-0001: 그해 마지막 번호 + 1 (해가 바뀌면 0001부터). 이 시스템 전에 그해 낸 번호(학교 정보)에 이어 붙인다
       const prefix = `HILS-${year}-`;
@@ -396,7 +398,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
       const base = typeof before === 'object' && before ? before[String(year)] || 0 : 0;
       const last = Math.max(base, ...(state.certificates || []).filter(x => x.no.startsWith(prefix)).map(x => Number(x.no.slice(prefix.length)) || 0));
       const n = last + 1;
-      const cert: CertificateIssue = { ...c, id: uid('cert'), no: `HILS-${year}-${String(n).padStart(4, '0')}`, issuedAt: new Date().toISOString() };
+      const cert: CertificateIssue = { ...c, id: uid('cert'), no: `HILS-${year}-${String(n).padStart(4, '0')}`, issuedAt: issueDateOf(issuedDate, today()) !== today() ? `${issueDateOf(issuedDate, today())}T00:00:00.000Z` : new Date().toISOString() };
       setState(x => ({ ...x, certificates: [...(x.certificates || []), cert], certRequests: c.requestId ? (x.certRequests || []).map(r => (r.id === c.requestId ? { ...r, status: '발급' as const, certificateId: cert.id, certNo: cert.no, decidedBy: c.issuedBy, decidedAt: cert.issuedAt } : r)) : x.certRequests }));
       return cert;
     },

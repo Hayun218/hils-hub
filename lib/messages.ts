@@ -69,3 +69,24 @@ export const done = {
   locked: (what: string, verb = '확정') => `${eul(what)} ${verb}했습니다`,
 };
 export const UNDO = '실행 취소';
+
+// ── 휴대폰 학생 고르기 (components/ui.tsx StudentPicker) ──
+export const PICKER = {
+  title: '학생 고르기', findTitle: '학생 찾기',
+  search: '이름 검색',
+  prev: '이전 학생',
+  next: '다음 학생',
+  close: '닫기',
+  empty: '조건에 맞는 학생이 없습니다. 반이나 이름을 바꿔 주세요.',
+};
+
+// ── 날짜 고르기 (components/ui.tsx DateNav) ──
+export const DATE_NAV = {
+  prev: '전날',
+  next: '다음날',
+  open: '날짜 고르기',
+  prevMonth: '이전 달',
+  nextMonth: '다음 달',
+  today: '오늘',
+  close: '닫기',
+};

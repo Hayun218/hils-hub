@@ -173,11 +173,11 @@ function BookForm({ subjects, initial, onClose }: { subjects: string[]; initial:
       </div>
       {found && (
         found.editions.length ? (
-          <table className="t small">
+          <table className="t small m-rows">
             <thead><tr><th>판</th><th>교재</th><th>출판사</th><th>가격</th><th /></tr></thead>
             <tbody>{found.editions.map((e, i) => (
-              <tr key={i}><td className="date">{e.date}</td><td>{e.title}<div className="tiny muted">{e.author}</div></td><td>{e.publisher}</td><td>{e.price || '-'}</td>
-                <td><button className="btn sm" onClick={() => { set(fromEdition(e)); setFound(null); }}>이 판 쓰기</button></td></tr>
+              <tr key={i}><td className="date m-end">{e.date}</td><td className="m-main">{e.title}<div className="tiny muted">{e.author}</div></td><td>{e.publisher}</td><td data-label="가격">{e.price || '-'}</td>
+                <td className="m-line"><button className="btn sm" onClick={() => { set(fromEdition(e)); setFound(null); }}>이 판 쓰기</button></td></tr>
             ))}</tbody>
           </table>
         ) : <div className="callout gold small">{found.errors.at(-1) || '찾은 판이 없습니다.'} 서점 링크에서 찾은 뒤 아래 칸에 직접 적어도 됩니다.</div>

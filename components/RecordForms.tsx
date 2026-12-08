@@ -11,7 +11,7 @@ import { Badge, FormLink } from './ui';
 import { defaultTeacher, optionLabel, pickable } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
 import { homeroomAuthors } from '@/lib/homeroom';
-import { recordDetail } from '@/lib/recordDetail';
+import { pointLabel, recordDetail } from '@/lib/recordDetail';
 
 export const TYPE_LABEL: Record<RecordType, string> = {
   diagnosis: '진단', level: '레벨', reading: '독서', merit: '상점', demerit: '벌점', incident: '지도 사유', interview: '면담',
@@ -82,8 +82,8 @@ export function MeritForm({ s, onDone }: { s: Student; onDone: (m: string) => vo
     const inc = created.filter(r => r.type === 'incident');
     if (inc.length) {
       const st = stageFor(guidanceCount(hub.records, s.id) + inc.length)!;
-      onDone(`벌점 ${pts}점을 기록했습니다. 지도 사유 ${inc.length}건이 자동으로 생겼습니다 → ${st.label} (${st.who}). 그 주 안에 면담하고 '면담 일지'에 기록하세요.`);
-    } else onDone(`${kind === 'merit' ? '상점' : '벌점'} ${pts}점을 기록했습니다.${action ? ` 즉시 조치: ${action}.` : ''} 학생에게 그 자리에서 이유를 말해 주세요 (별표 8 운영 원칙 ②).`);
+      onDone(`벌점 ${pointLabel('demerit', pts)}점을 기록했습니다. 지도 사유 ${inc.length}건이 자동으로 생겼습니다 → ${st.label} (${st.who}). 그 주 안에 면담하고 '면담 일지'에 기록하세요.`);
+    } else onDone(`${kind === 'merit' ? '상점' : '벌점'} ${pointLabel(kind, pts)}점을 기록했습니다.${action ? ` 즉시 조치: ${action}.` : ''} 학생에게 그 자리에서 이유를 말해 주세요 (별표 8 운영 원칙 ②).`);
     setPoints(null);
   };
 
@@ -97,7 +97,7 @@ export function MeritForm({ s, onDone }: { s: Student; onDone: (m: string) => vo
       </div>
       <label className="field">기준 (별표 8)
         <select value={idx} onChange={e => { setIdx(Number(e.target.value)); setPoints(null); }}>
-          {items.map((i, n) => <option key={i.label} value={n}>[{i.area}] {i.label} · {i.points}점{(i as { action?: string }).action ? ` · ${(i as { action?: string }).action}` : ''}</option>)}
+          {items.map((i, n) => <option key={i.label} value={n}>[{i.area}] {i.label} · {pointLabel(kind, i.points)}점{(i as { action?: string }).action ? ` · ${(i as { action?: string }).action}` : ''}</option>)}
         </select>
       </label>
       <div className="grid g2">

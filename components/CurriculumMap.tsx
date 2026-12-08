@@ -3,7 +3,7 @@
 // 칸 안에는 그 반이 대상인 수업 이름만 한 줄씩. 여러 반이 대상인 수업은 그 칸들에 걸친 한 줄(띠)로 보인다.
 // 수업을 누르면 그 과목 줄 바로 아래에 수업 카드(항목 – 내용 양식)가, 과목 이름을 누르면 과목 카드가 펼쳐진다 — 지도는 위에 그대로 보인다.
 // 데이터는 lib/roadmapSheet.ts(tracks · 단계 줄 · 옮기기)를 그대로 쓴다. 화면만 바뀌었다.
-import { Fragment, useEffect } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { BAND_CLASS, addTrack, lessonLabel, visibleTracks } from '@/lib/roadmapSheet';
 import type { Band } from '@/lib/roadmaps';
 import type { RoadmapDef, Track } from '@/lib/types';
@@ -59,8 +59,16 @@ export default function CurriculumMap({ groups, editable, open, setOpen, saveRm,
     setOpen({ rid: rm.id, tid: id });
   };
 
+  // 휴대폰(≤760)만: 반 탭으로 한 반 열씩 (웹 · 인쇄는 세 열 그대로, CSS .cm[data-band])
+  const [band, setBand] = useState(0);
+  const bandCls = (a: number, b: number) => [0, 1, 2].filter(i => a <= i && i <= b).map(i => `b${i}`).join(' ');
+
   return (
-    <div className="cm-wrap"><div className="cm" role="table" aria-label="교육과정 지도">
+    <div className="cm-wrap">
+      <div className="tabs sm cm-band-tabs no-print" role="tablist" aria-label="반">
+        {BANDS.map((b, i) => <button key={b} type="button" role="tab" aria-selected={band === i} className={band === i ? 'on' : ''} onClick={() => setBand(i)}>{BAND_CLASS[b].replace('반', '')}</button>)}
+      </div>
+      <div className="cm" role="table" aria-label="교육과정 지도" data-band={band}>
       <div className="cm-row cm-head" role="row">
         <div role="columnheader">과목</div>
         {BANDS.map(b => <div key={b} role="columnheader">{BAND_CLASS[b].replace('반', '')}<span>{b}</span></div>)}
@@ -87,7 +95,7 @@ export default function CurriculumMap({ groups, editable, open, setOpen, saveRm,
                   </div>
                   {/* 칸 바탕: 비어 있는 칸은 마우스를 올리면 "+ 수업", 채워진 칸은 오른쪽 아래 "+" */}
                   {BANDS.map((b, i) => (
-                    <div key={b} className={`cm-cell${filled[i] ? '' : ' empty'}`} role="cell" style={{ gridColumn: i + 2, gridRow: `1 / span ${rows}` }}>
+                    <div key={b} className={`cm-cell b${i}${filled[i] ? '' : ' empty'}`} role="cell" style={{ gridColumn: i + 2, gridRow: `1 / span ${rows}` }}>
                       {editable && <button type="button" className="cm-add" onClick={() => add(e, b)} title={`${BAND_CLASS[b]} 수업 더하기`}>+ 수업</button>}
                     </div>
                   ))}
@@ -95,7 +103,7 @@ export default function CurriculumMap({ groups, editable, open, setOpen, saveRm,
                     const on = open?.rid === rm!.id && open?.tid === t.id;
                     const lb = lessonLabel(rm!, t); // 과목 이름 그대로인 학년 수업은 학년 범위로 (check R1-2), 시간 · 횟수는 옆에 흐리게
                     return (
-                      <button key={`${t.id}-${span[0]}`} type="button" className={`cm-lesson${on ? ' on' : ''}${span[1] > span[0] ? ' wide' : ''}`}
+                      <button key={`${t.id}-${span[0]}`} type="button" className={`cm-lesson ${bandCls(span[0], span[1])}${on ? ' on' : ''}${span[1] > span[0] ? ' wide' : ''}`}
                         style={{ gridColumn: `${span[0] + 2} / ${span[1] + 3}`, gridRow: row + 1 }}
                         onClick={() => setOpen(on ? null : { rid: rm!.id, tid: t.id })}>
                         <span className="nm">{lb.name}</span>

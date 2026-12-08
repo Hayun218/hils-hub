@@ -1,8 +1,8 @@
 'use client';
-import { ask } from '@/components/ui';
-import { askDo, eul } from '@/lib/messages';
+import { ask, CloseIcon, StudentPicker, useBlankCells } from '@/components/ui';
+import { askDo, eul, PICKER } from '@/lib/messages';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
@@ -23,6 +23,7 @@ const OPEN_KEY = 'hils-hub-menu-v4';
 
 export default function Shell({ children }: { children: ReactNode }) {
   const path = usePathname() || '/';
+  useBlankCells(); // 휴대폰 목록 표 2줄의 빈 칸 · "-" 칸 숨김 표시
   const hub = useHub();
   const auth = useAuth();
   const [open, setOpen] = useState<Record<string, boolean>>({}); // 기본: 지금 화면이 있는 묶음만 펼침
@@ -31,6 +32,12 @@ export default function Shell({ children }: { children: ReactNode }) {
   }, []);
   // 모바일: 메뉴는 왼쪽에서 열리는 서랍. 다른 화면으로 가면 닫는다
   const [drawer, setDrawer] = useState(false);
+  // 서랍(휴대폰 · 태블릿)의 큰 묶음은 하나만 펼친다(하윤 2026-12-08): undefined = 현재 화면이 속한 묶음, null = 모두 접힘
+  const [drawerGroup, setDrawerGroup] = useState<string | null | undefined>(undefined);
+  useEffect(() => { if (drawer) setDrawerGroup(undefined); }, [drawer]);
+  // 아래 탭 "학생 찾기": 학생 고르기 목록(StudentPicker) → 학생 상세
+  const [finding, setFinding] = useState(false);
+  const router = useRouter();
   // 위쪽 탭의 펼친 세부 메뉴는 늘 하나: 마우스 · 키보드가 같은 값을 쓴다 (전에는 :hover와 :focus-within이 따로라 눌렀던 탭 메뉴가 남았다)
   const [tabOpen, setTabOpen] = useState<string | null>(null);
   const escTab = useRef(false); // Esc로 닫고 탭 링크로 포커스를 돌릴 때 그 포커스로 다시 열지 않게
@@ -69,7 +76,7 @@ export default function Shell({ children }: { children: ReactNode }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
-  useEffect(() => { setDrawer(false); setTabOpen(null); }, [path]);
+  useEffect(() => { setDrawer(false); setTabOpen(null); setFinding(false); }, [path]);
   // 화면 안 "⋯" · "기록 쓰기 ▾" 메뉴(.more)는 Esc로 닫는다: 열린 메뉴의 단추를 한 번 눌러 그 화면의 상태로 닫고 포커스를 단추에 (check 권장)
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
@@ -97,6 +104,8 @@ export default function Shell({ children }: { children: ReactNode }) {
     return next;
   });
 
+  // 학생 찾기 목록 = 학생 명단의 재학 탭과 같은 값 · 순서 (어린 학년 → 이름)
+  const activeStudents = hub.students.filter(s => s.status === '재학').sort((a, b) => b.birthYear - a.birthYear || a.name.localeCompare(b.name));
   if (!auth.ready) return null;
   if (!auth.me) return <AuthScreen />;
   if (auth.me.mustChangePassword) return <ChangePasswordScreen />;
@@ -140,10 +149,11 @@ export default function Shell({ children }: { children: ReactNode }) {
         </Link>
       );
     }
-    const isOpen = open[n.id] ?? contains(n);
+    // 큰 묶음(d0)은 하나만 열린다: 하나를 열면 열려 있던 다른 묶음은 닫힌다. 그 안의 작은 묶음은 예전처럼 따로
+    const isOpen = depth === 0 ? (drawerGroup === undefined ? contains(n) : drawerGroup === n.id) : open[n.id] ?? contains(n);
     return (
       <div key={n.id} className={`nav-group-wrap d${depth}`}>
-        <button type="button" className={`nav-toggle d${depth}${contains(n) ? ' has-on' : ''}`} aria-expanded={isOpen} onClick={() => toggle(n.id)}>
+        <button type="button" className={`nav-toggle d${depth}${contains(n) ? ' has-on' : ''}`} aria-expanded={isOpen} onClick={() => (depth === 0 ? setDrawerGroup(isOpen ? null : n.id) : toggle(n.id))}>
           <span className={`caret${isOpen ? ' open' : ''}`} aria-hidden>▸</span>{n.label}{!isOpen && hasUsers(n) && pendingBadge}
         </button>
         {isOpen && <div className="nav-children">{render(n.items, depth + 1, n.id)}</div>}
@@ -266,7 +276,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       {drawer && <div className="drawer-scrim no-print" onClick={() => setDrawer(false)} aria-hidden />}
       {/* 서랍 안 링크를 누르면 닫는다: 경로가 그대로인 링크(같은 화면 · 주소 뒤 ?만 다른 것)도 닫히게 — 경로가 바뀌면 위 useEffect가 닫는다 */}
       <aside className="side" aria-label="메뉴" onClick={e => { if (drawer && (e.target as HTMLElement).closest('a')) setDrawer(false); }}>
-        <button type="button" className="drawer-close" aria-label="메뉴 닫기" onClick={() => setDrawer(false)}>×</button>
+        <button type="button" className="btn icon drawer-close" aria-label="메뉴 닫기" title="메뉴 닫기" onClick={() => setDrawer(false)}><CloseIcon /></button>
         <Link href="/" className="brand" aria-label="HILS Hub 홈" title="홈으로"><img className="brand-logo" src="/hils-emblem.svg" alt="" /><div><b>HILS Hub</b><span>학교 운영 시스템</span></div></Link>
         <nav className={`nav nav-full${current ? ' has-sub' : ''}`}>{render(menu, 0)}</nav>
         <nav className="nav nav-sub" aria-label={current ? `${current.label} 메뉴` : '즐겨찾기'}>
@@ -295,16 +305,17 @@ export default function Shell({ children }: { children: ReactNode }) {
           const on = t.href === '/' ? path === '/' : path.startsWith(t.href);
           return <Link key={t.href} href={t.href} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={t.icon} /></svg><span>{t.label}</span></Link>;
         })}
-        <button type="button" aria-expanded={drawer} onClick={() => setDrawer(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg><span>더보기</span></button>
+        <button type="button" aria-haspopup="dialog" aria-expanded={finding} onClick={() => setFinding(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4" /></svg><span>학생 찾기</span></button>
+        <button type="button" aria-expanded={drawer} onClick={() => setDrawer(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg><span>메뉴</span></button>
       </nav>
+      {finding && <StudentPicker bar={false} open title={PICKER.findTitle} students={activeStudents} onOpenChange={setFinding} onChange={id => { setFinding(false); router.push(`/students/${id}`); }} />}
     </div>
   );
 }
 
-/** 휴대폰(≤760) 아래 탭: 매일 쓰는 것만. 나머지는 더보기(서랍) */
+/** 휴대폰(≤760) 아래 탭 (하윤 2026-12-08): 출석 · 생활 기록 · 홈(가운데) · 학생 찾기 · 메뉴(서랍). 교사가 폰으로 매일 체크 · 검토하는 것만 */
 const TABBAR = [
-  { href: '/', label: '홈', icon: 'M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z' },
-  { href: '/students', label: '학생', icon: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a5 5 0 0 0-4-4.9' },
   { href: '/records/attendance', label: '출석', icon: 'M9 11l3 3 8-8M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11' },
-  { href: '/admin/calendar', label: '일정', icon: 'M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z' },
+  { href: '/records/life', label: '생활 기록', icon: 'M8 4h8M9 2v4M15 2v4M6 4h12a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM9 11h6M9 15h4' },
+  { href: '/', label: '홈', icon: 'M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z' },
 ];

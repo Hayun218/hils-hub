@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { effectiveStatus, isRetired, isLeaving, pickable, optionLabel, statusLabel, remaining, leaveTodos } from './staff.ts';
+import { canRemoveTeacher, effectiveStatus, isRetired, isLeaving, pickable, optionLabel, statusLabel, remaining, leaveTodos } from './staff.ts';
+import type { HubState } from './types';
 import type { Teacher } from './types';
 
 const T = (o: Partial<Teacher>): Teacher => ({ id: 't1', name: '가상 교사', subjects: [], areas: [], ...o });
@@ -98,4 +99,23 @@ test('퇴직 담임 학생의 새 기록 기본 교사는 퇴직자가 아니다
   const homerooms = ts.filter(t => t.homeroomFor).map(t => t.id);
   assert.equal(defaultTeacher(ts, '2026-12-05', undefined, s.homeroom, ...homerooms), 'hr'); // 교사 연결 없는 관리자
   assert.equal(defaultTeacher(ts, '2026-12-05', undefined, s.homeroom), 'hr'); // 지각 벌점(담임만 후보)
+});
+
+test('canRemoveTeacher: 어디에도 쓰이지 않은 교직원만 완전 삭제 (그 밖에는 퇴직 처리)', () => {
+  const a = T({ id: 't-a', name: '가상 교사' }), n = T({ id: 't-new', name: '' }), m = T({ id: 't-m', name: '새 가상 교사' });
+  const hub = (o: Partial<HubState>) => ({ teachers: [a, n, m], ...o }) as unknown as HubState;
+  // 막 추가한 줄(아무 데도 없음) → 지울 수 있음
+  assert.equal(canRemoveTeacher('t-new', hub({ records: [] })), true);
+  // 생활 기록 작성자 · 시간표 담당 · 정기 업무 담당 · 증명서 대상 · 면담 상담자(by) → 지울 수 없음
+  assert.equal(canRemoveTeacher('t-a', hub({ records: [{ id: 'r', studentId: 's01', type: 'merit', date: '2027-03-02', title: 'x', author: 't-a', private: false, data: {} }] as never })), false);
+  assert.equal(canRemoveTeacher('t-a', hub({ timetable: [{ teacher: 't-a' }] as never })), false);
+  assert.equal(canRemoveTeacher('t-a', hub({ duties: [{ id: 'd', title: 'x', cadence: '매주', owner: 't-a' }] as never })), false);
+  assert.equal(canRemoveTeacher('t-a', hub({ certificates: [{ id: 'c', no: 'HILS-2027-0001', kind: '재직증명서', teacherId: 't-a', purpose: 'x', issuedAt: '2027-01-02' }] as never })), false);
+  assert.equal(canRemoveTeacher('t-a', hub({ students: [{ id: 's01', admission: { consults: [{ by: 't-a' }] } }] as never })), false);
+  // 이름으로 적는 칸(발급자 · 작성자 이름)도 쓰임으로 본다 (보수적)
+  assert.equal(canRemoveTeacher('t-m', hub({ certificates: [{ id: 'c', issuedBy: '새 가상 교사' }] as never })), false);
+  // 학교 데이터 밖(계정의 연결 교사)
+  assert.equal(canRemoveTeacher('t-new', hub({}), [{ teacherId: 't-new' }]), false);
+  // 다른 교직원 줄 자체는 쓰임이 아니다
+  assert.equal(canRemoveTeacher('t-new', hub({})), true);
 });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STUDENT_KINDS, certBody, defaultExpectedGrad, kindsFor } from './certificates.ts';
+import { STUDENT_KINDS, certBody, defaultExpectedGrad, issueDateOf, kindsFor } from './certificates.ts';
 
 // 가상 학생만 (실명 없음)
 const stu = (id: string, status: string, extra: object = {}) => ({ id, name: `가상${id}`, birthYear: 2009, classGroup: '콜링반', schoolLevel: '고등', status, admittedAt: '2024-03-04', ...extra });
@@ -140,4 +140,15 @@ test('증명서 대상 표: 체험입학 · 문의는 어느 학생 증명서도
   // 신청 경로로 억지로 만들어도 막힘
   const b = certBody(h, { kind: '재학증명서', studentId: 'd', purpose: 'x' }, '2027-04-21');
   assert.ok(b.blocked?.some(m => m.startsWith('재학증명서는 재학 학생만')));
+});
+
+test('증명서 발급일: 올해 1월 1일 ~ 오늘만, 앞날 · 다른 해 · 빈 값은 오늘 (번호의 해는 오늘의 해)', () => {
+  const today = '2027-04-21';
+  assert.equal(issueDateOf(undefined, today), today);
+  assert.equal(issueDateOf('', today), today);
+  assert.equal(issueDateOf('2027-04-20', today), '2027-04-20');
+  assert.equal(issueDateOf('2027-01-01', today), '2027-01-01');
+  assert.equal(issueDateOf('2027-04-22', today), today); // 앞날
+  assert.equal(issueDateOf('2026-12-31', today), today); // 다른 해
+  assert.equal(issueDateOf('2027-4-1', today), today);   // 꼴이 다름
 });

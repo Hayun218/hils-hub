@@ -3,6 +3,9 @@
 import type { StudentRecord } from './types';
 import { stepLabel } from './rules.ts';
 
+/** 기록 한 건 · 고르기 항목 하나의 점수 부호 (하윤 2026-12-08): 상점 "+2", 벌점 "−2"(U+2212). 저장 값(양수) · 합계 · 누적은 그대로 양수 */
+export const pointLabel = (type: 'merit' | 'demerit' | string, n: unknown) => `${type === 'merit' ? '+' : '−'}${n}`;
+
 const has = (v: unknown) => v !== undefined && v !== null && String(v).trim() !== '' && String(v) !== 'undefined';
 const join = (parts: unknown[], sep = ' · ') => parts.filter(has).map(String).join(sep);
 
@@ -11,7 +14,7 @@ export function recordDetail(r: Pick<StudentRecord, 'type' | 'data'>): string {
   switch (r.type) {
     case 'merit':
     case 'demerit':
-      return join([has(d.points) ? `${r.type === 'merit' ? '+' : '−'}${d.points}점` : '', d.area, d.action]);
+      return join([has(d.points) ? `${pointLabel(r.type, d.points)}점` : '', d.area, d.action]);
     case 'incident':
       return join([d.reason, stepLabel(d.step as number), d.fact]);
     case 'interview':

@@ -11,6 +11,7 @@ import { pdfRead } from '@/lib/pdfText';
 import { parseGed } from '@/lib/gedParse';
 import type { GedExam, GedLevel, GedStatus, Student } from '@/lib/types';
 import { Badge, ConfirmDialog } from './ui';
+import { rowLink } from './ui';
 
 /** 시험 과목 (선택 과목은 학생마다 다르게 적는다). 합격 기준은 시행 공고로 확인 */
 export const GED_SUBJECTS: Record<GedLevel, string[]> = {
@@ -120,14 +121,14 @@ export default function GedPanel({ s }: { s: Student }) {
 function ScoreTable({ level, list, onOpen, openId }: { level: GedLevel; list: GedExam[]; onOpen: (id: string) => void; openId: string | null }) {
   const subs = GED_SUBJECTS[level];
   return (
-    <div style={{ overflowX: 'auto', marginTop: 6 }}>
+    <div className="table-wrap" style={{ marginTop: 6 }}>
       <table className="t small ged-table">
         <thead><tr><th>회차</th>{subs.map(k => <th key={k}>{k}</th>)}<th>평균</th><th>결과</th><th>성적표</th></tr></thead>
         <tbody>
           {list.map(g => {
             const avg = gedAverage(g);
             return (
-              <tr key={g.id} className={`row-link${openId === g.id ? ' on' : ''}`} onClick={() => onOpen(g.id)}>
+              <tr key={g.id} {...rowLink(() => onOpen(g.id), openId === g.id ? 'on' : '')}>
                 <td><b>{g.round || '회차 미정'}</b><div className="tiny muted">{g.date}</div></td>
                 {subs.map(k => {
                   const v = g.scores[k]; const n = num(v);

@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/auth';
 import { today, gradeLabel } from '@/lib/rules';
 import { mondayOf, planProgress, planState, type PlanState } from '@/lib/studyPlan';
 import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
+import { rowLink } from '@/components/ui';
 import { toast } from '@/lib/toast';
 import { hrText, myHomeroomStudents } from '@/lib/homeroom';
 
@@ -63,19 +64,19 @@ function PlansPage() {
       <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} /></FilterBar>
 
       <div className={open ? 'plans-split' : ''}>
-        <div className="table-wrap"><table className="t">
+        <div className="table-wrap"><table className="t m-rows">
           <thead><tr><th>이름</th><th>할 일</th><th>진도</th><th>돌아보기</th><th>상태</th><th /></tr></thead>
           <tbody>
             {shown.map(({ s, p, st }) => {
               const pr = planProgress(p);
               return (
-                <tr key={s.id} className={`row-link${openId === s.id ? ' on' : ''}`} onClick={() => { const next = openId === s.id ? null : s.id; setOpenId(next); if (next && window.innerWidth <= 1100) setTimeout(() => document.querySelector('.plan-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }}>
+                <tr key={s.id} {...rowLink(() => { const next = openId === s.id ? null : s.id; setOpenId(next); if (next && window.innerWidth <= 1100) setTimeout(() => document.querySelector('.plan-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }, openId === s.id ? 'on' : '')}>
                   <td><b>{s.name}</b> <span className="tiny muted">{[gradeLabel(s.birthYear), s.classGroup].filter(Boolean).join(' · ')}</span></td>
                   <td className="small">{p ? ((p.items || []).map(i => i.subject).filter(Boolean).join(' · ') || (p.goals.split('\n')[0] || '')) : null}</td>
-                  <td className="num">{pr.total ? `${pr.done}/${pr.total}` : ''}</td>
-                  <td className="small">{p?.reflection ? '씀' : null}</td>
-                  <td className="small">{st === '미제출' ? <span className="muted">미제출</span> : SHOWN[st] || st}</td>
-                  <td className="chev">›</td>
+                  <td className="num" data-label="진도">{pr.total ? `${pr.done}/${pr.total}` : ''}</td>
+                  <td className="small" data-label="돌아보기">{p?.reflection ? '씀' : null}</td>
+                  <td className="small m-end">{st === '미제출' ? <span className="muted">미제출</span> : SHOWN[st] || st}</td>
+                  <td className="chev" aria-hidden>›</td>
                 </tr>
               );
             })}

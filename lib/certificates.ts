@@ -222,3 +222,8 @@ ${school.history ? `<tr><th>연혁</th><td>${esc(school.history)}</td></tr>` : '
 </body></html>`);
   w.document.close();
 }
+
+/** 증명서 발급일: 번호의 해는 늘 오늘의 해라, 발급일은 올해 1월 1일 ~ 오늘만. 그 밖(앞날 · 다른 해 · 빈 값)은 오늘 */
+export function issueDateOf(issuedDate: string | undefined, today: string): string {
+  return issuedDate && issuedDate <= today && issuedDate.slice(0, 4) === today.slice(0, 4) && /^\d{4}-\d{2}-\d{2}$/.test(issuedDate) ? issuedDate : today;
+}
