@@ -250,7 +250,7 @@ table.t tr:hover td { background: var(--surface-tertiary); }
 
 /* ── 졸업 요건 > 학생 기록 (components/GradRecords.tsx): 왼쪽 학생 목록 + 오른쪽 한 학생의 기록 ── */
 .rec-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 0; align-items: start; }
-.rec-nav { display: flex; flex-direction: column; gap: 2px; padding-right: 20px; border-right: 1px solid var(--section-line); min-height: 60vh; position: sticky; top: 16px; }
+.rec-nav { display: flex; flex-direction: column; gap: 2px; margin-top: -9px; /* 첫 이름 글자 = 오른쪽 학생 이름 y (버튼 안쪽 9px만큼 올림, check AB 권장 4) */ padding-right: 20px; border-right: 1px solid var(--section-line); min-height: 60vh; position: sticky; top: 16px; }
 .rec-student { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 9px 12px; border: 0; background: none; border-radius: var(--r-8); cursor: pointer; text-align: left; position: relative; }
 .rec-student:hover { background: var(--surface-tertiary); }
 .rec-student.on { background: var(--brand-weak); }
@@ -285,7 +285,7 @@ table.t tr:hover td { background: var(--surface-tertiary); }
 .flat .card.bulk-card { border-top: 0; background: var(--tile-bg); border-radius: var(--tile-radius); padding: 16px 20px; margin-bottom: 20px; }
 @media screen and (max-width: 900px) {
   .rec-layout { grid-template-columns: 1fr; }
-  .rec-nav { flex-direction: row; overflow-x: auto; min-height: 0; border-right: 0; border-bottom: 1px solid var(--section-line); padding: 0 0 8px; position: static; }
+  .rec-nav { flex-direction: row; overflow-x: auto; min-height: 0; margin-top: 0; border-right: 0; border-bottom: 1px solid var(--section-line); padding: 0 0 8px; position: static; }
   .rec-student { flex: none; }
   .rec-main { padding: 16px 0 0; }
   .rec-date { width: auto; }
