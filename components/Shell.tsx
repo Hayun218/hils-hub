@@ -171,7 +171,7 @@ export default function Shell({ children }: { children: ReactNode }) {
     walk(fullMenu);
     return found;
   })();
-  const SHORT: Record<string, string> = { students: '학생', subjects: '교과', admin: '행정', finance: '재무', rules: '학칙 · 서식', accounts: '계정' };
+  const SHORT: Record<string, string> = { subjects: '교과', admin: '행정', finance: '재무', rules: '학칙 · 서식', accounts: '계정' };
   const flat = (g: Group): ReactNode => withSep(allowed(g.items), n => isGroup(n)
     ? <div key={n.id} className="nav-sub-group"><div className="nav-sub-title">{n.label}</div>{flat(n)}</div>
     : <div key={n.href} className="nav-row"><Link href={n.href} className={`nav-leaf d1${n.more ? ' sec' : ''}${on(n.href) ? ' on' : ''}`}><span>{n.label}</span>{n.badge && <span className="n">{n.badge}</span>}</Link>{star(n.href, n.label)}</div>, g.id);
