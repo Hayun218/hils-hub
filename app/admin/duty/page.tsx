@@ -167,7 +167,7 @@ function TeamSummary({ res, byId }: { res: DutyResult; byId: (id: string) => Stu
   return (
     <div className="card no-print" style={{ overflowX: 'auto' }}>
       <h3>팀 구성 확인</h3>
-      <table className="t small">
+      <table className="t small m-rows">
         <thead><tr><th>팀</th><th className="num">인원</th><th>나이</th><th className="num">남</th><th className="num">여</th><th className="num">미입력</th><th className="num">초등</th><th className="num">중고등</th></tr></thead>
         <tbody>
           {res.teams.map(t => {
@@ -176,13 +176,13 @@ function TeamSummary({ res, byId }: { res: DutyResult; byId: (id: string) => Stu
             return (
               <tr key={t.label}>
                 <td>{t.label}</td>
-                <td className="num">{m.length}</td>
+                <td className="num m-end">{m.length}명</td>
                 <td>{ages.length ? `${Math.min(...ages)}–${Math.max(...ages)}세` : '-'}</td>
-                <td className="num">{m.filter(s => s.gender === '남').length}</td>
-                <td className="num">{m.filter(s => s.gender === '여').length}</td>
-                <td className="num">{m.filter(s => !s.gender).length || ''}</td>
-                <td className="num">{m.filter(s => s.schoolLevel === '초등').length}</td>
-                <td className="num">{m.filter(s => s.schoolLevel !== '초등').length}</td>
+                <td className="num" data-label="남">{m.filter(s => s.gender === '남').length}</td>
+                <td className="num" data-label="여">{m.filter(s => s.gender === '여').length}</td>
+                <td className="num" data-label="미입력">{m.filter(s => !s.gender).length || ''}</td>
+                <td className="num" data-label="초등">{m.filter(s => s.schoolLevel === '초등').length}</td>
+                <td className="num" data-label="중고등">{m.filter(s => s.schoolLevel !== '초등').length}</td>
               </tr>
             );
           })}

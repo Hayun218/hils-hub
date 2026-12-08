@@ -54,7 +54,7 @@ export default function UsersPage() {
       {tab === '학생' ? <StudentAccounts onCreate={(studentId, name) => setCreating({ role: 'student', studentId, name })} /> : <>
       {pending > 0 && <p className="summary-line"><span className="over">승인 대기 <b>{pending}</b>명</span></p>}
       <div className="card no-line" style={{ padding: 0, overflowX: 'auto' }}>
-        <table className="t">
+        <table className="t m-rows">
           <thead>
             <tr>
               <th>이름</th><th>상태</th><th>연결된 교사</th>
@@ -72,7 +72,7 @@ export default function UsersPage() {
                     <div className="tiny muted">{a.email} · {a.createdAt.slice(0, 10)} 가입</div>
                     {auth.cloud && !isMe && a.status === '승인' && <button className="linklike tiny" onClick={() => resetPassword(auth, a)}>비밀번호 초기화</button>}
                   </td>
-                  <td style={{ whiteSpace: 'nowrap' }}>
+                  <td className="m-line" style={{ whiteSpace: 'nowrap' }}>
                     <Badge tone={TONE[a.status]}>{a.status}</Badge>
                     <div className="row" style={{ marginTop: 6, gap: 6 }}>
                       {a.status !== '승인' && <button className="btn sm primary" onClick={() => { auth.setStatus(a.id, '승인'); if (!a.permissions.length) auth.setPermissions(a.id, TEACHER_PERMISSIONS); }}>승인</button>}
@@ -81,7 +81,7 @@ export default function UsersPage() {
                       {a.status === '거절' && <button className="btn sm" onClick={async () => { if (await ask(askRemove(`${a.name} 계정`))) auth.removeAccount(a.id); }}>삭제</button>}
                     </div>
                   </td>
-                  <td>
+                  <td data-label="연결된 교사">
                     {/* "새 교사로 등록"은 Select의 마지막 항목 (버튼이 Select 옆 · 아래에 붙어 칸이 넓어지던 것, check 권장) */}
                     <select className="input compact link-select" value={a.teacherId || ''} onChange={e => { if (e.target.value === '__new') linkNew(a); else auth.linkTeacher(a.id, e.target.value || undefined); }} aria-label={`${a.name} 교사 연결`}>
                       <option value="">연결 안 함</option>
@@ -90,7 +90,7 @@ export default function UsersPage() {
                     </select>
                   </td>
                   {PERMISSIONS.map(p => (
-                    <td key={p.key} style={{ textAlign: 'center' }}>
+                    <td key={p.key} style={{ textAlign: 'center' }} data-label={p.label}>
                       <input
                         type="checkbox"
                         aria-label={`${a.name} ${p.label}`}
@@ -130,7 +130,7 @@ function StudentAccounts({ onCreate }: { onCreate: (studentId: string, name: str
   if (!auth.cloud) return <div className="callout">학생 계정은 Supabase 연결 뒤에 만듭니다.</div>;
   return (
     <div className="card no-line" style={{ padding: 0, overflowX: 'auto' }}>
-      <table className="t">
+      <table className="t m-rows">
         <thead><tr><th>학생</th><th>반</th><th>아이디</th><th>상태</th><th /></tr></thead>
         <tbody>{students.map(s => {
           const a = auth.accounts.find(x => x.role === 'student' && x.studentId === s.id);
@@ -139,8 +139,8 @@ function StudentAccounts({ onCreate }: { onCreate: (studentId: string, name: str
               <td><b>{s.name}</b></td>
               <td className="small">{s.classGroup || s.schoolLevel}</td>
               <td className="small">{a ? a.email : <span className="muted">없음</span>}</td>
-              <td>{a ? <Badge tone={a.mustChangePassword ? 'gold' : 'green'}>{a.mustChangePassword ? '첫 로그인 전' : '사용 중'}</Badge> : <span className="tiny muted">-</span>}</td>
-              <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+              <td className="m-end">{a ? <Badge tone={a.mustChangePassword ? 'gold' : 'green'}>{a.mustChangePassword ? '첫 로그인 전' : '사용 중'}</Badge> : <span className="tiny muted">-</span>}</td>
+              <td className="m-line" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                 {a ? <>
                   <button className="btn sm" onClick={() => resetPassword(auth, a)}>비밀번호 초기화</button>{' '}
                   <button className="btn sm warn" onClick={async () => { if (await ask(askRemove(`${s.name} 학생 계정`, { extra: '학생 기록은 그대로 남습니다.' }))) auth.removeAccount(a.id); }}>계정 삭제</button>

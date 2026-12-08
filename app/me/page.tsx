@@ -77,9 +77,9 @@ export default function MyPage() {
           </div>
         ) : <p className="small muted">교직원 명단과 연결된 계정만 증명서를 신청할 수 있습니다. 관리자에게 계정 연결을 요청하세요.</p>}
         {myReqs.length ? (
-          <table className="t">
+          <table className="t m-rows">
             <thead><tr><th>신청일</th><th>종류</th><th>용도</th><th>상태</th></tr></thead>
-            <tbody>{myReqs.map(r => <tr key={r.id}><td>{r.requestedAt.slice(0, 10)}</td><td>{r.kind}</td><td>{r.purpose}</td><td>{r.status}</td></tr>)}</tbody>
+            <tbody>{myReqs.map(r => <tr key={r.id}><td>{r.requestedAt.slice(0, 10)}</td><td className="m-main">{r.kind}</td><td>{r.purpose}</td><td className="m-end">{r.status}</td></tr>)}</tbody>
           </table>
         ) : <EmptyState>신청한 증명서가 없습니다.</EmptyState>}
       </section>

@@ -48,17 +48,17 @@ export default function CertificatesPage() {
 
       {tab === '신청' && (reqs.length ? (
         <div className="card no-line" style={{ padding: 0, overflowX: 'auto' }}>
-          <table className="t t-2line">
+          <table className="t t-2line m-rows">
             <thead><tr><th>신청일</th><th>대상</th><th>종류</th><th>용도</th><th>신청한 사람</th><th>상태</th><th /></tr></thead>
             <tbody>{reqs.map(r => (
               <tr key={r.id}>
                 <td className="small">{r.requestedAt.slice(0, 10)}</td>
-                <td><b>{name(r)}</b> <span className="tiny muted">{r.teacherId ? '교직원' : '학생'}</span></td>
+                <td className="m-main"><b>{name(r)}</b> <span className="tiny muted">{r.teacherId ? '교직원' : '학생'}</span></td>
                 <td>{r.kind}{r.year ? ` (${r.year})` : ''}</td>
                 <td className="small">{r.purpose}{r.submitTo ? ` · ${r.submitTo}` : ''}</td>
-                <td className="small">{r.requestedBy}</td>
-                <td><Badge tone={TONE[r.status]}>{r.status}</Badge>{r.certNo && <div className="tiny muted">{r.certNo}</div>}{r.note && <div className="tiny muted">사유: {r.note}</div>}{r.decidedBy && <div className="tiny muted">{r.decidedBy} · {r.decidedAt?.slice(5, 10).replace('-', '/')}</div>}</td>
-                <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{r.status === '신청' && canDecide(r, me) && <>
+                <td className="small" data-label="신청">{r.requestedBy}</td>
+                <td className="m-end"><Badge tone={TONE[r.status]}>{r.status}</Badge>{r.certNo && <div className="tiny muted">{r.certNo}</div>}{r.note && <div className="tiny muted">사유: {r.note}</div>}{r.decidedBy && <div className="tiny muted">{r.decidedBy} · {r.decidedAt?.slice(5, 10).replace('-', '/')}</div>}</td>
+                <td className="m-line" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{r.status === '신청' && canDecide(r, me) && <>
                   <button className="btn sm" onClick={() => setIssuing(r)}>{r.studentId ? '승인 · 발급' : '발급'}</button>{' '}
                   <button className="btn sm" onClick={() => setRejecting(r)}>반려</button>
                 </>}{r.status === '발급' && (() => { const c = (hub.certificates || []).find(x => x.id === r.certificateId); return c && <button className="btn sm" title={`${c.no} 그대로 다시 인쇄합니다`} onClick={() => reprintCert(hub, c)}>다시 인쇄</button>; })()}</td>
@@ -81,10 +81,10 @@ function Ledger() {
   const certs = [...(hub.certificates || [])].sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
   return certs.length ? (
     <div className="card no-line" style={{ padding: 0, overflowX: 'auto' }}>
-      <table className="t">
+      <table className="t m-rows">
         <thead><tr><th>발급번호</th><th>종류</th><th>대상</th><th>용도</th><th>발급일</th><th>발급자</th><th /></tr></thead>
         <tbody>{certs.map(c => (
-          <tr key={c.id}><td>{c.no}</td><td>{c.kind}{c.year ? ` (${c.year})` : ''}</td><td>{c.teacherId ? hub.teacherName(c.teacherId) : hub.students.find(s => s.id === c.studentId)?.name}</td><td className="small">{c.purpose}</td><td className="small">{koDate(c.issuedAt.slice(0, 10))}</td><td className="small">{c.issuedBy}</td><td style={{ textAlign: 'right' }}><button className="btn sm" onClick={() => reprintCert(hub, c)}>다시 인쇄</button></td></tr>
+          <tr key={c.id}><td className="m-end">{c.no}</td><td>{c.kind}{c.year ? ` (${c.year})` : ''}</td><td className="m-main">{c.teacherId ? hub.teacherName(c.teacherId) : hub.students.find(s => s.id === c.studentId)?.name}</td><td className="small">{c.purpose}</td><td className="small">{koDate(c.issuedAt.slice(0, 10))}</td><td className="small" data-label="발급">{c.issuedBy}</td><td className="m-line" style={{ textAlign: 'right' }}><button className="btn sm" onClick={() => reprintCert(hub, c)}>다시 인쇄</button></td></tr>
         ))}</tbody>
       </table>
     </div>

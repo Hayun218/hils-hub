@@ -79,3 +79,22 @@ export function leaveTodos(teachers: Teacher[], hub: Pick<HubState, 'students' |
     return soon && remaining(t, hub, homeroomOn).text !== '';
   });
 }
+
+/** 완전 삭제할 수 있는가: 그 교직원이 학교 데이터 어디에도 쓰이지 않을 때만 (막 추가한 줄 등).
+ *  기록 작성자 · 면담자 · 담당 교사 · 시간표 · 당번 · 정기 업무 · 증명서 · 신청 등 모음이 많아 칸을 하나씩 세지 않고,
+ *  교직원 명단을 뺀 모든 모음에서 그 id(또는 이름 — 이름으로 적는 칸이 있다)가 보이면 지울 수 없다고 본다(보수적: 의심되면 삭제 불가).
+ *  extra: 학교 데이터 밖에서 교사를 가리키는 것(계정의 연결 교사 등). 그 밖의 경우는 "퇴직 처리" */
+export function canRemoveTeacher(id: string, hub: HubState, extra: unknown[] = []): boolean {
+  const src = hub as unknown as Record<string, unknown>;
+  const rest: Record<string, unknown> = {};
+  for (const k of Object.keys(src)) {
+    if (k === 'teachers') continue;
+    const v = src[k];
+    if (typeof v !== 'function') rest[k] = v;
+  }
+  let blob = '';
+  try { blob = JSON.stringify([rest, extra]); } catch { return false; }
+  if (blob.includes(JSON.stringify(id))) return false;
+  const name = (hub.teachers || []).find(t => t.id === id)?.name.trim();
+  return !(name && blob.includes(JSON.stringify(name)));
+}

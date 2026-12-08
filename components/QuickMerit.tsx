@@ -8,6 +8,8 @@ import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { today, DEMERIT_ITEMS, MERIT_ITEMS } from '@/lib/rules';
 import { optionLabel, pickable } from '@/lib/staff';
+import { pointLabel } from '@/lib/recordDetail';
+import { CloseIcon, DateNav } from './ui';
 
 type Item = { area: string; label: string; points: number; action?: string };
 // 항목 고르기 맨 아래 "직접 입력" (오더 AE 나, 하윤 12/8): 같은 칸이 글 입력 칸으로 바뀌고 점수는 옆에서 고른다.
@@ -67,7 +69,7 @@ function QuickMeritRow({ onSaved, onClose, studentId }: { onSaved: (recordId: st
     });
     const main = created.find(r => r.type === kind);
     const inc = created.filter(r => r.type === 'incident').length;
-    toast(`${s.name} ${kind === 'merit' ? '상점' : '벌점'} ${points}점을 기록했습니다${item.action ? ` · 즉시 조치: ${item.action}` : ''}. 학생에게 그 자리에서 이유를 말해 주세요`, 'ok');
+    toast(`${s.name} ${kind === 'merit' ? '상점' : '벌점'} ${pointLabel(kind, points)}점을 기록했습니다${item.action ? ` · 즉시 조치: ${item.action}` : ''}. 학생에게 그 자리에서 이유를 말해 주세요`, 'ok');
     onSaved(main?.id || '', inc ? s.id : undefined);
     // 이어 적기: 학생 칸만 비운다(구분 · 기준 · 날짜는 그대로). 같은 학생에게 같은 기록이 한 번 더 들어가지 않게
     setSid(''); setPts(null); setEditPts(false); setErr(''); setText(''); // 직접 입력 글도 비운다 (같은 글이 다른 학생에게 또 들어가지 않게)
@@ -75,53 +77,66 @@ function QuickMeritRow({ onSaved, onClose, studentId }: { onSaved: (recordId: st
   };
   const onKey = (e: React.KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return;
+    if (e.key === 'Enter' && (e.target as HTMLElement).closest('button, .date-nav')) return; // 단추 · 날짜 고르기의 Enter는 그 단추가 받는다
     if (e.key === 'Enter') { e.preventDefault(); save(); }
     if (e.key === 'Escape') { e.preventDefault(); onClose(); }
   };
 
-  return (<>
+  // 상자 하나 (하윤 2026-12-08): 회색 띠 칸 대신 흰 상자 안에서 위에서 아래로 학생 → 상점 · 벌점 → 항목 → 날짜 · 교사 → 닫기 · 기록.
+  // 표의 맨 위 한 줄(td colSpan)에 들어가 열고 닫을 때 아래 목록은 상자 높이만큼만 내려간다. 휴대폰은 한 칸 세로, 웹은 두 칸
+  return (
     <tr className="t-add quick-merit-row" onKeyDown={onKey}>
-      <td className="small date"><input className="input" type="date" value={date} onChange={e => setDate(e.target.value)} aria-label="날짜" /></td>
-      <td>
-        <select ref={first} name="student" className="input" value={sid} onChange={e => { setSid(e.target.value); setErr(''); }} aria-label="학생" aria-invalid={!!err}><option value="">학생</option>{students.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-        {err && <p className="field-err" role="alert">{err}</p>}
-      </td>
-      <td>
-        <div className="seg">
-          <button type="button" className={kind === 'merit' ? 'on' : ''} onClick={() => { setKind('merit'); if (!custom) setIdx(0); setPts(null); }}>상점</button>
-          <button type="button" className={kind === 'demerit' ? 'on' : ''} onClick={() => { setKind('demerit'); if (!custom) setIdx(0); setPts(null); }}>벌점</button>
+      <td colSpan={6}>
+        <div className="qm-box">
+          <div className="qm-field">
+            <span className="qm-label">학생</span>
+            <select ref={first} name="student" className="input" value={sid} onChange={e => { setSid(e.target.value); setErr(''); }} aria-label="학생" aria-invalid={!!err}><option value="">학생 고르기</option>{students.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+            {err && <p className="field-err" role="alert">{err}</p>}
+          </div>
+          <div className="qm-field">
+            <span className="qm-label">구분</span>
+            <div className="seg">
+              <button type="button" className={kind === 'merit' ? 'on' : ''} onClick={() => { setKind('merit'); if (!custom) setIdx(0); setPts(null); }}>상점</button>
+              <button type="button" className={kind === 'demerit' ? 'on' : ''} onClick={() => { setKind('demerit'); if (!custom) setIdx(0); setPts(null); }}>벌점</button>
+            </div>
+          </div>
+          <div className="qm-field qm-wide">
+            <span className="qm-label">항목</span>
+            <div className="quick-merit-item">
+              {custom
+                ? <span className="quick-merit-custom grow">
+                    <input ref={textRef} className="input" value={text} onChange={e => { setText(e.target.value); setXErr(''); }} placeholder="내용 직접 입력" aria-label="내용" aria-invalid={!!xErr} autoFocus />
+                    <button type="button" className="quick-merit-x" aria-label="목록으로" title="목록으로" onClick={() => { setIdx(0); setText(''); setPts(null); setXErr(''); }}><CloseIcon /></button>
+                  </span>
+                : <select className="input grow" value={idx} onChange={e => { setIdx(Number(e.target.value)); setPts(null); }} aria-label="기준">
+                    {items.map((i, n) => <option key={i.label} value={n}>[{i.area}] {i.label} · {pointLabel(kind, i.points)}점{i.action ? ` · ${i.action}` : ''}</option>)}
+                    <option value={CUSTOM}>직접 입력</option>
+                  </select>}
+              {custom && <select className="input quick-merit-pts" value={points} onChange={e => setPts(Number(e.target.value))} aria-label="점수">{range(items).map(n => <option key={n} value={n}>{pointLabel(kind, n)}점</option>)}</select>}
+            </div>
+            {!custom && (editPts
+              ? <span className="qm-pts"><input className="input compact" type="number" min={1} max={5} value={points} onChange={e => setPts(Number(e.target.value))} aria-label="점수" autoFocus /> 점</span>
+              : <button type="button" className="linklike tiny qm-pts" onClick={() => setEditPts(true)}>점수 바꾸기 ({pointLabel(kind, points)}점)</button>)}
+            {xErr && <p className="field-err quick-merit-err" role="alert">{xErr}</p>}
+          </div>
+          <div className="qm-field">
+            <span className="qm-label">날짜</span>
+            <DateNav value={date} onChange={setDate} max={today()} />
+          </div>
+          <div className="qm-field">
+            <span className="qm-label">교사</span>
+            <select ref={teacherRef} className="input" value={author} onChange={e => { setAuthor(e.target.value); setTErr(''); }} aria-label="교사" aria-invalid={!!tErr}>
+              <option value="">교사 고르기</option>
+              {pickable(hub.teachers, today(), author).map(t => <option key={t.id} value={t.id}>{optionLabel(t, today())}</option>)}
+            </select>
+            {tErr && <p className="field-err quick-merit-err" role="alert">{tErr}</p>}
+          </div>
+          <div className="qm-acts">
+            <button type="button" className="btn" onClick={onClose}>닫기</button>
+            <button type="button" className="btn primary" onClick={save}>기록</button>
+          </div>
         </div>
-      </td>
-      <td>
-        <div className="quick-merit-item">
-          {custom
-            ? <span className="quick-merit-custom grow">
-                <input ref={textRef} className="input" value={text} onChange={e => { setText(e.target.value); setXErr(''); }} placeholder="내용 직접 입력" aria-label="내용" aria-invalid={!!xErr} autoFocus />
-                <button type="button" className="quick-merit-x" aria-label="목록으로" title="목록으로" onClick={() => { setIdx(0); setText(''); setPts(null); setXErr(''); }}>×</button>
-              </span>
-            : <select className="input grow" value={idx} onChange={e => { setIdx(Number(e.target.value)); setPts(null); }} aria-label="기준">
-                {items.map((i, n) => <option key={i.label} value={n}>[{i.area}] {i.label} · {i.points}점{i.action ? ` · ${i.action}` : ''}</option>)}
-                <option value={CUSTOM}>직접 입력</option>
-              </select>}
-          {custom
-            ? <select className="input quick-merit-pts" value={points} onChange={e => setPts(Number(e.target.value))} aria-label="점수">{range(items).map(n => <option key={n} value={n}>{kind === 'merit' ? `+${n}` : n}점</option>)}</select>
-            : editPts
-              ? <input className="input" style={{ width: 64 }} type="number" min={1} max={5} value={points} onChange={e => setPts(Number(e.target.value))} aria-label="점수" autoFocus />
-              : <button type="button" className="linklike tiny" onClick={() => setEditPts(true)}>점수 바꾸기</button>}
-        </div>
-        {xErr && <p className="field-err quick-merit-err" role="alert">{xErr}</p>}
-      </td>
-      <td>
-        <select ref={teacherRef} className="input" value={author} onChange={e => { setAuthor(e.target.value); setTErr(''); }} aria-label="교사" aria-invalid={!!tErr}>
-          <option value="">교사</option>
-          {pickable(hub.teachers, today(), author).map(t => <option key={t.id} value={t.id}>{optionLabel(t, today())}</option>)}
-        </select>
-        {tErr && <p className="field-err quick-merit-err" role="alert">{tErr}</p>}
-      </td>
-      <td className="num nowrap">
-        <button type="button" className="btn sm ghost" onClick={onClose}>닫기</button>
-        <button type="button" className="btn sm primary" onClick={save}>기록</button>
       </td>
     </tr>
-  </>);
+  );
 }

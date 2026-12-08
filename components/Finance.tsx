@@ -61,7 +61,7 @@ export default function Finance() {
       </div>
       <div className="fin-tabs"><ListTabs<Tab> value={tab} onChange={setTab} items={[
         { key: '당월', label: `${Number(month.slice(5))}월` }, // 고른 달 이름 (manager: "당월"은 딱딱함)
-        { key: '거래 내역', count: monthTx.length },
+        { key: '거래 내역', short: '거래', count: monthTx.length }, // 휴대폰 360에서 탭 6개가 한 줄에 들어가게
         { key: '청구', count: monthInv.length },
         { key: '예산' },
         { key: '결산' },
@@ -259,15 +259,15 @@ function TxTab({ month, name }: { month: string; name: (id?: string) => string }
           <datalist id="fin-projects">{projects.map(p => <option key={p} value={p} />)}</datalist>
         </div>
         {list.length === 0 ? <EmptyState>{monthLabel(month)} 거래가 없습니다.</EmptyState> : (
-          <div className="table-wrap"><table className="t"><thead><tr><th>날짜</th><th>내용</th><th className="num">입금</th><th className="num">출금</th><th className="num">잔액</th><th>연결</th><th>지원사업</th></tr></thead>
+          <div className="table-wrap"><table className="t m-rows"><thead><tr><th>날짜</th><th>내용</th><th className="num">입금</th><th className="num">출금</th><th className="num">잔액</th><th>연결</th><th>지원사업</th></tr></thead>
             <tbody>{list.map(t => (
-              <tr key={t.id}><td className="date" title={t.date}>{dayShort(t.date, kstToday())}</td><td className="tx-memo">{t.memo || '–'}<div className="tiny muted">{t.account}</div></td>
-                <td className="num">{t.inAmount ? won(t.inAmount) : ''}</td><td className="num">{t.outAmount ? won(t.outAmount) : ''}</td>
-                <td className="num">{t.balance !== undefined ? won(t.balance) : '–'}</td><td>{t.outAmount > 0 && t.link?.kind !== 'purchase' ? (
+              <tr key={t.id}><td className="date" title={t.date}>{dayShort(t.date, kstToday())}</td><td className="tx-memo m-main">{t.memo || '–'}<div className="tiny muted">{t.account}</div></td>
+                <td className={`num${t.inAmount ? ' m-end' : ''}`} data-label="입금">{t.inAmount ? won(t.inAmount) : ''}</td><td className={`num${t.outAmount ? ' m-end' : ''}`} data-label="출금">{t.outAmount ? won(t.outAmount) : ''}</td>
+                <td className="num" data-label="잔액">{t.balance !== undefined ? won(t.balance) : '–'}</td><td>{t.outAmount > 0 && t.link?.kind !== 'purchase' ? (
                   <select className={`input sm${t.category ? '' : ' need'}`} value={t.category || ''} onChange={e => setCategory(t, e.target.value)} aria-label="지출 항목">
                     <option value="">분류 필요</option>{EXPENSE_CATEGORIES.map(c => <option key={c}>{c}</option>)}
                   </select>) : <>{linkText(t)}{t.link?.kind === 'purchase' && <div className="tiny muted">구입 신청 연결</div>}</>}</td>
-                <td><input className="input sm tx-project" list="fin-projects" defaultValue={t.project || ''} placeholder="-" aria-label="지원사업"
+                <td data-label="지원사업"><input className="input sm tx-project" list="fin-projects" defaultValue={t.project || ''} placeholder="-" aria-label="지원사업"
                   onBlur={e => { const v = e.target.value.trim(); if (v !== (t.project || '')) hub.updateFinance(x => ({ bankTx: x.bankTx.map(y => (y.id === t.id ? { ...y, project: v || undefined } : y)) })); }} /></td></tr>
             ))}</tbody></table></div>
         )}
@@ -304,9 +304,9 @@ function InvoiceTab({ month, today, name }: { month: string; today: string; name
         </div>
       )}
       {byStudent.length === 0 ? <EmptyState>{monthLabel(month)} 청구가 없습니다. <b>{monthLabel(month)}</b> 탭에서 청구를 만드세요.</EmptyState> : (
-        <div className="table-wrap"><table className="t"><thead><tr><th>학생</th><th>비용</th><th className="num">금액</th><th className="num">낸 돈</th><th>기한</th><th>상태</th></tr></thead>
+        <div className="table-wrap"><table className="t m-rows"><thead><tr><th>학생</th><th>비용</th><th className="num">금액</th><th className="num">낸 돈</th><th>기한</th><th>상태</th></tr></thead>
           <tbody>{byStudent.flatMap(({ s, list }) => list.map((i, k) => (
-            <tr key={i.id}><td>{k === 0 ? <b>{s.name}</b> : ''}</td><td>{i.feeName}</td><td className="num">{won(i.amount)}</td><td className="num">{i.paid ? won(i.paid) : '–'}</td><td className="date" title={i.due}>{dayShort(i.due, today)}</td><td><InvoiceBadge i={i} today={today} /></td></tr>
+            <tr key={i.id}><td>{k === 0 ? <b>{s.name}</b> : <b className="m-only">{s.name}</b>}</td><td>{i.feeName}</td><td className="num m-end">{won(i.amount)}</td><td className="num" data-label="낸 돈">{i.paid ? won(i.paid) : '–'}</td><td className="date" title={i.due} data-label="기한">{dayShort(i.due, today)}</td><td className="m-end"><InvoiceBadge i={i} today={today} /></td></tr>
           )))}</tbody></table></div>
       )}
       <p className="tiny muted">청구는 비용표 · 감면으로 계산합니다. 금액을 바꾸려면 설정에서 고친 뒤 새 달부터 적용됩니다 (이미 만든 청구는 그대로).</p>
@@ -361,10 +361,10 @@ function SettingsTab() {
           <button className="btn sm" disabled={!d.studentId || !d.from || !(d.percent || d.amount)} onClick={addDiscount}>감면 더하기</button>
         </div>
         {f.discounts.length > 0 && (
-          <div className="table-wrap"><table className="t small"><thead><tr><th>학생</th><th>비용</th><th className="num">감면</th><th>기간</th><th>사유</th><th /></tr></thead><tbody>{f.discounts.map(x => (
+          <div className="table-wrap"><table className="t small m-rows"><thead><tr><th>학생</th><th>비용</th><th className="num">감면</th><th>기간</th><th>사유</th><th /></tr></thead><tbody>{f.discounts.map(x => (
             <tr key={x.id}><td>{hub.students.find(s => s.id === x.studentId)?.name}</td><td>{f.feeItems.find(y => y.id === x.feeId)?.name || '모든 비용'}</td>
-              <td className="num">{x.percent ? `${x.percent}%` : won(x.amount || 0)}</td><td>{x.from} – {x.to || '계속'}</td><td>{x.reason}</td>
-              <td className="num"><button className="btn sm" onClick={async () => { if (await ask(askRemove('이 감면'))) hub.updateFinance(y => ({ discounts: y.discounts.filter(z => z.id !== x.id) })); }}>삭제</button></td></tr>
+              <td className="num m-end">{x.percent ? `${x.percent}%` : won(x.amount || 0)}</td><td>{x.from} – {x.to || '계속'}</td><td>{x.reason}</td>
+              <td className="num m-line"><button className="btn sm" onClick={async () => { if (await ask(askRemove('이 감면'))) hub.updateFinance(y => ({ discounts: y.discounts.filter(z => z.id !== x.id) })); }}>삭제</button></td></tr>
           ))}</tbody></table></div>
         )}
       </section>
@@ -373,9 +373,9 @@ function SettingsTab() {
         <h2>입금자명 규칙 <span className="muted">{f.matchRules.length}</span></h2>
         <p className="small muted">확인할 입금에서 학생을 한 번 고르면 생깁니다. 같은 입금자명은 다음부터 자동으로 그 학생에게 들어갑니다.</p>
         {f.matchRules.length > 0 && (
-          <div className="table-wrap"><table className="t small"><tbody>{f.matchRules.map(r => (
-            <tr key={r.id}><td>{r.pattern}</td><td>→ {r.studentId ? hub.students.find(s => s.id === r.studentId)?.name : r.category}</td>
-              <td className="num"><button className="btn sm" onClick={async () => { if (await ask(askRemove('이 입금자명 규칙'))) hub.updateFinance(y => ({ matchRules: y.matchRules.filter(z => z.id !== r.id) })); }}>삭제</button></td></tr>
+          <div className="table-wrap"><table className="t small m-rows"><tbody>{f.matchRules.map(r => (
+            <tr key={r.id}><td>{r.pattern}</td><td className="m-end">→ {r.studentId ? hub.students.find(s => s.id === r.studentId)?.name : r.category}</td>
+              <td className="num m-line"><button className="btn sm" onClick={async () => { if (await ask(askRemove('이 입금자명 규칙'))) hub.updateFinance(y => ({ matchRules: y.matchRules.filter(z => z.id !== r.id) })); }}>삭제</button></td></tr>
           ))}</tbody></table></div>
         )}
       </section>
@@ -408,19 +408,19 @@ function BudgetTab({ year }: { year: number }) {
         </p>
       </div>
       <p className="small muted">예산은 현재 틀만 있습니다. 지난 해 거래내역 · 결산 자료를 올리면 항목별로 분석해 금액을 채웁니다. 쓴 돈은 거래 내역의 출금 분류에서 자동으로 더해집니다.</p>
-      <div className="table-wrap"><table className="t budget-t">
+      <div className="table-wrap"><table className="t budget-t rows-m">
         <thead><tr><th>항목</th><th>구분</th><th className="num">예산</th><th className="num">쓴 돈</th><th className="num">집행률</th><th>메모</th></tr></thead>
         <tbody>{cats.map(c => {
           const l = lineOf(c), x = rowOf(c);
           return (
             <tr key={c}>
-              <td><b>{c}</b></td>
-              <td><select className="input sm" value={l?.kind || (FIXED_CATEGORIES.has(c) ? '고정' : '변동')} onChange={e => save(c, { kind: e.target.value as BudgetLine['kind'] })} aria-label={`${c} 구분`}>{['고정', '변동', '특별'].map(k => <option key={k}>{k}</option>)}</select></td>
-              <td className="num"><input className="input sm num" inputMode="numeric" defaultValue={l?.amount ? l.amount.toLocaleString('ko-KR') : ''} placeholder="–" aria-label={`${c} 예산`}
+              <td className="grow"><b>{c}</b></td>
+              <td className="half" data-label="구분"><select className="input sm" value={l?.kind || (FIXED_CATEGORIES.has(c) ? '고정' : '변동')} onChange={e => save(c, { kind: e.target.value as BudgetLine['kind'] })} aria-label={`${c} 구분`}>{['고정', '변동', '특별'].map(k => <option key={k}>{k}</option>)}</select></td>
+              <td className="num half" data-label="예산"><input className="input sm num" inputMode="numeric" defaultValue={l?.amount ? l.amount.toLocaleString('ko-KR') : ''} placeholder="–" aria-label={`${c} 예산`}
                 onBlur={e => { const v = Number(e.target.value.replace(/[^\d]/g, '')) || 0; if (v !== (l?.amount || 0)) save(c, { amount: v }); }} /></td>
-              <td className="num">{x?.actual ? won(x.actual) : '–'}</td>
-              <td className={`num${x?.rate !== null && x?.rate !== undefined && x.rate > 100 ? ' over' : ''}`}>{x?.rate !== null && x?.rate !== undefined ? `${x.rate}%` : '–'}</td>
-              <td><input className="input sm" defaultValue={l?.note || ''} placeholder="" aria-label={`${c} 메모`} onBlur={e => { if (e.target.value !== (l?.note || '')) save(c, { note: e.target.value }); }} /></td>
+              <td className="num half" data-label="쓴 돈">{x?.actual ? won(x.actual) : '–'}</td>
+              <td data-label="집행률" className={`num half${x?.rate !== null && x?.rate !== undefined && x.rate > 100 ? ' over' : ''}`}>{x?.rate !== null && x?.rate !== undefined ? `${x.rate}%` : '–'}</td>
+              <td className="grow" data-label="메모"><input className="input sm" defaultValue={l?.note || ''} placeholder="" aria-label={`${c} 메모`} onBlur={e => { if (e.target.value !== (l?.note || '')) save(c, { note: e.target.value }); }} /></td>
             </tr>
           );
         })}</tbody>
@@ -428,9 +428,9 @@ function BudgetTab({ year }: { year: number }) {
       <section className="fin-projects">
         <h2>지원사업별</h2>
         {projects.length === 0 ? <EmptyState>아직 지원사업이 붙은 거래가 없습니다. 거래 내역의 "지원사업" 칸에 사업 이름을 적으면 여기서 사업별로 모입니다.</EmptyState> : (
-          <div className="table-wrap"><table className="t">
+          <div className="table-wrap"><table className="t m-rows">
             <thead><tr><th>사업</th><th className="num">들어온 돈</th><th className="num">쓴 돈</th><th className="num">남은 돈</th><th className="num">거래</th></tr></thead>
-            <tbody>{projects.map(p => <tr key={p.project}><td><b>{p.project}</b></td><td className="num">{p.inAmount ? won(p.inAmount) : '–'}</td><td className="num">{p.outAmount ? won(p.outAmount) : '–'}</td><td className="num">{won(p.inAmount - p.outAmount)}</td><td className="num">{p.count}건</td></tr>)}</tbody>
+            <tbody>{projects.map(p => <tr key={p.project}><td><b>{p.project}</b></td><td className="num" data-label="들어온 돈">{p.inAmount ? won(p.inAmount) : '–'}</td><td className="num" data-label="쓴 돈">{p.outAmount ? won(p.outAmount) : '–'}</td><td className="num m-end">{won(p.inAmount - p.outAmount)}</td><td className="num">{p.count}건</td></tr>)}</tbody>
           </table></div>
         )}
         <p className="tiny muted">정산 서류(신청서 · 보고서)는 사람이 AI로 쓰고, 여기서는 사업별 거래 목록만 모읍니다 (기획 4장).</p>

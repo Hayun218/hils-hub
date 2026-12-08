@@ -3,12 +3,13 @@
 // 탭 다섯(수) → 그 단계 학생 줄, 줄마다 "지금"(서류 · 진행 한 줄)과 다음 할 일 단추 하나. 이름을 누르면 그 학생의 입학 절차(학생 상세).
 // 불합격 · 보류는 아래 접힌 한 줄. 단계를 바꾸면 알림에 되돌리기, 학적 이력은 자동(lib/admission.ts withHistory). 규칙은 lib/admissionFlow.ts.
 import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useHub } from '@/lib/store';
 import { today, gradeLabel, schoolLevelOf } from '@/lib/rules';
 import { stageOf } from '@/lib/admission';
 import { STEPS, isClosed, nowLine, stepOf, type Step } from '@/lib/admissionFlow';
 import { ArtLink, ListTabs, PageHead, backdropClose } from '@/components/ui';
+import { rowLink } from '@/components/ui';
 import { AdmissionAction } from '@/components/AdmissionFlow';
 import { toast } from '@/lib/toast';
 import type { Student } from '@/lib/types';
@@ -25,6 +26,7 @@ const dateOf = (s: Student, step: Step | null) => {
 
 export default function AdmissionPage() {
   const hub = useHub();
+  const router = useRouter();
   const [view, setView] = useState<Step>('문의');
   const [adding, setAdding] = useState(false);
   // 누른 줄은 자리를 지킨다 (manager 14:05 반드시 1, 패턴 2-2): 탭을 바꾸기 전까지 다른 단계로 옮겨 간 줄도 이 탭에 흐리게 남긴다.
@@ -48,32 +50,34 @@ export default function AdmissionPage() {
         right={<button className="btn primary" onClick={() => setAdding(true)}>+ 문의 받기</button>}
       />
       <ListTabs value={view} onChange={setView} items={STEPS.map(x => ({ key: x, count: count(x) }))} />
-      <div className="table-wrap"><table className="t adm-t">
+      <div className="table-wrap"><table className="t adm-t m-rows">
         {/* 열 너비 고정: 탭을 바꿔도 · 아래 불합격 · 보류 목록도 같은 열 (check AA 2라운드 권장 2) */}
-        <colgroup><col className="adm-c-name" /><col /><col className="adm-c-date" /><col className="adm-c-act" /></colgroup>
-        <thead><tr><th>이름</th><th>현재 단계</th><th>날짜</th><th /></tr></thead>
+        <colgroup><col className="adm-c-name" /><col /><col className="adm-c-date" /><col className="adm-c-act" /><col className="adm-c-chev" /></colgroup>
+        <thead><tr><th>이름</th><th>현재 단계</th><th>날짜</th><th /><th /></tr></thead>
         <tbody>
           {shown.map(({ s, step }) => (
-            <tr key={s.id} className={step !== view ? 'moved' : undefined}>
-              <td><Link href={`/students/${s.id}`}><b>{s.name}</b></Link> <span className="tiny muted">{gradeLabel(s.birthYear)}</span></td>
+            <tr key={s.id} {...rowLink(() => router.push(`/students/${s.id}`), step !== view ? 'moved' : '')}>
+              <td><b>{s.name}</b> <span className="tiny muted">{gradeLabel(s.birthYear)}</span></td>
               <td className="small">{step === view ? nowLine(s, hub.forms, today()) || <span className="muted">-</span> : <span className="muted">{step ? `${step} 탭으로 옮김` : `${stageOf(s)} — 아래 목록으로 옮김`}</span>}</td>
-              <td className="small muted date">{dateOf(s, step)}</td>
-              <td className="adm-act">{step === view && <AdmissionAction s={s} withHold admitHref={`/students/${s.id}?admit=1&from=admission`} onChanged={() => setKept(k => ({ ...k, [s.id]: view }))} />}</td>
+              <td className="small muted date m-end">{dateOf(s, step)}</td>
+              <td className="adm-act m-line">{step === view && <AdmissionAction s={s} withHold admitHref={`/students/${s.id}?admit=1&from=admission`} onChanged={() => setKept(k => ({ ...k, [s.id]: view }))} />}</td>
+              <td className="chev" aria-hidden>›</td>
             </tr>
           ))}
-          {shown.length === 0 && <tr><td colSpan={4} className="empty-cell">{view} 단계인 학생이 없습니다.</td></tr>}
+          {shown.length === 0 && <tr><td colSpan={5} className="empty-cell">{view} 단계인 학생이 없습니다.</td></tr>}
         </tbody>
       </table></div>
       {closed.length > 0 && (
         <details className="adm-closed">
           <summary>불합격 · 보류 {closed.length}명 보기</summary>
-          <div className="table-wrap"><table className="t adm-t"><colgroup><col className="adm-c-name" /><col /><col className="adm-c-date" /><col className="adm-c-act" /></colgroup><tbody>
+          <div className="table-wrap"><table className="t adm-t m-rows"><colgroup><col className="adm-c-name" /><col /><col className="adm-c-date" /><col className="adm-c-act" /><col className="adm-c-chev" /></colgroup><tbody>
             {closed.map(s => (
-              <tr key={s.id}>
-                <td><Link href={`/students/${s.id}`}><b>{s.name}</b></Link> <span className="tiny muted">{gradeLabel(s.birthYear)}</span></td>
+              <tr key={s.id} {...rowLink(() => router.push(`/students/${s.id}`))}>
+                <td><b>{s.name}</b> <span className="tiny muted">{gradeLabel(s.birthYear)}</span></td>
                 <td className="small">{stageOf(s)}</td>
-                <td className="small muted date">{md(s.admission?.decidedAt)}</td>
-                <td className="adm-act"><AdmissionAction s={s} /></td>
+                <td className="small muted date m-end">{md(s.admission?.decidedAt)}</td>
+                <td className="adm-act m-line"><AdmissionAction s={s} /></td>
+                <td className="chev" aria-hidden>›</td>
               </tr>
             ))}
           </tbody></table></div>

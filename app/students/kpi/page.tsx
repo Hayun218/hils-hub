@@ -13,6 +13,7 @@ import { exampleItems, kpiId, kpiWindow, quarterRate, shownStatus, staffKpi } fr
 import { kpiNow } from '@/lib/kpiTodos';
 import type { QuarterKpi, ShownStatus } from '@/lib/types';
 import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select, ask } from '@/components/ui';
+import { rowLink } from '@/components/ui';
 import { askDo } from '@/lib/messages';
 import { toast } from '@/lib/toast';
 import { saveKpiQueue } from '@/lib/kpiQueue';
@@ -21,6 +22,8 @@ import { hrText, myHomeroomStudents } from '@/lib/homeroom';
 // 탭 3 + 전체 (오더 M 2단계, check 목록 3 I-2): "지금 할 일" = 교사가 손댈 것(검토 대기 + 발표 평가 대기). 수는 탭에만
 type Tab = '승인 · 평가 대기' | '미작성 · 작성 중 · 반려' | '진행 중' | '전체';
 const TABS: Tab[] = ['승인 · 평가 대기', '미작성 · 작성 중 · 반려', '진행 중', '전체'];
+/** 휴대폰(≤760) 탭 짧은 이름 — 긴 이름 짝 (360 폭에서 한 줄, 읽기용 이름은 긴 이름) */
+const TAB_SHORT: Record<Tab, string> = { '승인 · 평가 대기': '승인 대기', '미작성 · 작성 중 · 반려': '작성', '진행 중': '진행', '전체': '전체' };
 /** 탭 ↔ 화면 상태 (진행 중 = 승인, 승인 · 평가 대기 = 검토 대기 · 마감 제출, 미작성 · 작성 중 · 반려 = 장 없음 · 작성 중 · 돌려받음) */
 const inTab = (t: Tab, s: ShownStatus) =>
   t === '전체' || (t === '승인 · 평가 대기' && (s === '검토 대기' || s === '마감 제출')) || (t === '진행 중' && s === '승인')
@@ -129,26 +132,26 @@ function KpiPage() {
         <p className="summary-line">{(() => { const ps = [...new Set(pastWaiting.map(x => x.period))].sort(); const y1 = new Set(ps.map(p => p.slice(0, 4))).size > 1; return ps.map(p => (y1 ? periodLabel(p) : `${Number(p.slice(6))}쿼터`)).join(' · '); })()} {pastWaiting.some(x => x.evaluate) ? '발표 평가' : ''}{pastWaiting.some(x => x.evaluate) && pastWaiting.some(x => x.reflection) ? ' · ' : ''}{pastWaiting.some(x => x.reflection) ? '돌아보기 확인' : ''} 대기 {pastWaiting.length} · <button className="linklike" onClick={() => { setPeriod(pastFirst); setTab('승인 · 평가 대기'); }}>{periodLabel(pastFirst)} 보기</button></p>
         )}
       </div>
-      <ListTabs value={tab} onChange={setTab} items={TABS.map(t => ({ key: t, count: rows.filter(r => inTabRow(t, r)).length }))} />
+      <ListTabs value={tab} onChange={setTab} items={TABS.map(t => ({ key: t, short: TAB_SHORT[t] !== t ? TAB_SHORT[t] : undefined, count: rows.filter(r => inTabRow(t, r)).length }))} />
       <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} /></FilterBar>
 
-      <div className="table-wrap"><table className="t">
+      <div className="table-wrap"><table className="t m-rows">
         <thead><tr><th>이름</th><th>상태</th><th>목표</th><th className="num">달성률</th><th /></tr></thead>
         <tbody>
           {shown.map(({ s, k, st, rf }) => {
             const rate = k && ['승인', '마감 제출', '확정'].includes(k.status) ? quarterRate(k) : null;
             return (
-              <tr key={s.id} className="row-link" onClick={() => openReview(s.id)}>
+              <tr key={s.id} {...rowLink(() => openReview(s.id))}>
                 <td><b>{s.name}</b> <span className="tiny muted">{[gradeLabel(s.birthYear), s.classGroup].filter(Boolean).join(' · ')}</span></td>
-                <td className="small" style={{ whiteSpace: 'nowrap' }}>{(() => {
+                <td className="small m-end" style={{ whiteSpace: 'nowrap' }}>{(() => {
                   // 끝난 쿼터에 승인 전으로 남은 장은 실제 상태 그대로 (manager 13:30: "작성 안 함"으로 뭉치지 않는다). 장이 없으면 "작성 안 함"
                   const label = st === '작성 안 함' && k ? STATUS_TEXT[k.status] || k.status : STATUS_TEXT[st] || st;
                   const ch = k?.changeRequest?.status === '대기' ? <span className="caution-text"> · 변경 요청</span> : null;
                   return rf ? <>돌아보기 확인 <span className="muted">· 목표 {label}</span>{ch}</> : st === '미작성' || st === '작성 안 함' ? <span className="muted">{label}</span> : <>{label}{ch}</>;
                 })()}</td>
                 <td className="small kpi-names">{k?.items.map(x => x.name).join(' · ')}</td>
-                <td className="num">{rate === null ? '' : `${Math.round(rate * 100)}%`}</td>
-                <td className="chev">›</td>
+                <td className="num" data-label="달성률">{rate === null ? '' : `${Math.round(rate * 100)}%`}</td>
+                <td className="chev" aria-hidden>›</td>
               </tr>
             );
           })}

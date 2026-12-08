@@ -4,20 +4,14 @@ import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { today, gradeLabel } from '@/lib/rules';
 import type { AttendanceStatus, Student } from '@/lib/types';
-import { PageHead, Badge, IconButton, CLASS_OPTIONS, FilterBar, FilterChips, CountStrip, type Tone } from '@/components/ui';
+import { PageHead, Badge, CLASS_OPTIONS, FilterBar, FilterChips, CountStrip, DateNav, type Tone } from '@/components/ui';
+import { isNoClassDay } from '@/lib/weeks';
 import { defaultTeacher } from '@/lib/staff';
 import { undoToast } from '@/lib/toast';
 import { myHomeroomStudents, homeroomAuthors } from '@/lib/homeroom';
 
 const STATUSES: AttendanceStatus[] = ['출석', '지각', '결석', '조퇴', '외출'];
 const MARK: Record<AttendanceStatus, string> = { 출석: '○', 지각: '지', 결석: '결', 조퇴: '조', 외출: '외' };
-const DOW = ['일', '월', '화', '수', '목', '금', '토'];
-
-const shift = (d: string, n: number) => {
-  const x = new Date(`${d}T00:00:00`);
-  x.setDate(x.getDate() + n);
-  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
-};
 
 export default function AttendancePage() {
   const hub = useHub();
@@ -35,7 +29,6 @@ export default function AttendancePage() {
     .sort((a, b) => b.birthYear - a.birthYear || a.name.localeCompare(b.name));
   const day = hub.attendance[date] || {};
   const count = (st: AttendanceStatus) => students.filter(s => day[s.id]?.status === st).length;
-  const dow = new Date(`${date}T00:00:00`).getDay();
   const unrec = students.filter(s => !day[s.id]);
   const markAll = () => {
     // 여러 줄 한꺼번에 바꾸기 → 알림에 되돌리기 (오더 U 패턴 5, check 1차 (6))
@@ -53,20 +46,16 @@ export default function AttendancePage() {
       />
       {/* 날짜 줄 (오더 M 2단계): 월별 현황의 기간이기도 해서 탭 위 첫 줄(쿼터 성장 목표와 같은 순서). 일별이면 같은 줄에 요약, 주요 단추는 화면 머리 오른쪽 (디자인 검수 묶음 1) */}
       <div className="row att-date">
-        <span className="ctl-group">
-          <IconButton label="전날" onClick={() => setDate(shift(date, -1))}>←</IconButton>
-          <input type="date" className="input" value={date} onChange={e => setDate(e.target.value)} aria-label="날짜" />
-          <IconButton label="다음날" onClick={() => setDate(shift(date, 1))}>→</IconButton>
-        </span>
-        <span className="small muted">{DOW[dow]}요일{date === today() ? ' · 오늘' : ''}</span>
-        {tab === '일별' && <>
-          {/* 0인 상태는 뺀다: 0이 아닌 것 + 미기록 (check 목록 3 F-2) */}
+        {/* 날짜 고르기 공통 부품: 요일 · 오늘은 날짜 글자 안, 미래 날짜는 막는다(출석은 그날 · 지난날만 적는다, 하윤 2026-12-08) */}
+        <DateNav value={date} onChange={setDate} max={today()} isOff={d => isNoClassDay(hub.calendar, d)} />
+        {tab === '일별' && <div className="att-sum">
+          {/* 0인 상태는 뺀다: 0이 아닌 것 + 미기록 (check 목록 3 F-2). 자리 고정: 웹 = 같은 줄 오른쪽 끝(줄바꿈 없음), 휴대폰 = 날짜 줄 아래 한 줄 */}
           <CountStrip items={[
             ...STATUSES.map(st => ({ label: st, n: count(st), tone: (st === '출석' ? 'ok' : st === '결석' ? 'danger' : 'caution') as Tone })).filter(x => x.n > 0),
             { label: '미기록', n: unrec.length, tone: 'neutral' as Tone },
           ].filter(x => x.label !== '미기록' || x.n > 0)} />
           {students.length > 0 && students.every(s => day[s.id]) && <span className="small muted">모두 기록함</span>}
-        </>}
+        </div>}
       </div>
       <div className="tabs">
         <button className={tab === '일별' ? 'on' : ''} onClick={() => setTab('일별')}>일별 체크</button>

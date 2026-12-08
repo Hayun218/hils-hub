@@ -35,14 +35,15 @@ export default function RoadmapCompare({ cur, prop }: { cur: RoadmapDef[]; prop:
               <span className="tiny muted">{!a ? '제안에서 새로 추가' : !b ? '제안에서 빠짐' : n ? `다른 칸 ${n}` : '같음'}</span>
             </div>
             {rows.length > 0 && (
-              <table className="t small cmp-table">
+              <table className="t small cmp-table m-rows">
                 <thead><tr><th>단계</th>{FIELDS.map(([, l]) => <th key={l} colSpan={2}>{l}</th>)}</tr>
                   <tr><th />{FIELDS.map(([, l]) => [<th key={l + 'a'} className="tiny">현행</th>, <th key={l + 'b'} className="tiny">제안</th>])}</tr></thead>
                 <tbody>{rows.map(c => (
                   <tr key={c}><td><b>{c}</b></td>{FIELDS.map(([k]) => {
                     const x = a ? stageOf(a, c)[k] : '', y = b ? stageOf(b, c)[k] : '';
                     const diff = x !== y;
-                    return [<td key={k + 'a'} className={diff ? 'cmp-diff' : ''}>{a ? cell(x) : '-'}</td>, <td key={k + 'b'} className={diff ? 'cmp-diff' : ''}>{b ? cell(y) : '-'}</td>];
+                    const l = FIELDS.find(f => f[0] === k)?.[1] || '';
+                    return [<td key={k + 'a'} className={diff ? 'cmp-diff' : ''} data-label={`${l} 현행`}>{a ? cell(x) : '-'}</td>, <td key={k + 'b'} className={diff ? 'cmp-diff' : ''} data-label={`${l} 제안`}>{b ? cell(y) : '-'}</td>];
                   })}</tr>
                 ))}</tbody>
               </table>

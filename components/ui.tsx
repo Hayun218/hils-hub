@@ -1,6 +1,11 @@
+'use client';
 import Link from 'next/link';
-import type { AskSpec } from '@/lib/messages';
-import type { ReactNode } from 'react';
+import { DATE_NAV, PICKER, type AskSpec } from '@/lib/messages';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { gradeLabel, today as todayStr } from '@/lib/rules';
+import { DOW_KO, addMonth, dateLabel, monthCells, shiftDate } from '@/lib/dateNav';
+export { dateLabel, monthCells, shiftDate } from '@/lib/dateNav';
+import type { Student } from '@/lib/types';
 import { fieldChanged, isWritingField, rebase } from '@/lib/discard';
 
 // 화면 머리 = 제목 한 줄 + (있으면) 오른쪽 단추. 설명 줄은 두지 않는다 (오더 Y, 하윤 2026-12-07).
@@ -63,24 +68,27 @@ export function StatusBadge({ s }: { s: string }) {
 export const CLASS_OPTIONS = ['전체', '어니스트반', '드림반', '콜링반'] as const;
 
 /** 밑줄 탭: 목록의 상태를 고른다. 수가 0인 탭은 흐리게 (없애지는 않는다) */
-export function ListTabs<T extends string>({ items, value, onChange }: { items: { key: T; label?: string; count?: number }[]; value: T; onChange: (v: T) => void }) {
+/** short: 휴대폰(≤760)에서만 쓰는 짧은 이름 (360 폭에서 탭 줄이 한 줄에 들어가게). 읽기용 이름(aria-label)은 늘 긴 이름 */
+export function ListTabs<T extends string>({ items, value, onChange }: { items: { key: T; label?: string; short?: string; count?: number }[]; value: T; onChange: (v: T) => void }) {
   return (
     <div className="tabs list-tabs" role="tablist">
       {items.map(i => (
-        <button key={i.key} role="tab" aria-selected={value === i.key} className={`${value === i.key ? 'on' : ''}${i.count === 0 ? ' empty' : ''}`} onClick={() => onChange(i.key)}>
-          {i.label || i.key}{i.count !== undefined && <span className="tab-count">{i.count}</span>}
+        <button key={i.key} role="tab" aria-selected={value === i.key} aria-label={i.short ? `${i.label || i.key}${i.count !== undefined ? ` ${i.count}` : ''}` : undefined} className={`${value === i.key ? 'on' : ''}${i.count === 0 ? ' empty' : ''}`} onClick={() => onChange(i.key)}>
+          {i.short ? <><span className="w-only">{i.label || i.key}</span><span className="m-only" aria-hidden>{i.short}</span></> : i.label || i.key}{i.count !== undefined && <span className="tab-count">{i.count}</span>}
         </button>
       ))}
     </div>
   );
 }
 
-/** 칩 고르기: 이름표 + 옅은 알약 (선택은 브랜드 옅은 바탕) */
-export function FilterChips<T extends string>({ label, options, value, onChange }: { label?: string; options: readonly T[]; value: T; onChange: (v: T) => void }) {
+/** 칩 고르기: 옅은 알약 (선택은 브랜드 옅은 바탕). label은 화면에 그리지 않고 읽기용 이름(aria-label)으로만 — 칩 줄은 첫 칩 "전체"부터 (하윤 2026-12-08) */
+export function FilterChips<T extends string>({ label, options, value, onChange, counts }: { label?: string; options: readonly T[]; value: T; onChange: (v: T) => void; counts?: Partial<Record<T, number>> }) {
   return (
     <div className="filter-chips" role="group" aria-label={label}>
-      {label && <span className="filter-label">{label}</span>}
-      {options.map(o => <button key={o} type="button" aria-pressed={value === o} className={value === o ? 'on' : ''} onClick={() => onChange(o)}>{o}</button>)}
+      {options.map(o => {
+        const n = counts?.[o];
+        return <button key={o} type="button" aria-pressed={value === o} className={`${value === o ? 'on' : ''}${n === 0 ? ' empty' : ''}`} onClick={() => onChange(o)}>{o}{n !== undefined && <span className="chip-n">{n}</span>}</button>;
+      })}
     </div>
   );
 }
@@ -202,6 +210,265 @@ export function ConfirmDialog({ title, children, ok, cancel = '취소', danger, 
           <button className="btn" onClick={onClose} autoFocus aria-label={cancel !== '취소' ? `취소 (${cancel})` : undefined}>취소</button>
           <button className={`btn ${danger ? 'warn' : 'primary'}`} onClick={() => { onOk(); onClose(); }} aria-label={ok !== (danger ? '삭제' : '확인') ? `${danger ? '삭제' : '확인'} (${ok})` : undefined}>{danger ? '삭제' : '확인'}</button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── 목록 줄 전체 누르기 (공통, 하윤 2026-12-08: 학생 명단처럼 줄 어디를 눌러도 열린다) ──
+   <tr {...rowLink(() => open(x))}> 한 줄로: hover 면 · 커서(.row-link) · Tab으로 줄에 오기 · Enter/Space로 열기 · 포커스 표시가 모든 목록에서 같다.
+   줄 안의 단추 · 링크 · 체크 · 고르기 · 입력을 누르면 그것만 동작하고 줄은 열리지 않는다(따로 stopPropagation 하지 않아도 된다).
+   줄 끝에는 늘 <td className="chev" aria-hidden>›</td> (휴대폰 두 줄 모양에서는 숨김). */
+const IN_ROW_CONTROL = 'a, button, input, select, textarea, label, summary, [role="button"], [contenteditable="true"]';
+export function rowLink(open: () => void, className = '') {
+  return {
+    className: `row-link${className ? ` ${className}` : ''}`,
+    tabIndex: 0,
+    onClick: (e: ReactMouseEvent<HTMLElement>) => {
+      const t = e.target as HTMLElement;
+      if (!e.currentTarget.contains(t) || t.closest('.modal-bg, .modal, .picker-sheet')) return; // 줄 안에서 연 창 · 포털에서 올라온 누르기
+      const hit = t.closest(IN_ROW_CONTROL);
+      if (hit && hit !== e.currentTarget && e.currentTarget.contains(hit)) return;
+      if (window.getSelection()?.toString()) return; // 글자를 끌어 고른 것은 열기가 아니다
+      open();
+    },
+    onKeyDown: (e: ReactKeyboardEvent<HTMLElement>) => {
+      if (e.target !== e.currentTarget) return;
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+    },
+  };
+}
+
+/* ── 휴대폰 목록 표(.m-rows) 빈 칸 표시: 글자가 없거나 "-" · "–"뿐인 칸에 data-blank를 단다 (단추 · 입력 · 그림이 있는 칸은 빼고).
+   system.css가 휴대폰 2줄에서 그 칸을 이름표와 함께 숨긴다. 화면마다 손대지 않게 Shell 한 곳에서 부른다 */
+const BLANK_TEXT = new Set(['', '-', '–', '—']);
+export function markBlankCells(root: ParentNode = document) {
+  root.querySelectorAll<HTMLTableCellElement>('table.m-rows td').forEach(td => {
+    const blank = BLANK_TEXT.has((td.textContent || '').trim()) && !td.querySelector('button, input, select, textarea, img, svg, a');
+    if (blank !== td.hasAttribute('data-blank')) td.toggleAttribute('data-blank', blank);
+  });
+}
+export function useBlankCells() {
+  useEffect(() => {
+    let raf = 0;
+    const run = () => { raf = 0; markBlankCells(); };
+    run();
+    const mo = new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(run); });
+    mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+    return () => { mo.disconnect(); if (raf) cancelAnimationFrame(raf); };
+  }, []);
+}
+
+/* ── 줄 아래 펼침 목록 (공통 부품: 성적 · 교직원, 하윤 2026-12-08 "바로 밑에 열리는 식") ──
+   줄을 누르면 그 줄 바로 아래에 내용이 펼쳐진다. 하나만 열리고, 다른 줄을 열면 열린 것은 닫힌다.
+   위쪽 줄이 닫혀 누른 줄이 밀려 올라가면 같은 화면 위치에 남도록 스크롤을 보정한다. 열린 줄 = 옅은 바탕 + ▾ 회전 */
+export function useExpand(onClose?: (id: string) => void) {
+  const [open, setOpenRaw] = useState<string | null>(null);
+  const anchor = useRef<{ id: string; top: number } | null>(null);
+  const setOpen = (id: string | null) => { if (open && open !== id) onClose?.(open); setOpenRaw(id); };
+  const toggle = (id: string, el: HTMLElement) => {
+    anchor.current = { id, top: el.getBoundingClientRect().top };
+    setOpen(open === id ? null : id);
+  };
+  useLayoutEffect(() => {
+    const a = anchor.current;
+    anchor.current = null;
+    if (!a) return;
+    const el = document.querySelector<HTMLElement>(`[data-expand="${CSS.escape(a.id)}"]`);
+    if (!el) return;
+    const d = el.getBoundingClientRect().top - a.top;
+    if (Math.abs(d) >= 1) scrollParent(el).scrollBy(0, d);
+  }, [open]);
+  return { open, setOpen, toggle };
+}
+/** 세로로 스크롤되는 가장 가까운 조상 (없으면 문서) */
+function scrollParent(el: HTMLElement): { scrollBy: (x: number, y: number) => void } {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY;
+    if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+  }
+  return window;
+}
+/** 펼침 목록 한 줄: <ul className="x-list"> 안에. title(굵게) · meta(작게) · end(오른쪽, 배지 등) + ▾ */
+export function ExpandItem({ id, open, onToggle, title, meta, end, children }: {
+  id: string; open: boolean; onToggle: (id: string, el: HTMLElement) => void; title: ReactNode; meta?: ReactNode; end?: ReactNode; children?: ReactNode;
+}) {
+  return (
+    <li className={open ? 'on' : ''}>
+      <button type="button" className="x-row" data-expand={id} aria-expanded={open} onClick={e => onToggle(id, e.currentTarget)}>
+        <span className="x-row-title">{title}</span>
+        {meta && <span className="x-row-meta">{meta}</span>}
+        {end && <span className="x-row-end">{end}</span>}
+        <Chevron dir="down" size="sm" />
+      </button>
+      {open && <div className="x-open">{children}</div>}
+    </li>
+  );
+}
+
+/* ── 휴대폰 학생 고르기 (공통 부품, 카드 "휴대폰 화면 전체 검수") ──
+   막대: ‹ [학생 이름 ▾] › — 가운데 단추를 누르면 아래에서 올라오는 목록(반 칩 + 이름 검색 + 학생 줄), 고르면 닫힘, 바깥 · Esc로 닫힘.
+   bar={false}면 막대 없이 목록만(아래 탭 "학생 찾기"): open · onOpenChange로 연다.
+   웹(>760)에서는 쓰는 화면이 막대를 숨기고(.m-only) 지금 목록 · 표를 그대로 보인다. */
+export function StudentPicker({ students, value, onChange, sub, bar = true, open, onOpenChange, title = PICKER.title }: {
+  students: Student[]; value?: string; onChange: (id: string) => void; sub?: (s: Student) => ReactNode;
+  bar?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; title?: string;
+}) {
+  const [selfOpen, setSelfOpen] = useState(false);
+  const isOpen = open ?? selfOpen;
+  const setOpen = (o: boolean) => { if (open === undefined) setSelfOpen(o); onOpenChange?.(o); };
+  const i = students.findIndex(s => s.id === value);
+  const cur = i >= 0 ? students[i] : undefined;
+  const go = (d: number) => { const n = students[i + d]; if (n) onChange(n.id); };
+  return (
+    <>
+      {bar && (
+        <div className="stu-picker m-only">
+          <IconButton label={PICKER.prev} onClick={() => go(-1)} disabled={i <= 0}><Chevron dir="left" /></IconButton>
+          <button type="button" className="stu-picker-btn" aria-haspopup="dialog" aria-expanded={isOpen} onClick={() => setOpen(true)}>
+            <span className="stu-picker-name">{cur?.name || PICKER.title}</span>
+            {cur && <span className="stu-picker-meta">{[cur.classGroup, gradeLabel(cur.birthYear)].filter(Boolean).join(' · ')}</span>}
+            <Chevron dir="down" size="sm" />
+          </button>
+          <IconButton label={PICKER.next} onClick={() => go(1)} disabled={i < 0 || i >= students.length - 1}><Chevron dir="right" /></IconButton>
+        </div>
+      )}
+      {isOpen && <StudentSheet title={title} students={students} value={value} sub={sub} onClose={() => setOpen(false)} onPick={id => { setOpen(false); onChange(id); }} />}
+    </>
+  );
+}
+
+/** 아래에서 올라오는 학생 목록 (StudentPicker 안에서만 쓴다) */
+function StudentSheet({ title, students, value, sub, onPick, onClose }: { title: string; students: Student[]; value?: string; sub?: (s: Student) => ReactNode; onPick: (id: string) => void; onClose: () => void }) {
+  const [cls, setCls] = useState('전체');
+  const [q, setQ] = useState('');
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    document.body.style.overflow = 'hidden';
+    listRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'center' });
+    return () => { document.body.style.overflow = ''; };
+  }, []);
+  const shown = students.filter(s => (cls === '전체' || s.classGroup === cls) && (!q.trim() || s.name.includes(q.trim())));
+  return (
+    <div className="modal-bg picker-bg" onClick={backdropClose(onClose)}>
+      <div className="picker-sheet" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="picker-head">
+          <h2>{title}</h2>
+          <IconButton label={PICKER.close} onClick={onClose}><CloseIcon /></IconButton>
+        </div>
+        <ClassFilter value={cls} onChange={setCls} />
+        <input className="input picker-search" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder={PICKER.search} aria-label={PICKER.search} />
+        <ul className="picker-list" ref={listRef} role="listbox" aria-label={title}>
+          {shown.map(s => (
+            <li key={s.id}>
+              <button type="button" role="option" aria-selected={s.id === value} className={s.id === value ? 'on' : ''} onClick={() => onPick(s.id)}>
+                <span className="picker-name">{s.name}</span>
+                <span className="picker-meta">{[s.classGroup, gradeLabel(s.birthYear)].filter(Boolean).join(' · ')}</span>
+                {sub && <span className="picker-sub">{sub(s)}</span>}
+                <svg className="icon-line sm picker-check" viewBox="0 0 24 24" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+              </button>
+            </li>
+          ))}
+          {!shown.length && <li className="picker-empty">{PICKER.empty}</li>}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+/* ── 선 아이콘: 화살표 (chevron) · 닫기 ── 글자 화살표(← → ‹ › ▾) 대신. 선 굵기 · 끝 모양은 Shell 아이콘과 같다(1.8 · 둥근 끝).
+   크기는 토큰 --icon-md(20) · --icon-sm(16). 방향은 path로 그려 회전 없이 자리가 그대로 (메뉴 서랍만 열림 때 회전) */
+const CHEVRON: Record<'left' | 'right' | 'down' | 'up', string> = { left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6', down: 'M6 9l6 6 6-6', up: 'M6 15l6-6 6 6' };
+export function Chevron({ dir, size = 'md' }: { dir: 'left' | 'right' | 'down' | 'up'; size?: 'sm' | 'md' }) {
+  return <svg className={`icon-line ${size}`} viewBox="0 0 24 24" aria-hidden="true"><path d={CHEVRON[dir]} /></svg>;
+}
+export function CloseIcon() {
+  return <svg className="icon-line md" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>;
+}
+
+/* ── 날짜 고르기 (공통 부품, 하윤 2026-12-08): ‹ [4월 21일 (수) 오늘 ▾] › ──
+   날짜 글자는 상자 없는 글자 단추(hover · 포커스 때만 같은 크기 옅은 바탕). 폭은 --date-label-w로 고정("12월 30일 (수) 오늘" 기준)이라
+   ‹ › 와 같은 줄의 요약이 날짜에 따라 움직이지 않고, 안에서는 글자 바로 뒤에 "오늘" · ▾ 가 붙는다(왼쪽 맞춤). 다른 해는 "26. 12. 30 (화)" 짧은 꼴. 누르면 직접 만든 달력(데스크톱 = 아래 작은 판, 휴대폰 = 아래 시트).
+   max를 주면 그 뒤 날짜는 고를 수 없고 › 도 막힌다. isOff = 수업 없는 날(흐리게, lib/weeks.ts isNoClassDay를 화면이 넘긴다) */
+
+export function DateNav({ value, onChange, max, isOff, label = DATE_NAV.open }: { value: string; onChange: (d: string) => void; max?: string; isOff?: (d: string) => boolean; label?: string }) {
+  const [open, setOpen] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const wrap = useRef<HTMLSpanElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const now = todayStr();
+  const nextOk = !max || shiftDate(value, 1) <= max;
+  const close = () => { setOpen(false); btn.current?.focus(); };
+  // 데스크톱 판: 바깥을 누르면 닫힘 (휴대폰 시트는 .modal-bg가 받는다)
+  useEffect(() => {
+    if (!open || sheet) return;
+    const down = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', down);
+    return () => document.removeEventListener('mousedown', down);
+  }, [open, sheet]);
+  const pick = (d: string) => { onChange(d); close(); };
+  const cal = <Calendar value={value} max={max} isOff={isOff} onPick={pick} onClose={close} />;
+  return (
+    <span className="date-nav" ref={wrap}>
+      <IconButton label={DATE_NAV.prev} onClick={() => onChange(shiftDate(value, -1))}><Chevron dir="left" /></IconButton>
+      <button ref={btn} type="button" className="date-nav-btn" aria-haspopup="dialog" aria-expanded={open} aria-label={`${label}: ${dateLabel(value, now)}`}
+        onClick={() => { setSheet(window.matchMedia('(max-width: 760px)').matches); setOpen(o => !o); }}>
+        <span className="date-nav-text">{dateLabel(value, now)}</span>
+        {value === now && <span className="date-nav-today">{DATE_NAV.today}</span>}
+        <Chevron dir="down" size="sm" />
+      </button>
+      <IconButton label={DATE_NAV.next} onClick={() => onChange(shiftDate(value, 1))} disabled={!nextOk}><Chevron dir="right" /></IconButton>
+      {open && !sheet && <div className="date-pop" role="dialog" aria-label={label}>{cal}</div>}
+      {open && sheet && (
+        <div className="modal-bg picker-bg" onClick={backdropClose(close)}>
+          <div className="picker-sheet date-sheet" role="dialog" aria-modal="true" aria-label={label}>{cal}</div>
+        </div>
+      )}
+    </span>
+  );
+}
+
+/** 월 달력 (DateNav 안): 머리 "2027년 4월" + ‹ ›, 요일 줄, 6주 칸. 화살표 키로 날짜 이동 · Enter 고르기 · Esc 닫기 */
+function Calendar({ value, max, isOff, onPick, onClose }: { value: string; max?: string; isOff?: (d: string) => boolean; onPick: (d: string) => void; onClose: () => void }) {
+  const now = todayStr();
+  const [month, setMonth] = useState(value.slice(0, 7));
+  const [focus, setFocus] = useState(value);
+  const grid = useRef<HTMLDivElement>(null);
+  const moved = useRef(false);
+  useEffect(() => {
+    if (!moved.current) { moved.current = true; grid.current?.querySelector<HTMLElement>(`[data-d="${focus}"]`)?.focus(); return; }
+    grid.current?.querySelector<HTMLElement>(`[data-d="${focus}"]`)?.focus();
+  }, [focus, month]);
+  const blocked = (d: string) => !!max && d > max;
+  const nextMonthOk = !max || `${addMonth(month, 1)}-01` <= max;
+  const onKey = (e: ReactKeyboardEvent) => {
+    const step: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); return; }
+    if (!(e.key in step)) return;
+    e.preventDefault();
+    const d = shiftDate(focus, step[e.key]);
+    if (blocked(d)) return;
+    setFocus(d); if (d.slice(0, 7) !== month) setMonth(d.slice(0, 7));
+  };
+  const [y, m] = month.split('-').map(Number);
+  return (
+    <div className="cal" onKeyDown={onKey}>
+      <div className="cal-head">
+        <IconButton label={DATE_NAV.prevMonth} onClick={() => setMonth(addMonth(month, -1))}><Chevron dir="left" /></IconButton>
+        <b className="cal-title" aria-live="polite">{y}년 {m}월</b>
+        <IconButton label={DATE_NAV.nextMonth} onClick={() => setMonth(addMonth(month, 1))} disabled={!nextMonthOk}><Chevron dir="right" /></IconButton>
+      </div>
+      <div className="cal-grid" role="grid" ref={grid}>
+        {DOW_KO.map((d, i) => <span key={d} className={`cal-dow${i === 0 || i === 6 ? ' weekend' : ''}`} role="columnheader">{d}</span>)}
+        {monthCells(month).map((d, i) => d
+          ? <button key={d} type="button" role="gridcell" data-d={d} tabIndex={d === focus ? 0 : -1}
+              className={`cal-day${d === value ? ' on' : ''}${d === now ? ' today' : ''}${isOff?.(d) ? ' off' : ''}`}
+              aria-selected={d === value} aria-current={d === now ? 'date' : undefined} aria-label={dateLabel(d, '')} disabled={blocked(d)}
+              onClick={() => onPick(d)}>{Number(d.slice(8))}</button>
+          : <span key={`e${i}`} className="cal-day empty" aria-hidden />)}
+      </div>
+      <div className="cal-foot">
+        <button type="button" className="linklike cal-today" onClick={() => onPick(max && now > max ? max : now)}>{DATE_NAV.today}</button>
       </div>
     </div>
   );

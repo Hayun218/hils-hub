@@ -9,6 +9,7 @@ import { can } from '@/lib/permissions';
 import { today as kstToday, gradeLabel } from '@/lib/rules';
 import { buildMonthly, monthlyText } from '@/lib/monthlyLog';
 import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
+import { rowLink } from '@/components/ui';
 import { toast, undoToast } from '@/lib/toast';
 import type { MonthlyLog } from '@/lib/types';
 import { myHomeroomStudents, hrText } from '@/lib/homeroom';
@@ -61,20 +62,20 @@ export default function MonthlyPage() {
       <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} /></FilterBar>
 
       <div className={openId ? 'plans-split' : ''}>
-        <div className="table-wrap"><table className="t">
+        <div className="table-wrap"><table className="t m-rows">
           <thead><tr><th>이름</th><th>출결</th><th>상점 · 벌점</th><th>{hrText('담임', '교사')} 한마디</th><th>상태</th><th /></tr></thead>
           <tbody>
             {shown.map(({ s, l, st }) => {
               const d = draftOf(s.id);
               const a = d.attendance;
               return (
-                <tr key={s.id} className={`row-link${openId === s.id ? ' on' : ''}`} onClick={() => { const next = openId === s.id ? null : s.id; setOpenId(next); if (next && window.innerWidth <= 1100) setTimeout(() => document.querySelector('.plan-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }}>
+                <tr key={s.id} {...rowLink(() => { const next = openId === s.id ? null : s.id; setOpenId(next); if (next && window.innerWidth <= 1100) setTimeout(() => document.querySelector('.plan-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }, openId === s.id ? 'on' : '')}>
                   <td><b>{s.name}</b> <span className="tiny muted">{[gradeLabel(s.birthYear), s.classGroup].filter(Boolean).join(' · ')}</span></td>
                   <td className="small">{a.days ? [a.출석 && `출석 ${a.출석}`, a.지각 && `지각 ${a.지각}`, a.결석 && `결석 ${a.결석}`].filter(Boolean).join(' · ') : <span className="muted">기록 없음</span>}</td>
                   <td className="small">{d.merit || d.demerit ? [d.merit && `상점 ${d.merit}`, d.demerit && `벌점 ${d.demerit}`].filter(Boolean).join(' · ') : <span className="muted">-</span>}</td>
-                  <td className="small">{l?.note?.trim() ? '씀' : <span className="muted">-</span>}</td>
-                  <td className="small">{st === '발송' ? `발송 ${l?.sentAt?.slice(5, 10).replace('-', '/') || ''}` : st === '작성중' ? <span className="muted">작성중</span> : st}</td>
-                  <td className="chev">›</td>
+                  <td className="small" data-label={`${hrText('담임', '교사')} 한마디`}>{l?.note?.trim() ? '씀' : <span className="muted">-</span>}</td>
+                  <td className="small m-end">{st === '발송' ? `발송 ${l?.sentAt?.slice(5, 10).replace('-', '/') || ''}` : st === '작성중' ? <span className="muted">작성중</span> : st}</td>
+                  <td className="chev" aria-hidden>›</td>
                 </tr>
               );
             })}

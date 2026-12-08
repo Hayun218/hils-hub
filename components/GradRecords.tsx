@@ -12,7 +12,7 @@ import { today, gradeLabel } from '@/lib/rules';
 import { TRACK_LABEL, gradStatus, gradSummary, itemsOf, readingCount, trackOf, volunteerHours, type GradStatus } from '@/lib/graduation';
 import { deleteFile, openFile, putFile } from '@/lib/fileStore';
 import type { GradTrack, PresentType, Student, Submission, SubmissionKind } from '@/lib/types';
-import { Badge, ConfirmDialog } from './ui';
+import { Badge, ConfirmDialog, StudentPicker } from './ui';
 import { undoToast } from '@/lib/toast';
 import ReadingLogPaper from './ReadingLogPaper';
 import GradMark from './GradMark';
@@ -73,7 +73,9 @@ export default function GradRecords({ students, initial, onPick }: { students: S
 
   return (
     <div className="rec-layout">
-      <nav className="rec-nav" aria-label="학생">
+      {/* 휴대폰(≤760): 가로 이름 줄 대신 학생 고르기 (‹ 이름 ▾ ›), 웹은 왼쪽 목록 그대로 */}
+      <StudentPicker students={students} value={s.id} onChange={setSid} sub={x => { const m = gradSummary(hub, x); return `${m.met}/${m.total}`; }} />
+      <nav className="rec-nav w-only" aria-label="학생">
         {students.map(x => {
           const m = gradSummary(hub, x);
           return (

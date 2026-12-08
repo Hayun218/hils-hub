@@ -10,7 +10,7 @@ import { useHub } from '@/lib/store';
 import { today, gradeLabel } from '@/lib/rules';
 import { TRACK_CLASS, TRACK_LABEL, checkChanges, gradStatus, gradSummary, itemsOf, reviewedThisSemester, semesterOf, trackOf, type GradStatus } from '@/lib/graduation';
 import type { GradTrack, Student } from '@/lib/types';
-import { PageHead, ArtLink, Badge, ClassFilter, FilterBar, EmptyState } from '@/components/ui';
+import { PageHead, ArtLink, Badge, ClassFilter, FilterBar, EmptyState, StudentPicker } from '@/components/ui';
 import { TeacherCheck, isTeacherKey } from '@/components/GradRecords';
 import GradMark, { GradLegend } from '@/components/GradMark';
 import { undoToast } from '@/lib/toast';
@@ -72,20 +72,71 @@ function StatusTab({ students, open, setOpen }: { students: Student[]; open: Ope
   // 범례는 표 위 한 줄, 표(학교급)와 표 사이는 --section-gap (오더 Y)
   return <div className="grad-status">
     <p className="summary-line grad-legend-line"><GradLegend /> 테두리 있는 칸은 눌러서 교사가 확인합니다(교사 기입은 메모도). 숫자 칸을 누르면 그 학생의 학생 자료.</p>
-    {tracks.map(x => <TrackTable key={x.t} track={x.t} students={x.list} open={open} setOpen={setOpen} />)}
+    {/* 웹: 학교급별 표 그대로. 휴대폰(≤760): 학생 고르기로 한 학생씩, 지표는 한 줄에 하나 */}
+    <div className="w-only grad-tables">{tracks.map(x => <TrackTable key={x.t} track={x.t} students={x.list} open={open} setOpen={setOpen} />)}</div>
+    <GradOne students={tracks.flatMap(x => x.list)} open={open} setOpen={setOpen} />
   </div>;
+}
+
+/** 휴대폰 졸업 요건 현황: 학생 고르기(‹ 이름 ▾ ›) + 그 학생의 지표를 세로로. 칸을 누르는 동작은 표와 같다(교사 기입 = 아래 한 줄, 확인 칸 = 바로, 숫자 칸 = 학생 자료) */
+function GradOne({ students, open, setOpen }: { students: Student[]; open: Open; setOpen: (o: Open) => void }) {
+  const hub = useHub();
+  const [sid, setSid] = useState('');
+  const s = students.find(x => x.id === (open?.sid || sid)) || students[0];
+  if (!s) return null;
+  const track = trackOf(s);
+  const st = gradStatus(hub, s);
+  const sum = gradSummary(hub, s);
+  const openHere = open?.sid === s.id && isTeacherKey(open.key, track) ? open.key : null;
+  const pick = (id: string) => { setSid(id); setOpen(null); };
+  return (
+    <div className="m-only grad-one">
+      <StudentPicker students={students} value={s.id} onChange={pick} sub={x => { const m = gradSummary(hub, x); return `${m.met}/${m.total}`; }} />
+      <div className="grad-one-head">
+        <span>{TRACK_LABEL[track]} <span className="tiny muted">{TRACK_CLASS[track]}</span></span>
+        <Badge tone={sum.ready ? 'green' : 'gold'}>충족 {sum.met}/{sum.total}</Badge>
+      </div>
+      <ul className="grad-one-list">
+        {itemsOf(track).map(i => (
+          <li key={i.key} className={`g-${st[i.key].status}`}>
+            <div className="grad-one-row">
+              <span className="grad-one-mark"><GradCell hub={hub} s={s} i={i} track={track} openHere={openHere} setOpen={setOpen} /></span>
+              <span className="grad-one-label">{i.label}<span className="grad-one-target">{i.target[track]}</span></span>
+              <span className="grad-one-detail">{st[i.key].detail}</span>
+            </div>
+            {openHere === i.key && <TeacherCheck key={`${s.id}-${openHere}`} student={s} k={openHere} onClose={() => setOpen(null)} />}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** 지표 칸 하나(표 · 휴대폰 공통): 누르면 그 칸이 바뀌는 때만 단추, 기록에서 자동으로 정해진 칸은 점 + 까닭(title) */
+function GradCell({ hub, s, i, track, openHere, setOpen, withId }: { hub: ReturnType<typeof useHub>; s: Student; i: ReturnType<typeof itemsOf>[number]; track: GradTrack; openHere: string | null; setOpen: (o: Open) => void; withId?: boolean }) {
+  const st = gradStatus(hub, s);
+  const toggle = (sid: string, key: string, label: string) => {
+    const cur = hub.gradChecks[sid]?.[key] || null;
+    hub.setGradCheck(sid, key, cur?.done ? null : { done: true, date: today() });
+    undoToast(cur?.done ? `${s.name} ${label} 확인을 풀었습니다` : `${s.name} ${label} 확인했습니다`, () => hub.setGradCheck(sid, key, cur));
+  };
+  return isTeacherKey(i.key, track)
+    // 교사 기입: 누르면 이 학생 줄 아래 한 줄(확인 + 메모). 다시 누르거나 다른 칸을 누르면 바뀜 (오더 AB 안 A)
+    ? <button className={`grad-cell${openHere === i.key ? ' on' : ''}`} aria-expanded={openHere === i.key} id={withId ? `gc-${s.id}-${i.key}` : undefined} aria-label={`${i.label} 확인 · 메모`}
+      onClick={() => setOpen(openHere === i.key ? null : { sid: s.id, key: i.key })} title={`${st[i.key].detail}${hub.gradChecks[s.id]?.[i.key]?.note ? ` · 메모: ${hub.gradChecks[s.id]?.[i.key]?.note}` : ''} · 눌러서 확인 · 메모`}><GradMark status={st[i.key].status} /></button>
+    : i.confirm && checkChanges(hub, s, i.key)
+    ? <button className="grad-cell" onClick={() => toggle(s.id, i.key, i.label)} title={`${st[i.key].detail} · 눌러서 확인/취소`} aria-label={`${i.label} 확인`}><GradMark status={st[i.key].status} /></button>
+    : i.confirm
+      ? <span className="grad-cell" title={`기록에서 자동: ${st[i.key].detail}`}><GradMark status={st[i.key].status} /></span>
+    : i.key === 'ged' && st.ged.status !== '충족' && checkChanges(hub, s, 'ged_exempt', 'ged')
+      ? <button className="grad-cell" onClick={() => toggle(s.id, 'ged_exempt', '이전 학력')} title="입학 전에 이 학력이 있으면 눌러서 '이전 학력 있음'으로 표시" aria-label="이전 학력 표시"><GradMark status={st[i.key].status} /></button>
+      : <Link className="grad-cell grad-link" href={`/students/materials?student=${s.id}`} title={`${i.label}: ${st[i.key].detail} · 눌러서 학생 자료`} aria-label={`${i.label} 학생 자료`}><GradMark status={st[i.key].status} /></Link>;
 }
 
 function TrackTable({ track, students, open, setOpen }: { track: GradTrack; students: Student[]; open: Open; setOpen: (o: Open) => void }) {
   const hub = useHub();
   const items = itemsOf(track);
-  // 누를 때마다 알림 되돌리기 (check 학적 R1 반드시: 저장돼도 화면이 안 바뀌던 것)
-  const toggle = (sid: string, key: string, label: string) => {
-    const cur = hub.gradChecks[sid]?.[key] || null;
-    hub.setGradCheck(sid, key, cur?.done ? null : { done: true, date: today() });
-    const name = hub.students.find(x => x.id === sid)?.name || '';
-    undoToast(cur?.done ? `${name} ${label} 확인을 풀었습니다` : `${name} ${label} 확인했습니다`, () => hub.setGradCheck(sid, key, cur));
-  };
+  // 칸 누르기 · 알림 되돌리기는 GradCell 한 곳 (check 학적 R1 반드시: 저장돼도 화면이 안 바뀌던 것)
   // 단추는 "점검", 누른 뒤 그 칸은 상태 글 "점검 완료 (4/21)" + 작은 "풀기" (manager 14:05 반드시 6). 누르면 알림 되돌리기
   const review = (sid: string) => {
     const was = hub.gradChecks[sid]?._review || null;
@@ -124,17 +175,7 @@ function TrackTable({ track, students, open, setOpen }: { track: GradTrack; stud
                   <td key={i.key} className={`g-${st[i.key].status} ${gc(i.key) || ''}`} title={`${i.label}: ${st[i.key].detail} (기준 ${i.target[track]})`}>
                     {/* 누르면 그 칸이 바뀌는 때만 단추. 기록에서 자동으로 정해진 칸은 점 + 까닭(title) (lib/graduation.ts checkChanges, check 학적 R1 반드시) */}
                     <div className="grad-c">
-                    {isTeacherKey(i.key, track)
-                      // 교사 기입: 누르면 이 학생 줄 아래 한 줄(확인 + 메모). 다시 누르거나 다른 칸을 누르면 바뀜 (오더 AB 안 A)
-                      ? <button className={`grad-cell${openHere === i.key ? ' on' : ''}`} aria-expanded={openHere === i.key} id={`gc-${s.id}-${i.key}`}
-                        onClick={() => setOpen(openHere === i.key ? null : { sid: s.id, key: i.key })} title={`${st[i.key].detail}${hub.gradChecks[s.id]?.[i.key]?.note ? ` · 메모: ${hub.gradChecks[s.id]?.[i.key]?.note}` : ''} · 눌러서 확인 · 메모`}><GradMark status={st[i.key].status} /></button>
-                      : i.confirm && checkChanges(hub, s, i.key)
-                      ? <button className="grad-cell" onClick={() => toggle(s.id, i.key, i.label)} title={`${st[i.key].detail} · 눌러서 확인/취소`}><GradMark status={st[i.key].status} /></button>
-                      : i.confirm
-                        ? <span className="grad-cell" title={`기록에서 자동: ${st[i.key].detail}`}><GradMark status={st[i.key].status} /></span>
-                      : i.key === 'ged' && st.ged.status !== '충족' && checkChanges(hub, s, 'ged_exempt', 'ged')
-                        ? <button className="grad-cell" onClick={() => toggle(s.id, 'ged_exempt', '이전 학력')} title="입학 전에 이 학력이 있으면 눌러서 '이전 학력 있음'으로 표시"><GradMark status={st[i.key].status} /></button>
-                        : <Link className="grad-cell grad-link" href={`/students/materials?student=${s.id}`} title={`${i.label}: ${st[i.key].detail} · 눌러서 학생 자료`}><GradMark status={st[i.key].status} /></Link>}
+                    <GradCell hub={hub} s={s} i={i} track={track} openHere={openHere} setOpen={setOpen} withId />
                     <span className="grad-sub">{short(i.key, i.confirm, st[i.key].detail) || ''}</span>
                     </div>
                   </td>
@@ -166,25 +207,25 @@ function SettingsTab() {
     <div className="card" style={{ maxWidth: 1080 }}>
       <p className="small muted" style={{ marginTop: 0 }}>&ldquo;(안)&rdquo;은 확정 전 초안입니다. <ArtLink no={16} /> <ArtLink no={30} /> <Link className="ref" href="/hakchik#bp2">별표 2</Link></p>
       <h3>학교급별 기준 (수량·레벨)</h3>
-      <table className="t small">
+      <table className="t small m-rows">
         <thead><tr><th>과정</th><th>독서 권수</th><th>영어 최소 레벨</th><th>수학 최소 수준</th><th>봉사 시간</th></tr></thead>
         <tbody>
           {(['초등', '중등', '고등'] as GradTrack[]).map(t => (
             <tr key={t}>
               <td><b>{TRACK_LABEL[t]}</b></td>
-              <td><input className="input compact" type="number" min={0} style={{ width: 80 }} value={g[t].readingCount ?? ''} placeholder="미정" onChange={e => set(t, { readingCount: e.target.value === '' ? null : Number(e.target.value) })} aria-label="독서 권수" /> 권</td>
-              <td><select className="input compact" value={g[t].enMin} onChange={e => set(t, { enMin: e.target.value })} aria-label="영어">{['EN-E', 'EN-MH', 'EN-B', 'EN-A'].map(l => <option key={l}>{l}</option>)}</select></td>
-              <td><select className="input compact" value={g[t].mathMin} onChange={e => set(t, { mathMin: e.target.value })} aria-label="수학">{['초등', 'M-C', 'M-B', 'M-A'].map(l => <option key={l}>{l}</option>)}</select></td>
-              <td>{t === '초등' ? <span className="tiny muted">해당 없음</span> : <><input className="input compact" type="number" min={0} style={{ width: 70 }} value={g[t].volunteerHours ?? ''} placeholder="미정" onChange={e => set(t, { volunteerHours: e.target.value === '' ? null : Number(e.target.value) })} aria-label="봉사 시간" /> 시간</>}</td>
+              <td data-label="독서"><input className="input compact" type="number" min={0} style={{ width: 80 }} value={g[t].readingCount ?? ''} placeholder="미정" onChange={e => set(t, { readingCount: e.target.value === '' ? null : Number(e.target.value) })} aria-label="독서 권수" /> 권</td>
+              <td data-label="영어"><select className="input compact" value={g[t].enMin} onChange={e => set(t, { enMin: e.target.value })} aria-label="영어">{['EN-E', 'EN-MH', 'EN-B', 'EN-A'].map(l => <option key={l}>{l}</option>)}</select></td>
+              <td data-label="수학"><select className="input compact" value={g[t].mathMin} onChange={e => set(t, { mathMin: e.target.value })} aria-label="수학">{['초등', 'M-C', 'M-B', 'M-A'].map(l => <option key={l}>{l}</option>)}</select></td>
+              <td data-label="봉사">{t === '초등' ? <span className="tiny muted">해당 없음</span> : <><input className="input compact" type="number" min={0} style={{ width: 70 }} value={g[t].volunteerHours ?? ''} placeholder="미정" onChange={e => set(t, { volunteerHours: e.target.value === '' ? null : Number(e.target.value) })} aria-label="봉사 시간" /> 시간</>}</td>
             </tr>
           ))}
         </tbody>
       </table>
       <h3 style={{ marginTop: 18 }}>지표 전체 (별표 2)</h3>
-      <table className="t small">
+      <table className="t small m-rows">
         <thead><tr><th>영역</th><th>지표</th>{(['초등', '중등', '고등'] as GradTrack[]).map(t => <th key={t}>{TRACK_LABEL[t]}</th>)}<th>확인</th></tr></thead>
         <tbody>{itemsOf('고등').concat(itemsOf('중등').filter(i => !itemsOf('고등').includes(i))).map(i => (
-          <tr key={i.key}><td className="muted">{i.area}</td><td><b>{i.label}</b></td>{(['초등', '중등', '고등'] as GradTrack[]).map(t => <td key={t}>{i.target[t] ?? <span className="muted">-</span>}</td>)}<td className="tiny muted">{i.source}</td></tr>
+          <tr key={i.key}><td className="muted m-end">{i.area}</td><td className="m-main"><b>{i.label}</b></td>{(['초등', '중등', '고등'] as GradTrack[]).map(t => <td key={t} data-label={TRACK_LABEL[t]}>{i.target[t] ?? <span className="muted">-</span>}</td>)}<td className="tiny muted" data-label="확인">{i.source}</td></tr>
         ))}</tbody>
       </table>
       <p className="small muted">현재 값은 학교장이 확정하기 전의 별표 2 초안입니다. 수량 지표는 학교장이 정해 별표 2에 적고, 바꿀 때는 제5조의 개정 절차를 거쳐 다음 입학생부터 적용합니다 (제16조 제2항, 제6조).</p>

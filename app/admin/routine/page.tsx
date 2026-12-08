@@ -2,6 +2,7 @@
 // 정기 업무 (기획 7장 7번): 주기마다 돌아오는 일(매주 · 매월 · 쿼터 · 학기 · 매년)과 문서 · 계약 만료(보험 · 임대차 · 점검)를 한 화면에.
 // 다음 기한은 lib/recurring.ts가 "마지막으로 한 날"에서 계산한다. "했음"을 누르면 다음 기한으로 넘어간다. 홈에 지난 것 · 곧 다가오는 것이 뜬다.
 import { ask } from '@/components/ui';
+import { rowLink } from '@/components/ui';
 import { askRemove } from '@/lib/messages';
 import { useState } from 'react';
 import Link from 'next/link';
@@ -67,17 +68,18 @@ export default function RoutinePage() {
             <span className={late ? 'over' : ''}>지남 <b>{late}</b></span>
             <span>곧 <b>{soon}</b></span>
           </p>
-          <div className="table-wrap"><table className="t routine-t">
-            <thead><tr><th>할 일</th><th>주기</th><th>다음 기한</th><th className="hide-m">마지막으로 한 날</th><th className="hide-m">담당</th><th /></tr></thead>
+          <div className="table-wrap"><table className="t routine-t m-rows">
+            <thead><tr><th>할 일</th><th>주기</th><th>다음 기한</th><th className="hide-m">마지막으로 한 날</th><th className="hide-m">담당</th><th /><th /></tr></thead>
             <tbody>
               {tasks.map(({ t, due, st }) => (
-                <tr key={t.id} className="row-link" onClick={() => setEditTask(t)}>
+                <tr key={t.id} {...rowLink(() => setEditTask(t))}>
                   <td><b>{t.title}</b>{t.href && <> <Link className="tiny" href={t.href} onClick={e => e.stopPropagation()}>바로 가기</Link></>}{t.note && <div className="tiny muted">{t.note}</div>}</td>
                   <td className="small">{when(t)}</td>
-                  <td className={`small${st === '지남' ? ' danger-text' : st === '곧' ? ' caution-text' : ''}`}>{md(due)}{st === '지남' ? ' · 지남' : st === '곧' ? ' · 곧' : ''}</td>
-                  <td className="small hide-m">{t.lastDone ? md(t.lastDone) : <span className="muted">-</span>}</td>
+                  <td className={`small m-end${st === '지남' ? ' danger-text' : st === '곧' ? ' caution-text' : ''}`}>{md(due)}{st === '지남' ? ' · 지남' : st === '곧' ? ' · 곧' : ''}</td>
+                  <td className="small hide-m" data-label="마지막">{t.lastDone ? md(t.lastDone) : <span className="muted">-</span>}</td>
                   <td className="small hide-m">{t.owner ? hub.teacherName(t.owner) : <span className="muted">-</span>}</td>
-                  <td className="adm-act"><button className="btn sm" onClick={e => { e.stopPropagation(); done(t); }}>했음</button></td>
+                  <td className="adm-act m-line"><button className="btn sm" onClick={e => { e.stopPropagation(); done(t); }}>했음</button></td>
+                  <td className="chev" aria-hidden>›</td>
                 </tr>
               ))}
             </tbody>
@@ -95,17 +97,17 @@ export default function RoutinePage() {
             <span className={expired ? 'over' : ''}>만료 <b>{expired}</b></span>
             <span>곧 만료 <b>{closing}</b></span>
           </p>
-          <div className="table-wrap"><table className="t routine-t">
+          <div className="table-wrap"><table className="t routine-t m-rows">
             <thead><tr><th>문서 · 계약</th><th className="hide-m">종류</th><th>만료일</th><th>남은 날</th><th className="hide-m">담당</th><th /></tr></thead>
             <tbody>
               {docs.map(({ d, st, left }) => (
-                <tr key={d.id} className="row-link" onClick={() => setEditDoc(d)}>
+                <tr key={d.id} {...rowLink(() => setEditDoc(d))}>
                   <td><b>{d.title}</b>{d.url && <> <a className="tiny" href={d.url} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()}>문서 열기</a></>}{d.note && <div className="tiny muted">{d.note}</div>}</td>
                   <td className="small hide-m">{d.kind}</td>
-                  <td className="small">{d.expiresAt}</td>
-                  <td className={`small${st === '만료' ? ' danger-text' : st === '곧 만료' ? ' caution-text' : ''}`}>{left < 0 ? `${-left}일 지남` : `${left}일`}</td>
+                  <td className="small" data-label="만료일">{d.expiresAt}</td>
+                  <td className={`small m-end${st === '만료' ? ' danger-text' : st === '곧 만료' ? ' caution-text' : ''}`}>{left < 0 ? `${-left}일 지남` : `${left}일`}</td>
                   <td className="small hide-m">{d.owner ? hub.teacherName(d.owner) : <span className="muted">-</span>}</td>
-                  <td className="chev">›</td>
+                  <td className="chev" aria-hidden>›</td>
                 </tr>
               ))}
             </tbody>

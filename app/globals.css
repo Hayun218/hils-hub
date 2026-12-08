@@ -856,7 +856,7 @@ textarea.cell-input.input.score { width: 72px; display: inline-block; }
 .diag-table td:first-child { white-space: nowrap; }
 
 /* 학년도 고르기 (학사일정 등): 탭 대신 펼침 목록 */
-.year-pick select { appearance: none; border: 1px solid var(--line); border-radius: 8px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23124046'/%3E%3C/svg%3E") no-repeat right 10px center; padding: 6px 30px 6px 12px; font-weight: 700; color: var(--deep); cursor: pointer; }
+.year-pick select { border: 1px solid var(--line); border-radius: 8px; background-color: #fff; padding-top: 6px; padding-bottom: 6px; font-weight: 700; color: var(--deep); cursor: pointer; } /* 화살표 · 좌우 여백은 system.css "고르기 칸 화살표" */
 .year-pick select:focus { outline: 2px solid var(--g40); }
 
 /* 교재 */

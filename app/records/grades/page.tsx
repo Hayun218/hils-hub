@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/auth';
 import { today, gradeLabel } from '@/lib/rules';
 import { GED_COLUMNS } from '@/lib/reports';
 import type { GradeKind, GradeSheet } from '@/lib/types';
-import { backdropClose, PageHead, Badge, EmptyState } from '@/components/ui';
+import { backdropClose, PageHead, Badge, EmptyState, ExpandItem, useExpand } from '@/components/ui';
 
 const KINDS: GradeKind[] = ['단원평가', '영단어', '검정고시 진단평가', '모의고사', '기타'];
 const SUBJECTS = ['국어', '영어', '수학', '통합사회 / 통합과학', '한자', '검정고시', '기타'];
@@ -16,10 +16,10 @@ const CLASSES = ['어니스트반', '드림반', '콜링반'];
 export default function GradesPage() {
   const hub = useHub();
   const [kind, setKind] = useState<GradeKind | '전체'>('전체');
-  const [sel, setSel] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const list = hub.grades.filter(g => kind === '전체' || g.kind === kind).sort((a, b) => b.date.localeCompare(a.date));
-  const cur = hub.grades.find(g => g.id === sel);
+  // 줄을 누르면 그 줄 바로 아래에 점수표가 펼쳐진다(하나만, 공통 useExpand · ExpandItem)
+  const { open: sel, setOpen: setSel, toggle } = useExpand();
 
   return (
     <div className="page flat">
@@ -27,31 +27,25 @@ export default function GradesPage() {
         title="성적"
         right={<button className="btn primary" onClick={() => setAdding(true)}>+ 새 평가</button>}
       />
-      <div className="grid" style={{ gridTemplateColumns: '320px minmax(0, 1fr)', alignItems: 'start' }}>
-        <div className="grade-side">
-          {hub.grades.length > 0 && <div className="grade-side-head">
-            <select className="input" style={{ width: '100%' }} value={kind} onChange={e => setKind(e.target.value as GradeKind | '전체')} aria-label="평가 종류">
-              <option value="전체">전체 평가</option>{KINDS.map(k => <option key={k}>{k}</option>)}
-            </select>
-          </div>}
-          <ul className="sheet-list">
-            {list.map(g => {
-              const n = g.students.filter(id => Object.values(g.scores[id] || {}).some(v => v)).length;
-              return (
-                <li key={g.id}>
-                  <button className={sel === g.id ? 'on' : ''} onClick={() => setSel(g.id)}>
-                    <span><b>{g.title}</b><span className="tiny muted"> · {g.subject}</span></span>
-                    <span className="tiny muted">{g.kind} · {g.date} · {n}/{g.students.length}명</span>
-                  </button>
-                </li>
-              );
-            })}
-            {list.length === 0 && <li><EmptyState size="sm">평가가 없습니다. 오른쪽 위 "새 평가"로 만드세요.</EmptyState></li>}
-          </ul>
-        </div>
-        {cur ? <ScoreSheet g={cur} onDelete={() => { hub.removeGrade(cur.id); setSel(null); }} /> : list.length > 0 ? <EmptyState>왼쪽에서 평가를 고르거나 새 평가를 만드세요.</EmptyState> : null}
-      </div>
-      {adding && <NewSheet onClose={id => { setAdding(false); if (id) setSel(id); }} />}
+      {hub.grades.length > 0 && <div className="toolbar">
+        <select className="input" value={kind} onChange={e => setKind(e.target.value as GradeKind | '전체')} aria-label="평가 종류">
+          <option value="전체">전체 평가</option>{KINDS.map(k => <option key={k}>{k}</option>)}
+        </select>
+      </div>}
+      {list.length === 0 ? <EmptyState>{hub.grades.length ? '이 종류의 평가가 없습니다. 다른 종류를 골라 주세요.' : '평가가 없습니다. "새 평가"로 만들어 주세요.'}</EmptyState> : (
+        <ul className="x-list">
+          {list.map(g => {
+            const n = g.students.filter(id => Object.values(g.scores[id] || {}).some(v => v)).length;
+            return (
+              <ExpandItem key={g.id} id={g.id} open={sel === g.id} onToggle={toggle}
+                title={<><b>{g.title}</b><span className="muted"> · {g.subject}</span></>} meta={`${g.kind} · ${g.date} · ${n}/${g.students.length}명`}>
+                <ScoreSheet g={g} onDelete={() => { hub.removeGrade(g.id); setSel(null); }} />
+              </ExpandItem>
+            );
+          })}
+        </ul>
+      )}
+      {adding && <NewSheet onClose={id => { setAdding(false); if (id) { setKind('전체'); setSel(id); } }} />}
     </div>
   );
 }
@@ -80,16 +74,19 @@ function ScoreSheet({ g, onDelete }: { g: GradeSheet; onDelete: () => void }) {
     const xs = g.students.map(id => g.scores[id]?.[col]).filter(v => v && !bad(v)).map(Number).filter(x => x > 0);
     return xs.length ? (xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(1) : '-';
   };
+  const entered = g.students.filter(id => Object.values(g.scores[id] || {}).some(v => v)).length;
   return (
-    <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
-      <div className="spread toolbar">
-        <div>
-          <div className="row"><b style={{ fontSize: 16, color: 'var(--deep)' }}>{g.title}</b><Badge tone="line">{g.kind}</Badge></div>
-          <div className="tiny muted">{g.subject} · {g.date}{g.max ? ` · 만점 ${g.max}` : ''}</div>
-        </div>
+    <div className="score-sheet">
+      <div className="spread">
+        <div className="row"><Badge tone="line">{g.kind}</Badge><span className="small muted">{g.subject} · {g.date}{g.max ? ` · 만점 ${g.max}` : ''}</span></div>
         <button className="btn sm warn" onClick={async () => { if (await ask(askRemove('이 평가와 점수'))) onDelete(); }}>삭제</button>
       </div>
-      <table className="t">
+      {/* 평균은 표 위 한 줄로 한눈에 (점수 검사에 걸린 칸은 평균에서 뺀다), 표는 내용만큼 폭 · 칸이 넘칠 때만 표 안에서 옆으로 */}
+      <p className="summary-line score-avg">
+        {g.columns.length === 1 ? <span>평균 <b>{avg(g.columns[0])}</b></span> : g.columns.map(c => <span key={c}>{c} <b>{avg(c)}</b></span>)}
+        <span>입력 <b>{entered}/{g.students.length}명</b></span>
+      </p>
+      <div className="score-wrap"><table className="t score-table">
         <thead><tr><th>이름</th>{g.columns.map(c => <th key={c} className="num">{c}</th>)}</tr></thead>
         <tbody>
           {g.students.map(id => {
@@ -107,9 +104,8 @@ function ScoreSheet({ g, onDelete }: { g: GradeSheet; onDelete: () => void }) {
               </tr>
             );
           })}
-          <tr><td className="muted small">평균</td>{g.columns.map(c => <td key={c} className="num small muted">{avg(c)}</td>)}</tr>
         </tbody>
-      </table>
+      </table></div>
     </div>
   );
 }

@@ -11,6 +11,7 @@ import { EXAMPLE, EXAMPLE_STUDENT, GUIDE, LIMITS, SUBJECT_KINDS, attendanceOf, b
 import { useAuth } from '@/lib/auth';
 import type { HubState, SchoolRecordDoc, SchoolRecordSubject, SrActivity, SrSubjectKind, Student } from '@/lib/types';
 import { PageHead, Badge, ClassFilter, ConfirmDialog, FilterBar, YearSelect } from '@/components/ui';
+import { rowLink } from '@/components/ui';
 import { toast } from '@/lib/toast';
 import { applySync, gedLine, gradeRows, readingRows, syncPlan, takenSubjects, type SyncConflict, type SyncFresh } from '@/lib/schoolRecordFill';
 import CellInput from '@/components/CellInput';
@@ -73,16 +74,16 @@ export default function SchoolRecordPage() {
       </div>
       <FilterBar><ClassFilter value={cls} onChange={setCls} /></FilterBar>
       <div className="table-wrap">
-        <table className="t">
+        <table className="t m-rows">
           <thead><tr><th>이름</th><th>반</th><th>학년</th><th>상태</th><th /></tr></thead>
           <tbody>
             {students.map(s => {
               const d = docOf(s.id);
               return (
-                <tr key={s.id} className="row-link" onClick={() => open(s)}>
+                <tr key={s.id} {...rowLink(() => open(s))}>
                   <td><b>{s.name}</b></td><td className="small">{s.classGroup}</td><td className="small">{gradeLabel(s.birthYear, year)}</td>
-                  <td>{d && stateOf(d) !== '미작성' ? <><Badge tone={TONE[d.status]}>{d.status}</Badge>{d.status === '작성중' && <span className="tiny muted"> {filledOf(d)}개 항목</span>}</> : <span className="small muted">미작성</span>}</td>
-                  <td className="chev">›</td>
+                  <td className="m-end">{d && stateOf(d) !== '미작성' ? <><Badge tone={TONE[d.status]}>{d.status}</Badge>{d.status === '작성중' && <span className="tiny muted"> {filledOf(d)}개 항목</span>}</> : <span className="small muted">미작성</span>}</td>
+                  <td className="chev" aria-hidden>›</td>
                 </tr>
               );
             })}

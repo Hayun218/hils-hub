@@ -80,15 +80,15 @@ export function RequestTab({ me }: { me: string }) {
       </div>
       <div className="card" style={{ padding: 0 }}>
         <div style={{ padding: '0 0 6px' }}><h3 style={{ margin: 0 }}>{me ? '내 신청' : '신청 목록'}</h3></div>
-        <table className="t small">
+        <table className="t small m-rows">
           <thead><tr><th>신청일</th><th>물품</th><th>예상</th><th>상태</th></tr></thead>
           <tbody>
             {mine.map(p => (
               <tr key={p.id}>
                 <td className="date">{dayLabel(p.date)}</td>
-                <td><b>{p.item}</b>{p.quantity && <span className="muted"> · {p.quantity}</span>}{p.rejectReason && <div className="tiny" style={{ color: 'var(--red)' }}>반려: {p.rejectReason}</div>}{p.purchaseNote && <div className="tiny muted">{p.purchaseNote}</div>}</td>
+                <td className="m-main"><b>{p.item}</b>{p.quantity && <span className="muted"> · {p.quantity}</span>}{p.rejectReason && <div className="tiny" style={{ color: 'var(--red)' }}>반려: {p.rejectReason}</div>}{p.purchaseNote && <div className="tiny muted">{p.purchaseNote}</div>}</td>
                 <td>{priceText(p)}</td>
-                <td><StatusBadge s={p.status} /></td>
+                <td className="m-end"><StatusBadge s={p.status} /></td>
               </tr>
             ))}
             {mine.length === 0 && <tr><td colSpan={4} className="empty-cell">아직 신청한 비품이 없습니다. 왼쪽 신청서로 시작하세요.</td></tr>}
@@ -227,16 +227,16 @@ export function LedgerTab({ title }: { title: string }) {
         {byCat.length > 0 && <span><span className="summary-label">항목별</span> {byCat.map(x => `${x.c} ${won(x.v)}`).join(' · ')}</span>}
       </p>
         <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
-          <table className="t small ledger-t">
+          <table className="t small ledger-t m-rows">
             <thead><tr><th>신청일</th><th>신청자</th><th>물품</th><th>예상</th><th>실제</th><th>항목</th><th>상태</th><th /></tr></thead>
             <tbody>
               {list.map(p => (
                 <tr key={p.id}>
                   <td className="date" title={p.date}>{shortDate(p.date)}</td><td className="nowrap">{hub.teacherName(p.requester)}</td>
-                  <td><b>{p.item}</b>{(p.quantity || p.vendor) && <div className="tiny muted">{[p.quantity, p.vendor].filter(Boolean).join(' · ')}</div>}</td>
-                  <td>{priceText(p)}</td><td>{p.actualAmount != null ? won(p.actualAmount) : ''}</td>
-                  <td className="nowrap">{p.category}</td><td className="nowrap"><Badge tone={p.status === '반려' ? 'red' : p.status === '신청' ? 'gold' : p.status === '승인' ? 'line' : 'green'}>{LABEL[p.status]}</Badge></td>
-                  <td>{p.status === '구매완료' && <button className="btn sm" onClick={() => setVoucher(p)}>전표</button>}{p.voucher && <span className="tiny muted">{p.voucher.no}</span>}</td>
+                  <td className="m-main"><b>{p.item}</b>{(p.quantity || p.vendor) && <div className="tiny muted">{[p.quantity, p.vendor].filter(Boolean).join(' · ')}</div>}</td>
+                  <td data-label="예상">{priceText(p)}</td><td data-label="실제">{p.actualAmount != null ? won(p.actualAmount) : ''}</td>
+                  <td className="nowrap">{p.category}</td><td className="nowrap m-end"><Badge tone={p.status === '반려' ? 'red' : p.status === '신청' ? 'gold' : p.status === '승인' ? 'line' : 'green'}>{LABEL[p.status]}</Badge></td>
+                  <td className="m-line">{p.status === '구매완료' && <button className="btn sm" onClick={() => setVoucher(p)}>전표</button>}{p.voucher && <span className="tiny muted">{p.voucher.no}</span>}</td>
                 </tr>
               ))}
               {list.length === 0 && <tr><td colSpan={8} className="empty-cell">아직 장부에 남은 구입이 없습니다.</td></tr>}

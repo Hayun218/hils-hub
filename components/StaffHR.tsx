@@ -1,57 +1,69 @@
 'use client';
-// 교직원 > 인사 · 증명서: 재직 상태·입사일·퇴직일·직위·담당업무·생년월일·주소, 증명서 발급.
+// 교직원 탭 펼침 「인사 기록」(StaffHrFields) · 증명서 탭(StaffCerts: 교직원 증명서 발급 · 발급 대장).
 // 교직원 > 학교 정보 · 발급 대장: 증명서에 들어가는 기관명·주소·연혁·직인, 지금까지 낸 증명서.
 import { useState } from 'react';
 import { schoolYear, today as kstToday } from '@/lib/rules';
 import { useHub } from '@/lib/store';
 import { putFile, openFile } from '@/lib/fileStore';
 import type { EmployStatus, SchoolInfo, Teacher } from '@/lib/types';
-import { Badge, CountStrip, EmptyState } from './ui';
+import { Badge, EmptyState } from './ui';
 import CellInput from './CellInput';
-import CertIssue from './CertIssue';
+import CertIssue, { reprintCert } from './CertIssue';
 import { koDate, served } from '@/lib/certificates';
-import { effectiveStatus, remainingWarning, statusLabel } from '@/lib/staff';
+import { effectiveStatus, isRetired, remainingWarning, statusLabel } from '@/lib/staff';
 
 const STATUS: EmployStatus[] = ['재직', '휴직', '이직 예정', '퇴직'];
 
-export function StaffHR() {
+/** 고르는 재직 상태 값: 저장된 상태(예전 leaving 표시 포함). 수 · 배지 · 증명서는 계산된 상태(lib/staff.ts effectiveStatus) */
+export const storedStatus = (t: Teacher): EmployStatus => (t.employStatus && t.employStatus !== '재직' ? t.employStatus : t.leaving ? '이직 예정' : t.employStatus || '재직');
+
+/** 교직원 펼침 구역 "인사 기록": 이름표 위 · 입력 아래 격자(웹 3~4열, 휴대폰 2열), 고치는 순간 저장. 근속은 자동(읽기 전용) */
+export function StaffHrFields({ t }: { t: Teacher }) {
   const hub = useHub();
-  const [cert, setCert] = useState<Teacher | null>(null);
   const today = kstToday();
-  // 고르는 값은 저장된 상태(예전 leaving 표시 포함), 수 · 배지 · 증명서는 계산된 상태 (예정일이 지나면 퇴직, lib/staff.ts)
-  const st = (t: Teacher): EmployStatus => (t.employStatus && t.employStatus !== '재직' ? t.employStatus : t.leaving ? '이직 예정' : t.employStatus || '재직');
-  const eff = (t: Teacher) => effectiveStatus(t, today);
+  const up = (p: Partial<Teacher>) => hub.updateTeacher(t.id, p);
+  const st = storedStatus(t);
+  const label = statusLabel(t, today);
+  return (
+    <div className="hr-grid">
+      <label className="field">재직 상태<select className="input" value={st} onChange={e => up({ employStatus: e.target.value as EmployStatus, leaving: undefined, leaveDate: e.target.value === '퇴직' ? t.leaveDate || today : t.leaveDate })}>{STATUS.map(x => <option key={x}>{x}</option>)}</select>
+        {label !== st && <span className="tiny muted">{label}</span>}</label>
+      <label className="field">입사일<input className="input" type="date" value={t.hireDate || ''} onChange={e => up({ hireDate: e.target.value || undefined })} /></label>
+      <label className="field">퇴직(예정)일<input className="input" type="date" value={t.leaveDate || ''} disabled={st !== '퇴직' && st !== '이직 예정'} onChange={e => up({ leaveDate: e.target.value || undefined })} title={st === '이직 예정' ? '비우면 미정. 이 날이 지나면 퇴직으로 봅니다' : undefined} /></label>
+      <div className="field"><span>근속 <span className="tiny muted">자동</span></span><span className="hr-auto">{served(t.hireDate, effectiveStatus(t, today) === '퇴직' ? t.leaveDate : undefined) || '–'}</span></div>
+      <label className="field">직위<input className="input" defaultValue={t.position || ''} onBlur={e => up({ position: e.target.value.trim() || undefined })} placeholder={t.role || '교사'} /></label>
+      <label className="field">담당업무<input className="input" defaultValue={t.duties || ''} onBlur={e => up({ duties: e.target.value.trim() || undefined })} placeholder="예: 영어 교과, 생활교육" /></label>
+      <label className="field">생년월일<input className="input" type="date" value={t.birthDate || ''} onChange={e => up({ birthDate: e.target.value || undefined })} /></label>
+      <label className="field hr-wide">주소<input className="input" defaultValue={t.address || ''} onBlur={e => up({ address: e.target.value.trim() || undefined })} /></label>
+      <p className="tiny muted hr-wide" style={{ margin: 0 }}>생년월일 · 주소는 증명서에만 쓰는 개인정보입니다. 학교 밖으로 내보내지 않습니다.</p>
+    </div>
+  );
+}
+
+/** 교직원 > 증명서 탭: 교직원 증명서 발급(재직 · 경력, 발급일 기본 오늘) + 교직원 발급 대장. 인사 기록은 교직원 탭에서 고친다 */
+export function StaffCerts() {
+  const hub = useHub();
+  const [issuing, setIssuing] = useState(false);
+  const today = kstToday();
+  const certs = [...(hub.certificates || [])].filter(c => c.teacherId).sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
+  const warn = hub.teachers.map(t => remainingWarning(t, hub, today)).filter(Boolean);
   return (
     <>
-      <CountStrip items={STATUS.map(s => ({ label: s, n: hub.teachers.filter(t => eff(t) === s).length, tone: s === '재직' ? 'ok' : s === '휴직' || s === '이직 예정' ? 'caution' : 'neutral' }))} />
-      {/* 퇴직 · 이직 예정인데 배정이 남아 있으면 표 위에 한 줄씩 (역할 탭 담임 경고와 같은 모양, 자동으로 바꾸지 않는다) */}
-      {hub.teachers.map(t => remainingWarning(t, hub, today)).filter(Boolean).map(w => <div key={w} className="callout gold small" style={{ margin: '12px 0 6px' }}>{w}</div>)}
-      <div className="card no-line" style={{ padding: 0, overflowX: 'auto', marginTop: 12 }}>
-        <table className="t">
-          <thead><tr><th>이름</th><th>재직 상태</th><th>입사일</th><th>퇴직(예정)일</th><th>근속</th><th>직위</th><th>담당업무</th><th>생년월일</th><th>주소</th><th /></tr></thead>
-          <tbody>{hub.teachers.map(t => {
-            const up = (p: Partial<Teacher>) => hub.updateTeacher(t.id, p);
-            const label = statusLabel(t, today);
-            return (
-              <tr key={t.id}>
-                <td><b>{t.name}</b><div className="tiny muted">{t.role || '교사'}</div></td>
-                <td><select className="input compact" value={st(t)} onChange={e => up({ employStatus: e.target.value as EmployStatus, leaving: undefined, leaveDate: e.target.value === '퇴직' ? t.leaveDate || today : t.leaveDate })} aria-label="재직 상태">{STATUS.map(s => <option key={s}>{s}</option>)}</select>
-                  {label !== st(t) && <div className="tiny muted">{label}</div>}</td>
-                <td><input className="input compact" type="date" value={t.hireDate || ''} onChange={e => up({ hireDate: e.target.value || undefined })} aria-label="입사일" /></td>
-                <td>{st(t) === '퇴직' || st(t) === '이직 예정' ? <input className="input compact" type="date" value={t.leaveDate || ''} onChange={e => up({ leaveDate: e.target.value || undefined })} aria-label={st(t) === '퇴직' ? '퇴직일' : '이직 예정일 (비우면 미정)'} title={st(t) === '이직 예정' ? '비우면 미정. 이 날이 지나면 퇴직으로 봅니다' : undefined} /> : <span className="muted">–</span>}</td>
-                <td className="small" style={{ whiteSpace: 'nowrap' }}>{served(t.hireDate, eff(t) === '퇴직' ? t.leaveDate : undefined) || <span className="muted">–</span>}</td>
-                <td><CellInput className="input compact" style={{ width: 110 }} defaultValue={t.position || ''} onBlur={e => up({ position: e.target.value.trim() || undefined })} placeholder={t.role || '교사'} aria-label="직위" /></td>
-                <td><CellInput className="input compact" style={{ width: 200 }} defaultValue={t.duties || ''} onBlur={e => up({ duties: e.target.value.trim() || undefined })} placeholder="예: 영어 교과, 생활교육" aria-label="담당업무" /></td>
-                <td><input className="input compact" type="date" value={t.birthDate || ''} onChange={e => up({ birthDate: e.target.value || undefined })} aria-label="생년월일" /></td>
-                <td><CellInput className="input compact" style={{ width: 200 }} defaultValue={t.address || ''} onBlur={e => up({ address: e.target.value.trim() || undefined })} aria-label="주소" /></td>
-                <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}><button className="btn sm primary" onClick={() => setCert(t)}>{eff(t) === '퇴직' ? '경력증명서' : '재직증명서'}</button></td>
-              </tr>
-            );
-          })}</tbody>
-        </table>
+      {warn.map(w => <div key={w} className="callout gold small" style={{ margin: '0 0 6px' }}>{w}</div>)}
+      <div className="spread">
+        <p className="summary-line" style={{ margin: 0 }}><span>발급 <b>{certs.length}</b>건</span></p>
+        <button className="btn" onClick={() => setIssuing(true)}>증명서 발급</button>
       </div>
-      <p className="tiny muted">생년월일·주소는 증명서에만 쓰는 개인정보입니다. 학교 밖으로 내보내지 않습니다.</p>
-      {cert && <CertIssue init={{ teacherId: cert.id }} onClose={() => setCert(null)} />}
+      {certs.length ? (
+        <table className="t m-rows" style={{ marginTop: 12 }}>
+          <thead><tr><th>발급번호</th><th>종류</th><th>교직원</th><th>용도</th><th>발급일</th><th>발급자</th><th /></tr></thead>
+          <tbody>{certs.map(c => (
+            <tr key={c.id}><td className="m-end">{c.no}</td><td>{c.kind}</td><td className="m-main"><b>{hub.teacherName(c.teacherId!)}</b></td><td>{c.purpose}</td><td>{koDate(c.issuedAt.slice(0, 10))}</td><td data-label="발급">{c.issuedBy || ''}</td>
+              <td className="m-line" style={{ textAlign: 'right' }}><button className="btn sm" onClick={() => reprintCert(hub, c)}>다시 인쇄</button></td></tr>
+          ))}</tbody>
+        </table>
+      ) : <EmptyState>아직 발급한 교직원 증명서가 없습니다. "증명서 발급"으로 재직 · 경력증명서를 발급해 주세요.</EmptyState>}
+      {issuing && <CertIssue init={{ teacherId: hub.teachers.find(t => !isRetired(t, today))?.id || hub.teachers[0]?.id }} onClose={() => setIssuing(false)} />}
     </>
   );
 }
@@ -66,7 +78,7 @@ export function SchoolInfoPanel() {
   const prefix = `HILS-${year}-`;
   const next = Math.max(before[String(year)] || 0, ...certs.filter(c => c.no.startsWith(prefix)).map(c => Number(c.no.slice(prefix.length)) || 0)) + 1;
   const field = (k: keyof SchoolInfo, label: string, ph = '') => (
-    <label className="field">{label}<CellInput defaultValue={String(info[k] ?? '')} onBlur={e => set({ [k]: e.target.value.trim() })} placeholder={ph} /></label>
+    <label className="field">{label}<input defaultValue={String(info[k] ?? '')} onBlur={e => set({ [k]: e.target.value.trim() })} placeholder={ph} /></label>
   );
   return (
     <>
@@ -90,9 +102,9 @@ export function SchoolInfoPanel() {
       </div>
       <div className="card">
         <h3>발급 대장 <span className="tiny muted">{certs.length}건 · 다음 번호 {prefix}{String(next).padStart(4, '0')} (해가 바뀌면 0001부터)</span></h3>
-        {certs.length ? <table className="t small"><thead><tr><th>발급번호</th><th>종류</th><th>대상</th><th>용도</th><th>발급일</th><th>발급자</th></tr></thead>
+        {certs.length ? <table className="t small m-rows"><thead><tr><th>발급번호</th><th>종류</th><th>대상</th><th>용도</th><th>발급일</th><th>발급자</th></tr></thead>
           <tbody>{certs.map(c => (
-            <tr key={c.id}><td>{c.no}</td><td><Badge tone={c.teacherId ? 'green' : 'line'}>{c.kind}</Badge></td><td>{c.teacherId ? hub.teacherName(c.teacherId) : hub.students.find(x => x.id === c.studentId)?.name || ''}</td><td>{c.purpose}</td><td>{koDate(c.issuedAt.slice(0, 10))}</td><td>{c.issuedBy || ''}</td></tr>
+            <tr key={c.id}><td className="m-end">{c.no}</td><td><Badge tone={c.teacherId ? 'green' : 'line'}>{c.kind}</Badge></td><td className="m-main">{c.teacherId ? hub.teacherName(c.teacherId) : hub.students.find(x => x.id === c.studentId)?.name || ''}</td><td>{c.purpose}</td><td>{koDate(c.issuedAt.slice(0, 10))}</td><td data-label="발급">{c.issuedBy || ''}</td></tr>
           ))}</tbody></table> : <EmptyState>아직 발급한 증명서가 없습니다.</EmptyState>}
       </div>
     </>

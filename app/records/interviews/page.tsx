@@ -9,7 +9,7 @@ import InterviewPaper from '@/components/InterviewPaper';
 import { fromRequestData, readFromRequest } from '@/lib/interviewRequest';
 import { useSearchParams } from 'next/navigation';
 import { useFormRoute } from '@/lib/useFormRoute';
-import { PageHead, Badge, FilterChips, ListTabs, Select, askDiscard } from '@/components/ui';
+import { PageHead, Badge, FilterChips, ListTabs, Select, askDiscard, rowLink } from '@/components/ui';
 import StudentRequests, { requestRows } from '@/components/StudentRequests';
 import { toast } from '@/lib/toast';
 import { TOPICS, matchInterview, readInterview } from '@/lib/interviewKind';
@@ -158,19 +158,19 @@ function Interviews() {
         <div className="table-wrap">
           <div className="toolbar">
             <FilterChips label="종류" options={['전체', '정기', '신청', '지도'] as Kind[]} value={kind} onChange={setKind} />
-            <Select label="주제" value={topic} onChange={setTopic} options={[{ value: '전체', label: '전체' }, ...TOPICS.map(t => ({ value: t as Topic, label: t }))]} />
+            <Select title="주제" value={topic} onChange={setTopic} options={[{ value: '전체', label: '주제 전체' }, ...TOPICS.map(t => ({ value: t as Topic, label: t }))]} />
           </div>
-          <table className="t">
+          <table className="t m-rows">
             <thead><tr><th>날짜</th><th>학생</th><th>구분</th><th>면담자</th><th /></tr></thead>
             <tbody>
               {all.map(r => (
-                <tr key={r.id} className="row-link" onClick={() => { setOpenId(r.id); setFlash(''); setWriting(true); }}>
-                  <td className="small date">{r.date}</td>
-                  <td><b>{hub.students.find(x => x.id === r.studentId)?.name}</b></td>
+                <tr key={r.id} {...rowLink(() => { setOpenId(r.id); setFlash(''); setWriting(true); })}>
+                  <td className="small date m-end">{r.date}</td>
+                  <td className="m-main"><b>{hub.students.find(x => x.id === r.studentId)?.name}</b></td>
                   {/* 배지 사이 4 · 배지와 글자 사이 8을 띄어쓰기 대신 한 줄 틀로 (manager 면담 목록, 패턴 6-1) */}
                   <td>{(() => { const m = readInterview(r.data); return <span className="cell-badges"><Badge tone={m.kind === '지도' ? 'red' : m.kind === '신청' ? 'gold' : 'line'}>{m.kind}</Badge>{r.private && <Badge tone="line">비공개</Badge>}{m.kind === '신청' && <span className="small muted">{m.requester || '신청자 미상'}</span>}{m.topics.length > 0 && m.topics.length < 3 && <span className="small muted">{m.kind === '신청' ? '· ' : ''}{m.topics.join(' · ')}</span>}</span>; })()}</td>
                   <td className="small">{hub.teacherName(r.author)}</td>
-                  <td className="chev">›</td>
+                  <td className="chev" aria-hidden>›</td>
                 </tr>
               ))}
               {all.length === 0 && <tr><td colSpan={5} className="empty-cell">아직 면담 일지가 없습니다. 위 오른쪽 “+ 새 면담 일지”로 첫 기록을 남겨 주세요.</td></tr>}
