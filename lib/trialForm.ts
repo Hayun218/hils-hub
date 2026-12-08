@@ -53,11 +53,25 @@ export function trialStatus(values: Record<string, FormValue> = {}): PartState[]
 /** 다음에 쓸 부분: 안 쓴 것 가운데 첫째 (다 썼으면 null) */
 export const nextPart = (st: PartState[]): TrialPart | null => st.find(p => !p.written)?.id ?? null;
 
-/** 이 학생의 별지 2 기록: 가장 최근 것(날짜 → 고친 때) + 나머지 수 */
-export function trialForms(forms: FormRecord[], studentId: string): { cur: FormRecord | undefined; others: number } {
-  const list = forms.filter(f => f.formNo === 2 && f.studentId === studentId)
+/** 이 학생의 별지 N 기록: 학생마다 한 장 = 가장 최근 것(날짜 → 고친 때)을 이어 쓴다, 나머지 수 */
+export function studentForms(forms: FormRecord[], studentId: string, no: number): { cur: FormRecord | undefined; others: number } {
+  const list = forms.filter(f => f.formNo === no && f.studentId === studentId)
     .sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt.localeCompare(a.updatedAt));
   return { cur: list[0], others: Math.max(0, list.length - 1) };
+}
+export const trialForms = (forms: FormRecord[], studentId: string) => studentForms(forms, studentId, 2);
+
+/** 입학 서류(별지 9 · 10 · 11)의 학생 이름 칸: 첫 항목/내용 표의 "성명" · "이름" · "학생" 줄 하나 */
+export function namePrefill(blocks: Block[], name: string): Record<string, string> {
+  for (const b of blocks) {
+    if (b.t !== 'table') continue;
+    for (const r of b.rows) {
+      const label = r[0]?.kind === 'static' ? r[0].text.trim() : '';
+      const c = r[1];
+      if (c && c.kind !== 'static' && ['성명', '이름', '학생'].includes(label)) return { [c.key]: name };
+    }
+  }
+  return {};
 }
 
 /** 기본 정보 표에서 학생 정보로 채울 값 (비어 있는 칸만 부르는 쪽이 넣는다) */

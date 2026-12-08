@@ -44,3 +44,13 @@ test('학생마다 별지 2 한 장: 가장 최근 것(날짜 → 고친 때), �
   assert.deepEqual(trialForms([], 's1'), { cur: undefined, others: 0 });
   assert.equal(trialHref('s1', 'w2'), '/students/s1?form=trial&part=w2');
 });
+
+test('입학 서류 이름 칸: 별지 9 성명 · 10 이름 · 11 학생 (첫 표의 줄 하나)', async () => {
+  const { namePrefill } = await import('./trialForm.ts');
+  for (const no of [9, 10, 11]) {
+    const t = parseForm(readFileSync(new URL(`../content/forms/byeolji-${no}.md`, import.meta.url), 'utf8'));
+    const p = namePrefill(t.blocks, '가상 지원');
+    assert.equal(Object.keys(p).length, 1, `별지 ${no}`);
+    assert.match(Object.keys(p)[0], no === 9 ? /\|성명\|/ : no === 10 ? /\|이름\|/ : /\|학생\|/);
+  }
+});

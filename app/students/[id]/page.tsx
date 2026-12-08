@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { financeOf, useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
@@ -11,7 +11,10 @@ import { today, QUARTER_LABEL, age, demeritsInQuarter, gradeLabel, guidanceCount
 import { backdropClose, PageHead, Badge, StatusBadge, ArtLink } from '@/components/ui';
 import StudentEdit from '@/components/StudentEdit';
 import { toast } from '@/lib/toast';
-import StudentTop, { AdmissionDocs } from '@/components/StudentFlow';
+import StudentTop from '@/components/StudentFlow';
+import { AdmissionDocsFold, AdmissionFlowSection } from '@/components/AdmissionFlow';
+import { StudentFormScreen, formParam } from '@/components/StudentForm';
+import { isTrialPart } from '@/lib/trialForm';
 import GedPanel from '@/components/GedPanel';
 import { TYPE_LABEL, RecordItem } from '@/components/RecordForms';
 import { useOpenReport } from '@/components/useOpenReport';
@@ -23,8 +26,16 @@ import { HOMEROOM_ON, homeroomCandidates } from '@/lib/homeroom';
 import { historyLabel, stageOf } from '@/lib/admission';
 
 
-export default function StudentPage() {
+export default function StudentPageWrap() {
+  return <Suspense><StudentPage /></Suspense>;
+}
+
+function StudentPage() {
   const { id } = useParams<{ id: string }>();
+  const params = useSearchParams();
+  // 학생 안 양식 (오더 AA): ?form=trial|9|10|11(&part=) — 학생 상세 안의 화면 전환
+  const formNo = formParam(params.get('form'));
+  const part = params.get('part');
   const hub = useHub();
   const router = useRouter();
   const s = hub.students.find(x => x.id === id);
@@ -40,6 +51,8 @@ export default function StudentPage() {
   const openReport = useOpenReport(periodOf(today()));
   const records = useMemo(() => hub.records.filter(r => r.studentId === id).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)), [hub.records, id]);
   if (!s) return <div className="page flat"><PageHead back={{ href: '/students', label: '학생 명단' }} title="학생을 찾을 수 없습니다" desc="명단에서 빠졌거나 주소가 바뀌었습니다. 학생 명단에서 다시 찾아 주세요." /></div>;
+  if (formNo) return <StudentFormScreen key={`${s.id}-${formNo}`} s={s} no={formNo} part={isTrialPart(part) ? part : null} />;
+  const applying = !!stageOf(s); // 입학 절차 중(보류 · 불합격 포함): 입학 절차 구역이 머리 · 여정 · 입학 서류를 대신한다
 
   const q = quarterOf(today());
   const merits = meritsInQuarter(hub.records, s.id, q);
@@ -63,12 +76,8 @@ export default function StudentPage() {
         title={s.name}
         desc={<>{gradeLabel(s.birthYear)}{gradeLabel(s.birthYear).startsWith('만') ? '' : ` · ${age(s.birthYear)}세`} · {s.schoolLevel} · {s.boarding ? '기숙' : '통학'}{HOMEROOM_ON && ` · 담임 ${hub.teacherName(s.homeroom)}`}</>}
         right={<>
-          {/* 입학 진행 중이면 입학 목록과 같은 단계 낱말(상담 · 합격 …), 아니면 학적 상태 (manager 14:05 반드시 2) */}
-          {stageOf(s) ? <Badge tone={stageOf(s) === '합격' ? 'green' : stageOf(s) === '보류' ? 'line' : 'gold'}>{stageOf(s)}</Badge> : <StatusBadge s={s.status} />}
-          {s.status === '문의' && <Link className="btn" href="/students/admission">입학 진행</Link>}
-          {/* 체험 중에는 진단(주마다)이 주요, 합격 뒤에는 입학 처리가 주요 (check 권장) */}
-          {s.status === '체험입학' && <Link className={`btn${s.admission?.stage === '합격' ? '' : ' primary'}`} href={`/forms/2?new=1&student=${s.id}`}>체험 입학 진단 (별지 2)</Link>}
-          {s.status === '체험입학' && <button className={`btn${s.admission?.stage === '합격' ? ' primary' : ''}`} onClick={() => setAdmitting(true)}>입학 처리</button>}
+          {/* 입학 절차 중이면 단계 낱말(상담 · 합격 …), 아니면 학적 상태. 입학 절차의 주요 단추는 아래 "입학 절차" 구역 하나 (오더 AA) */}
+          {stageOf(s) ? <Badge tone={stageOf(s) === '합격' ? 'green' : stageOf(s) === '보류' || stageOf(s) === '불합격' ? 'line' : 'gold'}>{stageOf(s)}</Badge> : <StatusBadge s={s.status} />}
           {s.status === '재학' && <div className="more">
             <button className="btn primary" onClick={() => { setWrite(!write); setMore(false); }} aria-expanded={write}>기록 쓰기 ▾</button>
             {write && <div className="more-menu" onMouseLeave={() => setWrite(false)} onClick={() => setWrite(false)}>
@@ -85,7 +94,7 @@ export default function StudentPage() {
         </>}
       />
 
-      <StudentTop s={s} />
+      {applying ? <AdmissionFlowSection s={s} onAdmit={() => setAdmitting(true)} /> : <StudentTop s={s} />}
 
       {s.status === '재학' && (
         <p className="summary-line sd-summary">
@@ -120,7 +129,7 @@ export default function StudentPage() {
 
           <section>
             <h2>학적</h2>
-            <AdmissionDocs s={s} />
+            {!applying && <AdmissionDocsFold s={s} />}
             <dl className="sd-dl">
               <dt>보호자</dt><dd>{[s.guardian, s.guardianPhone].filter(Boolean).join(' · ') || <span className="muted">-</span>}</dd>
               <dt>비상 연락</dt><dd>{s.emergencyContact || <span className="muted">-</span>}</dd>

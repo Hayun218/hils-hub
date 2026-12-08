@@ -1,5 +1,6 @@
 'use client';
-// 학생 상세 맨 위: 입학 서류 카드, 학생 여정(누르면 전체 흐름), 재학이 아닐 때 기록 묶음.
+// 학생 상세 맨 위(입학 절차가 끝난 학생): 학생 여정(누르면 전체 흐름), 재학이 아닐 때 기록 묶음.
+// 입학 절차 중인 학생은 components/AdmissionFlow.tsx 입학 절차 구역이 이 자리를 대신한다 (오더 AA).
 import Link from 'next/link';
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
@@ -11,46 +12,11 @@ import { downloadBlob } from '@/lib/formDocx';
 import type { FormRecord, Student } from '@/lib/types';
 import { Badge, ArtLink } from './ui';
 import { stageOf } from '@/lib/admission';
+import { formHref } from '@/lib/admissionFlow';
+import { nextPart, trialForms, trialHref, trialStatus, weeksWritten } from '@/lib/trialForm';
 
 const ADM_JOURNEY = ['문의', '상담', '체험', '합격', '재학'];
 const latest = (fs: FormRecord[]) => [...fs].sort((a, b) => (a.status === '완료' ? -1 : 1) - (b.status === '완료' ? -1 : 1) || b.date.localeCompare(a.date))[0];
-
-/** 입학 서류 한 줄: 별지 번호 · 이름 · 상태 · 열기/작성 (학생 상세 "학적"에 둔다) */
-function DocRow({ s, no, title, desc }: { s: Student; no: number; title: string; desc: string }) {
-  const hub = useHub();
-  const f = latest(hub.forms.filter(x => x.studentId === s.id && x.formNo === no));
-  return (
-    <tr>
-      {/* 좁은 칸에서도 쪼개지지 않게 두 줄: [별지 N · 제목] / [설명 · 상태] + 오른쪽 버튼 */}
-      <td>
-        <div className="doc-line"><span className="muted">별지 {no}</span> <b className="doc-title">{title}</b></div>
-        <div className="doc-sub tiny muted">{f ? `${f.date} · ${f.author}` : desc} {f ? <Badge tone={f.status === '완료' ? 'green' : 'gold'}>{f.status === '완료' ? '제출 완료' : '작성 중'}</Badge> : <Badge tone="line">미제출</Badge>}</div>
-      </td>
-      <td className="num">{f ? <Link className="btn sm" href={`/forms/${no}?open=${f.id}`}>열기</Link> : <Link className="btn sm" href={`/forms/${no}?new=1&student=${s.id}`}>작성</Link>}</td>
-    </tr>
-  );
-}
-
-export function AdmissionDocs({ s }: { s: Student }) {
-  const hub = useHub();
-  const doneN = [9, 11].filter(no => hub.forms.some(x => x.studentId === s.id && x.formNo === no && x.status === '완료')).length;
-  // 둘 다 냈으면 한 줄로 접는다 (오더 M 2단계, check 목록 2 E-5)
-  if (doneN === 2) return (
-    <details className="sd-docs-fold">
-      <summary>입학 서류 <b>2 / 2</b> 제출</summary>
-      <table className="t sd-docs fit"><tbody>
-        <DocRow s={s} no={9} title="입학원서 · 학부모 질문지" desc="입학 원서 낼 때" />
-        <DocRow s={s} no={11} title="학부모 서약서 및 동의서" desc="정식 입학 전" />
-      </tbody></table>
-    </details>
-  );
-  return (
-    <table className="t sd-docs fit"><tbody>
-      <DocRow s={s} no={9} title="입학원서 · 학부모 질문지" desc="입학 원서 낼 때" />
-      <DocRow s={s} no={11} title="학부모 서약서 및 동의서" desc="정식 입학 전" />
-    </tbody></table>
-  );
-}
 
 type Step = { label: string; done: boolean; href?: string; note?: string };
 
@@ -64,21 +30,25 @@ function useFlow(s: Student): { stage: string; art?: number; steps: Step[] }[] {
   const period = periodOf(today());
   const rep = hub.reports.find(r => r.studentId === s.id && r.period === period);
   const q = quarterOf(today());
+  const trialSt = trialStatus(trialForms(hub.forms, s.id).cur?.values);
+  const trialNext = nextPart(trialSt);
+  const weeks = weeksWritten(trialSt, recs.filter(r => r.type === 'diagnosis').length);
   return [
     { stage: '입학 문의 · 면담', art: 28, steps: [
-      { label: '입학 문의', done: true },
-      { label: '학생·학부모 면담 (별지 8)', done: recs.some(r => r.type === 'interview') || ji >= 2, href: '/records/interviews' },
+      { label: '입학 문의', done: true, note: s.admission?.inquiredAt },
+      { label: '입학 상담 일지', done: (s.admission?.consults || []).length > 0 || ji >= 2, note: (s.admission?.consults || []).length ? `${s.admission!.consults!.length}회` : undefined },
     ] },
     { stage: '입학 원서 제출', art: 28, steps: [
-      { label: '입학원서·학부모 질문지 (별지 9)', done: done(9), href: fhref(9) },
-      { label: '자기소개서 (별지 10)', done: done(10), href: fhref(10) },
+      { label: '입학원서·학부모 질문지 (별지 9)', done: done(9), href: formHref(s.id, 9) },
+      { label: '자기소개서 (별지 10, 선택)', done: done(10), href: formHref(s.id, 10) },
     ] },
     { stage: '체험 입학 3주', art: 28, steps: [
-      { label: '주차별 진단 (별지 2)', done: recs.filter(r => r.type === 'diagnosis').length >= 3 || ji >= 2, note: `${recs.filter(r => r.type === 'diagnosis').length}/3주`, href: `/students/${s.id}` },
-      { label: '최종 심사 (전 교사와 학교장)', done: done(2) || ji >= 2, href: fhref(2) },
+      // 주차는 별지 2의 1 · 2 · 3주 줄 + 예전 학생 기록(진단)으로 센다 (오더 AA)
+      { label: '주차별 진단 (별지 2)', done: weeks >= 3 || ji >= 2, note: `${weeks}/3주`, href: trialHref(s.id, trialNext?.startsWith('w') ? trialNext : null) },
+      { label: '최종 심사 (전 교사와 학교장)', done: trialForms(hub.forms, s.id).cur?.status === '완료' || ji >= 2, href: trialHref(s.id, 'final') },
     ] },
     { stage: '정식 입학', art: 28, steps: [
-      { label: '학부모 서약서 및 동의서 (별지 11)', done: done(11), href: fhref(11) },
+      { label: '학부모 서약서 및 동의서 (별지 11)', done: done(11), href: formHref(s.id, 11) },
       { label: '학생 기록 수집·이용 동의', done: s.consent },
       { label: '전자기기 제출 (제31조 제2항)', done: s.devicesSubmitted },
       { label: '입학일·출발선 레벨', done: !!s.admittedAt, note: s.admittedAt },
