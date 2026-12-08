@@ -157,7 +157,7 @@ function ExamSheet({ exam: d, onBack }: { exam: DiagnosticExam; onBack: () => vo
           {d.files.map(f => (
             <span key={f.id} className="chip">
               <button className="linklike small" onClick={() => openFile(f.id, f.name)}>{f.name}</button>
-              <button className="sr-del" title="빼기" onClick={async () => { await deleteFile(f.id); up({ files: d.files.filter(x => x.id !== f.id) }); }}>×</button>
+              <button className="sr-del" title="삭제" aria-label={`${f.name} 삭제`} onClick={async () => { if (!await ask(askRemove(`「${f.name}」 파일`))) return; await deleteFile(f.id); up({ files: d.files.filter(x => x.id !== f.id) }); }}>×</button>
             </span>
           ))}
           <label className="btn sm" style={{ cursor: 'pointer' }}>+ 파일 올리기<input type="file" multiple hidden onChange={e => { addFiles(e.target.files); e.target.value = ''; }} /></label>

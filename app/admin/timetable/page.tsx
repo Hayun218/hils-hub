@@ -235,7 +235,7 @@ export default function TimetablePage() {
         <div className="seg">{[5, 6, 7].map(n => <button key={n} className={days === n ? 'on' : ''} onClick={() => setDays(n)}>월–{DAY_NAMES[n - 1]}</button>)}</div>
         <label className="check small"><input type="checkbox" checked={evening} onChange={e => setEvening(e.target.checked)} /> 저녁 시간까지 (야간 자율학습)</label>
         <span className="xl-tools" style={{ marginLeft: 'auto' }}>
-          <button onClick={undo} disabled={!past.length} title="되돌리기 (⌘/Ctrl+Z)" aria-label="되돌리기">↶</button>
+          <button onClick={undo} disabled={!past.length} title="실행 취소 (⌘/Ctrl+Z)" aria-label="실행 취소">↶</button>
           <button onClick={redo} disabled={!future.length} title="다시 실행 (⌘/Ctrl+Shift+Z)" aria-label="다시 실행">↷</button>
         </span>
       </div>}
@@ -405,7 +405,7 @@ function Generate({ onClose, hasBlocks, onApply, quarter }: { onClose: () => voi
     <label className="field">{label}<input type="number" min={0} max={8} value={c[k] as number} onChange={e => setC({ ...c, [k]: Number(e.target.value) })} /></label>
   );
   const apply = async () => {
-    if (hasBlocks && !await ask(askOverwrite('현재 시간표', '새로 만든 시간표로 바뀝니다. ⌘Z로 되돌릴 수 있습니다.'))) return;
+    if (hasBlocks && !await ask(askOverwrite('현재 시간표', '새로 만든 시간표로 바뀝니다. ⌘Z로 실행 취소할 수 있습니다.'))) return;
     onApply(fromGenerated(res, hub.students));
     onClose();
   };

@@ -37,7 +37,7 @@ test('다섯 단계를 가상 학생 하나로 처음부터 끝까지 (문의 �
   assert.equal(trialLastWeek(s.admission, '2027-02-25'), false);
   assert.equal(trialLastWeek(s.admission, '2027-02-26'), true);
   assert.equal(nowLine(s, forms, '2027-02-20'), '체험 2/12 ~ 3/4 · 마지막 주에 진단');
-  assert.equal(nowLine(s, forms, '2027-02-27'), '체험 입학 진단 다음에 쓸 것');
+  assert.equal(nowLine(s, forms, '2027-02-27'), '체험 입학 진단 작성 차례');
   assert.equal(trialDue(s, forms, '2027-02-20'), false);
   assert.equal(trialDue(s, forms, '2027-02-27'), true);
   // 체험 기간 고치기 (오더 AE 추가 2): 끝 < 시작이면 막는다, 끝이 바뀌면 마지막 주도 따라간다, 이력은 남기지 않는다
@@ -109,7 +109,7 @@ test('상담 일지: 여러 번, 고치면 같은 줄, 지워도 단계는 그�
   assert.equal(nextAction(s, [])?.kind, 'consult');
 });
 
-test('상태 낱말 한 벌: 완료 = 씀, 장이 있으면 쓰는 중, 없으면 다음에 쓸 것 / 안 씀', () => {
+test('상태 낱말 한 벌: 완료 = 씀, 장이 있으면 쓰는 중, 없으면 작성 차례 / 안 씀', () => {
   const f = (status: FormRecord['status']) => ({ id: 'f', formNo: 9, title: '', studentId: 'x1', date: '2027-02-10', author: '', values: {}, status, private: false, updatedAt: '1' } as FormRecord);
-  assert.deepEqual([wordOf(f('완료')), wordOf(f('작성중')), wordOf(f('작성중'), true), wordOf(undefined, true), wordOf(undefined)], ['씀', '쓰는 중', '쓰는 중', '다음에 쓸 것', '안 씀']);
+  assert.deepEqual([wordOf(f('완료')), wordOf(f('작성중')), wordOf(f('작성중'), true), wordOf(undefined, true), wordOf(undefined)], ['씀', '쓰는 중', '쓰는 중', '작성 차례', '안 씀']);
 });

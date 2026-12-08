@@ -297,7 +297,7 @@ export default function RoadmapEditor({ rm, onChange, newId }: { rm: RoadmapDef;
                     onBlur={e => { save({ items: rm.items.map(i => (i.id === it.id ? { ...i, label: e.target.value.trim() || i.label } : i)) }); setEditing(null); wrap.current?.focus(); }}
                     onKeyDown={e => { if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Escape') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); } }} aria-label="항목 이름" />
                 : it.label}
-              {selItem === it.id && !editingThis && <button className="xl-x" aria-label="항목 지우기" onPointerDown={e => e.stopPropagation()} onClick={() => removeItem(it.id)}>×</button>}
+              {selItem === it.id && !editingThis && <button className="xl-x" aria-label="항목 삭제" onPointerDown={e => e.stopPropagation()} onClick={() => removeItem(it.id)}>×</button>}
             </div>
           );
         })}
@@ -342,8 +342,8 @@ export default function RoadmapEditor({ rm, onChange, newId }: { rm: RoadmapDef;
       )}
       <div className="xl-foot">
         <span className="xl-tools">
-          <button onClick={undo} disabled={!past.length} title="되돌리기 (⌘/Ctrl+Z)">↶</button>
-          <button onClick={redo} disabled={!future.length} title="다시 실행 (⌘/Ctrl+Shift+Z)">↷</button>
+          <button onClick={undo} disabled={!past.length} title="실행 취소 (⌘/Ctrl+Z)" aria-label="실행 취소">↶</button>
+          <button onClick={redo} disabled={!future.length} title="다시 실행 (⌘/Ctrl+Shift+Z)" aria-label="다시 실행">↷</button>
           <button onClick={merge} title="셀 병합">병합</button>
           <button onClick={unmerge} title="병합 해제">해제</button>
         </span>

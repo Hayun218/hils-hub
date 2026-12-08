@@ -145,7 +145,7 @@ export default function CalendarPage() {
       <div className="spread no-print cal-year-bar">
           <YearSelect value={year} onChange={y => { closeEdit(); setYear(y); }} years={years} suffix={y => (!dataYears.includes(y) ? ' · 지난 원본' : '')} />
           {/* 되돌리기는 고친 것이 있을 때만 (J-3) */}
-          {(past.length > 0 || future.length > 0) && <span className="xl-tools"><button onClick={undo} disabled={!past.length} title="되돌리기 (⌘Z)">↶</button><button onClick={redo} disabled={!future.length} title="다시 실행 (⌘⇧Z)">↷</button></span>}
+          {(past.length > 0 || future.length > 0) && <span className="xl-tools"><button onClick={undo} disabled={!past.length} title="실행 취소 (⌘Z)" aria-label="실행 취소">↶</button><button onClick={redo} disabled={!future.length} title="다시 실행 (⌘⇧Z)" aria-label="다시 실행">↷</button></span>}
       </div>
 
       {img ? (

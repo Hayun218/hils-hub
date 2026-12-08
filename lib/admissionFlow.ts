@@ -21,12 +21,12 @@ export const REQUIRED_DOCS: DocNo[] = [9, 11];
 /** 이 학생의 별지 N 한 장 (학생 안 양식이 이어 쓰는 것과 같은 장: 가장 최근) */
 export const formOf = (forms: FormRecord[], studentId: string, no: number): FormRecord | undefined => studentForms(forms, studentId, no).cur;
 /** 상태 낱말 한 벌 (펼친 줄 · 접힌 줄 · 입학 화면 "지금" 한 줄 공용, check AA 2라운드 반드시 2 · manager 결정 2) */
-export type Word = '씀' | '쓰는 중' | '다음에 쓸 것' | '안 씀';
-export const WORD_TONE: Record<Word, 'ok' | 'caution' | 'neutral'> = { 씀: 'ok', '쓰는 중': 'caution', '다음에 쓸 것': 'caution', '안 씀': 'neutral' };
-/** 서류 한 장: 완료 = 씀, 장이 있으면 쓰는 중, 없으면 다음에 쓸 것(그 단계의 다음 일일 때) / 안 씀 */
-export const wordOf = (f: FormRecord | undefined, next = false): Word => (f?.status === '완료' ? '씀' : f ? '쓰는 중' : next ? '다음에 쓸 것' : '안 씀');
+export type Word = '씀' | '쓰는 중' | '작성 차례' | '안 씀';
+export const WORD_TONE: Record<Word, 'ok' | 'caution' | 'neutral'> = { 씀: 'ok', '쓰는 중': 'caution', '작성 차례': 'caution', '안 씀': 'neutral' };
+/** 서류 한 장: 완료 = 씀, 장이 있으면 쓰는 중, 없으면 작성 차례(그 단계의 다음 일일 때) / 안 씀 */
+export const wordOf = (f: FormRecord | undefined, next = false): Word => (f?.status === '완료' ? '씀' : f ? '쓰는 중' : next ? '작성 차례' : '안 씀');
 /** 별지 2 구역 · 상담 일지처럼 "썼는가"만 있는 줄 */
-export const partWord = (written: boolean, next = false): Word => (written ? '씀' : next ? '다음에 쓸 것' : '안 씀');
+export const partWord = (written: boolean, next = false): Word => (written ? '씀' : next ? '작성 차례' : '안 씀');
 export const docState = (f: FormRecord | undefined) => wordOf(f);
 
 export const trialDone = (forms: FormRecord[], sid: string) => trialForms(forms, sid).cur?.status === '완료';

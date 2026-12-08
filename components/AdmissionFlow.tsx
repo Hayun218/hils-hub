@@ -40,11 +40,11 @@ function undoableChange(hub: ReturnType<typeof useHub>, s: Student, p: Partial<S
   });
 }
 
-/** 서류 한 줄: 점(--tone-*) · 이름 · 상태 낱말(lib/admissionFlow wordOf · partWord 한 벌). "다음에 쓸 것" 하나만 바탕까지 caution */
+/** 서류 한 줄: 점(--tone-*) · 이름 · 상태 낱말(lib/admissionFlow wordOf · partWord 한 벌). "작성 차례" 하나만 바탕까지 caution */
 function DocLine({ href, label, word, extra, optional }: { href: string; label: string; word: Word; extra?: string; optional?: boolean }) {
   return (
     <li>
-      <Link href={href} className={`af-doc t-${WORD_TONE[word]}${word === '다음에 쓸 것' ? ' next' : ''}`}>
+      <Link href={href} className={`af-doc t-${WORD_TONE[word]}${word === '작성 차례' ? ' next' : ''}`}>
         <span className="af-dot" aria-hidden />
         <span className="af-doc-label">{label}{optional && <span className="af-opt"> 선택</span>}</span>
         <span className="af-doc-state">{[word, extra].filter(Boolean).join(' · ')}</span>
@@ -126,9 +126,9 @@ export function AdmissionFlowSection({ s, onAdmit }: { s: Student; onAdmit: () =
                   {step === '문의' && (a?.note || s.note) && <p className="af-note">{a?.note || s.note}</p>}
                   {step === '상담' && <>
                     <ul className="af-docs">
-                      {/* 상담 일지가 먼저 (manager 피드백 3). 없으면 "상담 일지" 줄 하나(다음에 쓸 것) + 주요 단추, 있으면 줄마다 날짜 · 상담자 + 작은 "+ 상담 일지" */}
+                      {/* 상담 일지가 먼저 (manager 피드백 3). 없으면 "상담 일지" 줄 하나(작성 차례) + 주요 단추, 있으면 줄마다 날짜 · 상담자 + 작은 "+ 상담 일지" */}
                       {consults.length === 0 && <li><button type="button" className="af-doc t-caution next" onClick={() => setEditing('new')}>
-                        <span className="af-dot" aria-hidden /><span className="af-doc-label">상담 일지</span><span className="af-doc-state">다음에 쓸 것</span>
+                        <span className="af-dot" aria-hidden /><span className="af-doc-label">상담 일지</span><span className="af-doc-state">작성 차례</span>
                       </button></li>}
                       {consults.map(c => (
                         <li key={c.id}><button type="button" className="af-doc t-ok" onClick={() => setEditing(c)}>
@@ -263,7 +263,7 @@ export function ConsultModal({ s, consult, onClose, onSaved }: { s: Student; con
   };
   const remove = () => {
     if (!consult) return;
-    undoableChange(hub, s, removeConsult(s, consult.id), `상담 일지(${consult.date})를 지웠습니다`);
+    undoableChange(hub, s, removeConsult(s, consult.id), `상담 일지(${consult.date})를 삭제했습니다`);
     onClose();
   };
   return (<Layer>

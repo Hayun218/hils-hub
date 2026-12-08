@@ -104,12 +104,12 @@ function AttRow({ s, date }: { s: Student; date: string }) {
   const clear = () => {
     if (!e) return;
     hub.setAttendance(date, s.id, null);
-    if (!dropLate(`${s.name} 출결과 지각 벌점을 지웠습니다`, e)) undoToast(`${s.name} 출결을 삭제했습니다`, () => hub.setAttendance(date, s.id, e));
+    if (!dropLate(`${s.name} 출결과 지각 벌점을 삭제했습니다`, e)) undoToast(`${s.name} 출결을 삭제했습니다`, () => hub.setAttendance(date, s.id, e));
   };
   const pick = (st: AttendanceStatus) => {
     if (e?.status === st) return; // 같은 칸을 다시 눌러도 지우지 않는다 (휴대폰에서 두 번 눌러 사라지는 일 방지). 지우기는 줄 끝 "지우기"
     // 지각을 다른 것으로 바꾸면 그날 지각 벌점(설거지)도 지우고 알림에 되돌리기 (전: 브라우저 confirm, 오더 U 패턴 5)
-    if (e?.status === '지각') dropLate(`${s.name} 출결을 ${st}으로 바꾸고 지각 벌점 1점 · 저녁 설거지를 지웠습니다`, { status: '지각', note: e.note });
+    if (e?.status === '지각') dropLate(`${s.name} 출결을 ${st}으로 바꾸고 지각 벌점 1점 · 저녁 설거지를 삭제했습니다`, { status: '지각', note: e.note });
     hub.setAttendance(date, s.id, { status: st, note: e?.note });
   };
   return (
@@ -130,7 +130,7 @@ function AttRow({ s, date }: { s: Student; date: string }) {
           </select>
         </div>
         {/* 출결이 없어도 자리를 비워 둔다: 생길 때 사유 칸이 오른쪽으로 밀리지 않게 (check U1 권장 7) */}
-        <button type="button" className="btn sm ghost att-clear" onClick={clear} aria-label={`${s.name} 출결 지우기`} style={e ? undefined : { visibility: 'hidden' }} tabIndex={e ? undefined : -1} aria-hidden={e ? undefined : true}>지우기</button>
+        <button type="button" className="btn sm ghost att-clear" onClick={clear} aria-label={`${s.name} 출결 삭제`} style={e ? undefined : { visibility: 'hidden' }} tabIndex={e ? undefined : -1} aria-hidden={e ? undefined : true}>지우기</button>
         </div>
       </td>
       <td className={`att-note${e && e.status !== '출석' ? '' : ' empty'}`}>

@@ -275,7 +275,7 @@ export function TeacherCheck({ student, k, onClose }: { student: Student; k: str
           if (e.key === 'Escape') { e.preventDefault(); saveNote(e.currentTarget.value); onClose(); }
         }} />
       {c?.done
-        ? <button className="btn sm rec-check-on" onClick={uncheck} title="눌러서 확인 풀기 (되돌리기 가능)">✓ 확인 {c.date?.slice(5).replace('-', '/')}</button>
+        ? <button className="btn sm rec-check-on" onClick={uncheck} title="눌러서 확인 해제 (실행 취소 가능)">✓ 확인 {c.date?.slice(5).replace('-', '/')}</button>
         : <button className="btn sm primary" onClick={() => { hub.setGradCheck(student.id, k, { done: true, date: today(), note: noteRef.current?.value.trim() || c?.note }); onClose(); }}>확인</button>}
       <button className="btn sm" onClick={onClose}>닫기</button>
     </div>
