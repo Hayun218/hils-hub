@@ -27,3 +27,5 @@ reference/private/
 
 # ── Supabase CLI 임시 파일 (프로젝트 연결 정보) ──
 supabase/.temp/
+.claude/last-check.txt
+.claude/.check-fails
