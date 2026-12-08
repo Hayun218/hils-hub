@@ -522,6 +522,7 @@ export interface SchoolRecordDoc {
   subjects: SchoolRecordSubject[];
   reading: SrBook[];
   behavior: string; // 행동특성 및 종합의견
+  writer?: string; // 작성 교사 id — 머리 표 "담당 교사" 칸 (오더 Z, 예전 "담임성명")
   status: '작성중' | '검토' | '확정';
   updatedAt: string;
 }
