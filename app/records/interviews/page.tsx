@@ -102,7 +102,7 @@ function Interviews() {
       {/* 요약과 할 일을 한 줄로 (check 목록 3 H-2 · 3): 수를 누르면 남은 학생, 학생을 누르면 바로 쓰기. 기록 건수는 표가 바로 아래라 뺌 */}
       {!writing && <p className="summary-line iv-summary">
         <span>지도 면담은 비공개</span>
-        <span>{myHome ? '내 담임 ' : ''}이번 쿼터 정기 면담 남음 {noRegular.length
+        <span>{myHome ? '내 담임 ' : ''}{q}쿼터 정기 면담 미실시 {noRegular.length
           ? <button type="button" className="linklike" aria-expanded={pick === '정기'} onClick={() => setPick(pick === '정기' ? null : '정기')}><b>{noRegular.length}</b>명 {pick === '정기' ? '▴' : '▾'}</button>
           : <b>0</b>}</span>
         <span className={pendingGuidance.length ? 'over' : ''}>지도 면담 대기 {pendingGuidance.length

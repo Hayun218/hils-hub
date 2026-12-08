@@ -244,7 +244,7 @@ function QuarterSummary({ s, onReport }: { s: Student; onReport: () => void }) {
     <section>
       <h2>{periodLabel(period)}</h2>
       {!(days.length || rep || now.length || month.length || ged.length || yearRows.length)
-        ? <p className="muted small" style={{ margin: 0 }}>이번 쿼터 기록이 아직 없습니다.</p>
+        ? <p className="muted small" style={{ margin: 0 }}>{q}쿼터 기록이 아직 없습니다.</p>
         : <nav className="sd-links sd-quarter">
           {days.length > 0 && <Link href="/records/attendance"><span className="sd-q-k">출결</span><span className="sd-q-v">{days.length}일 · 지각 {cnt('지각')} · 결석 {cnt('결석')} · 조퇴 {cnt('조퇴')}</span><span aria-hidden="true">›</span></Link>}
           {rep && <button type="button" onClick={onReport}><span className="sd-q-k">진도 보고서</span><span className="sd-q-v">{rep.status} · 과목 평가 {rep.comments.filter(c => c.text.trim()).length}/{rep.comments.length}</span><span aria-hidden="true">›</span></button>}

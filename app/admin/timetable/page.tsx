@@ -403,7 +403,7 @@ function Generate({ onClose, hasBlocks, onApply, quarter }: { onClose: () => voi
     <label className="field">{label}<input type="number" min={0} max={8} value={c[k] as number} onChange={e => setC({ ...c, [k]: Number(e.target.value) })} /></label>
   );
   const apply = () => {
-    if (hasBlocks && !confirm('지금 시간표를 지우고 새로 만들까요? (⌘Z로 되돌릴 수 있습니다)')) return;
+    if (hasBlocks && !confirm('현재 시간표를 지우고 새로 만들까요? (⌘Z로 되돌릴 수 있습니다)')) return;
     onApply(fromGenerated(res, hub.students));
     onClose();
   };
@@ -419,7 +419,7 @@ function Generate({ onClose, hasBlocks, onApply, quarter }: { onClose: () => voi
             {src !== '직접' && <Select value={q} onChange={setQ} title="쿼터" options={[1, 2, 3, 4].map(n => ({ value: n, label: `${n}쿼터` }))} />}
           </div>
           {src !== '직접' && plan && (planEmpty
-            ? <div className="callout gold small">교과 로드맵 {src}에 {q}쿼터 주당 블록이 아직 미정입니다. 교과 로드맵에서 반별 블록을 정하거나 &ldquo;직접 입력&rdquo;을 고르세요. 지금은 아래 숫자로 만듭니다.</div>
+            ? <div className="callout gold small">교과 로드맵 {src}에 {q}쿼터 주당 블록이 아직 미정입니다. 교과 로드맵에서 반별 블록을 정하거나 &ldquo;직접 입력&rdquo;을 고르세요. 우선 아래 숫자로 만듭니다.</div>
             : <table className="t small"><thead><tr><th>{q}쿼터 ({quarterKind(q)})</th><th>과목별 주당 블록 (교과 로드맵 {src})</th></tr></thead>
                 <tbody>{CLASSES.map(cl => <tr key={cl}><td><b>{cl}</b></td><td className="small">{Object.entries(plan[cl]).map(([k, v]) => `${k} ${v}`).join(' · ') || '미정'}</td></tr>)}</tbody></table>)}
           {(src === '직접' || planEmpty) && <>

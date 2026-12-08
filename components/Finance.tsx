@@ -14,7 +14,7 @@ import TuitionCert from '@/components/TuitionCert';
 import type { BankTx, BudgetLine, Discount, FeeCycle, FeeItem, Invoice } from '@/lib/types';
 import { Badge, CountStrip, FilterChips, ListTabs, Select } from '@/components/ui';
 
-type Tab = '이번 달' | '거래 내역' | '청구' | '예산' | '결산' | '설정';
+type Tab = '당월' | '거래 내역' | '청구' | '예산' | '결산' | '설정';
 const CYCLES: FeeCycle[] = ['매월', '쿼터', '학기', '한 번'];
 const INCOME_KINDS = ['후원금', '지원사업', '이자', '환불', '기타 수입'];
 
@@ -31,7 +31,7 @@ export default function Finance() {
   const auth = useAuth();
   const today = kstToday();
   const months = fiscalMonths(today, hub.schoolInfo?.fiscalStartMonth ?? 1); // 회계 연도 열두 달 (기본 1–12월)
-  const [tab, setTab] = useState<Tab>('이번 달');
+  const [tab, setTab] = useState<Tab>('당월');
   const [month, setMonth] = useState(today.slice(0, 7));
   const thisYear = schoolYearOf(today, hub.schoolInfo?.fiscalStartMonth ?? 1);
   const [year, setYear] = useState(thisYear); // 예산 탭의 학년도 (기간 자리에)
@@ -59,14 +59,14 @@ export default function Finance() {
             : <Select label="달" value={month} onChange={setMonth} options={months.map(m => ({ value: m, label: monthLabel(m) }))} />}
       </div>
       <div className="fin-tabs"><ListTabs<Tab> value={tab} onChange={setTab} items={[
-        { key: '이번 달' },
+        { key: '당월' },
         { key: '거래 내역', count: monthTx.length },
         { key: '청구', count: monthInv.length },
         { key: '예산' },
         { key: '결산' },
         { key: '설정' },
       ]} /></div>
-      {tab === '이번 달' && <MonthTab month={month} today={today} toCheck={toCheck} unpaid={unpaid} name={name} me={auth.me?.name || ''} onSetup={() => setTab('설정')} />}
+      {tab === '당월' && <MonthTab month={month} today={today} toCheck={toCheck} unpaid={unpaid} name={name} me={auth.me?.name || ''} onSetup={() => setTab('설정')} />}
       {tab === '거래 내역' && <TxTab month={month} name={name} />}
       {tab === '청구' && <InvoiceTab month={month} today={today} name={name} />}
       {tab === '예산' && <BudgetTab year={year} />}
@@ -408,7 +408,7 @@ function BudgetTab({ year }: { year: number }) {
           {r.uncategorized > 0 && <span className="over">분류 필요 <b>{won(r.uncategorized)}</b></span>}
         </p>
       </div>
-      <p className="small muted">예산은 지금 틀만 있습니다. 지난 해 거래내역 · 결산 자료를 올리면 항목별로 분석해 금액을 채웁니다. 쓴 돈은 거래 내역의 출금 분류에서 자동으로 더해집니다.</p>
+      <p className="small muted">예산은 현재 틀만 있습니다. 지난 해 거래내역 · 결산 자료를 올리면 항목별로 분석해 금액을 채웁니다. 쓴 돈은 거래 내역의 출금 분류에서 자동으로 더해집니다.</p>
       <div className="table-wrap"><table className="t budget-t">
         <thead><tr><th>항목</th><th>구분</th><th className="num">예산</th><th className="num">쓴 돈</th><th className="num">집행률</th><th>메모</th></tr></thead>
         <tbody>{cats.map(c => {
@@ -462,7 +462,7 @@ function CloseTab({ month, today }: { month: string; today: string }) {
           c.toCheck.unlinkedIn && `연결 안 된 입금 ${c.toCheck.unlinkedIn}건`,
           c.toCheck.uncategorizedOut && `분류 안 된 출금 ${c.toCheck.uncategorizedOut}건`,
           c.toCheck.unpaidInvoices && `미납 청구 ${c.toCheck.unpaidInvoices}건`,
-        ].filter(Boolean).join(' · ')}. 거래 내역 · 이번 달 탭에서 정리하세요.</div>
+        ].filter(Boolean).join(' · ')}. 거래 내역 · 당월 탭에서 정리해 주세요.</div>
       ) : c.totalIn + c.totalOut > 0 ? <p className="small muted no-print">확인할 것이 없습니다. 인쇄해 보관하세요.</p> : null}
       {c.totalIn + c.totalOut === 0 ? <p className="small muted">{monthLabel(month)} 거래가 없습니다. 거래 내역 탭에서 은행 파일을 올리세요.</p> : (
         <div className="close-grid">

@@ -140,7 +140,7 @@ export default function Dashboard() {
 
       <div className="dash-grid">
         <div className="card dash-box">
-          <h2>지금 처리할 일</h2>
+          <h2>처리할 일</h2>
           {now.length || dishes.length ? (
             <ul className="todo">
               {now.map(t => (
@@ -148,7 +148,7 @@ export default function Dashboard() {
               ))}
               {dishes.length > 0 && <li><span>오늘 저녁 설거지 (지각, 별표 8)</span><span className="small muted">{dishes.map(id => hub.students.find(s => s.id === id)?.name).join(', ')}</span></li>}
             </ul>
-          ) : <p className="muted">지금 바로 처리할 일은 없어요. 아래 주기별 할 일을 확인하세요.</p>}
+          ) : <p className="muted">바로 처리할 일이 없습니다. 아래 주기별 할 일을 확인해 주세요.</p>}
           {other.length > 0 && (
             <details className="todo-other">
               <summary>그 밖의 할 일 <b>{other.reduce((a, t) => a + t.n, 0)}</b>건 <span className="muted">· {other.map(t => `${t.label} ${t.n}`).join(' · ')}</span></summary>

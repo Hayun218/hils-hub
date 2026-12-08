@@ -116,7 +116,7 @@ export function MeritForm({ s, onDone }: { s: Student; onDone: (m: string) => vo
         <div className="callout small">
           {triggers
             ? <>이 항목은 그 자체로 <b>지도 사유 1건</b>입니다 (제33조 제1항). 저장하면 지도 사유가 함께 기록됩니다.</>
-            : <>이번 쿼터 벌점 {before}점 → 저장 후 {before + pts}점. {Math.floor((before + pts) / 5) > Math.floor(before / 5) ? <b>5점 단위를 넘어 지도 사유 1건이 자동 생성됩니다.</b> : `5점마다 지도 사유 1건.`}</>}
+            : <>{quarterOf(b.date)}쿼터 벌점 {before}점 → 저장 후 {before + pts}점. {Math.floor((before + pts) / 5) > Math.floor(before / 5) ? <b>5점 단위를 넘어 지도 사유 1건이 자동 생성됩니다.</b> : `5점마다 지도 사유 1건.`}</>}
         </div>
       )}
       <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn primary" onClick={save}>기록</button></div>

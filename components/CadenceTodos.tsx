@@ -37,13 +37,13 @@ export default function CadenceTodos({ students, today, scope }: { students: Stu
   const quarterly: Item[] = [
     { label: hrText('정기 면담 (담임)', '정기 면담'), total: n, href: '/records/interviews',
       left: count(s => !hub.records.some(r => r.studentId === s.id && r.type === 'interview' && r.data.kind === '정기' && inQ(r.date))) },
-    { label: '성적 입력', total: n, href: '/records/grades', note: '이번 쿼터 성적이 하나도 없는 학생',
+    { label: '성적 입력', total: n, href: '/records/grades', note: `${q}쿼터 성적이 하나도 없는 학생`,
       left: count(s => !hub.grades.some(g => inQ(g.date) && g.scores[s.id] && Object.values(g.scores[s.id]).some(v => String(v).trim()))) },
     { label: '학습 진도 보고서', total: n, href: '/reports', note: '검토·발송 전',
       left: count(s => { const r = hub.reports.find(x => x.studentId === s.id && x.period === period); return !r || r.status === '작성중'; }) },
   ];
   const semesterly: Item[] = [
-    { label: '학교생활기록부', total: n, href: '/records/schoolrecord', note: '이번 학기에 고친 기록이 없는 학생',
+    { label: '학교생활기록부', total: n, href: '/records/schoolrecord', note: `${q <= 2 ? 1 : 2}학기에 고친 기록이 없는 학생`,
       left: count(s => !hub.schoolRecords.some(d => d.studentId === s.id && d.year === Number(year) && semesterOf(d.updatedAt.slice(0, 10)) === sem)) },
     { label: '졸업·수료 지표 점검', total: n, href: '/students/graduation', note: '제16조 제5항',
       left: count(s => !reviewedThisSemester(hub, s.id, today)) },

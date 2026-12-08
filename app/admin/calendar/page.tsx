@@ -10,7 +10,7 @@ import { today } from '@/lib/rules';
 
 const KINDS: EventKind[] = ['학사', '방학', '휴일', '행사', '검정고시', '상담'];
 const THEMES = [
-  { id: 'green', name: '2027 기본 (초록)', desc: '지금 쓰는 2027학년도 학사일정 디자인' },
+  { id: 'green', name: '2027 기본 (초록)', desc: '현재 쓰는 2027학년도 학사일정 디자인' },
   { id: 'wave', name: '포스터판 (파랑)', desc: '왼쪽에 표어 영역이 있는 2027 포스터판' },
   { id: 'mono', name: '흑백 인쇄용', desc: '게시판·가정통신문에 붙이기 좋은 흑백 목록' },
 ];

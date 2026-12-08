@@ -50,7 +50,7 @@ export default function CertIssue({ init, onClose }: { init?: Partial<CertReques
     if (!purpose.trim()) { toast('용도를 적어 주세요 (예: 대학원 입학 전형 제출용)', 'error'); return; }
     if (kind === '졸업예정증명서') {
       const st = hub.students.find(x => x.id === studentId)?.status;
-      if (st !== '재학') { toast(`졸업예정증명서는 재학생만 발급합니다 (지금 ${st || '알 수 없음'})`, 'error'); return; }
+      if (st !== '재학') { toast(`졸업예정증명서는 재학생만 발급합니다 (현재 ${st || '알 수 없음'})`, 'error'); return; }
       if (!gradDate) { toast('졸업 예정일을 넣어 주세요', 'error'); return; }
     }
     // 이대로는 낼 수 없는 이유(졸업예정 조건 · 성적 0건 성적증명서 등)가 있으면 어떤 종류든 막는다
@@ -86,7 +86,7 @@ export default function CertIssue({ init, onClose }: { init?: Partial<CertReques
           {kind === '성적증명서' && <label className="field" style={{ gridColumn: '1 / -1' }}>용도<input value={purpose} onChange={e => setPurpose(e.target.value)} placeholder="예: 편입학 서류 제출용" /></label>}
           {init?.submitTo && <label className="field" style={{ gridColumn: '1 / -1' }}>제출처<input value={init.submitTo} readOnly /></label>}
         </div>
-        {fromReq && ready && !kinds.includes(kind) && <div className="callout red small" style={{ marginTop: 12 }}>지금 이 대상에게는 {kind}를 발급할 수 없습니다. 반려하고 사유를 남겨 주세요.</div>}
+        {fromReq && ready && !kinds.includes(kind) && <div className="callout red small" style={{ marginTop: 12 }}>이 대상에게는 {kind}를 발급할 수 없습니다. 반려하고 사유를 남겨 주세요.</div>}
         {body && <>
           {!!body.blocked?.length && <div className="callout red small" style={{ marginTop: 12 }}>발급할 수 없습니다: {body.blocked.join(', ')}</div>}
           {body.missing.length > 0 && <div className="callout gold small" style={{ marginTop: 12 }}>비어 있는 칸: {body.missing.join(', ')}. {admin ? `${isStaffKind(kind) ? '교직원 > 인사 · 증명서' : '학생 상세'}와 학교 정보에서 채우면 증명서에 들어갑니다.` : '그대로 발급하면 빈 칸으로 나갑니다. 학교 정보가 비어 있으면 관리자에게 알려 주세요.'}</div>}

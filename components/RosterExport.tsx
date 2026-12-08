@@ -86,7 +86,7 @@ tr { break-inside: avoid; }
     <div className="modal-bg" onClick={backdropClose(onClose)}>
       <div className="modal wide" onClick={e => e.stopPropagation()}>
         <h2>명단 내보내기</h2>
-        <p className="small muted" style={{ marginTop: 0 }}>지금 보는 목록 {list.length}명 (상태·반·검색 거르기 그대로) · 반 → 학년 → 이름 순</p>
+        <p className="small muted" style={{ marginTop: 0 }}>현재 목록 {list.length}명 (상태·반·검색 거르기 그대로) · 반 → 학년 → 이름 순</p>
 
         <label className="field" style={{ marginTop: 16 }}>제목<input value={title} onChange={e => setTitle(e.target.value)} /></label>
 

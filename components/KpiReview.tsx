@@ -126,7 +126,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
           </div>
         ) : k && (
           <table className="t small kpi-table">
-            <thead><tr><th>목표</th><th className="num">출발</th><th className="num">지금</th><th className="num">목표 값</th><th className="num">달성</th>{st === '승인' && <th />}</tr></thead>
+            <thead><tr><th>목표</th><th className="num">출발</th><th className="num">현재</th><th className="num">목표 값</th><th className="num">달성</th>{st === '승인' && <th />}</tr></thead>
             <tbody>{k.items.map(x => (
               <tr key={x.id}>
                 <td><b>{x.name}</b><div className="tiny muted">{x.kind} · {x.measure}</div>
@@ -159,7 +159,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onNext, onClose 
 
         {/* 이번 쿼터 돌아보기: 제출된 것만 글을 보인다(쓰는 중은 아직 보낸 것이 아니다) */}
         <div className="kpi-self">
-          <h3 className="small">{ended ? `${periodLabel(period)} 돌아보기` : '이번 쿼터 돌아보기'} <span className="tiny muted">{!selfEval || (!sent && !selfEval.draft) ? '아직 안 씀' : !sent ? '아직 제출 전 (쓰는 중)' : selfEval.confirmedAt ? '확정됨' : selfEval.writtenBy ? '제출됨 · 선생님이 받아 적음' : '제출됨'}</span></h3>
+          <h3 className="small">{periodLabel(period)} 돌아보기 <span className="tiny muted">{!selfEval || (!sent && !selfEval.draft) ? '아직 안 씀' : !sent ? '아직 제출 전 (쓰는 중)' : selfEval.confirmedAt ? '확정됨' : selfEval.writtenBy ? '제출됨 · 선생님이 받아 적음' : '제출됨'}</span></h3>
           {sent && selfEval && <>
             {Object.entries(selfEval.kpiNotes || {}).map(([id, t]) => <p key={id} className="small"><b>{nameOf(id)}</b> {t}</p>)}
             {selfEval.good && <p className="small"><b>잘한 것</b> {selfEval.good}</p>}

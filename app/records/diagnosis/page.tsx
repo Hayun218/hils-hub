@@ -178,7 +178,7 @@ function ExamSheet({ exam: d, onBack }: { exam: DiagnosticExam; onBack: () => vo
         <table className="t diag-table">
           <thead>
             <tr>
-              <th>학생</th>{d.round === '추가' && <th title="제20조 제3항: 쿼터별 정기 면담에서 신청, 면담한 교사가 과목 교사와 시행 결정. 학기마다 1회까지">정기 면담 · 학기 1회</th>}<th>지금</th>
+              <th>학생</th>{d.round === '추가' && <th title="제20조 제3항: 쿼터별 정기 면담에서 신청, 면담한 교사가 과목 교사와 시행 결정. 학기마다 1회까지">정기 면담 · 학기 1회</th>}<th>현재 레벨</th>
               {d.sections.map(x => <th key={x}>{x}</th>)}
               <th>판정</th>{d.subject === '수학' && <th>빈 단원</th>}<th>메모</th>{levelField && <th>반영</th>}<th />
             </tr>
@@ -193,7 +193,7 @@ function ExamSheet({ exam: d, onBack }: { exam: DiagnosticExam; onBack: () => vo
                   <td><Link href={`/students/${s.id}`}><b>{s.name}</b></Link><div className="tiny muted">{s.classGroup} · {gradeLabel(s.birthYear)}</div></td>
                   {d.round === '추가' && <td>
                     {talked(s.id) ? <Badge tone="green">면담 ✓</Badge> : <Link className="tiny" href="/records/interviews">면담 기록 필요</Link>}
-                    {extraThisSemester(hub, s.id, d.subject, d.date, d.id) && <div><Badge tone="red">이번 학기 이미 응시</Badge></div>}
+                    {extraThisSemester(hub, s.id, d.subject, d.date, d.id) && <div><Badge tone="red">같은 학기 응시 완료</Badge></div>}
                   </td>}
                   <td className="small">{cur || '-'}</td>
                   {d.sections.map(x => <td key={x}><CellInput className="input compact score" value={r.scores[x] || ''} onChange={e => setRes(s.id, { scores: { ...r.scores, [x]: e.target.value }, applied: false })} aria-label={x} /></td>)}
@@ -231,7 +231,7 @@ function History() {
     <div className="card">
       <div className="row" style={{ marginBottom: 10 }}>
         <select className="input" value={sid} onChange={e => setSid(e.target.value)} aria-label="학생">{active.map(x => <option key={x.id} value={x.id}>{x.name} ({x.classGroup})</option>)}</select>
-        {s && <span className="small muted">지금 영어 {s.enLevel || '-'} · 수학 {s.mathLevel || '-'} · 문해력 {currentOf(hub, s.id, '문해력') || '-'}</span>}
+        {s && <span className="small muted">현재 영어 {s.enLevel || '-'} · 수학 {s.mathLevel || '-'} · 문해력 {currentOf(hub, s.id, '문해력') || '-'}</span>}
       </div>
       <table className="t">
         <thead><tr><th>학기</th><th>날짜</th><th>과목</th><th>회차</th><th>영역별</th><th>판정</th><th>빈 단원·메모</th></tr></thead>

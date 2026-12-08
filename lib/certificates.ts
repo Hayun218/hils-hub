@@ -142,8 +142,8 @@ export function certBody(hub: HubState, c: { kind: CertKind; teacherId?: string;
   }
   if (c.kind === '졸업예정증명서') {
     const blocked: string[] = [];
-    if (s.status !== '재학') blocked.push(`재학생만 발급 (지금 ${s.status})`);
-    if (track !== '고등') blocked.push(`고등 과정(콜링반)만 발급 (지금 ${course})`);
+    if (s.status !== '재학') blocked.push(`재학생만 발급 (현재 ${s.status})`);
+    if (track !== '고등') blocked.push(`고등 과정(콜링반)만 발급 (현재 ${course})`);
     if (!c.expectedGradDate) missing.push('졸업 예정일');
     else if (c.expectedGradDate < today) blocked.push('졸업 예정일이 지난 날짜');
     return {
@@ -156,7 +156,7 @@ export function certBody(hub: HubState, c: { kind: CertKind; teacherId?: string;
   }
   if (c.kind === '졸업증명서' && !end) missing.push('졸업일 (학생 상태를 졸업으로)');
   // 대상이 아니면(예: 체험입학 학생의 재학증명서) 발급을 막는다 — 표는 CERT_TARGET
-  const notTarget = !certTargetOk(c.kind, s) ? [`${c.kind}는 ${CERT_TARGET[c.kind]} 학생만 발급 (지금 ${s.status})`] : [];
+  const notTarget = !certTargetOk(c.kind, s) ? [`${c.kind}는 ${CERT_TARGET[c.kind]} 학생만 발급 (현재 ${s.status})`] : [];
   const label = c.kind === '졸업증명서' ? '재학기간' : c.kind === '수료증명서' ? '수료 과정' : '재학기간';
   return {
     title: c.kind, missing, blocked: notTarget,
