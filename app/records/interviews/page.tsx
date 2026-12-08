@@ -97,9 +97,12 @@ function Interviews() {
         </>}
       />}
 
+      {/* 탭 둘 (오더 AD 나 3): 대면 면담 기록 | 학생이 보낸 것(자기 평가 · 면담 신청 · 추가 진단 · 증명서). 줄 순서 = 탭 → 요약 → 칩 (디자인 검수 묶음 1) */}
+      {!writing && <ListTabs items={[{ key: '면담 일지' as const }, { key: '학생 신청' as const, count: waiting }]} value={tab} onChange={setTab} />}
+
       {/* 4차 검수: 큰 숫자 칸 3개 → 요약 한 줄 (목록이 첫 화면 안에 보이게) */}
       {/* 요약과 할 일을 한 줄로 (check 목록 3 H-2 · 3): 수를 누르면 남은 학생, 학생을 누르면 바로 쓰기. 기록 건수는 표가 바로 아래라 뺌 */}
-      {!writing && <p className="summary-line iv-summary">
+      {!writing && tab === '면담 일지' && <p className="summary-line iv-summary">
         <span>지도 면담은 비공개</span>
         <span>{myHome ? '내 담임 ' : ''}{q}쿼터 정기 면담 미실시 {noRegular.length
           ? <button type="button" className="linklike" aria-expanded={pick === '정기'} onClick={() => setPick(pick === '정기' ? null : '정기')}><b>{noRegular.length}</b>명 {pick === '정기' ? '▴' : '▾'}</button>
@@ -111,15 +114,13 @@ function Interviews() {
             }}><b>{pendingGuidance.length}</b>명{pendingGuidance.length === 1 ? ` · ${pendingGuidance[0].s.name} ${pendingGuidance[0].st.step}단계 쓰기 ›` : pick === '지도' ? ' ▴' : ' ▾'}</button>
           : <b>0</b>}</span>
       </p>}
-      {!writing && pick && (
+      {!writing && tab === '면담 일지' && pick && (
         <div className="row iv-guidance">
           {pick === '정기'
             ? noRegular.map(s => <button key={s.id} className="chip" onClick={() => { setOpenId(null); setFlash(''); setSid(s.id); setNewKind(undefined); setPick(null); setWriting(true); }}>{s.name} 쓰기</button>)
             : pendingGuidance.map(({ s, st }) => <button key={s.id} className="chip" onClick={() => { setOpenId(null); setFlash(''); setSid(s.id); setNewKind('지도'); setPick(null); setWriting(true); }}>{s.name} · 지도 면담 {st.step}단계 쓰기</button>)}
         </div>
       )}
-      {/* 탭 둘 (오더 AD 나 3): 대면 면담 기록 | 학생이 보낸 것(자기 평가 · 면담 신청 · 추가 진단 · 증명서) */}
-      {!writing && <ListTabs items={[{ key: '면담 일지' as const }, { key: '학생 신청' as const, count: waiting }]} value={tab} onChange={setTab} />}
 
       {writing ? (
         <div className="paper-wrap">

@@ -124,11 +124,11 @@ function KpiPage() {
         )}
       />
       <div className="period-bar">
-        <Select label="쿼터" value={period} onChange={v => setPeriod(v)} options={periods.map(p => ({ value: p, label: `${periodLabel(p)}${p === thisPeriod ? ' (현재)' : ''}` }))} />
+        <Select title="쿼터" value={period} onChange={v => setPeriod(v)} options={periods.map(p => ({ value: p, label: `${periodLabel(p)}${p === thisPeriod ? ' (현재)' : ''}` }))} />
+        {isCurrent && pastFirst && (
+        <p className="summary-line">{(() => { const ps = [...new Set(pastWaiting.map(x => x.period))].sort(); const y1 = new Set(ps.map(p => p.slice(0, 4))).size > 1; return ps.map(p => (y1 ? periodLabel(p) : `${Number(p.slice(6))}쿼터`)).join(' · '); })()} {pastWaiting.some(x => x.evaluate) ? '발표 평가' : ''}{pastWaiting.some(x => x.evaluate) && pastWaiting.some(x => x.reflection) ? ' · ' : ''}{pastWaiting.some(x => x.reflection) ? '돌아보기 확인' : ''} 대기 {pastWaiting.length} · <button className="linklike" onClick={() => { setPeriod(pastFirst); setTab('승인 · 평가 대기'); }}>{periodLabel(pastFirst)} 보기</button></p>
+        )}
       </div>
-      {isCurrent && pastFirst && (
-        <p className="summary-line kpi-past">{(() => { const ps = [...new Set(pastWaiting.map(x => x.period))].sort(); const y1 = new Set(ps.map(p => p.slice(0, 4))).size > 1; return ps.map(p => (y1 ? periodLabel(p) : `${Number(p.slice(6))}쿼터`)).join(' · '); })()} {pastWaiting.some(x => x.evaluate) ? '발표 평가' : ''}{pastWaiting.some(x => x.evaluate) && pastWaiting.some(x => x.reflection) ? ' · ' : ''}{pastWaiting.some(x => x.reflection) ? '돌아보기 확인' : ''} 대기 {pastWaiting.length} · <button className="linklike" onClick={() => { setPeriod(pastFirst); setTab('승인 · 평가 대기'); }}>{periodLabel(pastFirst)} 보기</button></p>
-      )}
       <ListTabs value={tab} onChange={setTab} items={TABS.map(t => ({ key: t, count: rows.filter(r => inTabRow(t, r)).length }))} />
       <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} /></FilterBar>
 

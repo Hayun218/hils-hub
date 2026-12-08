@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { useHub } from '@/lib/store';
 import { PERMISSIONS, can } from '@/lib/permissions';
-import { PageHead } from '@/components/ui';
+import { PageHead, EmptyState } from '@/components/ui';
 import { toast } from '@/lib/toast';
 
 export default function MyPage() {
@@ -81,7 +81,7 @@ export default function MyPage() {
             <thead><tr><th>신청일</th><th>종류</th><th>용도</th><th>상태</th></tr></thead>
             <tbody>{myReqs.map(r => <tr key={r.id}><td>{r.requestedAt.slice(0, 10)}</td><td>{r.kind}</td><td>{r.purpose}</td><td>{r.status}</td></tr>)}</tbody>
           </table>
-        ) : <p className="small muted">신청한 증명서가 없습니다.</p>}
+        ) : <EmptyState>신청한 증명서가 없습니다.</EmptyState>}
       </section>
     </div>
   );

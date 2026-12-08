@@ -59,14 +59,14 @@ export default function StaffPage() {
             {hub.teachers.map(t => {
               const n = count(t.id);
               return (
-                <tr key={t.id} className={out(t) ? 'leaving' : undefined}>
+                <tr key={t.id} className={`row-link${out(t) ? ' leaving' : ''}`} onClick={() => setDetail(t.id)}>
                   <td><button type="button" className="linklike" style={{ fontWeight: 600 }} onClick={() => setDetail(t.id)}>{t.name}</button>{out(t) && <> <Badge tone={isRetired(t, today) ? 'line' : 'gold'}>{statusLabel(t, today)}</Badge></>}</td>
                   <td>{t.role || '교사'}</td>
                   {HOMEROOM_ON && <><td>{t.homeroomFor ? `${t.homeroomFor} 담임` : <span className="muted">-</span>}</td>
                   <td className="num">{n ? <Badge tone="line">{n}명</Badge> : ''}</td></>}
                   <td>{t.subjects.join(', ') || <span className="muted">-</span>}</td>
                   <td>{t.areas.join(', ') || <span className="muted">-</span>}</td>
-                  <td style={{ textAlign: 'right' }}><button className="btn sm" onClick={() => setDetail(t.id)}>상세</button></td>
+                  <td className="chev" aria-hidden>›</td>
                 </tr>
               );
             })}

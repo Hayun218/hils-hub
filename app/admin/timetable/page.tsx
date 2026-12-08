@@ -10,7 +10,7 @@ import { CLASSES, blockOf } from '@/lib/curriculum';
 import { quarterKind, subjectKey } from '@/lib/rules';
 import { DAY_NAMES, checkRules, dur, fromGenerated, fromMin, groupPresets, layoutDay, newBlock, toMin, type Issue } from '@/lib/timetable';
 import type { TimetableBlock } from '@/lib/types';
-import { backdropClose, PageHead, ArtLink, Badge, CountStrip, Select } from '@/components/ui';
+import { backdropClose, PageHead, ArtLink, Badge, CountStrip, Select, EmptyState } from '@/components/ui';
 import PosterHeader from '@/components/PosterHeader';
 import ArchiveBar from '@/components/ArchiveBar';
 import { targetQuarters } from '@/lib/rules';
@@ -241,14 +241,10 @@ export default function TimetablePage() {
       </div>}
 
       {blocks.length === 0 ? (
-        <div className="card empty-cta">
-          <h3>아직 시간표가 없습니다</h3>
-          <p className="small muted">학생 명단의 학교급·레벨과 교사 과목으로 학칙에 맞는 시간표를 먼저 만들고, 필요한 곳만 고치세요.</p>
-          <div className="row" style={{ justifyContent: 'center' }}>
-            <button className="btn primary" onClick={() => setGen(true)}>학칙 기준으로 자동 생성</button>
-            <button className="btn" onClick={() => { const b = newBlock(0, '09:00', presets[0]); commit([b]); setSel(b.id); }}>빈 시간표에서 시작</button>
-          </div>
-        </div>
+        <EmptyState title="아직 시간표가 없습니다" action={<>
+          <button className="btn primary" onClick={() => setGen(true)}>학칙 기준으로 자동 생성</button>
+          <button className="btn" onClick={() => { const b = newBlock(0, '09:00', presets[0]); commit([b]); setSel(b.id); }}>빈 시간표에서 시작</button>
+        </>}>학생 명단의 학교급·레벨과 교사 과목으로 학칙에 맞는 시간표를 먼저 만들고, 필요한 곳만 고치세요.</EmptyState>
       ) : (
         <>
         {/* 학칙 검사: 포스터 옆 칸 대신 포스터 위 요약 한 줄, 다른 곳이 있을 때만 목록 */}

@@ -8,6 +8,7 @@ import { tuitionSummary } from '@/lib/tuitionCert';
 import { getFile } from '@/lib/fileStore';
 import { toast } from '@/lib/toast';
 import type { SchoolInfo, Student } from '@/lib/types';
+import { EmptyState } from './ui';
 
 const esc = (x: string) => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const koDate = (d: string) => `${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일`;
@@ -36,7 +37,7 @@ export default function TuitionCert() {
         {sum && <span className="summary-line"><span>납입 <b>{won(sum.total)}</b> · {sum.lines.length}건</span></span>}
         <button className="btn" disabled={!s || !sum?.total} onClick={() => s && sum && printTuition(hub.schoolInfo, s, sum, seal)}>인쇄</button>
       </div>
-      {s && sum && !sum.total && <p className="small muted">{year}년에 {s.name} 학생 청구로 들어온 입금이 없습니다.</p>}
+      {s && sum && !sum.total && <EmptyState size="sm">{year}년에 {s.name} 학생 청구로 들어온 입금이 없습니다.</EmptyState>}
     </section>
   );
 }

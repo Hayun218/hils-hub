@@ -7,7 +7,7 @@ import { today as kstToday, QUARTER_LABEL, guidanceCount, lateDishes, quarterOf,
 import { isNoClassDay } from '@/lib/weeks';
 import { fmtRange, upcoming } from '@/lib/calendar';
 import { periodLabel, periodOf } from '@/lib/reports';
-import { Badge } from '@/components/ui';
+import { Badge, EmptyState } from '@/components/ui';
 import CadenceTodos from '@/components/CadenceTodos';
 import { unpaidInvoices } from '@/lib/finance';
 import { requestRows } from '@/components/StudentRequests';
@@ -150,7 +150,7 @@ export default function Dashboard() {
               ))}
               {dishes.length > 0 && <li><span>오늘 저녁 설거지 (지각, 별표 8)</span><span className="small muted">{dishes.map(id => hub.students.find(s => s.id === id)?.name).join(', ')}</span></li>}
             </ul>
-          ) : <p className="muted">바로 처리할 일이 없습니다. 아래 주기별 할 일을 확인해 주세요.</p>}
+          ) : <EmptyState size="sm">바로 처리할 일이 없습니다. 아래 주기별 할 일을 확인해 주세요.</EmptyState>}
           {other.length > 0 && (
             <details className="todo-other">
               <summary>그 밖의 할 일 <b>{other.reduce((a, t) => a + t.n, 0)}</b>건 <span className="muted">· {other.map(t => `${t.label} ${t.n}`).join(' · ')}</span></summary>
@@ -179,7 +179,7 @@ export default function Dashboard() {
       {HOMEROOM_ON && me && (
         <div className="card dash-line my-students">
           <div className="spread"><h2>내 담임 학생 {mine.length}명</h2><Link className="small" href="/students">학생 명단</Link></div>
-          {mine.length === 0 ? <p className="small muted">담임 학생이 없습니다. 학생 명단이나 교직원 화면에서 담임을 배정하세요.</p> : (
+          {mine.length === 0 ? <EmptyState size="sm">담임 학생이 없습니다. 학생 명단이나 교직원 화면에서 담임을 배정하세요.</EmptyState> : (
             allSame ? (
               <p className="my-todo-line small">{myTodos[0].items.length ? <>{mine.length}명 모두 <TodoLinks items={myTodos[0].items} /></> : <span className="muted">{mine.length}명 모두 할 일 없음</span>}</p>
             ) : (

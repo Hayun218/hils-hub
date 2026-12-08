@@ -5,12 +5,13 @@ import { fieldChanged, isWritingField, rebase } from '@/lib/discard';
 
 // 화면 머리 = 제목 한 줄 + (있으면) 오른쪽 단추. 설명 줄은 두지 않는다 (오더 Y, 하윤 2026-12-07).
 // refs = 제목 오른쪽 옆 작은 글자 링크(조문 · 별표, 칩 모양 없음). desc는 상태를 보이는 몇 곳(학생 상세 · 지난 학년도 원본 · 별지 근거)만
-export function PageHead({ title, desc, right, back, refs }: { title: string; desc?: ReactNode; right?: ReactNode; back?: { href: string; label: string }; refs?: ReactNode }) {
+// badge = 제목 바로 옆 상태 배지 (학생 상세의 "재학" 등: 표시는 이름 옆, 머리 오른쪽에는 단추만 — 하윤 2026-12-08)
+export function PageHead({ title, desc, right, back, refs, badge }: { title: string; desc?: ReactNode; right?: ReactNode; back?: { href: string; label: string }; refs?: ReactNode; badge?: ReactNode }) {
   return (
     <div className="page-head">
       <div>
         {back && <Link className="page-back" href={back.href}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 7l-5 5 5 5" /></svg>{back.label}</Link>}
-        <h1>{title}{refs && <span className="page-refs">{refs}</span>}</h1>
+        <h1>{title}{badge && <span className="page-badge">{badge}</span>}{refs && <span className="page-refs">{refs}</span>}</h1>
         {desc && <p>{desc}</p>}
       </div>
       {right && <div className="row">{right}</div>}
@@ -92,6 +93,23 @@ export function ClassFilter({ value, onChange }: { value: string; onChange: (v: 
 /** 거르기 줄: 왼쪽 거르기들, 오른쪽 검색 등 */
 export function FilterBar({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return <div className="filter-bar"><div className="filter-bar-left">{children}</div>{right && <div className="filter-bar-right">{right}</div>}</div>;
+}
+
+/** 빈 화면 (표 밖): 제목(선택) · 안내 문장 한 줄 · 다음 동작(선택). 상자 · 선 없이 시작선 왼쪽 정렬. 표 안 빈 줄은 td.empty-cell */
+/** size="sm" = 구역 안 작은 빈 줄(제목 없이 안내 한 줄, 위아래 여백만 작게) */
+export function EmptyState({ title, children, action, size }: { title?: ReactNode; children?: ReactNode; action?: ReactNode; size?: 'sm' }) {
+  return (
+    <div className={`empty-state${size === 'sm' ? ' sm' : ''}`}>
+      {title && <p className="empty-state-title">{title}</p>}
+      {children && <p className="empty-state-desc">{children}</p>}
+      {action && <div className="empty-state-action">{action}</div>}
+    </div>
+  );
+}
+
+/** 아이콘 단추: 글자 없이 기호 하나(← → ⋯). 회색 상자 없이, 누르는 영역 40(sm 32) 정사각 고정, hover 때만 옅은 바탕. label = 접근성 이름 + 마우스 설명 */
+export function IconButton({ label, onClick, children, size, disabled, expanded }: { label: string; onClick: () => void; children: ReactNode; size?: 'sm'; disabled?: boolean; expanded?: boolean }) {
+  return <button type="button" className={`btn icon${size === 'sm' ? ' sm' : ''}`} aria-label={label} title={label} onClick={onClick} disabled={disabled} aria-expanded={expanded}>{children}</button>;
 }
 
 /* ── 상태 색 (app/tokens.css --tone-*) ── */

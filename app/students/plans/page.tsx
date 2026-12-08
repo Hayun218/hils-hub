@@ -54,7 +54,7 @@ function PlansPage() {
         title="주간 계획"
       />
       <div className="report-bar">
-        <Select label="주" value={week} onChange={v => { setWeek(v); setOpenId(null); }} options={weeks.map(w => ({ value: w, label: `${w.slice(5).replace('-', '/')} 주${w === thisWeek ? ' (현재)' : ''}` }))} />
+        <Select title="주" value={week} onChange={v => { setWeek(v); setOpenId(null); }} options={weeks.map(w => ({ value: w, label: `${w.slice(5).replace('-', '/')} 주${w === thisWeek ? ' (현재)' : ''}` }))} />
         <p className="summary-line">
           <span>낸 학생 <b>{rows.length - count('미제출')}</b> / {rows.length}</span>
         </p>

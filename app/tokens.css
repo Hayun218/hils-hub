@@ -90,6 +90,8 @@
   --page-desc-font: var(--t-label1);    --page-desc-ls: var(--ls-label1);
   --page-head-gap: 32px; --section-gap: 48px; --page-top: 40px; --page-x: 40px;
   --control-gap: 16px;            /* 화면 위쪽 거르기 줄(탭 · 고르기 · 칩 · 요약 한 줄)끼리, 그리고 그 아래 내용까지 (오더 Y, 전: 8 ~ 20 다섯 값) */
+  --bar-gap: 20px;               /* 위쪽 거르기 · 기간 줄 한 줄 안: 고르기 ↔ 요약 글 (period-bar · report-bar · 출석 날짜 줄 · 교재 줄 · 진단평가 만들기 줄) */
+  --inline-gap: 8px;              /* 붙어 있는 컨트롤끼리(입력 ↔ 입력 · 단추, ←날짜→) */
   --page-title-h: var(--btn-h);   /* 제목 줄 높이: 머리 오른쪽 단추(40)와 같게 → 단추가 있든 없든 제목 y가 같다 (오더 Y) */
 
   /* 구역 (상자 없는 화면의 카드) */
@@ -107,6 +109,7 @@
 
   /* 버튼 */
   --btn-h: 40px; --btn-h-sm: 32px; --btn-h-lg: 52px;
+  --icon-glyph: 18px;          /* 아이콘 단추 안 기호(← → ⋯ ×) 글자 크기: .btn.icon · 서랍 닫기 같은 값 */
   --btn-pad: 0 16px; --btn-pad-sm: 0 12px; --btn-pad-lg: 0 20px;
   --btn-radius: var(--r-10); --btn-radius-sm: var(--r-8); --btn-radius-lg: var(--r-12);
   --btn-font: var(--t-label1); --btn-ls: var(--ls-label1);
@@ -131,6 +134,33 @@
   --table-group-gap: 16px;                       /* 묶음 머리가 있는 표: 묶음 사이 여백 (선 없음) */
   --mark-cell: 24px;                             /* 표 안 점 칸(누르는 칸 · 그냥 칸 같은 크기) */                         /* 값 아래 작은 글이 한 줄 더 있는 표 (졸업 요건 현황) */
   --table-line: var(--line-tertiary);
+  --row-hover: var(--surface-tertiary); /* 누를 수 있는 줄 · 목록 줄 · 메뉴 항목의 hover 면 (한 가지 색) */
+  --row-hover-x: 12px;                  /* hover 면이 글자 시작선 바깥으로 나가는 폭 (DESIGN 1.5 규칙 3) */
+  --row-hover-radius: var(--r-8);
+
+  /* 빈 화면 (EmptyState, 표 밖) */
+  --empty-pad: 32px 0;        /* 위아래 여백, 좌우 0 = 시작선 */
+  --empty-gap: 4px;           /* 제목 → 안내 */
+  --empty-pad-sm: 8px 0;      /* 작은 꼴(구역 안 빈 줄, size="sm") */
+  --empty-font: var(--t-body2); --empty-ls: var(--ls-body2); --empty-fg: var(--fg-tertiary); /* 안내 글 = 표 빈 줄(.empty-cell) 글 */
+
+  /* 출석 줄 출결 단추: 상태 · 굵기와 상관없이 같은 폭 → 줄마다 출석 · 지각 · 결석 · 더의 x가 같다 (디자인 검수 묶음 1 ⑪) */
+  --att-btn-w: 48px;          /* 두 글자 단추 (출석 · 지각 · 결석 · 조퇴 · 외출) */
+  --att-seg-pad: 3px;         /* 세그먼트 안쪽 (.seg와 같은 값) */
+  --att-gap: var(--inline-gap); /* 세그먼트 ↔ × */
+
+  /* 휴대폰 서랍 (아래 탭 "더보기"): 오른쪽에서 나온다 → 그림자는 왼쪽으로 (태블릿 왼쪽 서랍의 4px 0 24px를 뒤집은 값) */
+  --drawer-shadow-right: -4px 0 24px rgba(0, 0, 0, 0.18);
+
+  /* 로그인 · 첫 비밀번호 바꾸기 (AuthScreen .auth-wrap): 화면 높이에 맞춰 스크롤 없이, 가운데보다 살짝 위 (위 여백 : 아래 여백) */
+  --auth-space-top: 2; --auth-space-bottom: 3;
+  --auth-pad-y: 24px; --auth-pad-x: 16px;
+
+  /* 휴대폰 틀 · 안전 영역 (viewport-fit=cover, 아이폰 노치 · 홈 표시줄). 데스크톱 · 안드로이드는 env 값이 0이라 그대로 */
+  --tabbar-h: 64px;           /* 아래 탭: 아이콘 + 글자 영역 (그 아래로 --safe-bottom만큼 바탕이 이어진다) */
+  --mobile-bar-h: 56px;       /* 휴대폰 · 태블릿 위 막대 (그 위로 --safe-top) */
+  --safe-top: env(safe-area-inset-top, 0px);   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px); --safe-right: env(safe-area-inset-right, 0px);
 
   /* 창 */
   --modal-radius: var(--r-20);
@@ -165,4 +195,10 @@
   --pick-radius: var(--btn-radius);
   --pick-font: var(--t-label1); --pick-ls: var(--ls-label1);
   --pick-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%2370737C' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* 휴대폰(≤760) 출석 줄: 다섯 단추 + × 가 360 폭(본문 320)에서 한 줄에 (디자인 검수 묶음 1 ⑪, 하윤 2026-12-08)
+   세그먼트 = 안쪽 2×2 + 단추 5×40 + 사이 4×2 = 212, + × 사이 4 + × 28 = 244, 이름 칸 = 320 − 244 − 칸 사이 8 = 68 이상 (넘치면 말줄임) */
+@media screen and (max-width: 760px) {
+  :root { --att-btn-w: 40px; --att-seg-pad: 2px; --att-gap: 4px; }
 }

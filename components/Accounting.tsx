@@ -11,7 +11,7 @@ import { today, won } from '@/lib/rules';
 import { dayShort } from '@/lib/weeks';
 import type { PurchaseRequest, PurchaseStatus } from '@/lib/types';
 import { downloadBlob } from '@/lib/formDocx';
-import { backdropClose, Badge, StatusBadge } from '@/components/ui';
+import { backdropClose, Badge, PageHead, StatusBadge } from '@/components/ui';
 import CellInput from './CellInput';
 import { optionLabel, pickable } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
@@ -192,7 +192,8 @@ export function BuyTab({ me }: { me: string }) {
 /** 장부 날짜: 올해는 "3/14", 다른 해는 "26.3/14" (결재 화면과 같은 짧은 표기, 전체 날짜는 title) */
 const shortDate = (d: string) => dayShort(d, today());
 
-export function LedgerTab() {
+/** 회계 장부: 화면 머리(제목 + 오른쪽 "CSV 내려받기")까지 그린다 — 내려받기가 고른 기간 · 상태 · 항목을 따라야 해서 (디자인 검수 묶음 1) */
+export function LedgerTab({ title }: { title: string }) {
   const hub = useHub();
   const [month, setMonth] = useState('전체');
   const [status, setStatus] = useState<PurchaseStatus | '전체'>('전체');
@@ -212,13 +213,13 @@ export function LedgerTab() {
     const csv = '﻿' + rows.map(r => r.map(v => { const x = String(v ?? ''); return /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; }).join(',')).join('\n');
     downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `HILS_구입장부_${month === '전체' ? '전체' : month}.csv`);
   };
-  return (
+  return (<>
+    <PageHead title={title} right={<button className="btn" onClick={exportCsv}>CSV 내려받기</button>} />
     <div className="stack">
-      <div className="card row">
+      <div className="card row ledger-bar">
         <select className="input" value={month} onChange={e => setMonth(e.target.value)} aria-label="월"><option value="전체">전체 기간</option>{months.map(m => <option key={m} value={m}>{m}</option>)}</select>
         <select className="input" value={status} onChange={e => setStatus(e.target.value as PurchaseStatus | '전체')} aria-label="상태"><option value="전체">전체 상태</option>{(Object.keys(LABEL) as PurchaseStatus[]).map(s => <option key={s} value={s}>{LABEL[s]}</option>)}</select>
         <select className="input" value={cat} onChange={e => setCat(e.target.value)} aria-label="항목"><option value="전체">전체 항목</option>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select>
-        <button className="btn" style={{ marginLeft: 'auto' }} onClick={exportCsv}>CSV 내려받기</button>
       </div>
       {/* 항목별 지출: 옆 칸(260px)이 표 폭을 가져가 날짜 · 물품이 쪼개졌다 → 표 위 요약 한 줄, 표는 본문 전체 폭 */}
       <p className="summary-line">
@@ -244,7 +245,7 @@ export function LedgerTab() {
         </div>
       {voucher && <VoucherModal p={voucher} onClose={() => setVoucher(null)} />}
     </div>
-  );
+  </>);
 }
 
 function VoucherModal({ p, onClose }: { p: PurchaseRequest; onClose: () => void }) {

@@ -264,7 +264,8 @@ export default function Shell({ children }: { children: ReactNode }) {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={collapsed ? 'M10 7l5 5-5 5' : 'M14 7l-5 5 5 5'} /></svg>
       </button>
       {drawer && <div className="drawer-scrim no-print" onClick={() => setDrawer(false)} aria-hidden />}
-      <aside className="side" aria-label="메뉴">
+      {/* 서랍 안 링크를 누르면 닫는다: 경로가 그대로인 링크(같은 화면 · 주소 뒤 ?만 다른 것)도 닫히게 — 경로가 바뀌면 위 useEffect가 닫는다 */}
+      <aside className="side" aria-label="메뉴" onClick={e => { if (drawer && (e.target as HTMLElement).closest('a')) setDrawer(false); }}>
         <button type="button" className="drawer-close" aria-label="메뉴 닫기" onClick={() => setDrawer(false)}>×</button>
         <Link href="/" className="brand" aria-label="HILS Hub 홈" title="홈으로"><img className="brand-logo" src="/hils-emblem.svg" alt="" /><div><b>HILS Hub</b><span>학교 운영 시스템</span></div></Link>
         <nav className={`nav nav-full${current ? ' has-sub' : ''}`}>{render(menu, 0)}</nav>
