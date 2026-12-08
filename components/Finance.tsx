@@ -59,7 +59,7 @@ export default function Finance() {
             : <Select label="달" value={month} onChange={setMonth} options={months.map(m => ({ value: m, label: monthLabel(m) }))} />}
       </div>
       <div className="fin-tabs"><ListTabs<Tab> value={tab} onChange={setTab} items={[
-        { key: '당월' },
+        { key: '당월', label: `${Number(month.slice(5))}월` }, // 고른 달 이름 (manager: "당월"은 딱딱함)
         { key: '거래 내역', count: monthTx.length },
         { key: '청구', count: monthInv.length },
         { key: '예산' },
@@ -462,8 +462,8 @@ function CloseTab({ month, today }: { month: string; today: string }) {
           c.toCheck.unlinkedIn && `연결 안 된 입금 ${c.toCheck.unlinkedIn}건`,
           c.toCheck.uncategorizedOut && `분류 안 된 출금 ${c.toCheck.uncategorizedOut}건`,
           c.toCheck.unpaidInvoices && `미납 청구 ${c.toCheck.unpaidInvoices}건`,
-        ].filter(Boolean).join(' · ')}. 거래 내역 · 당월 탭에서 정리해 주세요.</div>
-      ) : c.totalIn + c.totalOut > 0 ? <p className="small muted no-print">확인할 것이 없습니다. 인쇄해 보관하세요.</p> : null}
+        ].filter(Boolean).join(' · ')}. 월 탭 · 거래 내역 탭에서 정리해 주세요.</div>
+      ) : c.totalIn + c.totalOut > 0 ? <p className="small muted no-print">확인할 것이 없습니다. 인쇄해 보관해 주세요.</p> : null}
       {c.totalIn + c.totalOut === 0 ? <p className="small muted">{monthLabel(month)} 거래가 없습니다. 거래 내역 탭에서 은행 파일을 올리세요.</p> : (
         <div className="close-grid">
           <section>

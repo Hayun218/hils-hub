@@ -1982,3 +1982,4 @@ table.t.t-2line td { height: var(--table-row-h-2); }
 /* 상점 · 벌점 빠른 줄: 교사 칸 오류 글이 줄 높이를 바꾸지 않게 (check 권장 2) */
 .quick-merit-row td { position: relative; }
 .quick-merit-row .quick-merit-err { position: absolute; left: 0; right: 0; top: 100%; margin: 2px 0 0; z-index: 2; white-space: nowrap; }
+.sr-sync-list.picks { list-style: none; padding-left: 0; } /* 고칠 칸 목록: 체크 상자만 (check 권장 4) */

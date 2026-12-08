@@ -82,12 +82,12 @@ function RequestView({ row, name, onBack, onInterview }: { row: ReqRow; name: st
     : row.kind === '면담 신청' ? [['이야기하고 싶은 것', r.ask]]
     : [['잘한 것', r.good], ['어려웠던 것', r.hard], ['다음 쿼터에 바꿀 것', r.next], ['묻고 싶은 것', r.ask], ['추가 진단평가 신청', r.wantDiagnosis]])
     : row.c ? [['증명서', row.c.kind], ['용도', row.c.purpose], ['제출처', row.c.submitTo]]
-    : row.k?.changeRequest ? (() => { const c = row.k!.changeRequest!; const it = row.k!.items.find(x => x.id === c.itemId); return [['목표', it?.name], ['바꿀 것', CHANGE_LABEL[c.field]], ['지금', c.from], ['바꿀 값', c.to], ['까닭', c.why], ['반려 사유', c.note]] as [string, string | undefined][]; })() : [];
+    : row.k?.changeRequest ? (() => { const c = row.k!.changeRequest!; const it = row.k!.items.find(x => x.id === c.itemId); return [['목표', it?.name], ['바꿀 것', CHANGE_LABEL[c.field]], ['현재', c.from], ['바꿀 값', c.to], ['까닭', c.why], ['반려 사유', c.note]] as [string, string | undefined][]; })() : [];
   const decide = (d: '승인' | '반려') => {
     if (!r) return;
     if (d === '반려' && !note.trim()) { setErr('반려 사유를 적어 주세요'); return; }
     hub.saveInterviewRequest({ ...r, diagnosisDecision: d, diagnosisNote: d === '반려' ? note.trim() : undefined, diagnosisBy: by, diagnosisAt: now() });
-    toast(`${name} 추가 진단 신청 ${d}`, 'ok'); onBack();
+    toast(`${name} 추가 진단 신청을 ${d}했습니다`, 'ok'); onBack();
   };
   return (
     <div className="req-view">
@@ -111,7 +111,8 @@ function RequestView({ row, name, onBack, onInterview }: { row: ReqRow; name: st
       </div>}
       {row.kind === '면담 신청' && r && r.status !== '면담 완료' && <div className="req-act row"><button className="btn primary" onClick={() => onInterview(r)}>면담 기록</button><span className="tiny muted">만난 뒤 기록해 주세요.</span></div>}
       {row.kind === '추가 진단 신청' && r && !r.diagnosisDecision && <div className="req-act">
-        {rejecting && <><label className="field-label" htmlFor="req-note">반려 사유</label><input id="req-note" className="input" value={note} onChange={e => { setNote(e.target.value); setErr(''); }} autoFocus aria-invalid={!!err} />{err && <p className="field-err" role="alert">{err}</p>}</>}
+        {rejecting && <><label className="field-label" htmlFor="req-note">반려 사유</label><input id="req-note" className="input" value={note} onChange={e => { setNote(e.target.value); setErr(''); }} autoFocus aria-invalid={!!err}
+          onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); decide('반려'); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setRejecting(false); setErr(''); } }} />{err && <p className="field-err" role="alert">{err}</p>}</>}
         <div className="row">
           {!rejecting && <button className="btn primary" onClick={() => decide('승인')}>승인</button>}
           <button className="btn" onClick={() => (rejecting ? decide('반려') : setRejecting(true))}>{rejecting ? '반려 확인' : '반려'}</button>
@@ -123,7 +124,7 @@ function RequestView({ row, name, onBack, onInterview }: { row: ReqRow; name: st
         const cur = (hub.quarterKpis || []).find(x => x.id === row.k!.id);
         const out = staffKpi(cur, op, { sid: row.sid, period: row.k!.period, by, byName: auth.me?.name || '교사', now: now(), calling: false });
         if ('error' in out) { toast(out.error, 'error'); return; }
-        hub.saveQuarterKpi(out); toast(`${name} 변경 요청 ${op.op === 'approveChange' ? '승인' : '반려'}`, 'ok'); onBack();
+        hub.saveQuarterKpi(out); toast(`${name} 변경 요청을 ${op.op === 'approveChange' ? '승인' : '반려'}했습니다`, 'ok'); onBack();
       }} />}
       {row.kind === '증명서 신청' && <div className="req-act"><Link className="btn" href="/admin/certificates">증명서 화면에서 처리 ›</Link></div>}
       {r?.diagnosisDecision && row.kind === '추가 진단 신청' && <p className="small muted">{r.diagnosisDecision} · {hub.teacherName(r.diagnosisBy || '') || ''} {r.diagnosisAt ? md(r.diagnosisAt) : ''}</p>}
