@@ -5,13 +5,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { today } from '@/lib/rules';
 import type React from 'react';
 import { useAuth } from '@/lib/auth';
-import type { CareerPlan, CareerTerm, CertKind, CertRequest, InterviewRequest, PlanItem, PresentType, QuarterKpi, StudyPlan, Submission, SubmissionKind } from '@/lib/types';
+import type { CareerPlan, CareerTerm, CertKind, CertRequest, InterviewRequest, KpiChangeField, KpiItem, PlanItem, PresentType, QuarterKpi, StudyPlan, Submission, SubmissionKind } from '@/lib/types';
 import { mondayOf, planProgress } from '@/lib/studyPlan';
 import { toast } from '@/lib/toast';
 import { checkStudentRequest, missingFields, studentGradeBlock } from '@/lib/certificates';
 import { backdropClose, ConfirmDialog } from './ui';
 import StudentKpi, { rateWord, type MeKpi } from './StudentKpi';
-import { achievement, quarterRate } from '@/lib/quarterKpi';
+import { achievement, quarterRate, CHANGE_FIELDS, CHANGE_LABEL, type StudentKpiOp } from '@/lib/quarterKpi';
 import { QuarterReflection, ReflectionLine, type MeSelfEval } from './StudentReflection';
 import { upsertRequest } from '@/lib/interviewRequest';
 import { upsertSelfEval, withLiveKpi, type QuarterMetrics, type SelfEvalReq } from '@/lib/quarterReflection';
@@ -275,7 +275,7 @@ function Home({ me, go }: { me: Me; go: (t: Tab) => void }) {
 /** 홈 요약 한 줄: "1쿼터 KPI · 진행 중 · 2 / 3개 반 넘음 →" (막대 없음) */
 function KpiSummary({ kpi, go }: { kpi: MeKpi; go: () => void }) {
   const k = kpi.current;
-  const q = `${Number(kpi.period.slice(-1))}쿼터 KPI`;
+  const q = `${Number(kpi.period.slice(-1))}쿼터 성장 목표`;
   const st = kpi.shown;
   const word = st === '미작성' ? '아직 안 썼어요' : st === '작성 중' ? (k?.draftedBy ? '선생님 초안이 왔어요' : '쓰는 중') : st === '돌려받음' ? '다시 고쳐 주세요' : st === '검토 대기' ? '선생님이 보는 중'
     : st === '승인' ? (k ? `진행 중 · ${k.items.filter(x => (achievement(x) ?? 0) >= 0.5).length} / ${k.items.length}개 반 넘음` : '진행 중')
@@ -316,7 +316,7 @@ function Study({ me, save, friday, primary, kpiNote }: { me: Me; save: (p: Study
   return (
     <>
       <section className="stu-block" id="stu-plan">
-        {friday && <p className="stu-wrap-note">{kpiNote ? '이번 주를 마무리해요: KPI 이번 주 값 → 할 일 체크 → 돌아보기' : '이번 주를 마무리해요: 할 일 체크 → 돌아보기'}</p>}
+        {friday && <p className="stu-wrap-note">{kpiNote ? '이번 주를 마무리해요: 목표 이번 주 값 → 할 일 체크 → 돌아보기' : '이번 주를 마무리해요: 할 일 체크 → 돌아보기'}</p>}
         <div className="stu-row-head"><h2>주간 계획</h2><span className="stu-meta">{week.slice(5).replace('-', '/')} 주{prog.total ? ` · ${prog.done}/${prog.total}` : ''}</span></div>
         <p className="stu-sub">과목마다 이번 주에 할 분량을 적고, 끝내면 체크해요.</p>
         {items.length > 0 && <ul className="plan-items">{items.map(i => (
@@ -368,11 +368,12 @@ const qLabel = (p?: string) => (p ? `${p.slice(6)}쿼터` : '이번 쿼터');
  *  저장은 전과 같다 — 면담 신청(정기) = 그 쿼터 자기 평가의 ask, 추가 진단평가 = 자기 평가의 wantDiagnosis(둘 다 selfEval part 'ask'),
  *  면담 신청(별도) = interviewRequest, 증명서 = certRequest. 고치기 · 취소는 정기 질문 · 진단만(별도 면담 · 증명서는 담임이 반려). 돌아보기는 계획 탭.
  *  면담 일지는 교사용이라 학생에게는 "완료"만 보인다 (제38조 비공개 기록은 아예 없다) */
-type ReqWin = null | { kind: '면담'; mode: '정기' | '별도' } | { kind: '진단' } | { kind: '증명서' };
+type ReqWin = null | { kind: '면담'; mode: '정기' | '별도' } | { kind: '진단' } | { kind: '증명서' } | { kind: '목표' };
 const semesterOf = (p: string) => `${p.slice(0, 4)}-${Number(p.slice(6)) <= 2 ? 1 : 2}`;
 const mdOf = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
 function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean> }) {
   const reqs = me.interviewRequests || [];
+  const kpiCur = me.kpi?.current || null;
   const mine = reqs.find(r => r.kind === '자기 평가' && r.period === me.period);
   const locked = mine?.status === '면담 완료';
   const kinds = me.certKinds || [];
@@ -400,6 +401,8 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
     ...reqs.filter(r => r.kind === '자기 평가' && r.ask).map(r => ({ id: `${r.id}-a`, kind: `면담 신청(정기 · ${qOf(r.period)})`, text: r.ask, at: r.createdAt, ...evalState(r), edit: r.period === me.period && r.status !== '면담 완료' ? 'ask' as const : undefined })),
     ...reqs.filter(r => r.kind === '자기 평가' && r.wantDiagnosis).map(r => ({ id: `${r.id}-d`, kind: `추가 진단평가 신청(${qOf(r.period)})`, text: r.wantDiagnosis!, at: r.createdAt, ...(r.diagnosisDecision ? { status: r.diagnosisDecision, tone: (r.diagnosisDecision === '승인' ? 'ok' : 'bad') as Row['tone'], note: r.diagnosisNote } : evalState(r)), edit: r.period === me.period && r.status !== '면담 완료' ? 'diag' as const : undefined })),
     ...reqs.filter(r => r.kind === '면담 신청').map(r => ({ id: r.id, kind: '면담 신청(별도)', text: r.ask, at: r.createdAt, status: r.status === '면담 완료' ? '면담 완료' : '대기', tone: (r.status === '면담 완료' ? 'ok' : 'wait') as Row['tone'] })),
+    ...(me.kpi?.current?.changeRequest ? [(() => { const c = me.kpi!.current!.changeRequest!; const it = me.kpi!.current!.items.find(x => x.id === c.itemId);
+      return { id: `kpi-ch-${c.at}`, kind: '성장 목표 변경 요청', text: `${it?.name || ''} ${CHANGE_LABEL[c.field]} ${c.from} → ${c.to}`, at: c.at, status: c.status, note: c.status === '반려' ? c.note : undefined, tone: (c.status === '승인' ? 'ok' : c.status === '반려' ? 'bad' : 'wait') as Row['tone'] }; })()] : []),
     ...(me.certRequests || []).map(r => ({ id: r.id, kind: '증명서 발급 신청', text: [r.kind, r.purpose].filter(Boolean).join(' · '), at: r.requestedAt, status: r.status === '신청' ? '대기' : r.status === '발급' ? '발급' : '반려', note: r.status === '반려' ? r.note : r.status === '발급' && r.certNo ? r.certNo : undefined, tone: (r.status === '발급' ? 'ok' : r.status === '반려' ? 'bad' : 'wait') as Row['tone'] })),
   ].sort((a, b) => b.at.localeCompare(a.at));
 
@@ -408,6 +411,9 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
     { key: 'diag', name: '추가 진단평가 신청', desc: '학기당 1회', open: () => setWin({ kind: '진단' }),
       off: semDiag ? `${semDiag.wantDiagnosis} · ${evalState(semDiag).status} (${qOf(semDiag.period)})` : undefined },
     ...(kinds.length ? [{ key: 'cert', name: '증명서 발급 신청', desc: '재학 · 성적 등', open: () => setWin({ kind: '증명서' }) }] : []),
+    // 성장 목표 변경 요청 (오더 AD 나 4): 승인된(진행 중) 목표만, 한 번에 하나
+    ...(kpiCur?.status === '승인' ? [{ key: 'kpi', name: '성장 목표 변경 요청', desc: '목표 값 · 측정 방법 · 이름', open: () => setWin({ kind: '목표' }),
+      off: kpiCur.changeRequest?.status === '대기' ? '변경 요청 대기 중' : undefined }] : []),
   ];
 
   return (
@@ -448,6 +454,7 @@ function Requests({ me, post }: { me: Me; post: (b: unknown) => Promise<boolean>
       {win?.kind === '면담' && <TalkWin q={q} mine={mine} locked={locked} openTalks={openTalks} initial={win.mode} saveAsk={saveAsk} post={post} onClose={() => setWin(null)} />}
       {win?.kind === '진단' && <DiagWin mine={mine} saveAsk={saveAsk} onClose={() => setWin(null)} />}
       {win?.kind === '증명서' && <CertWin me={me} kinds={kinds} post={post} onClose={() => setWin(null)} />}
+      {win?.kind === '목표' && kpiCur && <KpiChangeWin items={kpiCur.items} post={req => post({ action: 'kpi', req })} onClose={() => setWin(null)} />}
       {askCancel && <ConfirmDialog title={askCancel === 'ask' ? '면담 신청(정기) 취소' : '추가 진단평가 신청 취소'} ok="신청 취소" cancel="닫기" danger
         onClose={() => setAskCancel(null)}
         onOk={async () => { if (await saveAsk(askCancel === 'ask' ? { ask: '' } : { wantDiagnosis: '' })) toast('신청을 취소했어요', 'ok'); }}>
@@ -518,6 +525,38 @@ function DiagWin({ mine, saveAsk, onClose }: { mine?: InterviewRequest; saveAsk:
             if (!subj) { setErr('과목을 골라 주세요'); return; }
             if (await saveAsk({ wantDiagnosis: subj })) { toast(editing ? '고쳤어요' : '신청했어요', 'ok'); onClose(); }
           }}>{editing ? '수정' : '신청'}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 성장 목표 변경 요청 창 (오더 AD 나 4): 승인된 목표는 학생이 직접 못 고치고, 무엇을 · 왜 · 바꿀 값을 보낸다. 선생님이 승인하면 바뀐다 */
+function KpiChangeWin({ items, post, onClose }: { items: KpiItem[]; post: (req: StudentKpiOp) => Promise<boolean>; onClose: () => void }) {
+  const [itemId, setItemId] = useState(items[0]?.id || '');
+  const [field, setField] = useState<KpiChangeField>('target');
+  const [to, setTo] = useState('');
+  const [why, setWhy] = useState('');
+  const [err, setErr] = useState('');
+  const item = items.find(x => x.id === itemId);
+  return (
+    <div className="modal-bg" onClick={backdropClose(onClose)}>
+      <div className="modal stu-req-win" role="dialog" aria-label="성장 목표 변경 요청">
+        <h2>성장 목표 변경 요청</h2>
+        <p className="stu-meta">선생님이 승인하면 그 값으로 바뀌어요.</p>
+        <Field label="목표"><select value={itemId} autoFocus onChange={e => { setItemId(e.target.value); setErr(''); }}>{items.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
+        <Field label="바꿀 것"><select value={field} onChange={e => { setField(e.target.value as KpiChangeField); setErr(''); }}>{CHANGE_FIELDS.map(f => <option key={f} value={f}>{CHANGE_LABEL[f]}</option>)}</select></Field>
+        {item && <p className="stu-meta">지금: {field === 'target' ? `${item.target} ${item.unit}` : String(item[field])}</p>}
+        <Field label="바꿀 값"><input value={to} inputMode={field === 'target' ? 'decimal' : undefined} onChange={e => { setTo(e.target.value); setErr(''); }} /></Field>
+        <Field label="까닭"><textarea rows={2} value={why} onChange={e => { setWhy(e.target.value); setErr(''); }} /></Field>
+        {err && <p className="stu-err stu-err-line" role="alert">{err}</p>}
+        <div className="row modal-actions">
+          <button type="button" className="btn" onClick={onClose}>닫기</button>
+          <button type="button" className="btn primary" onClick={async () => {
+            if (!to.trim()) { setErr('바꿀 값을 적어 주세요'); return; }
+            if (!why.trim()) { setErr('바꾸려는 까닭을 적어 주세요'); return; }
+            if (await post({ op: 'requestChange', itemId, field, to: to.trim(), why: why.trim() })) { toast('요청했어요', 'ok'); onClose(); }
+          }}>요청</button>
         </div>
       </div>
     </div>

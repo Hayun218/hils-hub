@@ -80,7 +80,7 @@ function Interviews() {
 
   const req = fromReq ? (hub.interviewRequests || []).find(r => r.id === fromReq) : undefined;
   const [tab, setTab] = useState<'면담 일지' | '학생 신청'>(params.get('tab') === 'requests' ? '학생 신청' : '면담 일지');
-  const waiting = requestRows(hub.interviewRequests, hub.certRequests).filter(x => x.status === '대기' && hub.students.some(s => s.id === x.sid)).length;
+  const waiting = requestRows(hub.interviewRequests, hub.certRequests, hub.quarterKpis).filter(x => x.status === '대기' && hub.students.some(s => s.id === x.sid)).length;
   const nameOf = (id: string) => hub.students.find(s => s.id === id)?.name || '';
 
   return (

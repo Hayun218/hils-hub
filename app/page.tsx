@@ -68,10 +68,10 @@ export default function Dashboard() {
     ...(Number(today.slice(8, 10)) <= 10 ? [{ label: '지난달 월간 일지 보내기', href: '/students/monthly', n: planStudents.filter(s => (hub.monthlyLogs || []).find(l => l.studentId === s.id && l.month === prevMonth(today))?.status !== '발송').length }] : []),
     // 쿼터 KPI (묶음 K5): 상태 기준. 검토 대기는 늘, 안 쓴 학생은 마감 창 전까지, 발표 평가는 마감 제출이 있을 때, 마감 안 함은 쿼터 마지막 주
     // 안 쓴 학생: 마감 창 전까지 센다. 첫 주가 지나면 빨강 "아직 없는" (KPI는 쿼터 초 필수, 오더 Q)
-    { label: kpi.late ? '쿼터 KPI 아직 없는 학생' : '쿼터 KPI 안 쓴 학생', href: '/students/kpi?tab=missing', n: kpi.missing, ...(kpi.late ? { tone: 'red' as const } : {}) },
+    { label: kpi.late ? '쿼터 성장 목표 아직 없는 학생' : '쿼터 성장 목표 안 쓴 학생', href: '/students/kpi?tab=missing', n: kpi.missing, ...(kpi.late ? { tone: 'red' as const } : {}) },
     // KPI 검토 · 발표 평가 · 돌아보기 확인 한 줄 (manager 12:22 · 12:40): KPI 화면 "지금 할 일"과 같은 목록(lib/kpiTodos kpiNow)의 길이
-    { label: '쿼터 KPI · 돌아보기 확인', href: '/students/kpi?tab=review', n: kpi.confirm, tone: 'gold' },
-    { label: '쿼터 KPI 마감 안 한 학생', href: '/students/kpi?tab=notClosed', n: kpi.notClosed },
+    { label: '쿼터 성장 목표 · 돌아보기 확인', href: '/students/kpi?tab=review', n: kpi.confirm, tone: 'gold' },
+    { label: '쿼터 성장 목표 마감 안 한 학생', href: '/students/kpi?tab=notClosed', n: kpi.notClosed },
     // 입학 절차 (오더 AA): 입학 절차 중인 학생 모두(문의 ~ 입학), 각자 다음 할 일은 입학 화면 줄의 단추
     // 정기 업무 · 문서 만료 (지난 것 + 곧 다가오는 것)
     { label: '정기 업무', href: '/admin/routine', n: dueSoon(hub.duties || [], today, hub.calendar).length },
@@ -81,7 +81,7 @@ export default function Dashboard() {
     { label: '입학 절차 진행', href: '/students/admission', n: hub.students.filter(x => !!stepOf(x, hub.forms)).length },
     // 증명서 승인 대기 (오더 C): 학생 신청은 교직원 모두, 관리자는 교직원 본인 신청까지
     { label: '증명서 신청 승인 대기', href: '/admin/certificates', n: (hub.certRequests || []).filter(r => r.status === '신청' && (r.studentId || can(auth.me, 'admin'))).length, tone: 'gold' },
-    { label: '학생 신청', href: '/records/interviews?tab=requests', n: requestRows(hub.interviewRequests, hub.certRequests).filter(x => x.status === '대기' && x.kind !== '증명서 신청' && planStudents.some(s => s.id === x.sid)).length, tone: 'gold' },
+    { label: '학생 신청', href: '/records/interviews?tab=requests', n: requestRows(hub.interviewRequests, hub.certRequests, hub.quarterKpis).filter(x => x.status === '대기' && x.kind !== '증명서 신청' && planStudents.some(s => s.id === x.sid)).length, tone: 'gold' },
     { label: `${periodLabel(period)} 학습 진도 보고서 작성 전`, href: '/reports', n: noReport.length + (reports.length - reportDone), tone: 'gold' },
     // 수업 없는 날(주말 · 휴일 · 방학)에는 출석 할 일을 띄우지 않는다
     { label: '오늘 출석 미기록', href: '/records/attendance', n: isNoClassDay(hub.calendar, today) ? 0 : active.length - checked, tone: 'gold' },

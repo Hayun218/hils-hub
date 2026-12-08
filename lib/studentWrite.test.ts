@@ -19,15 +19,15 @@ const run = (h: Partial<HubState>, b: StudentWriteBody, c = ctx()) => {
 };
 const ok = (r: ReturnType<typeof run>) => { assert.ok(!('error' in r), 'error' in r ? r.error : ''); return (r as unknown as { value: never }).value; };
 const kpi = (sid: string, status: string): QuarterKpi => ({ id: `kpi-${sid}-2027-Q1`, studentId: sid, period: '2027-Q1', status, history: [], updatedAt: 't',
-  items: [{ id: 'k1', kind: '학업 결과', name: '가상 KPI', measure: 'm', unit: '쪽', start: 0, target: 10, log: {} }] } as never);
+  items: [{ id: 'k1', kind: '학업 결과', name: '가상 목표', measure: 'm', unit: '쪽', start: 0, target: 10, log: {} }] } as never);
 
-test('KPI: 본인 장만 고친다 (다른 학생 장은 그대로)', () => {
+test('목표: 본인 장만 고친다 (다른 학생 장은 그대로)', () => {
   const h = { ...base(), quarterKpis: [kpi('s1', '승인'), kpi('s2', '승인')] };
   const out = ok(run(h, { action: 'kpi', req: { op: 'log', itemId: 'k1', week: '2027-03-22', value: 3 } })) as QuarterKpi[];
   assert.equal(out.find(k => k.studentId === 's1')!.items[0].log['2027-03-22'], 3);
   assert.deepEqual(out.find(k => k.studentId === 's2'), h.quarterKpis[1]);
 });
-test('KPI: 마감 제출 뒤에는 값을 못 고친다 · 주는 서버의 오늘 기준(오지 않은 주 · 다른 쿼터 주는 거절, 지난 주는 받음)', () => {
+test('목표: 마감 제출 뒤에는 값을 못 고친다 · 주는 서버의 오늘 기준(오지 않은 주 · 다른 쿼터 주는 거절, 지난 주는 받음)', () => {
   const log = (week: string, status = '승인') => run({ ...base(), quarterKpis: [kpi('s1', status)] }, { action: 'kpi', req: { op: 'log', itemId: 'k1', week, value: 3 } });
   assert.ok('error' in log('2027-03-22', '마감 제출'));
   assert.ok('error' in log('2027-03-29')); // 오늘(3/22) 뒤

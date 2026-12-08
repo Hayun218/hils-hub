@@ -440,8 +440,12 @@ export interface QuarterKpi {
   closedBy?: string;
   presentation?: { grade: string; note?: string; by: string; at: string };
   history: { at: string; by: string; text: string; toStudent?: boolean }[];
+  /** 성장 목표 변경 요청서 (오더 AD 나 4): 승인 뒤 학생은 목표를 직접 못 고치고 요청한다. 한 번에 하나, 끝난 요청은 이력에 한 줄 */
+  changeRequest?: KpiChangeRequest;
   updatedAt: string;
 }
+export type KpiChangeField = 'target' | 'measure' | 'name';
+export interface KpiChangeRequest { itemId: string; field: KpiChangeField; from: string; to: string; why: string; at: string; status: '대기' | '승인' | '반려'; note?: string; by?: string; decidedAt?: string }
 
 /** 학생이 면담 전에 보내는 것 (기획 U3): 쿼터 정기 면담 전 자기 평가, 또는 따로 면담 신청.
  *  추가 진단평가는 쿼터 정기 면담에서 신청한다 (제20조 · 별표 7) — wantDiagnosis로 함께 보낸다 */

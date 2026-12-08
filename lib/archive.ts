@@ -80,7 +80,7 @@ export async function studentArchive(s: Student, hub: HubState, mode: ArchiveMod
     const yk = kpis.filter(k => k.period.startsWith(y));
     // 쿼터 돌아보기(제출된 것)도 같은 문서에 (KPI 장이 없는 쿼터도) — 오더 Q
     const yr = (hub.interviewRequests || []).filter(r => r.studentId === s.id && r.kind === '자기 평가' && r.period.startsWith(y) && reflectionSubmitted(r));
-    if (yk.length || yr.length) edu(y).file('쿼터 KPI.docx', await kpiDocx(s, y, yk, periodOf(today()), yr, tname));
+    if (yk.length || yr.length) edu(y).file('쿼터 성장 목표.docx', await kpiDocx(s, y, yk, periodOf(today()), yr, tname));
     const lifeRecs = open.filter(r => r.date.startsWith(y) && r.type !== 'interview');
     const pl = privRecs.filter(r => r.date.startsWith(y) && r.type !== 'interview');
     if (talk && pl.length) talk.file(`지도사유_${y}학년도.docx`, await lifeDocx(s, y, pl, tname, '지 도 사 유'));
@@ -178,7 +178,7 @@ ${hub.prayers[r.period] ? `<h2>기도제목</h2><p>${esc(hub.prayers[r.period])}
     '폴더 구조',
     '- 학적/ : 학생정보, 졸업·수료 지표 점검, 입학서류, 검정고시(성적표 원본 포함), 졸업 심사표',
     '- NNNN학년도/ : 학교생활기록부',
-    '  - 교과/ : 진단평가, 성적표, 쿼터 KPI, 학습 진도 보고서(쿼터별)',
+    '  - 교과/ : 진단평가, 성적표, 쿼터 성장 목표, 학습 진도 보고서(쿼터별)',
     '  - 생활/ : 출석부, 생활기록(상점·벌점)',
     '- 졸업과제/ : 독서록·포트폴리오 등 제출물 (올린 원본 그대로)',
     ...(keepAll

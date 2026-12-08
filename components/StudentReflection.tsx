@@ -94,7 +94,7 @@ export function QuarterReflection({ period, young, open, mine, metrics, kpiItems
       <p className="stu-sub">이번 쿼터 기록을 보고 써요.</p>
       <ReflectionMetrics m={metrics} />
       {!young && kpiItems.length > 0 && <div className="rf-sec">
-        <p className="rf-sec-h">KPI마다 — 이렇게 된 까닭 · 내가 한 것</p>
+        <p className="rf-sec-h">목표마다 — 이렇게 된 까닭 · 내가 한 것</p>
         {kpiItems.map(k => (
           <label key={k.id} className="stu-field"><span>{k.name}</span>
             <textarea rows={2} value={v.notes[k.id] || ''} disabled={ro} onBlur={autoDraft} onChange={e => setV({ ...v, notes: { ...v.notes, [k.id]: e.target.value } })} /></label>

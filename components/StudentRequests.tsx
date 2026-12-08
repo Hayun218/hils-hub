@@ -8,15 +8,17 @@ import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { toast } from '@/lib/toast';
 import { saveFeedback, reflectionSubmitted } from '@/lib/quarterReflection';
-import type { CertRequest, InterviewRequest } from '@/lib/types';
+import type { CertRequest, InterviewRequest, QuarterKpi } from '@/lib/types';
+import { CHANGE_LABEL, staffKpi } from '@/lib/quarterKpi';
+import KpiChangeDecide from './KpiChangeDecide';
 import { Badge, FilterChips } from './ui';
 
-export type ReqKind = '자기 평가' | '면담 신청' | '추가 진단 신청' | '증명서 신청';
+export type ReqKind = '자기 평가' | '면담 신청' | '추가 진단 신청' | '증명서 신청' | '성장 목표 변경 요청';
 export type ReqStatus = '대기' | '확인' | '면담 완료' | '승인' | '반려' | '발급';
-export interface ReqRow { key: string; kind: ReqKind; sid: string; at: string; status: ReqStatus; r?: InterviewRequest; c?: CertRequest }
+export interface ReqRow { key: string; kind: ReqKind; sid: string; at: string; status: ReqStatus; r?: InterviewRequest; c?: CertRequest; k?: QuarterKpi }
 
 /** 학생 신청 줄: 한 자기 평가 장에서 추가 진단 신청은 따로 한 줄 (처리하는 사람 · 결정이 달라서) */
-export function requestRows(reqs: InterviewRequest[] = [], certs: CertRequest[] = []): ReqRow[] {
+export function requestRows(reqs: InterviewRequest[] = [], certs: CertRequest[] = [], kpis: QuarterKpi[] = []): ReqRow[] {
   const rows: ReqRow[] = [];
   for (const r of reqs) {
     if (r.kind === '면담 신청') rows.push({ key: r.id, kind: '면담 신청', sid: r.studentId, at: r.createdAt, status: r.status === '면담 완료' ? '면담 완료' : '대기', r });
@@ -25,6 +27,7 @@ export function requestRows(reqs: InterviewRequest[] = [], certs: CertRequest[] 
       if (r.wantDiagnosis) rows.push({ key: `${r.id}-d`, kind: '추가 진단 신청', sid: r.studentId, at: r.createdAt, status: r.diagnosisDecision || (r.status === '면담 완료' ? '면담 완료' : '대기'), r });
     }
   }
+  for (const k of kpis) if (k.changeRequest) rows.push({ key: `kpi-${k.id}-${k.changeRequest.at}`, kind: '성장 목표 변경 요청', sid: k.studentId, at: k.changeRequest.at, status: k.changeRequest.status, k });
   for (const c of certs) if (c.studentId) rows.push({ key: c.id, kind: '증명서 신청', sid: c.studentId, at: c.requestedAt, status: c.status === '신청' ? '대기' : c.status === '발급' ? '발급' : '반려', c });
   return rows.sort((a, b) => (a.status === '대기' ? 0 : 1) - (b.status === '대기' ? 0 : 1) || b.at.localeCompare(a.at));
 }
@@ -36,7 +39,7 @@ export default function StudentRequests({ onInterview }: { onInterview: (r: Inte
   const hub = useHub();
   const [filter, setFilter] = useState<'대기' | '전체'>('대기');
   const [open, setOpen] = useState<string | null>(null);
-  const all = requestRows(hub.interviewRequests, hub.certRequests).filter(x => hub.students.some(s => s.id === x.sid));
+  const all = requestRows(hub.interviewRequests, hub.certRequests, hub.quarterKpis).filter(x => hub.students.some(s => s.id === x.sid));
   const list = filter === '대기' ? all.filter(x => x.status === '대기') : all;
   const name = (id: string) => hub.students.find(s => s.id === id)?.name || '';
   const row = open ? all.find(x => x.key === open) : undefined;
@@ -52,7 +55,7 @@ export default function StudentRequests({ onInterview }: { onInterview: (r: Inte
             <tr key={x.key} className="row-link" onClick={() => setOpen(x.key)}>
               <td className="small date">{md(x.at)}</td>
               <td><b>{name(x.sid)}</b></td>
-              <td className="small">{x.kind}{x.r && x.kind !== '면담 신청' ? <span className="muted"> · {Number(x.r.period.slice(6))}쿼터</span> : ''}{x.c ? <span className="muted"> · {x.c.kind}</span> : ''}</td>
+              <td className="small">{x.kind}{x.k ? <span className="muted"> · {Number(x.k.period.slice(6))}쿼터</span> : ''}{x.r && x.kind !== '면담 신청' ? <span className="muted"> · {Number(x.r.period.slice(6))}쿼터</span> : ''}{x.c ? <span className="muted"> · {x.c.kind}</span> : ''}</td>
               <td><Badge tone={TONE[x.status]}>{x.status}</Badge></td>
               <td className="chev">›</td>
             </tr>
@@ -78,7 +81,8 @@ function RequestView({ row, name, onBack, onInterview }: { row: ReqRow; name: st
     ? [['과목', r.wantDiagnosis], ['함께 보낸 질문', r.ask]]
     : row.kind === '면담 신청' ? [['이야기하고 싶은 것', r.ask]]
     : [['잘한 것', r.good], ['어려웠던 것', r.hard], ['다음 쿼터에 바꿀 것', r.next], ['묻고 싶은 것', r.ask], ['추가 진단평가 신청', r.wantDiagnosis]])
-    : row.c ? [['증명서', row.c.kind], ['용도', row.c.purpose], ['제출처', row.c.submitTo]] : [];
+    : row.c ? [['증명서', row.c.kind], ['용도', row.c.purpose], ['제출처', row.c.submitTo]]
+    : row.k?.changeRequest ? (() => { const c = row.k!.changeRequest!; const it = row.k!.items.find(x => x.id === c.itemId); return [['목표', it?.name], ['바꿀 것', CHANGE_LABEL[c.field]], ['지금', c.from], ['바꿀 값', c.to], ['까닭', c.why], ['반려 사유', c.note]] as [string, string | undefined][]; })() : [];
   const decide = (d: '승인' | '반려') => {
     if (!r) return;
     if (d === '반려' && !note.trim()) { setErr('반려 사유를 적어 주세요'); return; }
@@ -89,7 +93,7 @@ function RequestView({ row, name, onBack, onInterview }: { row: ReqRow; name: st
     <div className="req-view">
       <div className="paper-top no-print"><button className="btn sm" onClick={onBack}>← 목록</button></div>
       <h2 className="req-title">{name} · {row.kind} <Badge tone={TONE[row.status]}>{row.status}</Badge></h2>
-      <p className="small muted" style={{ marginTop: 0 }}>{r ? `${r.period.slice(0, 4)}학년도 ${Number(r.period.slice(6))}쿼터 · ` : ''}{row.at.slice(0, 10)} 받음</p>
+      <p className="small muted" style={{ marginTop: 0 }}>{r || row.k ? `${(r || row.k)!.period.slice(0, 4)}학년도 ${Number((r || row.k)!.period.slice(6))}쿼터 · ` : ''}{row.at.slice(0, 10)} 받음</p>
       <dl className="req-body">
         {lines.filter(([, v]) => v && String(v).trim()).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
         {r?.diagnosisNote && <div><dt>반려 사유</dt><dd>{r.diagnosisNote}</dd></div>}
@@ -115,6 +119,12 @@ function RequestView({ row, name, onBack, onInterview }: { row: ReqRow; name: st
         </div>
         <p className="tiny muted">시행은 면담 교사와 과목 교사가 함께 정해 주세요. 레벨 이동은 다음 쿼터 첫 주입니다. (제20조)</p>
       </div>}
+      {row.kind === '성장 목표 변경 요청' && row.k && <KpiChangeDecide bare k={row.k} onDecide={op => {
+        const cur = (hub.quarterKpis || []).find(x => x.id === row.k!.id);
+        const out = staffKpi(cur, op, { sid: row.sid, period: row.k!.period, by, byName: auth.me?.name || '교사', now: now(), calling: false });
+        if ('error' in out) { toast(out.error, 'error'); return; }
+        hub.saveQuarterKpi(out); toast(`${name} 변경 요청 ${op.op === 'approveChange' ? '승인' : '반려'}`, 'ok'); onBack();
+      }} />}
       {row.kind === '증명서 신청' && <div className="req-act"><Link className="btn" href="/admin/certificates">증명서 화면에서 처리 ›</Link></div>}
       {r?.diagnosisDecision && row.kind === '추가 진단 신청' && <p className="small muted">{r.diagnosisDecision} · {hub.teacherName(r.diagnosisBy || '') || ''} {r.diagnosisAt ? md(r.diagnosisAt) : ''}</p>}
     </div>

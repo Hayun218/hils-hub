@@ -558,6 +558,7 @@ create table if not exists quarter_kpis (  -- 쿼터 KPI (학생 × 쿼터 한 �
   closed_by uuid references staff (id),
   presentation jsonb,                           -- {grade: 우수|충족|보완, note, by, at}
   history jsonb not null default '[]',          -- [{at, by, text, toStudent}]
+  change_request jsonb,                         -- 성장 목표 변경 요청서 {itemId, field: target|measure|name, from, to, why, at, status: 대기|승인|반려, note, by, decidedAt} (오더 AD)
   updated_at timestamptz not null default now(),
   unique (student_id, period)
 );

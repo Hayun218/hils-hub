@@ -90,7 +90,7 @@ export default function GradRecords({ students, initial, onPick }: { students: S
             <h2><Link href={`/students/${s.id}`}>{s.name}</Link></h2>
             <p>{s.classGroup || s.schoolLevel} · {TRACK_LABEL[t]} 목표 · 지표 충족 {sum.met}/{sum.total}</p>
             {/* 쿼터 KPI (묶음 K5): 확정된 장만, 쿼터마다 "1쿼터 달성 78% · 발표 충족". 없으면 줄을 뺀다 (check 학적 권장) */}
-            {kpiLine(hub.quarterKpis || [], s.id) !== '—' && <p className="rec-kpi">쿼터 KPI · {kpiLine(hub.quarterKpis || [], s.id)}</p>}
+            {kpiLine(hub.quarterKpis || [], s.id) !== '—' && <p className="rec-kpi">쿼터 성장 목표 · {kpiLine(hub.quarterKpis || [], s.id)}</p>}
           </div>
         </header>
 

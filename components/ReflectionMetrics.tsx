@@ -15,7 +15,7 @@ export default function ReflectionMetrics({ m, teacher }: { m: QuarterMetrics; t
     <div className="rf-metrics">
       {/* 교사 점검 창은 KPI 숫자를 위 표에서 한 번만 보인다 (check Q 반드시 4) */}
       {!teacher && m.kpis.length > 0 && <div className="rf-group">
-        <p className="rf-group-h">내가 적은 KPI 값</p>
+        <p className="rf-group-h">내가 적은 목표 값</p>
         <ul className="rf-kpis">{m.kpis.map(k => {
           const logged = k.byWeek.some(v => v !== null);
           return (

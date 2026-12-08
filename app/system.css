@@ -1973,3 +1973,6 @@ table.t.t-2line td { height: var(--table-row-h-2); }
 .req-act { display: grid; gap: 8px; margin-top: 8px; }
 .req-act textarea { width: 100%; }
 @media screen and (max-width: 760px) { .req-table col.c-date { width: 52px; } .req-table col.c-student { width: 76px; } .req-table col.c-status { width: 84px; } }
+/* 성장 목표 변경 요청 결정 (오더 AD 나 4) */
+.kpi-change { display: grid; gap: 6px; margin: 12px 0; padding: 12px 14px; border-radius: 10px; background: var(--bg-secondary, #F7F7F8); }
+.kpi-change p { margin: 0; }
