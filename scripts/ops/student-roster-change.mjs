@@ -5,7 +5,12 @@
 //   기본으로 고치는 모음은 students(그 학생 한 줄) · schoolRecords(studentId가 그 id인 기록). 그 밖 모음에서 나오면 아무것도 쓰지 않고 멈춘다.
 //   넓히려면 --also <모음> (여러 번 가능, 목록 모음이면 studentId가 그 id인 항목을 뺀다. --also private 는 studentId가 그 id인 private:* 줄을 지운다).
 //   넓힌 모음에서도 그 학생 항목 밖에 id가 남으면 멈춘다.
-// - 계정(Supabase Auth · profiles)은 건드리지 않는다. dry-run에 "연결된 계정 N개"만 알린다(지울지는 하윤이 따로 정한다).
+//   목록이 아닌 모음(학생 id가 열쇠인 모음 등)은 --also로도 넓힐 수 없다 — 멈추고 그렇게 알린다.
+// - 계정(Supabase Auth · profiles)은 --remove로는 건드리지 않는다. dry-run에 "연결된 계정 N개"만 알린다.
+// - --delete-account-of <학생 id> (명시할 때만, 혼자 써도 된다): profiles에서 student_id가 그 id인 계정이 정확히 1개이고 role=student일 때만
+//   Auth 사용자를 지운다(profiles 줄은 on delete cascade로 같이 지워짐). 교직원 계정이거나 2개 이상이면 멈춘다.
+//   **계정 삭제는 --restore로 되돌릴 수 없다.** 지우기 전 profiles 줄을 백업 파일에 넣는다(비밀번호는 없음).
+//   되살릴 때는 관리자가 계정 · 권한 화면에서 새로 만든다. 출력에는 login_id · 이름을 쓰지 않는다(건수 · role만).
 // - --add-trial "이름:성별:기숙|통학:출생연도": 앱의 입학 화면에서 문의 → 상담 → 체험으로 넘긴 학생과 같은 모양으로 한 줄
 //   (id 's' + 7자, status 체험입학, admission { stage 체험, inquiredAt · trialFrom = 오늘 }, history [{ 오늘, 체험입학, note 체험 }]).
 //   반(classGroup)은 비워 둔다(앱의 입학 화면도 반을 정하지 않는다 — 입학 처리 때 정함). 출생연도는 꼭 있어야 한다:
@@ -18,32 +23,43 @@
 //   node scripts/ops/student-roster-change.mjs <.env.local> <백업 폴더> --remove <학생 id> [--remove <학생 id> …] [--also <모음> …] [--apply]
 //   node scripts/ops/student-roster-change.mjs <.env.local> <백업 폴더> --add-trial "이름:남|여:기숙|통학:YYYY" [--apply]
 //   (둘을 한 번에 줘도 된다)
+//   node scripts/ops/student-roster-change.mjs <.env.local> <백업 폴더> --delete-account-of <학생 id> [--apply]
 //   node scripts/ops/student-roster-change.mjs <.env.local> <백업 폴더> --restore <백업 파일> [--apply]
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve, sep } from 'node:path';
+// 백업 폴더는 어떤 git 작업 폴더 안도 안 된다. 백업 파일은 권한 600.
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const BASE = ['students', 'schoolRecords']; // --remove가 늘 고쳐도 되는 모음 (--also로만 넓힌다)
 const args = process.argv.slice(2);
 const [envPath, backupDir] = args;
 let addSpec = '', restore = '';
-const removeIds = [], also = [];
+const removeIds = [], also = [], accountOf = [];
 const flags = new Set();
 for (let i = 2; i < args.length; i++) {
   if (args[i] === '--remove') removeIds.push((args[++i] || '').trim());
   else if (args[i] === '--also') also.push((args[++i] || '').trim());
+  else if (args[i] === '--delete-account-of') accountOf.push((args[++i] || '').trim());
   else if (args[i] === '--add-trial') addSpec = args[++i] || '';
   else if (args[i] === '--restore') restore = args[++i] || '';
   else flags.add(args[i]);
 }
 const apply = flags.has('--apply');
 const die = m => { console.log(m); process.exit(1); };
-if (!envPath || !backupDir || (!removeIds.length && !addSpec && !restore) || (restore && (removeIds.length || addSpec)))
-  die('사용: node scripts/ops/student-roster-change.mjs <.env.local> <백업 폴더> [--remove <학생 id> …] [--also <모음> …] [--add-trial "이름:성별:기숙|통학:출생연도"] [--apply] | --restore <백업 파일> [--apply]');
+if (!envPath || !backupDir || (!removeIds.length && !addSpec && !accountOf.length && !restore) || (restore && (removeIds.length || addSpec || accountOf.length)))
+  die('사용: node scripts/ops/student-roster-change.mjs <.env.local> <백업 폴더> [--remove <학생 id> …] [--also <모음> …] [--add-trial "이름:성별:기숙|통학:출생연도"] [--delete-account-of <학생 id> …] [--apply] | --restore <백업 파일> [--apply]');
 
 const repo = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const out = resolve(backupDir);
 if (out === repo || out.startsWith(repo + sep)) die('백업 폴더는 저장소 밖이어야 합니다');
+{ // 다른 워크트리 · 다른 git 저장소 안도 거부 (있는 가장 가까운 상위 폴더에서 git에 묻는다)
+  let p = out; while (!existsSync(p) && dirname(p) !== p) p = dirname(p);
+  let inGit = false;
+  try { execFileSync('git', ['-C', p, 'rev-parse', '--is-inside-work-tree'], { stdio: 'pipe' }); inGit = true; } catch { /* git 밖 */ }
+  if (inGit) die('백업 폴더가 git 작업 폴더 안입니다 — 저장소 밖 폴더를 주세요');
+}
+const restoreCmd = f => `되돌리기: node scripts/ops/student-roster-change.mjs ${envPath} ${backupDir} --restore ${f} --apply`;
 
 const env = Object.fromEntries(readFileSync(envPath, 'utf8').split('\n')
   .filter(l => /^[A-Z_]+=/.test(l)).map(l => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1).trim().replace(/^"|"$/g, '')]; }));
@@ -83,6 +99,7 @@ const asList = (row, k) => { if (!row || !Array.isArray(row.value)) die(`hub_kv�
 if (restore) {
   const b = JSON.parse(readFileSync(restore, 'utf8'));
   if (b.kind !== 'student-roster-change') die('이 스크립트의 백업 파일이 아닙니다');
+  if (b.deletedAccounts?.length) console.log(`이 백업에서 지운 계정 ${b.deletedAccounts.length}개는 되돌리지 않습니다 — 관리자가 계정 · 권한 화면에서 새로 만드세요`);
   const plans = [];
   const keys = [...new Set([...Object.keys(b.removed || {}), ...(b.addedId ? ['students'] : [])])];
   for (const k of keys) {
@@ -122,9 +139,16 @@ const allowPrivate = also.includes('private');
 const isPrivate = k => k.startsWith('private:');
 
 if (removeIds.length) {
-  const allRes = await fetch(`${url}/rest/v1/hub_kv?select=key,value,updated_at`, { headers: H });
-  if (!allRes.ok) die(`조회 실패 ${allRes.status}`);
-  const allRows = await allRes.json();
+  // 줄 한도(PostgREST 기본 1000)에 잘리지 않게 500줄씩 끝까지 읽는다
+  const allRows = [];
+  for (let from = 0; ; from += 500) {
+    const r = await fetch(`${url}/rest/v1/hub_kv?select=key,value,updated_at&order=key`, { headers: { ...H, Range: `${from}-${from + 499}`, 'Range-Unit': 'items' } });
+    if (!r.ok) die(`조회 실패 ${r.status}`);
+    const part = await r.json();
+    allRows.push(...part);
+    if (part.length < 500) break;
+  }
+  console.log(`hub_kv ${allRows.length}줄을 훑음`);
   let stop = false;
   for (const id of removeIds) {
     if (!/^[A-Za-z0-9_-]+$/.test(id)) die(`학생 id 형식이 아닙니다: ${id}`);
@@ -137,9 +161,11 @@ if (removeIds.length) {
     const linked = prof.ok ? (await prof.json()).length : -1;
     const privHits = hits.filter(h => isPrivate(h.key));
     const listHits = hits.filter(h => !isPrivate(h.key));
-    console.log(`지울 학생 ${id}: 상태 ${target[0].status} · 나온 곳 ${listHits.map(h => `${h.key} ${h.n}`).join(' · ') || '없음'}${privHits.length ? ` · 비공개 줄 ${privHits.length}줄` : ''} · 연결된 계정 ${linked < 0 ? '확인 못 함' : `${linked}개`} (계정은 건드리지 않음)`);
+    console.log(`지울 학생 ${id}: 상태 ${target[0].status} · 나온 곳 ${listHits.map(h => `${h.key} ${h.n}`).join(' · ') || '없음'}${privHits.length ? ` · 비공개 줄 ${privHits.length}줄` : ''} · 연결된 계정 ${linked < 0 ? '확인 못 함' : `${linked}개`} (--remove는 계정을 건드리지 않음${accountOf.includes(id) ? ', 아래 --delete-account-of' : ''})`);
 
     for (const h of listHits) {
+      const isList = Array.isArray(allRows.find(x => x.key === h.key)?.value);
+      if (!isList) { console.log(`  멈춤: ${h.key}에 ${h.n}곳 — 목록이 아닌 모음이라 --also로도 못 넓힘(화면에서 정리하거나 manager에게)`); stop = true; continue; }
       if (!allowed.has(h.key)) { console.log(`  멈춤: ${h.key}에 ${h.n}곳 — 넓히려면 --also ${h.key}`); stop = true; continue; }
       const L = await getList(h.key);
       const mine = h.key === 'students' ? L.cur.filter(x => x.id === id) : L.cur.filter(x => x && x.studentId === id);
@@ -181,26 +207,50 @@ if (addSpec) {
   console.log(`넣을 학생 ${addedId}: 체험입학 · ${gender} · ${life} · ${st.schoolLevel} · 반 없음(입학 처리 때 정함)`);
 }
 
+// 계정 삭제 (명시한 학생만, 학생 계정 1개일 때만). login_id · 이름은 출력하지 않는다
+const accounts = []; // 지울 profiles 줄 (백업용, 비밀번호 없음)
+for (const id of accountOf) {
+  if (!/^[A-Za-z0-9_-]+$/.test(id)) die(`학생 id 형식이 아닙니다: ${id}`);
+  const r = await fetch(`${url}/rest/v1/profiles?student_id=eq.${encodeURIComponent(id)}&select=*`, { headers: H });
+  if (!r.ok) die(`계정 조회 실패 ${r.status}`);
+  const ps = await r.json();
+  const roles = ps.map(p => p.role).join(', ') || '없음';
+  if (ps.length !== 1) die(`${id}에 연결된 계정이 ${ps.length}개(role ${roles}) — 정확히 1개일 때만 지웁니다. 아무것도 쓰지 않았습니다`);
+  if (ps[0].role !== 'student') die(`${id}에 연결된 계정 role이 ${ps[0].role} — 학생 계정만 지웁니다. 아무것도 쓰지 않았습니다`);
+  accounts.push(ps[0]);
+  console.log(`지울 계정: 학생 ${id}에 연결된 계정 1개 · role student · 상태 ${ps[0].status || '-'}`);
+}
+if (accounts.length) console.log(`주의: 계정 삭제는 --restore로 되돌릴 수 없습니다(로그인 사용자 자체를 지움). 백업에는 profiles 줄만 남고 비밀번호는 없습니다. 되살리려면 관리자가 계정 · 권한 화면에서 새로 만듭니다`);
+
 const changedLists = [...lists.entries()].filter(([, L]) => L.row && JSON.stringify(L.cur) !== JSON.stringify(L.row.value));
-if (!changedLists.length && !deletedRows.length) { console.log('바뀌는 것이 없어 쓰지 않았습니다'); process.exit(0); }
-console.log(`바뀌는 모음: ${changedLists.map(([k, L]) => `${k} ${L.row.value.length}건이 ${L.cur.length}건`).join(' · ')}${deletedRows.length ? ` · 지우는 비공개 줄 ${deletedRows.length}` : ''}`);
+if (!changedLists.length && !deletedRows.length && !accounts.length) { console.log('바뀌는 것이 없어 쓰지 않았습니다'); process.exit(0); }
+console.log(`바뀌는 것: ${[...changedLists.map(([k, L]) => `${k} ${L.row.value.length}건이 ${L.cur.length}건`), ...(deletedRows.length ? [`지우는 비공개 줄 ${deletedRows.length}`] : []), ...(accounts.length ? [`지우는 학생 계정 ${accounts.length}`] : [])].join(' · ')}`);
 if (!apply) { console.log('dry-run: 쓰지 않았습니다. 쓰려면 --apply'); process.exit(0); }
 
 mkdirSync(out, { recursive: true });
 const savedAt = new Date().toISOString();
 const file = resolve(out, `hub_kv-student-roster-${savedAt.replace(/[:.]/g, '-')}.json`);
 writeFileSync(file, JSON.stringify({ kind: 'student-roster-change', savedAt, removedIds: removeIds, addedId: addedId || undefined, removed, deletedRows,
-  rows: changedLists.map(([k, L]) => ({ key: k, updated_at: L.row.updated_at, value: L.row.value })) }, null, 2));
+  deletedAccounts: accounts, // 되돌리기 대상 아님(기록용)
+  rows: changedLists.map(([k, L]) => ({ key: k, updated_at: L.row.updated_at, value: L.row.value })) }, null, 2), { mode: 0o600 });
 console.log(`백업: ${file}`);
 
 // students를 먼저 쓴다(학생이 빠지면 화면에서 그 학생 기록도 안 보인다), 그다음 다른 모음, 비공개 줄
 const order = changedLists.sort(([a], [b]) => (a === 'students' ? -1 : b === 'students' ? 1 : 0));
 for (const [k, L] of order) {
   const e = await writeRow(L.row, L.cur);
-  if (e) die(`${k}: ${e}${k !== 'students' ? ' — 앞 모음은 이미 바뀌었습니다. --restore로 되돌리거나 다시 실행하세요' : ''} (백업은 남아 있음)`);
+  if (e) die(`${k}: ${e}${k !== 'students' ? ' — 앞 모음은 이미 바뀌었습니다' : ''} (백업은 남아 있음)\n${restoreCmd(file)}`);
   console.log(`${k}: 적용했습니다`);
 }
-for (const d of deletedRows) { const e = await deleteRow(d); if (e) die(`${d.key}: ${e} (백업은 남아 있음)`); }
+for (const d of deletedRows) { const e = await deleteRow(d); if (e) die(`${d.key}: ${e} — 앞 것은 이미 바뀌었습니다 (백업은 남아 있음)\n${restoreCmd(file)}`); }
 if (deletedRows.length) console.log(`비공개 줄 ${deletedRows.length}줄을 지웠습니다`);
+// 계정은 기록을 다 고친 뒤 마지막에 (되돌릴 수 없으므로)
+for (const p of accounts) {
+  const w = await fetch(`${url}/auth/v1/admin/users/${encodeURIComponent(p.id)}`, { method: 'DELETE', headers: H });
+  if (!w.ok) die(`계정 삭제 실패 ${w.status} (기록 변경은 이미 적용됨, 백업은 남아 있음)`);
+  const left = await fetch(`${url}/rest/v1/profiles?id=eq.${encodeURIComponent(p.id)}&select=id`, { headers: H });
+  const n = left.ok ? (await left.json()).length : -1;
+  console.log(`학생 ${p.student_id}의 계정을 지웠습니다 (profiles 남은 줄 ${n < 0 ? '확인 못 함' : n})`);
+}
 if (addedId) console.log(`넣은 학생 id: ${addedId} (roster.csv에 넣을 때 이 id)`);
 console.log('열린 화면에는 실시간으로 들어갑니다');

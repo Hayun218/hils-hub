@@ -8,14 +8,23 @@
 --         node scripts/ops/student-roster-change.mjs <.env.local> <레포 밖 백업 폴더> \
 --           --remove <학생 id> [--remove <학생 id> …] [--also <모음> …] [--add-trial "이름:남|여:기숙|통학:출생연도"]
 --         → 학생마다 그 id가 나온 모음 · 건수, 비공개 줄 수, 연결된 계정 수(알림만)를 보이고, 바뀌는 모음 건수를 보인다. 쓰지 않음.
+--         → hub_kv를 500줄씩 끝까지 읽는다(줄 한도에 잘리지 않음, 읽은 줄 수 출력).
 --         → students · schoolRecords 밖 모음(비공개 private:* 포함)에서 그 id가 나오면 "멈춤"을 보이고 아무것도 쓰지 않는다.
+--            목록이 아닌 모음(학생 id가 열쇠인 모음 등)은 --also로도 넓힐 수 없다고 알린다.
 --            manager가 보고 범위를 정하면 --also <모음>(목록 모음: studentId가 그 id인 항목을 뺀다) · --also private(그 학생의 private:* 줄을 지운다)로만 넓힌다.
 --            넓힌 모음에서도 그 학생 항목 밖(다른 항목이 그 id를 가리킴)에 나오면 멈춘다.
 --         → --add-trial: 앱 입학 화면에서 체험으로 넘긴 학생과 같은 모양(id s+7자, 체험입학, admission 체험 · 오늘, 학적 이력 한 줄).
 --            출생연도 필수(없으면 화면에 "만 NaN세"), 반은 비움(입학 처리 때 정함), 같은 이름의 재학 · 진행 중 학생이 있으면 멈춤.
+--      c. 계정 삭제(명시할 때만): --delete-account-of <학생 id>  (혼자 써도 된다)
+--         → profiles에서 student_id가 그 id인 계정이 정확히 1개 · role=student일 때만. 교직원 계정이거나 0 · 2개 이상이면 멈춘다.
+--         → Auth 사용자를 지우면 profiles 줄은 on delete cascade로 같이 지워진다. 기록 변경을 다 쓴 뒤 마지막에 지운다.
+--         → **계정 삭제는 --restore로 되돌릴 수 없다.** 백업 파일 deletedAccounts에 profiles 줄만 남는다(비밀번호 없음).
+--            되살릴 때는 관리자가 계정 · 권한 화면에서 새로 만든다. 출력에는 login_id · 이름을 쓰지 않는다(건수 · role · 상태만).
 --      b. 적용: 같은 명령 + --apply
+--         → 백업 폴더는 어떤 git 작업 폴더 안도 거부, 백업 파일은 권한 600.
 --         → 바뀌는 줄 전체와 지운 항목을 <백업 폴더>/hub_kv-student-roster-<시각>.json에 저장한 뒤, 줄마다 읽은 updated_at과 같을 때만 쓴다
---            (students 먼저, 다음 다른 모음, 마지막 비공개 줄). 넣은 학생 id를 출력한다(roster.csv에 같은 id로).
+--            (students 먼저, 다음 다른 모음, 비공개 줄, 마지막 계정). 넣은 학생 id를 출력한다(roster.csv에 같은 id로).
+--            중간에 실패하면 그 자리에서 --restore 명령 한 줄을 출력한다.
 --
 -- 3) 되돌리기 (먼저 --apply 없이 실행해 다시 넣을 건수를 본다)
 --    a. 스크립트(권장): node scripts/ops/student-roster-change.mjs <.env.local> <백업 폴더> --restore <백업 파일> --apply
@@ -26,6 +35,12 @@
 --    update public.hub_kv set value = '<백업 파일 rows[].value jsonb>'::jsonb, updated_at = now() where key = '<rows[].key>';
 --    insert into public.hub_kv (key, value, updated_at) values ('<deletedRows[].key>', '<deletedRows[].value>'::jsonb, now());
 --
--- 4) 바꾸지 않는 것: 로그인 계정(시험용 학생에 연결된 학생 계정 포함 — 지울지는 하윤이 따로 정한다), 파일 저장소(hub-files),
+-- 4) 바꾸지 않는 것: --delete-account-of로 명시하지 않은 로그인 계정, 파일 저장소(hub-files),
 --    reference/private/roster.csv(manager가 따로 고친다).
+--
+-- 5) 적용 기록 (이름 · id 없이)
+--    2026-12-08 14:16 manager: 914e574로 학생 2명 삭제(자퇴 1 · 시험용 1). dry-run → --also forms dry-run → --apply.
+--      students 22 → 20(남은 학생 모두 재학), schoolRecords 1 → 0(작성중 1건), forms 1 → 0(시험용 학생의 서식 1건).
+--      백업: 레포 밖 백업 폴더의 hub_kv-student-roster-2026-12-08T05-16-44-067Z.json (권한 600). 적용 뒤 읽기 전용 조회로 수 확인.
+--    남은 것: 시험용 학생 계정 삭제(--delete-account-of, check 검수 뒤 manager), 체험 입학 학생 추가(출생연도 대기).
 select 1; -- 이 파일은 절차 문서다. 실행할 SQL 없음
