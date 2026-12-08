@@ -24,7 +24,7 @@ export function StaffHR() {
   return (
     <>
       <CountStrip items={STATUS.map(s => ({ label: s, n: hub.teachers.filter(t => eff(t) === s).length, tone: s === '재직' ? 'ok' : s === '휴직' || s === '이직 예정' ? 'caution' : 'neutral' }))} />
-      {/* 퇴직 · 이직 예정인데 배정이 남아 있으면 표 위에 한 줄씩 (역할 탭 담임 경고와 같은 모양, 자동으로 바꾸지 않는다) */}
+      {/* 퇴직 · 이직 예정인데 배정이 남아 있으면 표 위에 한 줄씩 (자동으로 바꾸지 않는다) */}
       {hub.teachers.map(t => remainingWarning(t, hub, today)).filter(Boolean).map(w => <div key={w} className="callout gold small" style={{ margin: '12px 0 6px' }}>{w}</div>)}
       <div className="card no-line" style={{ padding: 0, overflowX: 'auto', marginTop: 12 }}>
         <table className="t">
@@ -41,7 +41,7 @@ export function StaffHR() {
                 <td>{st(t) === '퇴직' || st(t) === '이직 예정' ? <input className="input compact" type="date" value={t.leaveDate || ''} onChange={e => up({ leaveDate: e.target.value || undefined })} aria-label={st(t) === '퇴직' ? '퇴직일' : '이직 예정일 (비우면 미정)'} title={st(t) === '이직 예정' ? '비우면 미정. 이 날이 지나면 퇴직으로 봅니다' : undefined} /> : <span className="muted">–</span>}</td>
                 <td className="small" style={{ whiteSpace: 'nowrap' }}>{served(t.hireDate, eff(t) === '퇴직' ? t.leaveDate : undefined) || <span className="muted">–</span>}</td>
                 <td><CellInput className="input compact" style={{ width: 110 }} defaultValue={t.position || ''} onBlur={e => up({ position: e.target.value.trim() || undefined })} placeholder={t.role || '교사'} aria-label="직위" /></td>
-                <td><CellInput className="input compact" style={{ width: 200 }} defaultValue={t.duties || ''} onBlur={e => up({ duties: e.target.value.trim() || undefined })} placeholder="예: 영어 교과, 담임" aria-label="담당업무" /></td>
+                <td><CellInput className="input compact" style={{ width: 200 }} defaultValue={t.duties || ''} onBlur={e => up({ duties: e.target.value.trim() || undefined })} placeholder="예: 영어 교과, 생활교육" aria-label="담당업무" /></td>
                 <td><input className="input compact" type="date" value={t.birthDate || ''} onChange={e => up({ birthDate: e.target.value || undefined })} aria-label="생년월일" /></td>
                 <td><CellInput className="input compact" style={{ width: 200 }} defaultValue={t.address || ''} onBlur={e => up({ address: e.target.value.trim() || undefined })} aria-label="주소" /></td>
                 <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}><button className="btn sm primary" onClick={() => setCert(t)}>{eff(t) === '퇴직' ? '경력증명서' : '재직증명서'}</button></td>

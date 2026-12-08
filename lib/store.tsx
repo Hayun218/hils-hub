@@ -113,7 +113,6 @@ interface Hub extends HubState {
   setReportTemplate: (t: ReportTemplate) => void;
   updateTeacher: (id: string, patch: Partial<Teacher>) => void;
   removeTeacher: (id: string) => void;
-  setHomerooms: (map: Record<string, string>) => void;
   saveGed: (g: GedExam) => void;
   setCalendar: (c: HubState['calendar'], theme?: string) => void;
   saveSyllabus: (p: SyllabusPlan) => void;
@@ -351,7 +350,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
     setRoadmapProposal: (roadmapProposal) => setState(x => ({ ...x, roadmapProposal })),
     setReportTemplate: (reportTemplate) => setState(x => ({ ...x, reportTemplate })),
     updateTeacher: (id, patch) => setState(x => ({ ...x, teachers: x.teachers.map(t => (t.id === id ? { ...t, ...patch } : t)) })),
-    removeTeacher: (id) => setState(x => ({ ...x, teachers: x.teachers.filter(t => t.id !== id), students: x.students.map(s => (s.homeroom === id ? { ...s, homeroom: '' } : s)) })),
+    removeTeacher: (id) => setState(x => ({ ...x, teachers: x.teachers.filter(t => t.id !== id) })),
     saveTextbook: (t) => setState(x => ({ ...x, textbooks: upsert(x.textbooks, t) })),
     removeTextbook: (id) => setState(x => ({ ...x, textbooks: x.textbooks.filter(v => v.id !== id) })),
     saveDiagnostic: (d) => setState(x => ({ ...x, diagnostics: upsert(x.diagnostics, d) })),
@@ -398,7 +397,6 @@ export function HubProvider({ children }: { children: ReactNode }) {
     // 반려는 사유가 있어야 저장한다 (오더 C: 화면만이 아니라 저장 길에서도)
     saveCertRequest: (r) => { if (r.status === '반려' && !r.note?.trim()) return; setState(x => ({ ...x, certRequests: upsert(x.certRequests || [], r) })); },
     updateFinance: (fn) => setState(x => ({ ...x, ...fn(financeOf(x)) })),
-    setHomerooms: (map) => setState(x => ({ ...x, students: x.students.map(s => (map[s.id] !== undefined ? { ...s, homeroom: map[s.id] } : s)) })),
     cloud: {
       status: cloudStatus, message: cloudMsg,
       upload: async (onStep) => {

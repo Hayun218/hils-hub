@@ -19,7 +19,6 @@ export default function MyPage() {
   const [cert, setCert] = useState<{ kind: '재직증명서' | '경력증명서'; purpose: string }>({ kind: '재직증명서', purpose: '' });
   if (!me) return null;
   const teacher = hub.teachers.find(t => t.id === me.teacherId);
-  const homeroom = teacher ? hub.students.filter(s => s.status === '재학' && s.homeroom === teacher.id) : [];
   const isAdmin = can(me, 'admin');
   const perms = isAdmin ? ['관리자 (모든 권한)'] : PERMISSIONS.filter(p => p.key !== 'admin' && me.permissions.includes(p.key)).map(p => p.label);
   const myReqs = (hub.certRequests || []).filter(r => (me.teacherId ? r.teacherId === me.teacherId : r.requestedBy === me.name)).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
@@ -45,10 +44,9 @@ export default function MyPage() {
           <dt>아이디</dt><dd>{me.email}</dd>
           <dt>역할</dt><dd>{isAdmin ? '관리자(운영자)' : '교사'}{teacher?.role && teacher.role !== '교사' ? ` · ${teacher.role}` : ''}</dd>
           <dt>권한</dt><dd>{perms.join(', ') || <span className="muted">없음 · 관리자에게 요청하세요</span>}</dd>
-          <dt>담임</dt><dd>{teacher?.homeroomFor ? `${teacher.homeroomFor} 담임 · 학생 ${homeroom.length}명` : <span className="muted">-</span>}</dd>
           <dt>과목</dt><dd>{teacher?.subjects.join(', ') || <span className="muted">-</span>}</dd>
         </dl>
-        {!teacher && <p className="small muted">교사 명단과 연결되어 있지 않습니다. 관리자가 계정 화면에서 연결하면 담임 · 과목이 보입니다.</p>}
+        {!teacher && <p className="small muted">교사 명단과 연결되어 있지 않습니다. 관리자가 계정 화면에서 연결하면 과목이 보입니다.</p>}
       </section>
 
       <section className="me-sec">
