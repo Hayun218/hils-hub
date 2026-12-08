@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import type { RecordType, Student, StudentRecord } from '@/lib/types';
-import { today, MERIT_ITEMS, DEMERIT_ITEMS, demeritsInQuarter, guidanceCount, quarterOf, stageFor } from '@/lib/rules';
+import { today, MERIT_ITEMS, DEMERIT_ITEMS, demeritsInQuarter, guidanceCount, quarterOf, stageFor, stepLabel } from '@/lib/rules';
 import { Badge, FormLink } from './ui';
 import { defaultTeacher, optionLabel, pickable } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
@@ -24,7 +24,7 @@ export function RecordItem({ r, showStudent }: { r: StudentRecord; showStudent?:
   const d = r.data;
   const detail =
     r.type === 'merit' || r.type === 'demerit' ? `${r.type === 'merit' ? '+' : '−'}${d.points}점 · ${d.area}${d.action ? ` · ${d.action}` : ''}`
-    : r.type === 'incident' ? `${d.reason} · ${d.step}단계 · ${d.fact}`
+    : r.type === 'incident' ? `${d.reason} · ${stepLabel(d.step as number)} · ${d.fact}`
     : r.type === 'interview' ? [d.story, d.guidance, d.summary, d.promise && `합의: ${d.promise}`].filter(Boolean).join(' / ')
     : r.type === 'level' ? `${d.subject} ${d.from || '-'} → ${d.to}`
     : r.type === 'reading' ? `${d.category}${d.report ? ' · 보고서 제출' : ''}`
