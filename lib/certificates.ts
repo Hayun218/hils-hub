@@ -3,7 +3,7 @@
 import type { CalendarEvent, CertKind, CertRequest, CertificateIssue, HubState, SchoolInfo, Student } from './types';
 import { gradeLabel, quarterDeadline, today as kstToday } from './rules.ts';
 import { trackOf } from './graduation.ts';
-import { isRetired } from './staff.ts';
+import { isRetired, roleLabel } from './staff.ts';
 import { toast } from './toast.ts';
 
 export const STAFF_KINDS: CertKind[] = ['재직증명서', '경력증명서'];
@@ -115,7 +115,7 @@ export function certBody(hub: HubState, c: { kind: CertKind; teacherId?: string;
     const period = t.hireDate ? `${koDate(t.hireDate)} ~ ${retired ? koDate(t.leaveDate) : '현재'} (${served(t.hireDate, until)})` : '';
     return {
       title: c.kind, missing,
-      rows: [['성명', t.name, '생년월일', koDate(t.birthDate)], ['소속 / 학교명', school.name, '직위', t.position || t.role || '교사'], ['근무기간', period], ['담당업무', t.duties || ''], ['용도', c.purpose]],
+      rows: [['성명', t.name, '생년월일', koDate(t.birthDate)], ['소속 / 학교명', school.name, '직위', t.position || roleLabel(t.role)], ['근무기간', period], ['담당업무', t.duties || ''], ['용도', c.purpose]],
       sentence: `위 사람은 본 기관에서 위와 같이 ${retired ? '근무하였음을' : c.kind === '재직증명서' ? '재직하고 있음을' : '근무하고 있음을'} 증명합니다.`,
     };
   }

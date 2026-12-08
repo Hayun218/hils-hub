@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canRemoveTeacher, effectiveStatus, isRetired, isLeaving, pickable, optionLabel, statusLabel, remaining, leaveTodos } from './staff.ts';
+import { canRemoveTeacher, effectiveStatus, isRetired, isLeaving, pickable, optionLabel, statusLabel, remaining, leaveTodos, roleLabel } from './staff.ts';
 import type { HubState } from './types';
 import type { Teacher } from './types';
 
@@ -118,4 +118,12 @@ test('canRemoveTeacher: 어디에도 쓰이지 않은 교직원만 완전 삭제
   assert.equal(canRemoveTeacher('t-new', hub({}), [{ teacherId: 't-new' }]), false);
   // 다른 교직원 줄 자체는 쓰임이 아니다
   assert.equal(canRemoveTeacher('t-new', hub({})), true);
+});
+
+test('roleLabel: 저장 값 목사는 화면에 목사님, 나머지는 그대로, 비면 교사', () => {
+  assert.equal(roleLabel('목사'), '목사님');
+  assert.equal(roleLabel('학교장'), '학교장');
+  assert.equal(roleLabel('교사'), '교사');
+  assert.equal(roleLabel('행정'), '행정');
+  assert.equal(roleLabel(undefined), '교사');
 });

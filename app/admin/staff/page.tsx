@@ -6,7 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { useHub } from '@/lib/store';
 import { HOMEROOM_ON, assignHomerooms, homeroomWarnings } from '@/lib/homeroom';
 import { ROLE_HINTS } from '@/lib/strengths';
-import { canRemoveTeacher, effectiveStatus, isLeaving, isRetired, statusLabel } from '@/lib/staff';
+import { canRemoveTeacher, effectiveStatus, isLeaving, isRetired, roleLabel, statusLabel } from '@/lib/staff';
 import { today as kstToday } from '@/lib/rules';
 import type { EmployStatus, StaffRole, Teacher } from '@/lib/types';
 import { PageHead, ArtLink, Badge, ListTabs } from '@/components/ui';
@@ -71,7 +71,7 @@ export default function StaffPage() {
             const st = effectiveStatus(t, today);
             return (
               <ExpandItem key={t.id} id={t.id} open={open === t.id} onToggle={toggle}
-                title={<><b>{t.name.trim() || '새 교직원'}</b><span className="muted"> · {t.role || '교사'}</span></>}
+                title={<><b>{t.name.trim() || '새 교직원'}</b><span className="muted"> · {roleLabel(t.role)}</span></>}
                 meta={t.subjects.join(', ') || undefined}
                 end={<Badge tone={TONE[st]}>{statusLabel(t, today)}</Badge>}>
                 <StaffPanel t={t} fresh={t.id === fresh}
@@ -157,7 +157,7 @@ function StaffPanel({ t, fresh, onGone }: { t: Teacher; fresh: boolean; onGone: 
         {fresh && <p className="small muted" style={{ margin: '0 0 12px' }}>이름부터 적어 주세요. 이름 없이 닫으면 추가하지 않습니다.</p>}
         <div className="hr-grid">
           <label className="field">이름<input className="input" value={t.name} onChange={e => up({ name: e.target.value })} autoFocus={fresh} placeholder="이름" /></label>
-          <label className="field">역할<select className="input" value={t.role || '교사'} onChange={e => up({ role: e.target.value as StaffRole })}>{ROLES.map(r => <option key={r}>{r}</option>)}</select></label>
+          <label className="field">역할<select className="input" value={t.role || '교사'} onChange={e => up({ role: e.target.value as StaffRole })}>{ROLES.map(r => <option key={r} value={r}>{roleLabel(r)}</option>)}</select></label>
           {HOMEROOM_ON && <label className="field">담임<select className="input" value={t.homeroomFor || ''} onChange={e => up({ homeroomFor: (e.target.value || undefined) as Teacher['homeroomFor'] })}><option value="">안 함</option><option>초등</option><option>중고등</option></select></label>}
           <label className="field">과목<input className="input" defaultValue={t.subjects.join(', ')} onBlur={e => up({ subjects: list(e.target.value) })} placeholder="영어, 수학" /></label>
           <div className="field hr-wide">운영 영역

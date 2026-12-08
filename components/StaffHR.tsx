@@ -10,7 +10,7 @@ import { Badge, EmptyState } from './ui';
 import CellInput from './CellInput';
 import CertIssue, { reprintCert } from './CertIssue';
 import { koDate, served } from '@/lib/certificates';
-import { effectiveStatus, isRetired, remainingWarning, statusLabel } from '@/lib/staff';
+import { effectiveStatus, isRetired, remainingWarning, roleLabel, statusLabel } from '@/lib/staff';
 
 const STATUS: EmployStatus[] = ['재직', '휴직', '이직 예정', '퇴직'];
 
@@ -31,7 +31,7 @@ export function StaffHrFields({ t }: { t: Teacher }) {
       <label className="field">입사일<input className="input" type="date" value={t.hireDate || ''} onChange={e => up({ hireDate: e.target.value || undefined })} /></label>
       <label className="field">퇴직(예정)일<input className="input" type="date" value={t.leaveDate || ''} disabled={st !== '퇴직' && st !== '이직 예정'} onChange={e => up({ leaveDate: e.target.value || undefined })} title={st === '이직 예정' ? '비우면 미정. 이 날이 지나면 퇴직으로 봅니다' : undefined} /></label>
       <div className="field"><span>근속 <span className="tiny muted">자동</span></span><span className="hr-auto">{served(t.hireDate, effectiveStatus(t, today) === '퇴직' ? t.leaveDate : undefined) || '–'}</span></div>
-      <label className="field">직위<input className="input" defaultValue={t.position || ''} onBlur={e => up({ position: e.target.value.trim() || undefined })} placeholder={t.role || '교사'} /></label>
+      <label className="field">직위<input className="input" defaultValue={t.position || ''} onBlur={e => up({ position: e.target.value.trim() || undefined })} placeholder={roleLabel(t.role)} /></label>
       <label className="field">담당업무<input className="input" defaultValue={t.duties || ''} onBlur={e => up({ duties: e.target.value.trim() || undefined })} placeholder="예: 영어 교과, 생활교육" /></label>
       <label className="field">생년월일<input className="input" type="date" value={t.birthDate || ''} onChange={e => up({ birthDate: e.target.value || undefined })} /></label>
       <label className="field hr-wide">주소<input className="input" defaultValue={t.address || ''} onBlur={e => up({ address: e.target.value.trim() || undefined })} /></label>

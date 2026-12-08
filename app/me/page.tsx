@@ -9,6 +9,7 @@ import { useHub } from '@/lib/store';
 import { PERMISSIONS, can } from '@/lib/permissions';
 import { PageHead, EmptyState } from '@/components/ui';
 import { toast } from '@/lib/toast';
+import { roleLabel } from '@/lib/staff';
 
 export default function MyPage() {
   const auth = useAuth();
@@ -44,7 +45,7 @@ export default function MyPage() {
         <dl className="me-dl">
           <dt>이름</dt><dd>{me.name}</dd>
           <dt>아이디</dt><dd>{me.email}</dd>
-          <dt>역할</dt><dd>{isAdmin ? '관리자(운영자)' : '교사'}{teacher?.role && teacher.role !== '교사' ? ` · ${teacher.role}` : ''}</dd>
+          <dt>역할</dt><dd>{isAdmin ? '관리자(운영자)' : '교사'}{teacher?.role && teacher.role !== '교사' ? ` · ${roleLabel(teacher.role)}` : ''}</dd>
           <dt>권한</dt><dd>{perms.join(', ') || <span className="muted">없음 · 관리자에게 요청하세요</span>}</dd>
           {HOMEROOM_ON && <><dt>담임</dt><dd>{teacher?.homeroomFor ? `${teacher.homeroomFor} 담임 · 학생 ${homeroom.length}명` : <span className="muted">-</span>}</dd></>}
           <dt>과목</dt><dd>{teacher?.subjects.join(', ') || <span className="muted">-</span>}</dd>

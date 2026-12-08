@@ -152,3 +152,10 @@ test('증명서 발급일: 올해 1월 1일 ~ 오늘만, 앞날 · 다른 해 ·
   assert.equal(issueDateOf('2026-12-31', today), today); // 다른 해
   assert.equal(issueDateOf('2027-4-1', today), today);   // 꼴이 다름
 });
+
+test('certBody: 직위가 비고 역할이 목사면 직위 칸에 "목사님", 손으로 적은 직위는 그대로', () => {
+  const t = { id: 'tp', name: '가상 교직원', subjects: [], areas: [], role: '목사', hireDate: '2020-03-01', birthDate: '1970-01-01', duties: '신앙교육' };
+  const pos = (teacher: object) => certBody({ teachers: [teacher], students: [], schoolInfo: { name: '가상 학교', address: '가상 주소', phone: '', principal: '' } } as never, { kind: '재직증명서', teacherId: 'tp', purpose: '제출용' }, '2026-12-08').rows[1][3];
+  assert.equal(pos(t), '목사님');
+  assert.equal(pos({ ...t, position: '담임목사' }), '담임목사');
+});

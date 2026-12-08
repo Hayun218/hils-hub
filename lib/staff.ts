@@ -3,7 +3,7 @@
 // - 예정일(leaveDate)이 있는 이직 예정은 그날까지 재직, 다음 날부터 퇴직 취급 — 저장 값은 바꾸지 않고 계산한다.
 // - 퇴직: 새로 고르는 목록에서 빠진다. 저장된 기록의 이름은 그대로 보인다(teacherName은 퇴직자도 찾는다).
 // - 예전 표시 Teacher.leaving(다음 학년도 이직 예정)도 이직 예정으로 읽는다.
-import type { EmployStatus, HubState, Teacher } from './types';
+import type { EmployStatus, HubState, StaffRole, Teacher } from './types';
 import { HOMEROOM_ON } from './homeroomSwitch.ts';
 
 const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
@@ -19,6 +19,9 @@ export function effectiveStatus(t: Teacher, today: string): EmployStatus {
 }
 export const isRetired = (t: Teacher, today: string) => effectiveStatus(t, today) === '퇴직';
 export const isLeaving = (t: Teacher, today: string) => effectiveStatus(t, today) === '이직 예정';
+
+/** 역할 표시 이름 (하윤 2026-12-08): 저장 값 '목사'는 그대로 두고 화면에는 "목사님"으로. 나머지는 그대로 */
+export const roleLabel = (role?: StaffRole | string): string => role === '목사' ? '목사님' : role || '교사';
 
 /** 새로 고르는 목록: 퇴직은 빼되, 지금 고른 값(keep)은 남겨 저장된 기록이 그대로 보이게 */
 export function pickable(teachers: Teacher[], today: string, keep?: string | string[]): Teacher[] {
