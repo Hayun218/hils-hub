@@ -1979,3 +1979,6 @@ table.t.t-2line td { height: var(--table-row-h-2); }
 /* 생기부 기록 반영 확인 창 (오더 AD 나 5) */
 .sr-sync-list { margin: 4px 0 12px; padding-left: 18px; display: grid; gap: 4px; }
 .sr-sync-list label { display: inline; }
+/* 상점 · 벌점 빠른 줄: 교사 칸 오류 글이 줄 높이를 바꾸지 않게 (check 권장 2) */
+.quick-merit-row td { position: relative; }
+.quick-merit-row .quick-merit-err { position: absolute; left: 0; right: 0; top: 100%; margin: 2px 0 0; z-index: 2; white-space: nowrap; }

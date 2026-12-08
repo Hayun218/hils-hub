@@ -268,7 +268,7 @@ function DecideModal({ s, onClose, onPick }: { s: Student; onClose: () => void; 
     <div className="modal-bg" onClick={backdropClose(onClose)}>
       <div className="modal" onClick={e => e.stopPropagation()}>
         <h2>{s.name} 합격 여부</h2>
-        <p className="small muted" style={{ marginTop: 0 }}>체험 입학 최종 심사(별지 2)를 마쳤습니다. 결과를 고르세요. <ArtLink no={28} /></p>
+        <p className="small muted" style={{ marginTop: 0 }}>체험 입학 최종 심사(별지 2)를 마쳤습니다. 결과를 골라 주세요. <ArtLink no={28} /></p>
         <div className="seg" role="radiogroup" aria-label="결과">{(['합격', '불합격', '보류'] as Decision[]).map(x => <button key={x} type="button" role="radio" aria-checked={d === x} className={d === x ? 'on' : ''} onClick={() => setD(x)}>{x}</button>)}</div>
         <p className="small muted">{d === '합격' ? '다음은 학부모 서약서 및 동의서(별지 11)와 입학 처리입니다.' : '입학 목록 아래 "불합격 · 보류"로 옮겨집니다. 기록은 그대로 남습니다.'}</p>
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 18 }}>

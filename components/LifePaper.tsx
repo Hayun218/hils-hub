@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
-import { today, DEMERIT_ITEMS, MERIT_ITEMS, accumulation, demeritsInQuarter, guidanceCount, meritsInQuarter, quarterOf, stageFor } from '@/lib/rules';
+import { today, schoolYear, DEMERIT_ITEMS, MERIT_ITEMS, accumulation, demeritsInQuarter, guidanceCount, meritsInQuarter, quarterOf, stageFor } from '@/lib/rules';
 import { ArtLink } from './ui';
 import CellInput from './CellInput';
 import { defaultTeacher, optionLabel, pickable } from '@/lib/staff';
@@ -17,7 +17,13 @@ export default function LifePaper({ sheet, onSheet, studentId, onSaved }: { shee
   const auth = useAuth();
   const [sid, setSid] = useState(studentId || '');
   const [date, setDate] = useState(today());
-  const [author, setAuthor] = useState(() => defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId, ...homeroomAuthors(hub.students.find(x => x.id === studentId), hub.teachers)));
+  // 기본 교사 = 로그인한 교사(담임 스위치가 켜졌을 때는 담임도). 없으면 비워 두고 고르게 한다 — 상점 · 벌점 줄과 같은 규칙 (check 권장 3)
+  const [author, setAuthor] = useState(() => {
+    const id = defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId, ...homeroomAuthors(hub.students.find(x => x.id === studentId), hub.teachers));
+    return [auth.me?.teacherId, ...homeroomAuthors(hub.students.find(x => x.id === studentId), hub.teachers)].includes(id) ? id : '';
+  });
+  const [tErr, setTErr] = useState('');
+  const needTeacher = () => { if (author) return false; setTErr('교사를 골라 주세요.'); document.querySelector<HTMLSelectElement>('select[name="life-author"]')?.focus(); return true; };
   const students = hub.students.filter(x => x.status === '재학').sort((a, b) => a.name.localeCompare(b.name));
   const s = hub.students.find(x => x.id === sid);
   const q = quarterOf(date);
@@ -47,7 +53,7 @@ export default function LifePaper({ sheet, onSheet, studentId, onSaved }: { shee
   const next = stageFor(count + 1)!;
 
   const saveMerit = () => {
-    if (!s) return;
+    if (!s || needTeacher()) return;
     const triggers = kind === 'demerit' ? (item.area === '공동체' ? '제32조 행동' : item.area === '전자기기' ? '전자기기' : '') : '';
     const created = hub.addRecord({
       studentId: s.id, type: kind, date, title: item.label, author, private: false,
@@ -58,10 +64,10 @@ export default function LifePaper({ sheet, onSheet, studentId, onSaved }: { shee
     setPts(null); setMemo('');
   };
   const saveIncident = () => {
-    if (!s || !what.trim()) return;
+    if (!s || !what.trim() || needTeacher()) return;
     const fact = [what && `사실 관계: ${what}`, who && `목격자: ${who}`, said && `학생 진술: ${said}`].filter(Boolean).join(' / ');
     hub.addRecord({ studentId: s.id, type: 'incident', date, title: `${reason} 지도 사유`, author, private: true, data: { reason, fact, step: next.step, safety, place, others } });
-    onSaved(`${s.name} 지도 사유를 기록했습니다 → ${next.label} (${next.who})${safety ? ' · 오늘 보호자에게 알리세요' : ''}`);
+    onSaved(`${s.name} 지도 사유를 기록했습니다 → ${next.label} (${next.who})${safety ? ' · 오늘 보호자에게 알려 주세요' : ''}`);
     setWhat(''); setWho(''); setSaid(''); setSafety(false); setPlace(''); setOthers('');
   };
 
@@ -76,7 +82,8 @@ export default function LifePaper({ sheet, onSheet, studentId, onSaved }: { shee
   const teacherRow = (
     <tr>
       <th>{sheet === '상점·벌점' ? '기록 교사' : '발견·기록 교사'}</th>
-      <td colSpan={3}><select value={author} onChange={e => setAuthor(e.target.value)} aria-label="교사"><option value="">선택</option>{pickable(hub.teachers, todayKst(), author).map(t => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())}</option>)}</select></td>
+      <td colSpan={3}><select name="life-author" value={author} onChange={e => { setAuthor(e.target.value); setTErr(''); }} aria-label="교사" aria-invalid={!!tErr}><option value="">선택</option>{pickable(hub.teachers, todayKst(), author).map(t => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())}</option>)}</select>
+        {tErr && <p className="field-err" role="alert">{tErr}</p>}</td>
     </tr>
   );
 
@@ -87,7 +94,7 @@ export default function LifePaper({ sheet, onSheet, studentId, onSaved }: { shee
       {sheet === '상점·벌점' ? (
         <>
           <h1 className="paper-title">상 점 · 벌 점 기 록</h1>
-          <div className="paper-sub">{s ? `${s.name} · ${q}쿼터 상점 ${merits}점 · 벌점 ${demerits}점` : '학생을 고르세요'}</div>
+          <div className="paper-sub">{s ? `${s.name} · ${q}쿼터 상점 ${merits}점 · 벌점 ${demerits}점` : '학생을 골라 주세요.'}</div>
           <table className="paper-table"><tbody>
             {common}
             <tr>
@@ -123,7 +130,7 @@ export default function LifePaper({ sheet, onSheet, studentId, onSaved }: { shee
       ) : (
         <>
           <h1 className="paper-title">생 활 지 도 기 록</h1>
-          <div className="paper-sub">{s ? `${s.name} · 학년도 누적 지도 ${count}건 → 이번은 ${next.label}` : '학생을 고르세요'}</div>
+          <div className="paper-sub">{s ? `${s.name} · 학년도 누적 지도 ${count}건 → 다음 지도 ${next.label}` : '학생을 골라 주세요.'}</div>
           <table className="paper-table"><tbody>
             {common}
             <tr><th>장소</th><td><CellInput value={place} onChange={e => setPlace(e.target.value)} aria-label="장소" /></td><th>관련 학생</th><td><CellInput value={others} onChange={e => setOthers(e.target.value)} aria-label="관련 학생" /></td></tr>
@@ -146,7 +153,7 @@ export default function LifePaper({ sheet, onSheet, studentId, onSaved }: { shee
             </tbody></table>
           </section>
           <table className="paper-table"><tbody>
-            <tr><th>면담 단계 <span className="tiny muted" style={{ fontWeight: 400 }}>자동</span></th><td>{next.label} · 이번 학년도 {count + 1}건째 <ArtLink no={33} /></td></tr>
+            <tr><th>면담 단계 <span className="tiny muted" style={{ fontWeight: 400 }}>자동</span></th><td>{next.label} · {schoolYear()}학년도 {count + 1}건째 <ArtLink no={33} /></td></tr>
             <tr><th>안전 사안</th><td><label className="check small"><input type="checkbox" checked={safety} onChange={e => setSafety(e.target.checked)} /> 안전 관련 사안 · 당일 보호자 통보</label>{safety && <div className="tiny muted" style={{ marginTop: 4 }}>오늘 보호자에게 알려 주세요. (제33조 ④)</div>}</td></tr>
           </tbody></table>
           <div className="paper-actions no-print">

@@ -6,7 +6,7 @@ import { toast } from '@/lib/toast';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
-import { today, QUARTER_LABEL, accumulation, demeritsInQuarter, stepLabel, guidanceCount, lateDishes, meritsInQuarter, quarterOf, stageFor } from '@/lib/rules';
+import { today, schoolYear, QUARTER_LABEL, accumulation, demeritsInQuarter, stepLabel, guidanceCount, lateDishes, meritsInQuarter, quarterOf, stageFor } from '@/lib/rules';
 import LifePaper, { type Sheet } from '@/components/LifePaper';
 import QuickMerit from '@/components/QuickMerit';
 import type { StudentRecord } from '@/lib/types';
@@ -147,10 +147,10 @@ function Life() {
 
           {byStudent && <div className="table-wrap">
             <FilterBar><ClassFilter value={cls} onChange={v => { setCls(v); setOpenSid(''); }} /></FilterBar>
-            <p className="tiny muted" style={{ margin: '0 0 8px' }}>{q}쿼터 누적과 결과 · 별표 8 제4호</p>
+            <p className="tiny muted" style={{ margin: '0 0 8px' }}>상점 · 벌점은 {q}쿼터 누적(별표 8 제4호), 면담 단계는 {schoolYear()}학년도 지도 사유 건수(제33조)입니다.</p>
             <table className="t small t-fixed life-sum">
               <colgroup><col /><col className="c-num" /><col className="c-num" /><col className="c-result" /></colgroup>
-              <thead><tr><th>이름</th><th className="num">상점</th><th className="num">벌점</th><th>결과</th></tr></thead>
+              <thead><tr><th>이름</th><th className="num">상점</th><th className="num">벌점</th><th>면담 단계 · 다음</th></tr></thead>
               <tbody>
                 {allRows.map(({ s, m, d, g }) => {
                   const st = stageFor(g);
@@ -166,7 +166,7 @@ function Life() {
                         <td className="tiny">{st ? <Badge tone={st.step >= 3 ? 'red' : 'orange'}>{st.label}</Badge> : accumulation(m, d).demerit || (m ? '메릿마켓' : '')}</td>
                       </tr>
                       {open && <tr className="row-detail"><td colSpan={4}>
-                        {mineRecs.length === 0 ? <span className="small muted">이번 쿼터 기록 없음</span> : <ul className="life-sum-list">
+                        {mineRecs.length === 0 ? <span className="small muted">{q}쿼터 기록 없음</span> : <ul className="life-sum-list">
                           {mineRecs.map(r => <li key={r.id} className="small"><span className="muted">{r.date.slice(5).replace('-', '/')}</span> {r.type === 'merit' ? `상점 +${r.data.points}` : r.type === 'demerit' ? `벌점 ${r.data.points}` : '지도 사유'} · {r.title}{r.data.note ? ` · ${String(r.data.note)}` : ''}</li>)}
                         </ul>}
                         <div style={{ marginTop: 6 }}><Link className="tiny" href={`/students/${s.id}`}>학생 상세 ›</Link></div>

@@ -52,8 +52,8 @@ function QuickMeritRow({ onSaved, onClose, studentId }: { onSaved: (recordId: st
   const save = () => {
     const s = hub.students.find(x => x.id === sid);
     // 빠진 칸 = 단추는 늘 눌리고 그 칸 아래 한 줄 + 그 칸 포커스 (패턴 4-1)
-    if (!s) { setErr('학생을 고르세요'); first.current?.focus(); return; }
-    if (!author) { setTErr('교사를 고르세요'); teacherRef.current?.focus(); return; }
+    if (!s) { setErr('학생을 골라 주세요.'); first.current?.focus(); return; }
+    if (!author) { setTErr('교사를 골라 주세요.'); teacherRef.current?.focus(); return; }
     const triggers = kind === 'demerit' ? (item.area === '공동체' ? '제32조 행동' : item.area === '전자기기' ? '전자기기' : '') : '';
     const created = hub.addRecord({
       studentId: s.id, type: kind, date, title: item.label, author, private: false,
@@ -102,7 +102,7 @@ function QuickMeritRow({ onSaved, onClose, studentId }: { onSaved: (recordId: st
           <option value="">교사</option>
           {pickable(hub.teachers, today(), author).map(t => <option key={t.id} value={t.id}>{optionLabel(t, today())}</option>)}
         </select>
-        {tErr && <p className="field-err" role="alert">{tErr}</p>}
+        {tErr && <p className="field-err quick-merit-err" role="alert">{tErr}</p>}
       </td>
       <td className="num nowrap">
         <button type="button" className="btn sm ghost" onClick={onClose}>닫기</button>

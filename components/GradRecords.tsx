@@ -209,7 +209,7 @@ function AddRow({ studentId, kinds, present, titleHolder, extra, onClose }: { st
   useEffect(() => { titleRef.current?.focus(); }, []);
   const add = async () => {
     // 빠진 칸 = "추가"는 늘 눌리고 칸 아래 한 줄 + 포커스 (패턴 4-1, check 학적 권장)
-    if (!name) { setErr(`${titleHolder}을 적거나 파일을 고르세요`.replace('목을', '목을')); titleRef.current?.focus(); return; }
+    if (!name) { setErr(`${titleHolder}을 적거나 파일을 골라 주세요.`); titleRef.current?.focus(); return; }
     if (bad) { setErr('포트폴리오는 PDF만 올립니다'); return; }
     setErr('');
     setBusy(true);

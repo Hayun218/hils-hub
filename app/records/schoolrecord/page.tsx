@@ -341,7 +341,7 @@ function Sheet({ d, head, att, up, ro, busy, draft, guideAll = false, example = 
       <Sec n={8} title="행동특성 및 종합의견" {...sec} help={hint('behavior', <p>{EXAMPLE.behavior}</p>)}>
         <TextBox value={d.behavior} onChange={v => up({ behavior: v })} limit={LIMITS.behavior} ro={ro} busy={busy} draft={draft} section="행동특성 및 종합의견" />
       </Sec>
-      {!example && <p className="tiny muted no-print">AI 초안은 학생 이름을 &apos;학생&apos;으로 바꾸고 비공개 기록(지도 사유·지도 면담)은 빼고 보냅니다. 초안은 반드시 교사가 사실과 맞는지 확인하고 고칩니다. 글자 수 한도는 해당 학년도 기재요령으로 확인하세요.</p>}
+      {!example && <p className="tiny muted no-print">AI 초안은 학생 이름을 &apos;학생&apos;으로 바꾸고 비공개 기록(지도 사유·지도 면담)은 빼고 보냅니다. 초안은 반드시 교사가 사실과 맞는지 확인하고 고칩니다. 글자 수 한도는 해당 학년도 기재요령으로 확인해 주세요.</p>}
     </div>
   );
 }

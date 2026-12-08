@@ -140,7 +140,7 @@ function KpiPage() {
             );
           })}
           {/* 빈 상태는 다음 할 일로 (I-5) */}
-          {shown.length === 0 && <tr><td colSpan={5} className="empty-cell">{!rows.length ? '조건에 맞는 학생이 없습니다. 반을 바꿔 보세요.'
+          {shown.length === 0 && <tr><td colSpan={5} className="empty-cell">{!rows.length ? '조건에 맞는 학생이 없습니다. 반을 바꿔 주세요.'
             : tab === '승인 · 평가 대기' ? (() => { const left = rows.filter(r => inTab('미작성 · 작성 중 · 반려', r.st)).length; return <>승인 · 평가를 기다리는 목표가 없습니다.{left > 0 && <> <button type="button" className="linklike" onClick={() => setTab('미작성 · 작성 중 · 반려')}>미작성 · 작성 중 · 반려 {left}명 ›</button></>}</>; })()
             : '이 상태의 학생이 없습니다.'}</td></tr>}
         </tbody>

@@ -136,7 +136,7 @@ export function IncidentForm({ s, onDone }: { s: Student; onDone: (m: string) =>
     if (!fact.trim()) return;
     hub.addRecord({ studentId: s.id, type: 'incident', date: b.date, title: `${reason} 지도 사유`, author: b.author, private: true, data: { reason, fact, step: next.step, safety } });
     setFact(''); setSafety(false);
-    onDone(`지도 사유를 기록했습니다 → ${next.label} (${next.who}). 그 주 안에 면담하세요.${safety ? ' 안전 사안: 오늘 보호자에게 알리세요 (제33조 제4항).' : ''}`);
+    onDone(`지도 사유를 기록했습니다 → ${next.label} (${next.who}). 그 주 안에 면담해 주세요.${safety ? ' 안전 사안은 오늘 보호자에게 알려 주세요. (제33조 제4항)' : ''}`);
   };
 
   return (

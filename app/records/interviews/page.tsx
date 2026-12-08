@@ -126,7 +126,7 @@ function Interviews() {
         <div className="paper-wrap">
           <div className="paper-top no-print">
             <button className="btn sm" onClick={() => (dirty.current ? setAskLeave(true) : leave())}>← 목록</button>
-            {askLeave && <ConfirmDialog title="적어 둔 글이 사라집니다. 목록으로 갈까요?" ok="목록으로" danger onOk={leave} onClose={() => setAskLeave(false)}><p className="small">저장하려면 취소하고 아래 저장 버튼을 누르세요.</p></ConfirmDialog>}
+            {askLeave && <ConfirmDialog title="적어 둔 글이 사라집니다. 목록으로 갈까요?" ok="목록으로" danger onOk={leave} onClose={() => setAskLeave(false)}><p className="small">저장하려면 취소하고 아래 저장 버튼을 눌러 주세요.</p></ConfirmDialog>}
             {flash && <span className="callout gold small">{flash}</span>}
           </div>
           {req && !openRec && <div className="callout small iv-from-req">
@@ -174,7 +174,7 @@ function Interviews() {
                   <td className="chev">›</td>
                 </tr>
               ))}
-              {all.length === 0 && <tr><td colSpan={5} className="empty-cell">아직 면담 일지가 없습니다. 위 오른쪽 “+ 새 면담 일지”로 첫 기록을 남기세요.</td></tr>}
+              {all.length === 0 && <tr><td colSpan={5} className="empty-cell">아직 면담 일지가 없습니다. 위 오른쪽 “+ 새 면담 일지”로 첫 기록을 남겨 주세요.</td></tr>}
             </tbody>
           </table>
         </div>
