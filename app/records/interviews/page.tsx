@@ -9,7 +9,7 @@ import InterviewPaper from '@/components/InterviewPaper';
 import { fromRequestData, readFromRequest } from '@/lib/interviewRequest';
 import { useSearchParams } from 'next/navigation';
 import { useFormRoute } from '@/lib/useFormRoute';
-import { PageHead, Badge, FilterChips, ListTabs, Select, ConfirmDialog } from '@/components/ui';
+import { PageHead, Badge, FilterChips, ListTabs, Select, askDiscard } from '@/components/ui';
 import StudentRequests, { requestRows } from '@/components/StudentRequests';
 import { toast } from '@/lib/toast';
 import { TOPICS, matchInterview, readInterview } from '@/lib/interviewKind';
@@ -29,7 +29,6 @@ function Interviews() {
   const [kind, setKind] = useState<Kind>('전체');
   const [topic, setTopic] = useState<Topic>('전체');
   const dirty = useRef(false); // 쓰는 중인 면담 일지에 적어 둔 글이 있는가
-  const [askLeave, setAskLeave] = useState(false);
   const leave = () => { dirty.current = false; setWriting(false); setOpenId(null); setFromReq(null); }; // 주제로 거르기 (진로 상담만 모아 보기)
   const params = useSearchParams();
   const [sid, setSid] = useState(params.get('student') || '');
@@ -46,7 +45,7 @@ function Interviews() {
     open: writing, params: { form: '1' },
     onBack: () => leave(),
     onOpen: () => { setOpenId(null); setFromReq(null); setWriting(true); }, // 앞으로 가기로 오면 새 양식 (check U3 권장 2)
-    dirty: () => dirty.current, askLeave: () => setAskLeave(true),
+    dirty: () => dirty.current, askLeave: () => askDiscard(leave, !!openRec), // 공통 확인 창 하나 (check AE 2라운드 반드시 2)
   });
   // 목록 ↔ 쓰기: 열면 맨 위, 목록으로 돌아오면 보던 자리 (생기부와 같은 규칙)
   const listY = useRef(0);
@@ -125,8 +124,7 @@ function Interviews() {
       {writing ? (
         <div className="paper-wrap">
           <div className="paper-top no-print">
-            <button className="btn sm" onClick={() => (dirty.current ? setAskLeave(true) : leave())}>← 목록</button>
-            {askLeave && <ConfirmDialog title="적어 둔 글이 사라집니다. 목록으로 갈까요?" ok="목록으로" danger onOk={leave} onClose={() => setAskLeave(false)}><p className="small">저장하려면 취소하고 아래 저장 버튼을 눌러 주세요.</p></ConfirmDialog>}
+            <button className="btn sm" onClick={() => (dirty.current ? askDiscard(leave, !!openRec) : leave())}>← 목록</button>
             {flash && <span className="callout gold small">{flash}</span>}
           </div>
           {req && !openRec && <div className="callout small iv-from-req">

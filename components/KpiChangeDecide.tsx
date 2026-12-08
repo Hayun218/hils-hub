@@ -1,13 +1,15 @@
 'use client';
 // 성장 목표 변경 요청서 결정 (오더 AD 나 4): 쿼터 성장 목표 창과 면담 일지 "학생 신청" 탭이 같은 부품을 쓴다.
 // 승인 = 그 값으로 바뀌고 이력 한 줄(학생에게 보임), 반려 = 사유 필수.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CHANGE_LABEL, type StaffKpiOp } from '@/lib/quarterKpi';
 import type { QuarterKpi } from '@/lib/types';
 
-export default function KpiChangeDecide({ k, onDecide, bare }: { k: QuarterKpi; onDecide: (op: StaffKpiOp) => void; bare?: boolean }) {
+export default function KpiChangeDecide({ k, onDecide, bare, onDirty }: { k: QuarterKpi; onDecide: (op: StaffKpiOp) => void; bare?: boolean; onDirty?: (v: boolean) => void }) {
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState('');
+  // 반려 사유를 적는 중이면 화면을 떠날 때 묻는다 (부모의 useLeaveGuard로 알림)
+  useEffect(() => { onDirty?.(rejecting && !!note.trim()); }, [rejecting, note]); // eslint-disable-line react-hooks/exhaustive-deps
   const [err, setErr] = useState('');
   const c = k.changeRequest;
   if (!c || c.status !== '대기' || k.status !== '승인') return null;

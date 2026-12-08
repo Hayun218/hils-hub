@@ -1,6 +1,8 @@
 'use client';
 // 정기 업무 (기획 7장 7번): 주기마다 돌아오는 일(매주 · 매월 · 쿼터 · 학기 · 매년)과 문서 · 계약 만료(보험 · 임대차 · 점검)를 한 화면에.
 // 다음 기한은 lib/recurring.ts가 "마지막으로 한 날"에서 계산한다. "했음"을 누르면 다음 기한으로 넘어간다. 홈에 지난 것 · 곧 다가오는 것이 뜬다.
+import { ask } from '@/components/ui';
+import { askRemove } from '@/lib/messages';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useHub } from '@/lib/store';
@@ -42,7 +44,7 @@ export default function RoutinePage() {
   const docs = [...(hub.documents || [])].map(d => ({ d, st: expiryState(d, today), left: daysBetween(today, d.expiresAt) })).sort((a, b) => a.d.expiresAt.localeCompare(b.d.expiresAt));
   const late = tasks.filter(x => x.st === '지남').length, soon = tasks.filter(x => x.st === '곧').length;
   const expired = docs.filter(x => x.st === '만료').length, closing = docs.filter(x => x.st === '곧 만료').length;
-  const done = (t: RecurringTask) => { hub.saveDuty({ ...t, lastDone: today }); toast(`${t.title}: 했음 · 다음 ${md(nextDue({ ...t, lastDone: today }, today, hub.calendar))}`, 'ok'); };
+  const done = (t: RecurringTask) => { hub.saveDuty({ ...t, lastDone: today }); toast(`${t.title} 완료를 저장했습니다 · 다음 기한 ${md(nextDue({ ...t, lastDone: today }, today, hub.calendar))}`, 'ok'); };
 
   return (
     <div className="page flat">
@@ -158,7 +160,7 @@ function TaskModal({ t, onClose }: { t: RecurringTask | null; onClose: () => voi
           <label className="field">메모<input value={f.note || ''} onChange={e => set({ note: e.target.value || undefined })} /></label>
         </div>
         <div className="row modal-actions">
-          {t && <button className="btn ghost-danger" onClick={() => { if (confirm(`"${t.title}"을 지울까요?`)) { hub.removeDuty(t.id); onClose(); } }}>지우기</button>}
+          {t && <button className="btn ghost-danger" onClick={async () => { if (await ask(askRemove(`"${t.title}"`))) { hub.removeDuty(t.id); onClose(); } }}>삭제</button>}
           <span className="grow" />
           <button className="btn" onClick={onClose}>취소</button>
           <button className="btn primary" disabled={!f.title.trim()} onClick={save}>저장</button>
@@ -192,7 +194,7 @@ function DocModal({ d, onClose }: { d: SchoolDocument | null; onClose: () => voi
           <label className="field">메모<input value={f.note || ''} onChange={e => set({ note: e.target.value || undefined })} placeholder="예: 갱신 담당 보험사 연락처" /></label>
         </div>
         <div className="row modal-actions">
-          {d && <button className="btn ghost-danger" onClick={() => { if (confirm(`"${d.title}"을 지울까요?`)) { hub.removeDocument(d.id); onClose(); } }}>지우기</button>}
+          {d && <button className="btn ghost-danger" onClick={async () => { if (await ask(askRemove(`"${d.title}"`))) { hub.removeDocument(d.id); onClose(); } }}>삭제</button>}
           <span className="grow" />
           <button className="btn" onClick={onClose}>취소</button>
           <button className="btn primary" disabled={!ok} onClick={save}>저장</button>

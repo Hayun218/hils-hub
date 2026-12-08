@@ -1,4 +1,6 @@
 'use client';
+import { ask } from '@/components/ui';
+import { askDo } from '@/lib/messages';
 import { useMemo, useRef, useState } from 'react';
 import { LandscapePage, usePrintFit } from '@/components/usePrintFit';
 import { useHub } from '@/lib/store';
@@ -74,7 +76,7 @@ export default function DutyPage() {
           <label className="duty-inline">조장 최소 나이
             <input className="input" type="number" min={10} max={19} value={o.leaderAge} onChange={e => setO({ ...o, leaderAge: Number(e.target.value) })} />
           </label>
-          <button className="btn" onClick={() => { if (confirm('다시 섞으면 붙여 둔 당번표와 달라집니다. 섞을까요?')) setO({ ...o, seed: o.seed + 1 }); }}>다시 섞기</button>
+          <button className="btn" onClick={async () => { if (await ask(askDo('당번을 다시 섞으시겠습니까?', '다시 섞기', '붙여 둔 당번표와 달라집니다.'))) setO({ ...o, seed: o.seed + 1 }); }}>다시 섞기</button>
         </div>
         {kind === '청소' && (
           <div className="duty-zones">

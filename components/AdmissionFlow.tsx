@@ -6,6 +6,7 @@
 //  - AdmissionAction: 단계의 다음 할 일 단추 하나 (입학 화면 줄 · 학생 상세 공용) + 상담 일지 창 · 결과 정하기 창
 //  - 단계를 바꾸는 단추는 묻지 않고 바꾸고 알림에 되돌리기(지우기 규칙). 학적 이력은 store.updateStudent(withHistory)가 남긴다.
 import Link from 'next/link';
+import { UNDO } from '@/lib/messages';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useHub } from '@/lib/store';
@@ -13,11 +14,8 @@ import { useAuth } from '@/lib/auth';
 import { today } from '@/lib/rules';
 import { pickable } from '@/lib/staff';
 import { ro, stageOf } from '@/lib/admission';
-import {
-  STEPS, DOC_TITLE, WORD_TONE, canRedecide, decide, formHref, formOf, isClosed, nextAction, partWord, removeConsult, resume, saveConsult, startTrial, stepOf, wordOf,
-  type Action, type Decision, type DocNo, type Step, type Word,
-} from '@/lib/admissionFlow';
-import { nextPart, trialForms, trialHref, trialStatus } from '@/lib/trialForm';
+import { STEPS, DOC_TITLE, WORD_TONE, canRedecide, decide, formHref, formOf, isClosed, nextAction, partWord, removeConsult, resume, saveConsult, startTrial, stepOf, wordOf, type Action, type Decision, type DocNo, type Step, type Word, trialPeriod, trialLastWeek, setTrialPeriod, trialEndDefault } from '@/lib/admissionFlow';
+import { trialForms, trialHref, trialStatus } from '@/lib/trialForm';
 import { toast } from '@/lib/toast';
 import type { AdmissionConsult, Student } from '@/lib/types';
 import { ArtLink, backdropClose } from './ui';
@@ -32,12 +30,12 @@ function undoableChange(hub: ReturnType<typeof useHub>, s: Student, p: Partial<S
   const mine = (changeSeq.get(s.id) || 0) + 1;
   changeSeq.set(s.id, mine);
   toast(`${s.name}: ${msg}`, 'ok', {
-    label: '되돌리기',
+    label: UNDO,
     run: () => {
-      if (changeSeq.get(s.id) !== mine) { toast('그 뒤에 다시 바꾼 내용이 있어 되돌리지 않았습니다', 'info'); return; }
+      if (changeSeq.get(s.id) !== mine) { toast('그 뒤에 바꾼 내용이 있어 실행 취소하지 않았습니다', 'info'); return; }
       hub.updateStudent(s.id, prev);
       changeSeq.set(s.id, mine + 1);
-      toast('되돌렸습니다', 'ok');
+      toast('실행을 취소했습니다', 'ok');
     },
   });
 }
@@ -59,13 +57,21 @@ function docLine(s: Student, forms: ReturnType<typeof useHub>['forms'], no: DocN
   return <DocLine key={no} href={formHref(s.id, no)} label={`${DOC_TITLE[no]} (별지 ${no})`} word={wordOf(formOf(forms, s.id, no), nextNo === no)} optional={optional} />;
 }
 
-/** 별지 2 다섯 구역 줄 */
+/** 체험 입학: 체험 기간 한 줄 + 체험 입학 진단(별지 2) 한 줄 (오더 AE 가 — 진단은 마지막 주에 한 번 쓴다, 일찍 써도 막지 않음) */
 function TrialLines({ s, live }: { s: Student; live: boolean }) {
   const hub = useHub();
-  const st = trialStatus(trialForms(hub.forms, s.id).cur?.values);
-  const nx = live ? nextPart(st) : null;
-  return <>{st.map(p => <DocLine key={p.id} href={trialHref(s.id, p.id)} label={p.label} word={partWord(p.written, p.id === nx)}
-    extra={p.written ? [p.who, p.date].filter(Boolean).join(' · ') : undefined} />)}</>;
+  const f = trialForms(hub.forms, s.id).cur;
+  const p = trialPeriod(s.admission);
+  const fin = trialStatus(f?.values)[4];
+  const early = live && !f && !trialLastWeek(s.admission, today());
+  const [editing, setEditing] = useState(false);
+  return <>
+    {p && <li><div className="af-doc af-static"><span aria-hidden /><span className="af-doc-label">체험 기간</span><span className="af-doc-state">{md(p.from)} ~ {md(p.to)}{live && <> · <button type="button" className="linklike small" onClick={() => setEditing(true)}>고치기</button></>}</span></div></li>}
+    {editing && p && <TrialPeriodDialog title="체험 기간" ok="저장" from={p.from} to={p.to} onClose={() => setEditing(false)}
+      onSave={(f, t) => { const r = setTrialPeriod(s, f, t); if ('error' in r) return; hub.updateStudent(s.id, r); setEditing(false); toast('체험 기간을 고쳤습니다', 'ok'); }} />}
+    <DocLine href={trialHref(s.id)} label="체험 입학 진단 (별지 2)" word={wordOf(f, live && !early)}
+      extra={early ? '마지막 주에 작성합니다.' : fin.written ? [fin.who, fin.date].filter(Boolean).join(' · ') : undefined} />
+  </>;
 }
 
 export function AdmissionFlowSection({ s, onAdmit }: { s: Student; onAdmit: () => void }) {
@@ -85,13 +91,13 @@ export function AdmissionFlowSection({ s, onAdmit }: { s: Student; onAdmit: () =
     switch (step) {
       case '문의': return md(a?.inquiredAt);
       case '상담': return consults.length ? `상담 ${consults.length}회 · ${md(consults[0].date)}` : md(a?.consultAt);
-      case '체험 입학': return a?.trialFrom ? `${md(a.trialFrom)} 시작` : '';
+      case '체험 입학': { const p = trialPeriod(a); return p ? `${md(p.from)} ~ ${md(p.to)}` : ''; }
       case '합격 여부': return a?.stage === '합격' ? `합격 ${md(a.decidedAt)}` : '';
       default: return '';
     }
   };
   const later: Record<Step, string> = {
-    문의: '', 상담: '상담 일지 · 입학원서 · 자기소개서', '체험 입학': '체험 입학 진단 (별지 2) 3주',
+    문의: '', 상담: '상담 일지 · 입학원서 · 자기소개서', '체험 입학': '3주 · 마지막 주에 체험 입학 진단 (별지 2)',
     '합격 여부': '최종 심사를 마치면 고를 수 있습니다', 입학: '서약서 및 동의서 · 입학 처리',
   };
   const word9 = wordOf(formOf(forms, s.id, 9));
@@ -110,7 +116,7 @@ export function AdmissionFlowSection({ s, onAdmit }: { s: Student; onAdmit: () =
                 <span className="af-step-name">{step}</span>
                 <span className="af-step-note">
                   {state === 'closed' ? <b>{stageOf(s)} {md(a?.decidedAt)}</b>
-                    : state === 'done' ? doneLine(step) : state === 'later' ? (closed ? '' : later[step]) : step === '문의' ? `${md(a?.inquiredAt)}${a?.source ? ` · ${a.source}` : ''}` : step === '체험 입학' && a?.trialFrom ? `${md(a.trialFrom)} 시작` : ''}
+                    : state === 'done' ? doneLine(step) : state === 'later' ? (closed ? '' : later[step]) : step === '문의' ? `${md(a?.inquiredAt)}${a?.source ? ` · ${a.source}` : ''}` : ''}
                   {state === 'done' && step === '상담' && missing9 && <span className="af-miss"> · 입학원서 {word9}</span>}
                 </span>
               </div>
@@ -176,6 +182,35 @@ export function AdmissionDocsFold({ s }: { s: Student }) {
   );
 }
 
+/** 체험 기간 두 칸 (오더 AE 추가 2): 끝 기본값 = 시작 + 3주(끝을 손대기 전까지 시작을 따라감), 끝 < 시작이면 막고 한 줄 */
+function TrialPeriodDialog({ title, ok, from: f0, to: t0, onSave, onClose }: { title: string; ok: string; from: string; to?: string; onSave: (from: string, to: string) => void; onClose: () => void }) {
+  const [from, setFrom] = useState(f0);
+  const [to, setTo] = useState(t0 || trialEndDefault(f0));
+  const [touched, setTouched] = useState(!!t0);
+  const [err, setErr] = useState('');
+  const save = () => {
+    if (!from || !to) { setErr('시작과 끝 날짜를 모두 적어 주세요.'); return; }
+    if (to < from) { setErr('끝 날짜가 시작보다 빠릅니다.'); return; }
+    onSave(from, to);
+  };
+  return (
+    <div className="modal-bg" onClick={e => { if (e.target === e.currentTarget) onClose(); }} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
+      <div className="modal confirm-dialog" role="dialog" aria-modal="true" aria-label={title}>
+        <h2>{title}</h2>
+        <div className="confirm-body af-period">
+          <label className="field">시작<input className="input" type="date" value={from} autoFocus onChange={e => { setFrom(e.target.value); setErr(''); if (!touched && e.target.value) setTo(trialEndDefault(e.target.value)); }} /></label>
+          <label className="field">끝<input className="input" type="date" value={to} aria-invalid={!!err} onChange={e => { setTo(e.target.value); setTouched(true); setErr(''); }} /></label>
+          {err ? <p className="field-err" role="alert">{err}</p> : <p className="tiny muted">기본은 3주입니다. 마지막 주(끝 6일 전부터)에 체험 입학 진단을 씁니다.</p>}
+        </div>
+        <div className="row confirm-acts">
+          <button className="btn" onClick={onClose}>취소</button>
+          <button className="btn primary" onClick={save}>{ok}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** 단계의 다음 할 일 단추 하나 (+ 그 단추가 여는 창). 보류는 문의 · 상담 · 체험 입학 줄에서 옆 흐린 단추로 */
 export function AdmissionAction({ s, primary, onAdmit, admitHref, onChanged, withHold }: {
   s: Student; primary?: boolean; onAdmit?: () => void; admitHref?: string; onChanged?: () => void; withHold?: boolean;
@@ -183,6 +218,7 @@ export function AdmissionAction({ s, primary, onAdmit, admitHref, onChanged, wit
   const hub = useHub();
   const [consult, setConsult] = useState(false);
   const [deciding, setDeciding] = useState(false);
+  const [starting, setStarting] = useState(false);
   const act: Action | null = nextAction(s, hub.forms);
   const cls = `btn${primary ? ' primary' : ' sm'}`;
   const change = (p: Partial<Student>, msg: string) => { undoableChange(hub, s, p, msg); onChanged?.(); };
@@ -193,7 +229,9 @@ export function AdmissionAction({ s, primary, onAdmit, admitHref, onChanged, wit
     {hold && <button type="button" className="btn sm ghost" onClick={() => change(decide(s, '보류', today()), '보류로 바꿨습니다')}>보류</button>}
     {act.kind === 'href' && <Link className={cls} href={act.href}>{act.label}</Link>}
     {act.kind === 'consult' && <button type="button" className={cls} onClick={() => setConsult(true)}>{act.label}</button>}
-    {act.kind === 'start-trial' && <button type="button" className={cls} onClick={() => change(startTrial(s, today()), '체험 입학을 시작했습니다')}>{act.label}</button>}
+    {act.kind === 'start-trial' && <button type="button" className={cls} onClick={() => setStarting(true)}>{act.label}</button>}
+    {starting && <TrialPeriodDialog title="체험 입학 시작" ok="체험 입학 시작" from={today()} onClose={() => setStarting(false)}
+      onSave={(f, t) => { setStarting(false); change(startTrial(s, today(), t, f), '체험 입학을 시작했습니다'); }} />}
     {act.kind === 'decide' && <button type="button" className={cls} onClick={() => setDeciding(true)}>{act.label}</button>}
     {act.kind === 'resume' && <button type="button" className={cls} onClick={() => change(resume(s), '입학 절차를 다시 진행합니다')}>{act.label}</button>}
     {act.kind === 'resume' && canRedecide(s) && <button type="button" className="btn sm ghost" onClick={() => setDeciding(true)}>결과 바꾸기</button>}

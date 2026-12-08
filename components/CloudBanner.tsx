@@ -1,5 +1,7 @@
 'use client';
 // 운영 모드 안내 띠: Supabase가 비어 있으면 관리자에게 "이 브라우저 기록 올리기", 저장 오류는 바로 알린다.
+import { ask } from '@/components/ui';
+import { askDo } from '@/lib/messages';
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
@@ -16,7 +18,7 @@ export default function CloudBanner() {
   if (status !== 'empty') return null;
   const admin = can(auth.me, 'admin');
   const upload = async () => {
-    if (!confirm(`이 브라우저에 있는 기록(학생 ${hub.students.length}명 등)과 파일을 Supabase로 올릴까요?\n올린 뒤에는 모든 교사가 같은 기록을 봅니다. 이 브라우저의 기록은 지우지 않습니다.`)) return;
+    if (!await ask(askDo('이 브라우저의 기록을 Supabase로 올리시겠습니까?', '올리기', `학생 ${hub.students.length}명 등 기록과 파일을 모든 교사가 함께 보게 됩니다. 이 브라우저의 기록은 지우지 않습니다.`))) return;
     try { const m = await hub.cloud.upload(setStep); toast(m, 'ok'); setTimeout(() => location.reload(), 1500); }
     catch (e) { setStep(''); toast(`올리지 못했습니다: ${e instanceof Error ? e.message : e}`, 'error'); }
   };

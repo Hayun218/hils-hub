@@ -1,5 +1,7 @@
 'use client';
 // 학사일정: 2027 학사일정 포스터(reference/calendar)와 같은 모양의 월별 목록. 줄을 눌러 바로 고친다.
+import { ask } from '@/components/ui';
+import { askDo } from '@/lib/messages';
 import { useEffect, useRef, useState } from 'react';
 import { LandscapePage, usePrintFit } from '@/components/usePrintFit';
 import { useHub } from '@/lib/store';
@@ -34,9 +36,9 @@ export default function CalendarPage() {
   const [year, setYear] = useState(2027);
   const nextYear = Math.max(...dataYears, 2027) + 1;
   const img = !dataYears.includes(year) ? images.find(i => i.year === year) : undefined;
-  const startNext = () => {
+  const startNext = async () => {
     const prev = Math.max(...dataYears);
-    if (!confirm(`${prev}학년도 일정을 복사해 ${prev + 1}학년도를 시작할까요? 요일이 바뀌니 날짜를 꼭 확인하세요.`)) return;
+    if (!await ask(askDo(`${prev + 1}학년도 일정을 시작하시겠습니까?`, '시작', `${prev}학년도 일정을 복사합니다. 요일이 바뀌므로 날짜를 확인해 주세요.`))) return;
     const shift = (d?: string) => (d ? `${Number(d.slice(0, 4)) + 1}${d.slice(4)}` : undefined);
     const copy = list.filter(e => e.start.startsWith(String(prev))).map(e => ({ ...e, id: hub.newId('ev'), start: shift(e.start)!, end: shift(e.end) }));
     commit([...list, ...copy]);

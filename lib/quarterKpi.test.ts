@@ -1,9 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  achievement, currentOf, quarterRate, validateItems, sameStartTarget, canAcceptDraft, weekInQuarter,
-  kpiWindow, editedSinceReturn, shownStatus, studentKpi, staffKpi, kpiId, KPI_EXAMPLES, PRESENT_GRADES, dropStudents, missingFinal,
-} from './quarterKpi.ts';
+import { achievement, currentOf, quarterRate, validateItems, sameStartTarget, canAcceptDraft, weekInQuarter, kpiWindow, editedSinceReturn, shownStatus, studentKpi, staffKpi, kpiId, KPI_EXAMPLES, PRESENT_GRADES, dropStudents, missingFinal, KPI_MAX, numErrors, exampleItems } from './quarterKpi.ts';
 import type { CalendarEvent, KpiItem, QuarterKpi } from './types';
 
 const it = (o: Partial<KpiItem>): KpiItem => ({ id: 'a', kind: '학업 결과', name: '수학 단원', measure: '지금까지 통과한 단원 수', unit: '단원', start: 2, target: 6, log: {}, ...o });
@@ -38,14 +35,18 @@ test('쿼터 달성률은 모든 목표의 평균(100%에서 자름), 기록 없
   assert.equal(quarterRate({ items: [it({})] } as unknown as QuarterKpi), null);
 });
 
-test('예시 틀 그대로는 못 보낸다 · 출발 = 목표면 학생 보내기는 막고 교사 승인은 통과', () => {
+test('예시 틀 그대로는 못 보낸다 · 출발 = 목표면 학생 보내기 · 교사 승인 모두 막는다 (오더 AE 추가 4)', () => {
   assert.equal(validateItems([it({ name: '예시 · 독서 권수' })], false), '예시를 내 목표로 고쳐 주세요');
   assert.deepEqual(sameStartTarget([it({ start: 0, target: 0 })]), ['수학 단원']);
   const items = [it({ start: 3, target: 3 })];
   const r = studentKpi([], { op: 'send', items }, sctx());
-  assert.deepEqual(r, { error: '출발과 목표가 같아요' });
+  assert.deepEqual(r, { error: '출발과 목표 값이 같은 목표가 있어요' });
   const sheet: QuarterKpi = { id: kpiId('s1', '2027-Q1'), studentId: 's1', period: '2027-Q1', status: '검토 대기', items, history: [], updatedAt: 't' };
-  assert.equal(ok(staffKpi(sheet, { op: 'approve' }, tctx())).status, '승인');
+  assert.deepEqual(staffKpi(sheet, { op: 'approve' }, tctx()), { error: '출발과 목표 값이 같은 목표가 있습니다' });
+  // 교사 초안은 숫자가 비어도 넣을 수 있다(학생이 채움)
+  assert.equal(ok(staffKpi(undefined, { op: 'draft', items: [it({ start: null, target: null })] }, tctx())).items[0].start, null);
+  // 다 빈 줄은 초안에 넣지 않는다
+  assert.equal(ok(staffKpi(undefined, { op: 'draft', items: [it({}), it({ id: 'e', name: '', measure: '', unit: '', start: null, target: null })] }, tctx())).items.length, 1);
 });
 
 test('canAcceptDraft: 교사가 숫자까지 넣은 개별 초안만', () => {
@@ -63,10 +64,26 @@ test('주 경계: 개학 주 월요일(1/4)은 허용, 12/28 거절, 방학 주 
   assert.equal(weekInQuarter('2027-04-19', range), false);
 });
 
-test('검사: 1~3개 · 종류 중복 · 필수 칸 · 콜링 ③', () => {
+test('검사: 1~KPI_MAX개 · 구분은 겹쳐도 됨 · 필수 칸 · 숫자 지표 필수 · 콜링 ③ (오더 AE 추가)', () => {
+  assert.equal(KPI_MAX, 5);
   assert.equal(validateItems([], false), '목표를 하나 이상 적어 주세요');
-  assert.equal(validateItems([it({}), it({ id: 'b', kind: '학업 과정' }), it({ id: 'c', kind: '성장·진로' }), it({ id: 'd' })], false), '목표는 3개까지예요');
-  assert.equal(validateItems([it({}), it({ id: 'b' })], false), '종류마다 하나씩 적어요');
+  const six = Array.from({ length: 6 }, (_, i) => it({ id: `x${i}` }));
+  assert.equal(validateItems(six, false), '목표는 5개까지예요');
+  assert.equal(validateItems(six.slice(0, 5), false), null); // 5개 · 구분 겹침 허용
+  assert.equal(validateItems([it({}), it({ id: 'b' })], false), null);
+  // 빈 칸(null)은 숫자가 아니다. 0은 직접 적으면 인정
+  assert.equal(validateItems([it({ start: null })], false), '출발 · 목표는 숫자로 적어요');
+  assert.equal(validateItems([it({ start: 0, target: 3 })], false), null);
+  assert.deepEqual(numErrors(it({ start: null, target: null })), { start: '출발을 숫자로 적어 주세요.', target: '목표 값을 숫자로 적어 주세요.' });
+  assert.deepEqual(numErrors(it({ start: 2, target: 2 })), { target: '출발과 목표 값이 같습니다.' });
+  assert.deepEqual(numErrors(it({ unit: '' })), { unit: '단위를 적어 주세요.' });
+  assert.deepEqual(numErrors(it({})), {});
+  // 저장 길: 빈 칸은 0이 아니라 null로 남는다
+  const saved = studentKpi([], { op: 'save', items: [it({ start: null, target: null })] }, { sid: 's1', period: '2027-Q1', calling: false, now: 'n', week: '2027-01-04', finalOpen: false, range: { start: '2027-01-01', end: '2027-03-31' } });
+  assert.ok(!('error' in saved));
+  assert.equal((saved as QuarterKpi[])[0].items[0].start, null);
+  // 예시 초안은 숫자가 비어 있다 (0 · 0이 채워진 것처럼 보이지 않게)
+  assert.equal(exampleItems('초등')[0].start, null);
   assert.equal(validateItems([it({ name: '' })], false), '이름 · 측정 방법 · 단위를 적어 주세요');
   assert.equal(validateItems([it({ target: Number.NaN })], false), '출발 · 목표는 숫자로 적어요');
   assert.equal(validateItems([it({})], true), '콜링반은 성장·진로 목표가 꼭 있어야 해요');

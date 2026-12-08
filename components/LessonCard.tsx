@@ -1,4 +1,5 @@
 'use client';
+import { eul } from '@/lib/messages';
 import { ConfirmDialog } from './ui';
 // 교육과정 지도의 카드 둘 (오더 R 방향 전환): 지도에서 고른 과목 줄 바로 아래에 펼쳐진다.
 // - 수업 카드: 항목 – 내용 양식(왼쪽 라벨, 오른쪽 넓은 입력). 수업 이름 · 대상 · 시간 · 횟수(자유 글, 시간표와 잇지 않음) · 수업 방식 · 교재 · 평가 방법 · 통과 기준.
@@ -85,7 +86,7 @@ export function LessonCard({ rm, tid, editable, onChange, onClose }: { rm: Roadm
                   <div className="lc-level">
                     {editable ? <input className="lc-in one lv-name" data-row={i} value={l.name} placeholder="단계 (선택)" aria-label={`${i + 1}번째 줄 단계 이름`} onChange={e => lv(i, { name: e.target.value })} /> : <b>{l.name}</b>}
                     <Text value={l.books} editable={editable} onChange={v => lv(i, { books: v })} ph="교재" />
-                    {editable && <button type="button" className="rec-del" aria-label={`${l.name || `${i + 1}번째`} 줄 빼기`} onClick={() => { const run = () => onChange(removeBookRow(rm, t.id, i)); if (l.books.trim() || own.length) setAsk({ title: `${l.name.trim() || `${i + 1}번째`} 줄을 뺄까요?`, body: <p className="small">적어 둔 글도 사라집니다.</p>, ok: '빼기', danger: true, run }); else run(); }}>×</button>}
+                    {editable && <button type="button" className="rec-del" aria-label={`${l.name || `${i + 1}번째`} 줄 빼기`} onClick={() => { const run = () => onChange(removeBookRow(rm, t.id, i)); if (l.books.trim() || own.length) setAsk({ title: `${eul(`${l.name.trim() || `${i + 1}번째`} 줄`)} 빼시겠습니까?`, body: <p className="small">작성한 교재 내용도 함께 삭제됩니다.</p>, ok: '삭제', danger: true, run }); else run(); }}>×</button>}
                   </div>
                   {own.length > 0 && <div className="lc-own"><span className="tiny muted">이 단계만 다른 점</span>{own.map(o => (
                     <div key={o.k} className="lc-own-row"><span className="tiny">{o.label}</span><Text value={l[o.k]} editable={editable} onChange={v => lv(i, { [o.k]: v })} /></div>
@@ -102,7 +103,7 @@ export function LessonCard({ rm, tid, editable, onChange, onClose }: { rm: Roadm
       <Row label="통과 기준"><Text value={t.pass} editable={editable} onChange={v => set({ pass: v })} ph="예: 80점 이상이면 다음 단계" /></Row>
       {editable && <footer className="lc-foot">
         {ask && <ConfirmDialog title={ask.title} ok={ask.ok} danger={ask.danger} onOk={ask.run} onClose={() => setAsk(null)}>{ask.body}</ConfirmDialog>}
-        <button type="button" className="linklike small danger-link" onClick={() => setAsk({ title: `${t.name.trim() || '이'} 수업을 뺄까요?`, body: <p className="small">적어 둔 글도 사라집니다.</p>, ok: '빼기', danger: true, run: () => { onChange(removeTrack(rm, t.id)); onClose(); } })}>이 수업 빼기</button>
+        <button type="button" className="linklike small" onClick={() => setAsk({ title: `${eul(`${t.name.trim() || '이'} 수업`)} 빼시겠습니까?`, body: <p className="small">작성한 내용도 함께 삭제됩니다.</p>, ok: '삭제', danger: true, run: () => { onChange(removeTrack(rm, t.id)); onClose(); } })}>이 수업 빼기</button>
       </footer>}
     </section>
   );
@@ -136,7 +137,7 @@ export function SubjectCard({ rm, editable, onChange, onClose, onEditGrid, onRem
           <button type="button" className="btn sm" onClick={onEditGrid}>{editable ? '표 편집' : '전체 표 보기'}</button>
         </div>
       </details>}
-      {editable && onRemove && <footer className="lc-foot"><button type="button" className="linklike small danger-link" onClick={onRemove}>이 과목 로드맵 지우기</button></footer>}
+      {editable && onRemove && <footer className="lc-foot"><button type="button" className="linklike small danger-link" onClick={onRemove}>이 과목 로드맵 삭제</button></footer>}
     </section>
   );
 }

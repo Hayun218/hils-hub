@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui';
 import CadenceTodos from '@/components/CadenceTodos';
 import { unpaidInvoices } from '@/lib/finance';
 import { requestRows } from '@/components/StudentRequests';
-import { stepOf } from '@/lib/admissionFlow';
+import { stepOf, trialDue } from '@/lib/admissionFlow';
 import { dueSoon, expiring } from '@/lib/recurring';
 import { leaveTodos } from '@/lib/staff';
 import { kpiTodos } from '@/lib/kpiTodos';
@@ -79,6 +79,8 @@ export default function Dashboard() {
     ...(can(auth.me, 'admin') ? [{ label: HOMEROOM_ON ? '이직 예정 교직원의 담임 · 시간표 넘기기' : '이직 예정 교직원의 시간표 · 정기 업무 넘기기', href: '/admin/staff', n: leaveTodos(hub.teachers, hub, today).length, tone: 'gold' as const }] : []),
     { label: '만료 다가오는 문서', href: '/admin/routine', n: expiring(hub.documents || [], today).length },
     { label: '입학 절차 진행', href: '/students/admission', n: hub.students.filter(x => !!stepOf(x, hub.forms)).length },
+    // 체험 입학 진단(별지 2): 체험 마지막 주부터, 완료 전까지 (오더 AE 가). 한 명이면 그 학생의 진단으로 바로
+    ...(() => { const due = hub.students.filter(x => trialDue(x, hub.forms, today)); return [{ label: '체험 입학 진단 (별지 2)', href: due.length === 1 ? `/students/${due[0].id}?form=trial` : '/students/admission', n: due.length, tone: 'gold' as const }]; })(),
     // 증명서 승인 대기 (오더 C): 학생 신청은 교직원 모두, 관리자는 교직원 본인 신청까지
     { label: '증명서 신청 승인 대기', href: '/admin/certificates', n: (hub.certRequests || []).filter(r => r.status === '신청' && (r.studentId || can(auth.me, 'admin'))).length, tone: 'gold' },
     { label: '학생 신청', href: '/records/interviews?tab=requests', n: requestRows(hub.interviewRequests, hub.certRequests, hub.quarterKpis).filter(x => x.status === '대기' && x.kind !== '증명서 신청' && planStudents.some(s => s.id === x.sid)).length, tone: 'gold' },

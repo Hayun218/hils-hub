@@ -10,6 +10,10 @@ import { today, DEMERIT_ITEMS, MERIT_ITEMS } from '@/lib/rules';
 import { optionLabel, pickable } from '@/lib/staff';
 
 type Item = { area: string; label: string; points: number; action?: string };
+// 항목 고르기 맨 아래 "직접 입력" (오더 AE 나, 하윤 12/8): 같은 칸이 글 입력 칸으로 바뀌고 점수는 옆에서 고른다.
+// 점수 범위 = 별표 8 항목 점수의 최소 ~ 최대 (상점 1 ~ 3, 벌점 1 ~ 5). 벌점이면 쿼터 5점 → 지도 사유 자동은 같은 길(store.addRecord)
+const CUSTOM = -1;
+const range = (list: Item[]) => { const ps = list.map(i => i.points); const lo = Math.min(...ps), hi = Math.max(...ps); return Array.from({ length: hi - lo + 1 }, (_, n) => lo + n); };
 
 /** 표 맨 위 줄 (check U1 반드시 1, 하윤 "테이블 내에서 추가 버튼"): 평소에는 "+ 상점 · 벌점" 한 줄, 누르면 그 줄이 입력 줄. 머리 단추는 없다 */
 export default function QuickMerit({ onSaved, studentId, initialOpen }: { onSaved: (recordId: string, incidentFor?: string) => void; studentId?: string; initialOpen?: boolean }) {
@@ -31,7 +35,11 @@ function QuickMeritRow({ onSaved, onClose, studentId }: { onSaved: (recordId: st
   const [kind, setKind] = useState<'merit' | 'demerit'>('merit');
   const items: Item[] = (kind === 'merit' ? MERIT_ITEMS : DEMERIT_ITEMS);
   const [idx, setIdx] = useState(0);
-  const item = items[Math.min(idx, items.length - 1)];
+  const item: Item = idx === CUSTOM ? { area: '직접 입력', label: '', points: 1 } : items[Math.min(idx, items.length - 1)];
+  const custom = idx === CUSTOM;
+  const [text, setText] = useState('');
+  const [xErr, setXErr] = useState('');
+  const textRef = useRef<HTMLInputElement>(null);
   const [pts, setPts] = useState<number | null>(null);
   const [editPts, setEditPts] = useState(false); // 점수는 항목(별표 8)이 정한다, 바꿀 때만 칸을 연다 (check 목록 3 G-2)
   const [date, setDate] = useState(today());
@@ -45,26 +53,24 @@ function QuickMeritRow({ onSaved, onClose, studentId }: { onSaved: (recordId: st
   const [author, setAuthor] = useState(mine);
   const [tErr, setTErr] = useState('');
   const teacherRef = useRef<HTMLSelectElement>(null);
-  // 비고: 기본 접힘, 펼치면 표 아래 한 줄 (칸 너비는 그대로, 오더 AD 가 4)
-  const [noteOpen, setNoteOpen] = useState(false);
-  const [note, setNote] = useState('');
 
   const save = () => {
     const s = hub.students.find(x => x.id === sid);
     // 빠진 칸 = 단추는 늘 눌리고 그 칸 아래 한 줄 + 그 칸 포커스 (패턴 4-1)
     if (!s) { setErr('학생을 골라 주세요.'); first.current?.focus(); return; }
+    if (custom && !text.trim()) { setXErr('내용을 적어 주세요.'); textRef.current?.focus(); return; }
     if (!author) { setTErr('교사를 골라 주세요.'); teacherRef.current?.focus(); return; }
-    const triggers = kind === 'demerit' ? (item.area === '공동체' ? '제32조 행동' : item.area === '전자기기' ? '전자기기' : '') : '';
+    const triggers = kind === 'demerit' && !custom ? (item.area === '공동체' ? '제32조 행동' : item.area === '전자기기' ? '전자기기' : '') : '';
     const created = hub.addRecord({
-      studentId: s.id, type: kind, date, title: item.label, author, private: false,
-      data: { points, area: item.area, ...(triggers ? { triggers } : {}), ...(item.action ? { action: item.action } : {}), ...(note.trim() ? { note: note.trim() } : {}) },
+      studentId: s.id, type: kind, date, title: custom ? text.trim() : item.label, author, private: false,
+      data: { points, area: item.area, ...(custom ? { custom: true } : {}), ...(triggers ? { triggers } : {}), ...(item.action ? { action: item.action } : {}) },
     });
     const main = created.find(r => r.type === kind);
     const inc = created.filter(r => r.type === 'incident').length;
     toast(`${s.name} ${kind === 'merit' ? '상점' : '벌점'} ${points}점을 기록했습니다${item.action ? ` · 즉시 조치: ${item.action}` : ''}. 학생에게 그 자리에서 이유를 말해 주세요`, 'ok');
     onSaved(main?.id || '', inc ? s.id : undefined);
     // 이어 적기: 학생 칸만 비운다(구분 · 기준 · 날짜는 그대로). 같은 학생에게 같은 기록이 한 번 더 들어가지 않게
-    setSid(''); setPts(null); setEditPts(false); setErr(''); setNote('');
+    setSid(''); setPts(null); setEditPts(false); setErr(''); setText(''); // 직접 입력 글도 비운다 (같은 글이 다른 학생에게 또 들어가지 않게)
     first.current?.focus();
   };
   const onKey = (e: React.KeyboardEvent) => {
@@ -82,20 +88,28 @@ function QuickMeritRow({ onSaved, onClose, studentId }: { onSaved: (recordId: st
       </td>
       <td>
         <div className="seg">
-          <button type="button" className={kind === 'merit' ? 'on' : ''} onClick={() => { setKind('merit'); setIdx(0); setPts(null); }}>상점</button>
-          <button type="button" className={kind === 'demerit' ? 'on' : ''} onClick={() => { setKind('demerit'); setIdx(0); setPts(null); }}>벌점</button>
+          <button type="button" className={kind === 'merit' ? 'on' : ''} onClick={() => { setKind('merit'); if (!custom) setIdx(0); setPts(null); }}>상점</button>
+          <button type="button" className={kind === 'demerit' ? 'on' : ''} onClick={() => { setKind('demerit'); if (!custom) setIdx(0); setPts(null); }}>벌점</button>
         </div>
       </td>
       <td>
         <div className="quick-merit-item">
-          <select className="input grow" value={idx} onChange={e => { setIdx(Number(e.target.value)); setPts(null); }} aria-label="기준">
-            {items.map((i, n) => <option key={i.label} value={n}>[{i.area}] {i.label} · {i.points}점{i.action ? ` · ${i.action}` : ''}</option>)}
-          </select>
-          {editPts
-            ? <input className="input" style={{ width: 64 }} type="number" min={1} max={5} value={points} onChange={e => setPts(Number(e.target.value))} aria-label="점수" autoFocus />
-            : <button type="button" className="linklike tiny" onClick={() => setEditPts(true)}>점수 바꾸기</button>}
-          <button type="button" className="linklike tiny" aria-expanded={noteOpen} onClick={() => setNoteOpen(o => !o)}>{noteOpen ? '비고 접기' : '+ 비고'}</button>
+          {custom
+            ? <span className="quick-merit-custom grow">
+                <input ref={textRef} className="input" value={text} onChange={e => { setText(e.target.value); setXErr(''); }} placeholder="내용 직접 입력" aria-label="내용" aria-invalid={!!xErr} autoFocus />
+                <button type="button" className="quick-merit-x" aria-label="목록으로" title="목록으로" onClick={() => { setIdx(0); setText(''); setPts(null); setXErr(''); }}>×</button>
+              </span>
+            : <select className="input grow" value={idx} onChange={e => { setIdx(Number(e.target.value)); setPts(null); }} aria-label="기준">
+                {items.map((i, n) => <option key={i.label} value={n}>[{i.area}] {i.label} · {i.points}점{i.action ? ` · ${i.action}` : ''}</option>)}
+                <option value={CUSTOM}>직접 입력</option>
+              </select>}
+          {custom
+            ? <select className="input quick-merit-pts" value={points} onChange={e => setPts(Number(e.target.value))} aria-label="점수">{range(items).map(n => <option key={n} value={n}>{kind === 'merit' ? `+${n}` : n}점</option>)}</select>
+            : editPts
+              ? <input className="input" style={{ width: 64 }} type="number" min={1} max={5} value={points} onChange={e => setPts(Number(e.target.value))} aria-label="점수" autoFocus />
+              : <button type="button" className="linklike tiny" onClick={() => setEditPts(true)}>점수 바꾸기</button>}
         </div>
+        {xErr && <p className="field-err quick-merit-err" role="alert">{xErr}</p>}
       </td>
       <td>
         <select ref={teacherRef} className="input" value={author} onChange={e => { setAuthor(e.target.value); setTErr(''); }} aria-label="교사" aria-invalid={!!tErr}>
@@ -109,9 +123,5 @@ function QuickMeritRow({ onSaved, onClose, studentId }: { onSaved: (recordId: st
         <button type="button" className="btn sm primary" onClick={save}>기록</button>
       </td>
     </tr>
-    {noteOpen && <tr className="t-add quick-merit-note" onKeyDown={onKey}>
-      <td />
-      <td colSpan={5}><input className="input" value={note} onChange={e => setNote(e.target.value)} placeholder="비고" aria-label="비고" autoFocus /></td>
-    </tr>}
   </>);
 }

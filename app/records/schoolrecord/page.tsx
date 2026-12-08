@@ -188,8 +188,8 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
           }}>{x}</button>)}</div>
           {/* 확정하면 다음 할 일은 내려받기: 그때만 주요 버튼으로 꺼낸다 (manager 권장) */}
           {d.status === '확정' && <button className="btn sm primary" onClick={download}>Word 내려받기</button>}
-          {askFinal > 0 && <ConfirmDialog title={`서술 항목 ${askFinal}개가 비어 있습니다. 확정할까요?`} ok="확정" onClose={() => setAskFinal(0)} onOk={() => { setAskFinal(0); up({ status: '확정' }); }}>
-            <p>확정하면 잠깁니다.</p>
+          {askFinal > 0 && <ConfirmDialog title="빈 칸이 있는 채로 확정하시겠습니까?" ok="확정" onClose={() => setAskFinal(0)} onOk={() => { setAskFinal(0); up({ status: '확정' }); }}>
+            <p>서술 항목 {askFinal}개가 비어 있습니다. 확정 후에는 수정할 수 없습니다.</p>
           </ConfirmDialog>}
           {/* 기록 반영 (오더 AD 나 5): 확정이면 꺼지고 까닭 한 줄 */}
           <button className="btn sm" onClick={openSync} disabled={d.status === '확정'}>기록 반영</button>
@@ -198,7 +198,7 @@ function RecordSheet({ doc: d, onBack, onExample }: { doc: SchoolRecordDoc; onBa
             ? <ConfirmDialog title="새로 반영할 기록이 없습니다." ok="확인" onOk={() => { up({ syncedAt: new Date().toISOString(), attendance: sync.f.attendance }); setSync(null); }} onClose={() => setSync(null)}>
                 <p>출결 · 성적 · 독서록 · 검정고시 · 듣는 수업이 이미 반영되어 있습니다.</p>
               </ConfirmDialog>
-            : <ConfirmDialog title="기록 반영" ok="반영" onClose={() => setSync(null)} onOk={() => {
+            : <ConfirmDialog title="기록을 반영하시겠습니까?" ok="반영" onClose={() => setSync(null)} onOk={() => {
                 hub.saveSchoolRecord({ ...applySync(d, sync.f, sync.chosen, new Date().toISOString()), ...(!d.writer && auth.me?.teacherId ? { writer: auth.me.teacherId } : {}), updatedAt: new Date().toISOString() });
                 setSync(null); toast('기록을 반영했습니다', 'ok');
               }}>

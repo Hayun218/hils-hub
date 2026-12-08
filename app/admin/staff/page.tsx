@@ -1,4 +1,6 @@
 'use client';
+import { ask } from '@/components/ui';
+import { askDo, eul } from '@/lib/messages';
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import { HOMEROOM_ON, assignHomerooms, homeroomWarnings } from '@/lib/homeroom';
@@ -131,7 +133,7 @@ export default function StaffPage() {
               <div className={detail === fresh ? 'row' : 'spread'} style={{ marginTop: 24, justifyContent: detail === fresh ? 'flex-end' : undefined }}>
                 {detail === fresh
                   ? <button className="btn" onClick={() => { hub.removeTeacher(t.id); setFresh(null); setDetail(null); }}>취소</button>
-                  : <button className="btn sm warn" onClick={() => { if (confirm(`${t.name}을(를) 명단에서 뺄까요?${HOMEROOM_ON ? ' 담임 학생은 미지정이 됩니다.' : ''}`)) { hub.removeTeacher(t.id); setFresh(null); setDetail(null); } }}>명단에서 빼기</button>}
+                  : <button className="btn sm" onClick={async () => { if (await ask(askDo(`${eul(t.name)} 명단에서 삭제하시겠습니까?`, '삭제', HOMEROOM_ON ? '담임 학생은 미지정이 됩니다.' : undefined))) { hub.removeTeacher(t.id); setFresh(null); setDetail(null); } }}>명단에서 빼기</button>}
                 <button className="btn primary" onClick={closeDetail}>{detail === fresh ? '추가' : '닫기'}</button>
               </div>
             </div>

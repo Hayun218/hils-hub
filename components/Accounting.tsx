@@ -123,7 +123,7 @@ export function ApproveTab() {
               <td className="small">{p.reason}</td>
               <td className="act" style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
                 <button className="btn sm" onClick={() => decide(p, true)}>승인</button>{' '}
-                <button className="btn sm warn" onClick={() => decide(p, false)}>반려</button>
+                <button className="btn sm" onClick={() => decide(p, false)}>반려</button>
               </td>
             </tr>
           ))}

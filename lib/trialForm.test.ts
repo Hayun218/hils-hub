@@ -22,7 +22,7 @@ test('별지 2 원문의 모든 칸이 다섯 부분 중 하나에 든다 (구�
 test('미리 채운 기본 정보만 있으면 안 씀, 주차 칸을 쓰면 그 주만 씀 + 기록 교사, 다음은 첫 안 쓴 부분', () => {
   const pre = prefillValues(tpl.blocks, { name: '가상 체험', schoolLevel: '중고등', boarding: true, admission: { stage: '체험', inquiredAt: '2026-12-01', trialFrom: '2026-12-08' } });
   assert.equal(Object.keys(pre).length, 4);
-  assert.ok(Object.values(pre).includes('가상 체험') && Object.values(pre).includes('기숙') && Object.values(pre).includes('2026. 12. 08 –'));
+  assert.ok(Object.values(pre).includes('가상 체험') && Object.values(pre).includes('기숙') && Object.values(pre).includes('2026. 12. 08 – 2026. 12. 28'));
   let st = trialStatus(pre);
   assert.deepEqual(st.map(p => p.written), [false, false, false, false, false]);
   assert.equal(nextPart(st), 'base');

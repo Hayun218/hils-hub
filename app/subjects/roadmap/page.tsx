@@ -1,4 +1,6 @@
 'use client';
+import { ask } from '@/components/ui';
+import { askRemove, askOverwrite, askDo } from '@/lib/messages';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
@@ -103,12 +105,12 @@ export default function TemplatePage() {
                 {/* 머리 버튼은 ⋯ 하나 (오더 R): 비교 · 채택 · 보관함 · 처음 양식 · 교재 관리는 모두 여기 */}
                 {hasProp && <button onClick={() => { setVer(ver === '비교' ? '현행' : '비교'); setMore(false); }}>{ver === '비교' ? '비교 닫기' : '현행 · 제안 비교'}</button>}
                 {editable && ver === '제안' && hasProp && <>
-                  <button onClick={() => {
-                    if (!confirm('제안을 현행으로 채택할까요? 기존 현행은 보관함에 남기고, 학습 진도 보고서는 새 현행을 씁니다.')) return;
+                  <button onClick={async () => {
+                    if (!await ask(askDo('제안을 현행으로 채택하시겠습니까?', '채택', '기존 현행은 보관함에 남고, 학습 진도 보고서는 새 현행을 씁니다.'))) return;
                     hub.saveArchive({ kind: 'roadmaps', year: schoolYear(), label: `${schoolYear()}학년도 교과 로드맵 (채택 전 현행)`, data: hub.roadmaps });
                     hub.setRoadmaps(hub.roadmapProposal!); hub.setRoadmapProposal(undefined); setVer('현행'); setMore(false);
                   }}>제안을 현행으로 채택</button>
-                  <button className="danger" onClick={() => { if (confirm('제안을 지울까요?')) { hub.setRoadmapProposal(undefined); setVer('현행'); setMore(false); } }}>제안 지우기</button>
+                  <button className="danger" onClick={async () => { if (await ask(askRemove('제안'))) { hub.setRoadmapProposal(undefined); setVer('현행'); setMore(false); } }}>제안 삭제</button>
                   <hr />
                 </>}
                 <button onClick={() => { setMore(false); setOpen(null); setEditing(false); setTimeout(() => window.print(), 50); }}>인쇄 <span className="tiny muted">· 지도 + 과목별 수업 카드</span></button>
@@ -120,7 +122,7 @@ export default function TemplatePage() {
                     onRestore={d => hub.setRoadmaps(d as RD[])}
                     renderView={d => <div className="stack">{(d as RD[]).map(r => <RoadmapView key={r.id} rm={r} />)}</div>} />
                 </div>
-                {editable && ver === '현행' && <button className="danger" onClick={() => { if (confirm('현행 교과 로드맵을 처음 양식(2025년 3월 보고서)으로 되돌릴까요?')) { hub.setRoadmaps(withCurrentStages(DEFAULT_ROADMAPS)); setRid(DEFAULT_ROADMAPS[0].id); setSel(null); setMore(false); } }}>처음 양식으로 되돌리기</button>}
+                {editable && ver === '현행' && <button onClick={async () => { if (await ask(askOverwrite('현행 교과 로드맵', '처음 양식(2025년 3월 보고서)으로 바뀝니다.'))) { hub.setRoadmaps(withCurrentStages(DEFAULT_ROADMAPS)); setRid(DEFAULT_ROADMAPS[0].id); setSel(null); setMore(false); } }}>처음 양식으로 되돌리기</button>}
               </div>
             )}
           </div>
@@ -143,7 +145,7 @@ export default function TemplatePage() {
         {!editing && <CurriculumMap groups={groups} editable={editable} open={open} setOpen={setOpen} saveRm={saveRm}
           addStandard={addStandard} newId={() => hub.newId('tr')}
           onEditGrid={x => { setRid(x.id); setEditing(true); }}
-          onRemove={list.length > 1 ? x => { if (confirm(`${x.subject} 로드맵을 지울까요? 보고서에서도 사라집니다.`)) { setList(list.filter(y => y.id !== x.id)); setOpen(null); } } : undefined} />}
+          onRemove={list.length > 1 ? async x => { if (await ask(askRemove(`${x.subject} 로드맵`, { extra: '보고서에서도 사라집니다.' }))) { setList(list.filter(y => y.id !== x.id)); setOpen(null); } } : undefined} />}
         {!editing && <CurriculumPrint groups={groups} ver={ver} />}
         {editable && !editing && <button className="linklike small cur-add-subj no-print" onClick={addRoadmap} title="목록에 없는 과목을 새 이름으로 만듭니다">+ 다른 과목 추가</button>}
 

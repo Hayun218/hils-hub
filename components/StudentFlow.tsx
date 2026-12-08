@@ -13,7 +13,7 @@ import type { FormRecord, Student } from '@/lib/types';
 import { Badge, ArtLink } from './ui';
 import { stageOf } from '@/lib/admission';
 import { formHref } from '@/lib/admissionFlow';
-import { nextPart, trialForms, trialHref, trialStatus, weeksWritten } from '@/lib/trialForm';
+import { trialForms, trialHref } from '@/lib/trialForm';
 
 const ADM_JOURNEY = ['문의', '상담', '체험', '합격', '재학'];
 const latest = (fs: FormRecord[]) => [...fs].sort((a, b) => (a.status === '완료' ? -1 : 1) - (b.status === '완료' ? -1 : 1) || b.date.localeCompare(a.date))[0];
@@ -30,9 +30,6 @@ function useFlow(s: Student): { stage: string; art?: number; steps: Step[] }[] {
   const period = periodOf(today());
   const rep = hub.reports.find(r => r.studentId === s.id && r.period === period);
   const q = quarterOf(today());
-  const trialSt = trialStatus(trialForms(hub.forms, s.id).cur?.values);
-  const trialNext = nextPart(trialSt);
-  const weeks = weeksWritten(trialSt, recs.filter(r => r.type === 'diagnosis').length);
   return [
     { stage: '입학 문의 · 면담', art: 28, steps: [
       { label: '입학 문의', done: true, note: s.admission?.inquiredAt },
@@ -42,10 +39,10 @@ function useFlow(s: Student): { stage: string; art?: number; steps: Step[] }[] {
       { label: '입학원서·학부모 질문지 (별지 9)', done: done(9), href: formHref(s.id, 9) },
       { label: '자기소개서 (별지 10, 선택)', done: done(10), href: formHref(s.id, 10) },
     ] },
-    { stage: '체험 입학 3주', art: 28, steps: [
+    { stage: '체험 입학', art: 28, steps: [
       // 주차는 별지 2의 1 · 2 · 3주 줄 + 예전 학생 기록(진단)으로 센다 (오더 AA)
-      { label: '주차별 진단 (별지 2)', done: weeks >= 3 || ji >= 2, note: `${weeks}/3주`, href: trialHref(s.id, trialNext?.startsWith('w') ? trialNext : null) },
-      { label: '최종 심사 (전 교사와 학교장)', done: trialForms(hub.forms, s.id).cur?.status === '완료' || ji >= 2, href: trialHref(s.id, 'final') },
+      // 진단은 체험 마지막 주에 한 번 (오더 AE 가): 주차별 줄 대신 한 줄. 최종 심사는 같은 별지 2의 6. 최종 심사
+      { label: '체험 입학 진단 (별지 2)', done: trialForms(hub.forms, s.id).cur?.status === '완료' || ji >= 2, note: trialForms(hub.forms, s.id).cur ? undefined : '마지막 주', href: trialHref(s.id) },
     ] },
     { stage: '정식 입학', art: 28, steps: [
       { label: '학부모 서약서 및 동의서 (별지 11)', done: done(11), href: formHref(s.id, 11) },

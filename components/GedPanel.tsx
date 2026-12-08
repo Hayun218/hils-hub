@@ -2,6 +2,7 @@
 // 검정고시 응시 기록 (초졸·중졸·고졸 각각). 학생별 학력 기록으로 남긴다 (졸업 지표는 이 기록을 읽기만 한다).
 // 성적표를 올리면 회차·과목별 점수표를 채운다: 글자가 있는 PDF는 브라우저에서 바로 읽고(lib/gedParse.ts, AI 없음),
 // 사진·스캔본만 AI(/api/ai/ged)로 읽는다. 파일은 IndexedDB(lib/fileStore.ts)에 둔다.
+import { askRemove } from '@/lib/messages';
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import { today } from '@/lib/rules';
@@ -178,10 +179,10 @@ function ExamEdit({ g, onClose }: { g: GedExam; onClose: () => void }) {
         <span className="small">성적표 파일: {g.reportFileName || g.reportFile?.name || '없음'}</span>
         <label className="btn sm" style={{ cursor: 'pointer' }}>{g.reportFileId || g.reportFile ? '바꾸기' : '붙이기'}<input type="file" accept="image/*,application/pdf" hidden onChange={e => { attach(e.target.files?.[0]); e.target.value = ''; }} /></label>
         <span style={{ flex: 1 }} />
-        <button className="btn sm warn" onClick={() => setAskDel(true)}>지우기</button>
-        {askDel && <ConfirmDialog title="응시 기록 삭제" ok="삭제" cancel="닫기" danger onClose={() => setAskDel(false)}
+        <button className="btn sm warn" onClick={() => setAskDel(true)}>삭제</button>
+        {askDel && <ConfirmDialog title={askRemove('이 응시 기록').title} ok="삭제" cancel="취소" danger onClose={() => setAskDel(false)}
           onOk={async () => { setAskDel(false); if (g.reportFileId) await deleteFile(g.reportFileId); hub.removeGed(g.id); onClose(); }}>
-          <p>{g.reportFileId ? '붙인 성적표 파일도 함께 지워져 되돌릴 수 없습니다.' : '되돌릴 수 없습니다.'}</p>
+          <p>{askRemove('이 응시 기록', { extra: g.reportFileId ? '붙인 성적표 파일도 함께 삭제됩니다.' : undefined }).body}</p>
         </ConfirmDialog>}
         <button className="btn sm" onClick={onClose}>닫기</button>
       </div>

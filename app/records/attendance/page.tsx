@@ -104,7 +104,7 @@ function AttRow({ s, date }: { s: Student; date: string }) {
   const clear = () => {
     if (!e) return;
     hub.setAttendance(date, s.id, null);
-    if (!dropLate(`${s.name} 출결과 지각 벌점을 지웠습니다`, e)) undoToast(`${s.name} 출결을 지웠습니다`, () => hub.setAttendance(date, s.id, e));
+    if (!dropLate(`${s.name} 출결과 지각 벌점을 지웠습니다`, e)) undoToast(`${s.name} 출결을 삭제했습니다`, () => hub.setAttendance(date, s.id, e));
   };
   const pick = (st: AttendanceStatus) => {
     if (e?.status === st) return; // 같은 칸을 다시 눌러도 지우지 않는다 (휴대폰에서 두 번 눌러 사라지는 일 방지). 지우기는 줄 끝 "지우기"

@@ -43,7 +43,7 @@ export function classWeeks(range: { start: string; end: string }, today: string,
 export function kpiRows(kpi: QuarterKpi | null | undefined, sid: string, weeks: string[]): QuarterMetrics['kpis'] {
   if (!kpi || kpi.studentId !== sid || !['승인', '마감 제출', '확정'].includes(kpi.status)) return [];
   return kpi.items.map(x => ({
-    id: x.id, name: x.name, unit: x.unit, start: x.start, target: x.target, now: currentOf(x), rate: achievement(x) ?? 0,
+    id: x.id, name: x.name, unit: x.unit, start: x.start ?? 0, target: x.target ?? 0, now: currentOf(x), rate: achievement(x) ?? 0,
     byWeek: weeks.map(w => (x.log && w in x.log ? x.log[w] : null)),
   }));
 }
@@ -97,7 +97,7 @@ export function endedKpiNote(status: QuarterKpi['status'] | undefined, ended: bo
 }
 export function reflectionCloseHint(o: ReflectionCloseIn): string | null {
   if (!o.sent || o.confirmed || o.status !== '승인') return null;
-  return o.ended ? '쿼터가 끝났습니다. 대신 마감하고 발표 평가와 함께 확정하거나, 돌아보기만 확인할 수 있습니다.' : '확정은 학생이 마감 제출한 뒤 발표 평가와 함께 합니다.';
+  return o.ended ? '쿼터가 끝났습니다. 대신 마감하고 발표 평가와 함께 확정하거나, 돌아보기만 확인합니다.' : '확정은 학생이 마감 제출한 뒤 발표 평가와 함께 합니다.';
 }
 
 export interface SelfEvalCtx { sid: string; period: string; now: string; newId: string; finalOpen: boolean; kpiItemIds: string[]; young: boolean }

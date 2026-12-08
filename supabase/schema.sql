@@ -38,7 +38,7 @@ create table if not exists students (
   school_level text not null check (school_level in ('초등', '중고등')),
   boarding boolean not null default true,
   status text not null default '문의' check (status in ('문의', '체험입학', '재학', '졸업', '퇴교')),
-  admission jsonb,                              -- 입학 진행 {stage 문의·상담·체험·합격·보류·불합격, inquiredAt, consultAt, trialFrom, decidedAt, source, note, consults[{id, date, time, by, attendees[], traits, attitude, family}]}
+  admission jsonb,                              -- 입학 진행 {stage 문의·상담·체험·합격·보류·불합격, inquiredAt, consultAt, trialFrom, trialTo(체험 끝), decidedAt, source, note, consults[{id, date, time, by, attendees[], traits, attitude, family}]}
   history jsonb not null default '[]',          -- 학적 이력 [{date, status, note}]
   homeroom uuid references staff (id),
   en_level text,
@@ -551,7 +551,7 @@ create table if not exists quarter_kpis (  -- 쿼터 KPI (학생 × 쿼터 한 �
   student_id uuid not null references students (id) on delete cascade,
   period text not null,                         -- 'YYYY-Qn'
   status text not null default '작성 중' check (status in ('작성 중', '검토 대기', '돌려받음', '승인', '마감 제출', '확정')),
-  items jsonb not null default '[]',            -- [{id, kind, name, measure, unit, start, target, log: {주: 값}, fromCareerGoal}]
+  items jsonb not null default '[]',            -- [{id, kind, name, measure, unit, start, target(빈 칸 null), log: {주: 값}, fromCareerGoal}] 1~5개
   return_note text,
   drafted_by uuid references staff (id),
   approved_by uuid references staff (id), approved_at timestamptz,

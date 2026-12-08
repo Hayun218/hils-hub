@@ -56,7 +56,7 @@ export default function AdmissionPage() {
           {shown.map(({ s, step }) => (
             <tr key={s.id} className={step !== view ? 'moved' : undefined}>
               <td><Link href={`/students/${s.id}`}><b>{s.name}</b></Link> <span className="tiny muted">{gradeLabel(s.birthYear)}</span></td>
-              <td className="small">{step === view ? nowLine(s, hub.forms) || <span className="muted">-</span> : <span className="muted">{step ? `${step} 탭으로 옮김` : `${stageOf(s)} — 아래 목록으로 옮김`}</span>}</td>
+              <td className="small">{step === view ? nowLine(s, hub.forms, today()) || <span className="muted">-</span> : <span className="muted">{step ? `${step} 탭으로 옮김` : `${stageOf(s)} — 아래 목록으로 옮김`}</span>}</td>
               <td className="small muted date">{dateOf(s, step)}</td>
               <td className="adm-act">{step === view && <AdmissionAction s={s} withHold admitHref={`/students/${s.id}?admit=1&from=admission`} onChanged={() => setKept(k => ({ ...k, [s.id]: view }))} />}</td>
             </tr>
@@ -104,7 +104,7 @@ function InquiryModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
       guardian: f.guardian.trim(), guardianPhone: f.guardianPhone.trim(), consent: false, devicesSubmitted: false,
       admission: { stage: '문의', inquiredAt: today(), source: f.source.trim() || undefined, note: f.note.trim() || undefined },
     });
-    toast(`${f.name.trim()} 문의를 남겼습니다`, 'ok');
+    toast(`${f.name.trim()} 문의를 저장했습니다`, 'ok');
     onSaved();
   };
   return (

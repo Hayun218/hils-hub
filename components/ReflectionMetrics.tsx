@@ -30,7 +30,7 @@ export default function ReflectionMetrics({ m, teacher }: { m: QuarterMetrics; t
         })}</ul>
       </div>}
       <div className="rf-group">
-        <p className="rf-group-h">기록에서 센 값</p>
+        <p className="rf-group-h">기록 집계</p>
         <p className="rf-line">
           주간 계획 {m.planWeeks} / {N}주 · 돌아보기 {m.reflectWeeks} / {N}주 · 독서록 {m.reading}권 · {att} · 상점 {m.merit} · 벌점 {m.demerit}
           <span className="rf-tasks"> · 할 일 {m.tasks.done} / {m.tasks.total}</span>

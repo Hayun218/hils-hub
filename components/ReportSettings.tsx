@@ -1,6 +1,8 @@
 'use client';
 // 학습 진도 보고서 설정: 보고서 제목, 과목 평가의 기본 과목 (초등·중고등). 교과 로드맵(커리큘럼)과 분리한다.
 // 보고서 모양 자체는 고정 서식 (components/ReportSheet.tsx)이라 여기서 바꾸지 않는다.
+import { ask } from '@/components/ui';
+import { askOverwrite } from '@/lib/messages';
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
@@ -38,7 +40,7 @@ export default function ReportSettings() {
           {listEdit('elemSubjects', '과목 평가 · 초등 기본 과목')}
           {listEdit('secSubjects', '과목 평가 · 중고등 기본 과목')}
           <div className="tiny muted" style={{ gridColumn: '1 / -1' }}>
-            {editable ? <>새로 만드는 보고서부터 적용됩니다. <button className="linklike tiny" onClick={() => { if (confirm('보고서 제목과 기본 과목을 처음 값으로 되돌릴까요?')) hub.setReportTemplate(DEFAULT_TEMPLATE); }}>처음 값으로</button></> : '관리자만 고칠 수 있습니다.'}
+            {editable ? <>새로 만드는 보고서부터 적용됩니다. <button className="linklike tiny" onClick={async () => { if (await ask(askOverwrite('보고서 제목과 기본 과목', '처음 값으로 바뀝니다.'))) hub.setReportTemplate(DEFAULT_TEMPLATE); }}>처음 값으로</button></> : '관리자만 고칠 수 있습니다.'}
           </div>
         </div>
       )}
