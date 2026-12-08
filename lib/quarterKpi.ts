@@ -317,19 +317,19 @@ type Example = Omit<KpiItem, 'id' | 'log' | 'start' | 'target'>;
 /** "반 전체에 기본 틀 넣기"용 예시 (학생이 고쳐서 보낸다). 출발 · 목표는 0으로 넣는다 */
 export const KPI_EXAMPLES: Record<GradTrack, Example[]> = {
   초등: [
-    { kind: '학업 결과', name: `${EXAMPLE}수학 단원 끝내기`, measure: '지금까지 단원평가를 통과한 단원 수', unit: '단원' },
-    { kind: '학업 과정', name: `${EXAMPLE}영어 소리 내어 읽기`, measure: '지금까지 낭독한 날 수', unit: '일' },
-    { kind: '성장·진로', name: `${EXAMPLE}독서 권수`, measure: '지금까지 독서록을 쓴 책 수', unit: '권' },
+    { kind: '학업 결과', name: `${EXAMPLE}수학 단원 끝내기`, measure: '누적 단원평가를 통과한 단원 수', unit: '단원' },
+    { kind: '학업 과정', name: `${EXAMPLE}영어 소리 내어 읽기`, measure: '누적 낭독한 날 수', unit: '일' },
+    { kind: '성장·진로', name: `${EXAMPLE}독서 권수`, measure: '누적 독서록을 쓴 책 수', unit: '권' },
   ],
   중등: [
-    { kind: '학업 결과', name: `${EXAMPLE}수학 개념서 단원 끝내기`, measure: '지금까지 단원평가 80점 이상 통과한 단원 수', unit: '단원' },
+    { kind: '학업 결과', name: `${EXAMPLE}수학 개념서 단원 끝내기`, measure: '누적 단원평가 80점 이상 통과한 단원 수', unit: '단원' },
     { kind: '학업 과정', name: `${EXAMPLE}영단어 정답률`, measure: '최근 단어 시험 정답률', unit: '%' },
-    { kind: '성장·진로', name: `${EXAMPLE}진로 독서`, measure: '지금까지 읽고 정리한 진로 책 수', unit: '권' },
+    { kind: '성장·진로', name: `${EXAMPLE}진로 독서`, measure: '누적 읽고 정리한 진로 책 수', unit: '권' },
   ],
   고등: [
-    { kind: '학업 결과', name: `${EXAMPLE}수학 단원 끝내기`, measure: '지금까지 단원평가 80점 이상 통과한 단원 수', unit: '단원' },
+    { kind: '학업 결과', name: `${EXAMPLE}수학 단원 끝내기`, measure: '누적 단원평가 80점 이상 통과한 단원 수', unit: '단원' },
     { kind: '학업 과정', name: `${EXAMPLE}영단어 정답률`, measure: '최근 단어 시험 정답률', unit: '%' },
-    { kind: '성장·진로', name: `${EXAMPLE}진로 독서 · 정리`, measure: '지금까지 읽고 정리한 진로 책 수', unit: '권' },
+    { kind: '성장·진로', name: `${EXAMPLE}진로 독서 · 정리`, measure: '누적 읽고 정리한 진로 책 수', unit: '권' },
   ],
 };
 

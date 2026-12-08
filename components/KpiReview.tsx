@@ -124,16 +124,17 @@ export default function KpiReview({ sid, period, queue, ctxFor, onGo, onBack }: 
           <div className="kpi-edit">
             {items.map((x, i) => (
               <div key={x.id} className="kpi-edit-item">
+                {/* 칸마다 작은 이름 (manager AE: "목표"는 항목 이름, 값은 "목표 값") */}
                 <div className="kpi-edit-row">
-                  <select className="input compact" value={x.kind} onChange={e => set(i, { kind: e.target.value as KpiKind })} aria-label="종류">{KPI_KINDS.map(t => <option key={t}>{t}</option>)}</select>
-                  <input className="input compact grow" value={x.name} onChange={e => set(i, { name: e.target.value })} placeholder="목표 이름" aria-label="목표 이름" />
-                  <button className="btn sm" onClick={() => setItems(xs => xs.filter((_, j) => j !== i))} aria-label="이 목표 빼기">빼기</button>
+                  <label className="kpi-field"><span>구분</span><select className="input compact" value={x.kind} onChange={e => set(i, { kind: e.target.value as KpiKind })}>{KPI_KINDS.map(t => <option key={t}>{t}</option>)}</select></label>
+                  <label className="kpi-field grow"><span>목표</span><input className="input compact" value={x.name} onChange={e => set(i, { name: e.target.value })} /></label>
+                  <button className="btn sm kpi-del" onClick={() => setItems(xs => xs.filter((_, j) => j !== i))} aria-label="이 목표 빼기">빼기</button>
                 </div>
                 <div className="kpi-edit-row">
-                  <input className="input compact grow" value={x.measure} onChange={e => set(i, { measure: e.target.value })} placeholder="어떻게 세나요" aria-label="측정 방법" />
-                  <label className="kpi-num">출발<input className="input compact" type="number" value={x.start} onChange={e => set(i, { start: Number(e.target.value) })} /></label>
-                  <label className="kpi-num">목표<input className="input compact" type="number" value={x.target} onChange={e => set(i, { target: Number(e.target.value) })} /></label>
-                  <input className="input compact kpi-unit" value={x.unit} onChange={e => set(i, { unit: e.target.value })} placeholder="단위" aria-label="단위" />
+                  <label className="kpi-field grow"><span>측정 방법</span><input className="input compact" value={x.measure} onChange={e => set(i, { measure: e.target.value })} /></label>
+                  <label className="kpi-field kpi-n"><span>출발</span><input className="input compact" type="number" value={x.start} onChange={e => set(i, { start: Number(e.target.value) })} /></label>
+                  <label className="kpi-field kpi-n"><span>목표 값</span><input className="input compact" type="number" value={x.target} onChange={e => set(i, { target: Number(e.target.value) })} /></label>
+                  <label className="kpi-field kpi-n"><span>단위</span><input className="input compact" value={x.unit} onChange={e => set(i, { unit: e.target.value })} /></label>
                 </div>
               </div>
             ))}
@@ -158,7 +159,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onGo, onBack }: 
         {edit && (
           <div className="kpi-sub">
             <b className="small">{k?.items.find(i => i.id === edit.itemId)?.name}</b>
-            <label className="kpi-num">새 목표<input className="input compact" type="number" value={edit.target} onChange={e => setEdit({ ...edit, target: e.target.value })} /></label>
+            <label className="kpi-num">새 목표 값<input className="input compact" type="number" value={edit.target} onChange={e => setEdit({ ...edit, target: e.target.value })} /></label>
             <input className="input compact grow" value={edit.reason} onChange={e => setEdit({ ...edit, reason: e.target.value })} placeholder="고친 까닭 (학생에게 보입니다)" aria-label="고친 까닭" />
             <button className="btn sm" onClick={() => setEdit(null)}>취소</button>
             <button className="btn sm" onClick={() => run({ op: 'editTarget', itemId: edit.itemId, target: Number(edit.target), reason: edit.reason }, '목표를 고쳤습니다', false)}>고치기</button>
@@ -235,10 +236,12 @@ export default function KpiReview({ sid, period, queue, ctxFor, onGo, onBack }: 
         </span>}
       </div>
       <div className="page-head kpi-page-head">
-        <h1>{s.name}</h1>
-        <span className="small muted">{gradeLabel(s.birthYear)}{s.classGroup ? ` · ${s.classGroup}` : ''} · {periodLabel(period)} · <b className="kpi-page-st">{stText}</b></span>
+        <div>
+          <h1>{s.name}</h1>
+          <p>{gradeLabel(s.birthYear)}{s.classGroup ? ` · ${s.classGroup}` : ''} · {periodLabel(period)} · <b className="kpi-page-st">{stText}</b></p>
+        </div>
         {/* 코칭할 때 그 학생의 주간 계획(학생이 쓰는 계획, 점검용)으로 */}
-        <Link className="small" href={`/students/plans?student=${encodeURIComponent(s.id)}`}>주간 계획 보기</Link>
+        <Link className="small kpi-plan-link" href={`/students/plans?student=${encodeURIComponent(s.id)}`}>주간 계획 보기</Link>
       </div>
       {done && <div className="kpi-done" role="status"><span className="small">{done}</span>
         {nextId ? <button type="button" className="btn sm primary" onClick={() => onGo(nextId)}>다음 학생 →</button> : <button type="button" className="btn sm" onClick={onBack}>목록으로</button>}
@@ -247,7 +250,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onGo, onBack }: 
       {k && <KpiChangeDecide k={k} onDecide={op => run(op, op.op === 'approveChange' ? `${s.name} 변경 요청을 승인했습니다` : `${s.name} 변경 요청을 반려했습니다`, false)} />}
         <p className="small muted kpi-page-line">
           {endedNote ? endedNote
-            : !k ? '아직 쓰지 않았습니다. 예시로 초안을 넣어 줄 수 있어요(학생이 고쳐서 보냅니다).'
+            : !k ? '미작성입니다. 예시 초안을 넣으면 학생이 고쳐서 제출합니다.'
             : st === '작성 중' ? '학생이 작성 중입니다.' : st === '돌려받음' ? `반려: ${k.returnNote || ''}`
             : st === '검토 대기' ? '학생이 보냈습니다. 칸을 고쳐서 승인할 수 있습니다.'
             : st === '승인' ? `진행 중 · 쿼터 달성률 ${pct(quarterRate(k))}`

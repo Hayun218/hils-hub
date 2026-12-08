@@ -1995,7 +1995,8 @@ table.t.t-2line td { height: var(--table-row-h-2); }
 .kpi-page:focus { outline: none; }
 .kpi-page-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
 .kpi-page-nav { display: inline-flex; align-items: center; gap: 8px; }
-.kpi-page-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.kpi-page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
+.kpi-page-head .kpi-plan-link { margin-top: 8px; white-space: nowrap; }
 .kpi-page-head .page-title { margin: 0; }
 .kpi-page-st { color: var(--fg-primary); }
 .kpi-page-line { margin: 0 0 16px; }
@@ -2039,3 +2040,11 @@ table.t.t-2line td { height: var(--table-row-h-2); }
   .life-table .quick-merit-custom { flex: 1 1 0; }
   .life-table .quick-merit-row .quick-merit-err { position: static; }
 }
+
+/* 목표 고치는 칸: 칸마다 작은 이름 (manager AE) */
+.kpi-field { display: inline-flex; flex-direction: column; gap: 2px; min-width: 0; }
+.kpi-field > span { font: 500 var(--t-caption1); color: var(--fg-secondary); }
+.kpi-field.grow { flex: 1 1 180px; }
+.kpi-field.grow .input { width: 100%; }
+.kpi-field.kpi-n .input { width: 80px; }
+.kpi-edit-row { align-items: flex-end; }
