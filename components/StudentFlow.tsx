@@ -83,6 +83,7 @@ function useFlow(s: Student): { stage: string; art?: number; steps: Step[] }[] {
       { label: '입학일·출발선 레벨', done: !!s.admittedAt, note: s.admittedAt },
     ] },
     { stage: '재학', art: 35, steps: [
+      { label: '담임 배정', done: !!s.homeroom, note: s.homeroom ? hub.teacherName(s.homeroom) : undefined },
       { label: `${q}쿼터 정기 면담`, done: recs.some(r => r.type === 'interview' && r.data.kind === '정기' && quarterOf(r.date) === q), href: '/records/interviews' },
       { label: `${q}쿼터 학습 진도 보고서 (별지 3)`, done: !!rep && rep.status !== '작성중', note: rep?.status, href: '/reports' },
     ] },

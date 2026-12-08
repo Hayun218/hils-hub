@@ -17,8 +17,9 @@ import { TYPE_LABEL, RecordItem } from '@/components/RecordForms';
 import { useOpenReport } from '@/components/useOpenReport';
 import { periodOf, gradesFor, periodLabel } from '@/lib/reports';
 import { currentItems } from '@/lib/roadmaps';
-import { defaultTeacher } from '@/lib/staff';
+import { defaultTeacher, optionLabel } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
+import { homeroomCandidates } from '@/lib/homeroom';
 import { historyLabel, stageOf } from '@/lib/admission';
 
 
@@ -60,7 +61,7 @@ export default function StudentPage() {
       <PageHead
         back={{ href: '/students', label: '학생 명단' }}
         title={s.name}
-        desc={<>{gradeLabel(s.birthYear)}{gradeLabel(s.birthYear).startsWith('만') ? '' : ` · ${age(s.birthYear)}세`} · {s.schoolLevel} · {s.boarding ? '기숙' : '통학'}</>}
+        desc={<>{gradeLabel(s.birthYear)}{gradeLabel(s.birthYear).startsWith('만') ? '' : ` · ${age(s.birthYear)}세`} · {s.schoolLevel} · {s.boarding ? '기숙' : '통학'} · 담임 {hub.teacherName(s.homeroom)}</>}
         right={<>
           {/* 입학 진행 중이면 입학 목록과 같은 단계 낱말(상담 · 합격 …), 아니면 학적 상태 (manager 14:05 반드시 2) */}
           {stageOf(s) ? <Badge tone={stageOf(s) === '합격' ? 'green' : stageOf(s) === '보류' ? 'line' : 'gold'}>{stageOf(s)}</Badge> : <StatusBadge s={s.status} />}
@@ -158,10 +159,14 @@ function AdmitModal({ s, onClose }: { s: Student; onClose: (done?: boolean) => v
   const [devices, setDevices] = useState(false);
   const [en, setEn] = useState(s.schoolLevel === '초등' ? 'EN-E' : 'EN-MH');
   const [math, setMath] = useState(s.schoolLevel === '초등' ? '초등' : 'M-C');
-  // 반도 입학 때 정한다 (기능 점검: 입학한 학생이 "반 없음"으로 남던 문제). 담임 제도는 없앴다 (오더 Z, 2026-12-08)
+  // 반 · 담임도 입학 때 정한다 (기능 점검: 입학한 학생이 "반 없음"으로 남던 문제). 담임은 맡은 학생이 적은 교사를 먼저 권한다
   const [cls, setCls] = useState(s.classGroup || (s.schoolLevel === '초등' ? '어니스트반' : gradeLabel(s.birthYear).startsWith('중') ? '드림반' : '콜링반'));
+  // 퇴직자는 빼고(지금 담임이면 남김) 이직 예정은 "(이직 예정)" — 담임 목록은 homeroomCandidates 하나로 (check S R1)
+  const homerooms = homeroomCandidates(hub.teachers, s.homeroom, todayKst()).map(t => ({ t, n: hub.students.filter(x => x.status === '재학' && x.homeroom === t.id).length })).sort((a, b) => a.n - b.n);
+  // 기본 담임: 지금 담임(퇴직이 아니면) → 맡은 학생이 적은 담임 교사. 퇴직자는 목록에 남아도 기본값이 되지 않는다
+  const [hr, setHr] = useState(() => defaultTeacher(hub.teachers, todayKst(), s.homeroom, ...homerooms.map(h => h.t.id)));
   // 빠진 칸 = 단추는 늘 눌리고 그 칸 아래 한 줄 + 첫 빈 칸 포커스 (패턴 4-1, check 학적 권장)
-  const [errs, setErrs] = useState<{ consent?: boolean; devices?: boolean }>({});
+  const [errs, setErrs] = useState<{ consent?: boolean; devices?: boolean; hr?: boolean }>({});
   const winRef = useRef<HTMLDivElement>(null);
   // 입학금: 회계 권한이 있고 비용표에 "입학금"(한 번)이 있으면 이 달 청구를 같이 만든다 (기획 4-2)
   const auth = useAuth();
@@ -169,16 +174,16 @@ function AdmitModal({ s, onClose }: { s: Student; onClose: (done?: boolean) => v
   const entryFee = fin?.feeItems.find(f => f.active && f.cycle === '한 번' && f.name.includes('입학'));
   const [billFee, setBillFee] = useState(true);
   const admit = () => {
-    const e = { consent: !consent, devices: !devices };
+    const e = { consent: !consent, devices: !devices, hr: !hr };
     setErrs(e);
-    const first = e.consent ? 'consent' : e.devices ? 'devices' : '';
+    const first = e.consent ? 'consent' : e.devices ? 'devices' : e.hr ? 'hr' : '';
     if (first) { winRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus(); return; }
     if (entryFee && billFee) {
       const inv = invoiceFor({ ...s, status: '재학' }, entryFee, today().slice(0, 7), fin!.discounts);
       hub.updateFinance(x => ({ invoices: x.invoices.some(y => y.id === inv.id) ? x.invoices : [...x.invoices, inv] }));
     }
-    hub.updateStudent(s.id, { status: '재학', consent, devicesSubmitted: devices, enLevel: en, mathLevel: math, admittedAt: today(), classGroup: cls });
-    hub.addRecord({ studentId: s.id, type: 'level', date: today(), title: `입학 레벨 확정 영어 ${en} · 수학 ${math}`, author: defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId), private: false, data: { subject: '영어·수학', from: '', to: `${en} / ${math}` } });
+    hub.updateStudent(s.id, { status: '재학', consent, devicesSubmitted: devices, enLevel: en, mathLevel: math, admittedAt: today(), classGroup: cls, homeroom: hr });
+    hub.addRecord({ studentId: s.id, type: 'level', date: today(), title: `입학 레벨 확정 영어 ${en} · 수학 ${math}`, author: hr, private: false, data: { subject: '영어·수학', from: '', to: `${en} / ${math}` } });
     toast(`${s.name} 학생을 재학으로 전환했습니다`, 'ok');
     onClose(true);
   };
@@ -198,6 +203,7 @@ function AdmitModal({ s, onClose }: { s: Student; onClose: (done?: boolean) => v
           </div>
           <div className="grid g2">
             <label className="field">반<select value={cls} onChange={e => setCls(e.target.value)}>{['어니스트반', '드림반', '콜링반'].map(c => <option key={c}>{c}</option>)}</select></label>
+            <label className="field">담임<select name="hr" value={hr} aria-invalid={!!errs.hr} onChange={e => { setHr(e.target.value); setErrs({ ...errs, hr: false }); }}><option value="">고르세요</option>{homerooms.map(({ t, n }) => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())} (담임 학생 {n}명)</option>)}</select>{errs.hr && <span className="field-err" role="alert">담임을 고르세요</span>}</label>
           </div>
           {entryFee && <label className="check"><input type="checkbox" checked={billFee} onChange={e => setBillFee(e.target.checked)} /> {entryFee.name} 청구 만들기 ({entryFee.amount.toLocaleString('ko-KR')}원, 수납에 바로 보입니다)</label>}
         </div>

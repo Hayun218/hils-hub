@@ -5,6 +5,9 @@ import { useHub } from '@/lib/store';
 import { today, gradeLabel } from '@/lib/rules';
 import type { Gender, GedLevel, LeaveType, Student, StudentStatus } from '@/lib/types';
 import { backdropClose, ArtLink } from './ui';
+import { homeroomCandidates } from '@/lib/homeroom';
+import { optionLabel } from '@/lib/staff';
+import { today as todayKst } from '@/lib/rules';
 
 const STATUSES: StudentStatus[] = ['문의', '체험입학', '재학', '졸업', '퇴교'];
 const LEAVE: { k: LeaveType; d: string }[] = [
@@ -27,6 +30,7 @@ export default function StudentEdit({ s, onClose }: { s: Student; onClose: () =>
     hub.updateStudent(s.id, out);
     onClose();
   };
+  const counts = (tid: string) => hub.students.filter(x => x.homeroom === tid && x.status === '재학' && x.id !== s.id).length;
 
   return (
     <div className="modal-bg" onClick={backdropClose(onClose)}>
@@ -48,6 +52,12 @@ export default function StudentEdit({ s, onClose }: { s: Student; onClose: () =>
           </label>
           <label className="field">성별
             <select value={v.gender || ''} onChange={e => set({ gender: (e.target.value || undefined) as Gender | undefined })}><option value="">-</option><option>남</option><option>여</option></select>
+          </label>
+          <label className="field">담임
+            <select value={v.homeroom} onChange={e => set({ homeroom: e.target.value })}>
+              <option value="">미지정</option>
+              {homeroomCandidates(hub.teachers, s.homeroom).map(t => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())} (현재 {counts(t.id)}명)</option>)}
+            </select>
           </label>
           <div className="field">생활
             <div className="row" style={{ paddingTop: 6 }}>
