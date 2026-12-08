@@ -25,7 +25,7 @@ const fromRecord = (r: StudentRecord): Draft => { const m = readInterview(r.data
 export default function InterviewPaper({ record, studentId, initialKind, initialRequester, fromRequest, onSaved, onDirty }: { record?: StudentRecord; studentId?: string; initialKind?: InterviewKind; initialRequester?: Requester; fromRequest?: Record<string, string>; onDirty?: (dirty: boolean) => void; onSaved: (msg: string, id: string) => void }) {
   const hub = useHub();
   const auth = useAuth();
-  const blank = (): Draft => ({ studentId: studentId || '', kind: initialKind || '정기', topics: defaultTopics(initialKind || '정기'), requester: initialRequester || '교사', subject: '', date: today(), author: defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId), place: '', story: '', guidance: '', promise: '', follow: '' });
+  const blank = (): Draft => ({ studentId: studentId || '', kind: initialKind || '정기', topics: defaultTopics(initialKind || '정기'), requester: initialRequester || '교사', subject: '', date: today(), author: defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId, hub.students.find(x => x.id === studentId)?.homeroom, ...hub.teachers.filter(t => t.homeroomFor).map(t => t.id)), place: '', story: '', guidance: '', promise: '', follow: '' });
   const [d, setD] = useState<Draft>(record ? fromRecord(record) : blank());
   const base = useRef<Draft>(d); // 연 때(또는 저장한 때)의 글: 이것과 다르면 "적어 둔 글이 있음"
   useEffect(() => { const x = record ? fromRecord(record) : blank(); base.current = x; setD(x); }, [record?.id, studentId]); // eslint-disable-line react-hooks/exhaustive-deps
