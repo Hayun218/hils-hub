@@ -6,6 +6,7 @@ import { withHistory } from './admission';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CLOUD } from './supabase';
 import { loadCloud, pushChanged, snapshot, subscribe, uploadLocal } from './cloudSync';
+import { lateSubscription } from './realtimeChannel';
 import { applyRemote, fromStored, json, toStored } from './kv';
 import { listFiles } from './fileStore';
 import { useAuth } from './auth';
@@ -202,19 +203,22 @@ export function HubProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!CLOUD) return;
     if (!staffId) { setCloudStatus('wait'); setLoaded(false); return; }
-    let stop = () => {};
+    // 정리(staffId 바뀜 · 화면 닫힘)가 loadCloud보다 먼저 돌면 그 뒤 결과는 반영하지 않고, 늦게 걸린 구독은 바로 푼다 (lib/realtimeChannel.ts)
+    const sub = lateSubscription();
     (async () => {
       try {
         const cloud = await loadCloud();
+        if (sub.cancelled) return;
         if (!cloud) {
           const local = await loadLocal();
+          if (sub.cancelled) return;
           setState(local.state); setSource(local.source); setCloudStatus('empty'); setLoaded(true);
           return;
         }
         const s = withDefaults(fromStored(cloud));
         snap.current = snapshot(toStored(s));
         setState(s); setSource('roster'); setCloudStatus('ready'); setLoaded(true);
-        stop = subscribe((key, value) => {
+        sub.set(subscribe((key, value) => {
           const v = json(value);
           const prev = snap.current[key];
           if (value === undefined ? prev === undefined : prev === v) return;
@@ -224,10 +228,10 @@ export function HubProvider({ children }: { children: ReactNode }) {
           snap.current = next;
           // 내 화면에서 아직 안 올린 수정은 살리고 다른 사람이 바꾼 것만 합친다
           setState(x => applyRemote(x, { [key]: { base, value } }));
-        });
-      } catch (e) { setCloudStatus('error'); setCloudMsg(e instanceof Error ? e.message : String(e)); }
+        }));
+      } catch (e) { if (sub.cancelled) return; setCloudStatus('error'); setCloudMsg(e instanceof Error ? e.message : String(e)); }
     })();
-    return () => stop();
+    return () => sub.cancel();
   }, [staffId]);
 
   // 운영 모드: 바뀐 모음만 0.6초 뒤에 올린다. 저장은 한 번에 하나씩 (앞 저장이 끝난 뒤 그때의 화면 상태로)

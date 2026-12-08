@@ -28,6 +28,7 @@ npm test           # 규칙 검사 (node --test, lib/*.test.ts)
 | **로컬** (시안) | 키 없음 | 이 브라우저 localStorage `hils-hub-demo-v2` · 파일은 IndexedDB `hils-hub-files` | 목업, 관리자로 자동 진입 (`NEXT_PUBLIC_AUTO_ADMIN=off`로 끔) |
 
 - 개발 · 검수(로컬 모드): `NEXT_PUBLIC_SUPABASE_URL= NEXT_PUBLIC_SUPABASE_ANON_KEY= SUPABASE_SERVICE_ROLE_KEY= npx next dev -p 3100` — 빈 값이 `.env.local`보다 앞서 운영 DB에 붙지 않는다. 위쪽 막대의 "시안 · 이 브라우저에만 저장" 배지(좁은 폭은 안내 띠)로 확인. 3000은 이관 원본 브라우저 저장소라 쓰지 않는다.
+- 실시간 받기(운영 모드): 다른 교사가 바꾼 모음은 Realtime 채널로 받는다(`lib/cloudSync.ts` subscribe). 채널 이름은 구독마다 다르게 만들고(`lib/realtimeChannel.ts` channelName), 불러오는 도중 정리된 구독은 걸지 않거나 바로 푼다(lateSubscription) — 같은 이름을 다시 쓰면 휴대폰에서 "cannot add postgres_changes callbacks … after subscribe()" 연결 오류가 났다(2026-12-08)
 - 오늘 날짜 `today()`(`lib/rules.ts`, 한국 시간): 운영 모드는 항상 실제 날짜. 로컬 모드는 `NEXT_PUBLIC_DEMO_TODAY`(Vercel 시안 배포용)가 있으면 그 날짜, 없으면 실제 날짜. 학년도 = 달력 해(`schoolYear()`)
 - 선택 키: `OPENAI_API_KEY`(AI 초안, 모델 `OPENAI_MODEL` 기본 gpt-5), `ALADIN_TTB_KEY` 또는 `KAKAO_REST_API_KEY`(교재 최신판 확인)
 
