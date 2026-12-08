@@ -24,13 +24,15 @@ export default function MonthlyPage() {
   const auth = useAuth();
   const list = useMemo(() => months(kstToday()), []);
   const [month, setMonth] = useState(list[0]);
-  const [cls, setCls] = useState('전체');
+  const myId = auth.me?.teacherId;
+  const hasMine = !!myId && hub.students.some(s => s.status === '재학' && s.homeroom === myId);
+  const [cls, setCls] = useState(hasMine ? '내 담임' : '전체');
   const [state, setState] = useState<St | '전체'>('전체');
   const [openId, setOpenId] = useState<string | null>(null);
   const withBilling = can(auth.me, 'accounting');
 
   const students = hub.students
-    .filter(s => s.status === '재학' && (cls === '전체' || s.classGroup === cls))
+    .filter(s => s.status === '재학' && (cls === '전체' || (cls === '내 담임' ? s.homeroom === myId : s.classGroup === cls)))
     .sort((a, b) => b.birthYear - a.birthYear || a.name.localeCompare(b.name));
   const logOf = (sid: string) => (hub.monthlyLogs || []).find(l => l.studentId === sid && l.month === month);
   const rows = students.map(s => ({ s, l: logOf(s.id), st: (logOf(s.id)?.status || '작성중') as St }));
@@ -55,7 +57,7 @@ export default function MonthlyPage() {
         </p>
       </div>
       <ListTabs value={state} onChange={setState} items={STATES.map(x => ({ key: x, label: x, count: x === '전체' ? rows.length : count(x) }))} />
-      <FilterBar><FilterChips label="반" options={CLASS_OPTIONS as readonly string[]} value={cls} onChange={setCls} /></FilterBar>
+      <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} /></FilterBar>
 
       <div className={openId ? 'plans-split' : ''}>
         <div className="table-wrap"><table className="t">

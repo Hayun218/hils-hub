@@ -26,17 +26,20 @@ export default function Page() {
 function PlansPage() {
   const params = useSearchParams();
   const hub = useHub();
+  const auth = useAuth();
   const thisWeek = mondayOf(today());
   const weeks = useMemo(() => Array.from({ length: 8 }, (_, i) => shift(thisWeek, -7 * i)), [thisWeek]);
   const [week, setWeek] = useState(thisWeek);
+  const myId = auth.me?.teacherId;
+  const hasMine = !!myId && hub.students.some(s => s.status === '재학' && s.homeroom === myId);
   // ?student=로 들어오면(쿼터 KPI 검토 창의 "주간 계획 보기") 그 학생을 연 채로, 반은 전체
   const initial = params.get('student');
-  const [cls, setCls] = useState('전체');
+  const [cls, setCls] = useState(hasMine && !initial ? '내 담임' : '전체');
   const [state, setState] = useState<PlanState | '전체'>('전체');
   const [openId, setOpenId] = useState<string | null>(initial);
 
   const students = hub.students
-    .filter(s => s.status === '재학' && (cls === '전체' || s.classGroup === cls))
+    .filter(s => s.status === '재학' && (cls === '전체' || (cls === '내 담임' ? s.homeroom === myId : s.classGroup === cls)))
     .sort((a, b) => b.birthYear - a.birthYear || a.name.localeCompare(b.name));
   const planOf = (sid: string) => (hub.studyPlans || []).find(p => p.studentId === sid && p.week === week);
   const rows = students.map(s => ({ s, p: planOf(s.id), st: planState(planOf(s.id)) }));
@@ -56,7 +59,7 @@ function PlansPage() {
         </p>
       </div>
       <ListTabs value={state} onChange={setState} items={STATES.map(x => ({ key: x, label: SHOWN[x] || x, count: x === '전체' ? rows.length : count(x) }))} />
-      <FilterBar><FilterChips label="반" options={CLASS_OPTIONS as readonly string[]} value={cls} onChange={setCls} /></FilterBar>
+      <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} /></FilterBar>
 
       <div className={open ? 'plans-split' : ''}>
         <div className="table-wrap"><table className="t">
@@ -113,7 +116,7 @@ function PlanPanel({ sid, week, onClose }: { sid: string; week: string; onClose:
           <h3>돌아보기</h3>
           <p className="pre">{p.reflection || <span className="muted">아직 쓰지 않았습니다 (금요일에 씁니다).</span>}</p>
           <label className="field">
-            <span>교사 피드백 <span className="tiny muted">선택 · 남기면 학생 화면에 그대로 보입니다</span></span>
+            <span>담임 피드백 <span className="tiny muted">선택 · 남기면 학생 화면에 그대로 보입니다</span></span>
             <textarea className="input" rows={3} value={fb} onChange={e => setFb(e.target.value)} placeholder="잘한 것 한 가지, 다음 주에 바꿀 것 한 가지" />
           </label>
           <div className="row">

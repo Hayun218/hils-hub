@@ -1,6 +1,6 @@
 'use client';
 // 대시보드 주기별 할 일: 매일(출석) · 쿼터마다(정기 면담 제35조 제2항 제4호, 성적, 학습 진도 보고서 제29조)
-// · 학기마다 6월·12월(학교생활기록부, 졸업·수료 지표 점검 제16조 제5항). 전체 재학생 기준(담임 제도 없음, 오더 Z). 초등 포함.
+// · 학기마다 6월·12월(학교생활기록부, 졸업·수료 지표 점검 제16조 제5항). 담임 스위치(lib/homeroom.ts HOMEROOM_ON)가 켜져 있고 담임 계정이면 내 담임 학생만 센다. 초등 포함.
 import Link from 'next/link';
 import { useHub } from '@/lib/store';
 import { quarterDeadline, quarterOf } from '@/lib/rules';
@@ -34,7 +34,7 @@ export default function CadenceTodos({ students, today, scope }: { students: Stu
     { label: '출석 체크', total: n, left: count(s => !hub.attendance[today]?.[s.id]), href: '/records/attendance' },
   ];
   const quarterly: Item[] = [
-    { label: '정기 면담', total: n, href: '/records/interviews',
+    { label: '정기 면담 (담임)', total: n, href: '/records/interviews',
       left: count(s => !hub.records.some(r => r.studentId === s.id && r.type === 'interview' && r.data.kind === '정기' && inQ(r.date))) },
     { label: '성적 입력', total: n, href: '/records/grades', note: '이번 쿼터 성적이 하나도 없는 학생',
       left: count(s => !hub.grades.some(g => inQ(g.date) && g.scores[s.id] && Object.values(g.scores[s.id]).some(v => String(v).trim()))) },

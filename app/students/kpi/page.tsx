@@ -46,13 +46,14 @@ function KpiPage() {
   const [period, setPeriod] = useState(thisPeriod);
   const win = kpiWindow(hub.calendar || [], period, now);
   const myId = auth.me?.teacherId;
-  const [cls, setCls] = useState('전체');
+  const hasMine = !!myId && hub.students.some(s => s.status === '재학' && s.homeroom === myId);
+  const [cls, setCls] = useState(hasMine ? '내 담임' : '전체');
   const [tab, setTab] = useState<Tab>(TAB_PARAM[params.get('tab') || ''] || '지금 할 일');
   const [openId, setOpenId] = useState<string | null>(null);
   const [more, setMore] = useState(false);
 
   const students = hub.students
-    .filter(s => s.status === '재학' && (cls === '전체' || s.classGroup === cls))
+    .filter(s => s.status === '재학' && (cls === '전체' || (cls === '내 담임' ? s.homeroom === myId : s.classGroup === cls)))
     .sort((a, b) => b.birthYear - a.birthYear || a.name.localeCompare(b.name));
   const sheet = (sid: string) => (hub.quarterKpis || []).find(x => x.id === kpiId(sid, period));
   // "지금 할 일" = 홈 할 일 배지와 같은 목록 한 곳(lib/kpiTodos kpiNow, manager 12:40): 검토 대기 ∪ 마감 제출 ∪ 돌아보기 확인(KPI 상태와 무관)
@@ -90,7 +91,7 @@ function KpiPage() {
   };
   const ctxFor = (sid: string) => {
     const s = hub.students.find(x => x.id === sid)!;
-    return { sid, period, by: myId || auth.me?.id || '', byName: auth.me?.name || '교사', now: new Date().toISOString(), calling: trackOf(s) === '고등', finalOpen: win.finalOpen };
+    return { sid, period, by: myId || auth.me?.id || '', byName: auth.me?.name || '담임', now: new Date().toISOString(), calling: trackOf(s) === '고등', finalOpen: win.finalOpen };
   };
 
   return (
@@ -114,7 +115,7 @@ function KpiPage() {
         <p className="summary-line kpi-past">지난 쿼터 {pastWaiting.some(x => x.evaluate) ? '발표 평가' : ''}{pastWaiting.some(x => x.evaluate) && pastWaiting.some(x => x.reflection) ? ' · ' : ''}{pastWaiting.some(x => x.reflection) ? '돌아보기 확인' : ''} 대기 {pastWaiting.length} · <button className="linklike" onClick={() => { setPeriod(pastFirst); setTab('지금 할 일'); setOpenId(null); }}>{periodLabel(pastFirst)} 보기</button></p>
       )}
       <ListTabs value={tab} onChange={setTab} items={TABS.map(t => ({ key: t, count: rows.filter(r => inTabRow(t, r)).length }))} />
-      <FilterBar><FilterChips label="반" options={CLASS_OPTIONS as readonly string[]} value={cls} onChange={setCls} /></FilterBar>
+      <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} /></FilterBar>
 
       <div className="table-wrap"><table className="t">
         <thead><tr><th>이름</th><th>상태</th><th>KPI</th><th className="num">달성률</th><th /></tr></thead>

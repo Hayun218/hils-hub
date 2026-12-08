@@ -47,7 +47,7 @@ export default function Dashboard() {
     const done = hub.records.some(r => r.studentId === s.id && r.type === 'interview' && r.data.kind === '지도' && Number(r.data.step) === st.step);
     return done ? [] : [{ s, st }];
   });
-  // 결재 대기는 회계 권한자에게만
+  // 결재 대기는 회계 권한자에게만 (담임 홈에는 학생 일만)
   const waitingPurchase = can(auth.me, 'accounting') ? hub.purchases.filter(p => p.status === '신청') : [];
   const pendingAccounts = can(auth.me, 'admin') ? auth.accounts.filter(a => a.status === '대기').length : 0;
   // 재무 (회계 권한): 미납 학생 · 확인할 입금
@@ -57,12 +57,12 @@ export default function Dashboard() {
     toCheck: fin.bankTx.filter(t => t.inAmount > 0 && !t.link).length,
   } : null;
 
-  // 할 일 범위: 전체 재학생 (담임 제도 없앰, 오더 Z 2026-12-08 — 교사 2명이 모든 학생을 함께 본다)
+  // 할 일 범위: 담임이면 내 담임 학생만 (월간 일지 · 쿼터 KPI · 자기 평가 신청)
   // 주간 계획 피드백은 할 일로 세지 않는다: 학생이 쓰는 계획이고 교사는 필요할 때 점검만 (오더 M, 하윤 2026-12-07)
-  const planStudents = active;
+  const planStudents = active.filter(s => !auth.me?.teacherId || !active.some(x => x.homeroom === auth.me?.teacherId) || s.homeroom === auth.me?.teacherId);
   const kpi = kpiTodos(hub.quarterKpis || [], planStudents, hub.calendar || [], today, hub.interviewRequests || []);
   const todos: { label: string; href: string; n: number; tone?: 'red' | 'gold' }[] = [
-    // 월간 일지: 매달 1~10일에 지난달 일지를 아직 보내지 않은 학생
+    // 월간 일지: 매달 1~10일에 지난달 일지를 아직 보내지 않은 학생 (담임이면 내 담임만)
     ...(Number(today.slice(8, 10)) <= 10 ? [{ label: '지난달 월간 일지 보내기', href: '/students/monthly', n: planStudents.filter(s => (hub.monthlyLogs || []).find(l => l.studentId === s.id && l.month === prevMonth(today))?.status !== '발송').length }] : []),
     // 쿼터 KPI (묶음 K5): 상태 기준. 검토 대기는 늘, 안 쓴 학생은 마감 창 전까지, 발표 평가는 마감 제출이 있을 때, 마감 안 함은 쿼터 마지막 주
     // 안 쓴 학생: 마감 창 전까지 센다. 첫 주가 지나면 빨강 "아직 없는" (KPI는 쿼터 초 필수, 오더 Q)
@@ -93,6 +93,24 @@ export default function Dashboard() {
   ];
   const d = new Date(today);
 
+  // 담임 계정: 내 담임 학생의 할 일 (제35조 제3항: 월 1회 모임, 쿼터마다 개별 면담)
+  const me = auth.me?.teacherId;
+  const q = quarterOf(today);
+  const mine = me ? active.filter(s => s.homeroom === me) : [];
+  const myTodos = mine.map(s => {
+    const r = reports.find(x => x.studentId === s.id);
+    const items: { label: string; href: string; tone: 'gold' | 'red' }[] = [];
+    if (!r || r.status === '작성중') items.push({ label: r ? '진도 보고서 작성 중' : '진도 보고서 미작성', href: '/reports', tone: 'gold' });
+    if (!day[s.id]) items.push({ label: '오늘 출석', href: '/records/attendance', tone: 'gold' });
+    if (!hub.records.some(x => x.studentId === s.id && x.type === 'interview' && x.data.kind === '정기' && quarterOf(x.date) === q && x.date.startsWith(today.slice(0, 4))))
+      items.push({ label: `${q}쿼터 정기 면담`, href: '/records/interviews', tone: 'gold' });
+    const g = pendingGuidance.find(x => x.s.id === s.id);
+    if (g) items.push({ label: `지도 면담 ${g.st.step}단계`, href: '/records/interviews', tone: 'red' });
+    return { s, items };
+  }).sort((a, b) => Number(b.items.some(i => i.tone === 'red')) - Number(a.items.some(i => i.tone === 'red')) || b.items.length - a.items.length);
+  // 모두 같은 할 일(급한 것 없이)이면 학생 줄 대신 요약 한 줄
+  const sig = (items: { label: string }[]) => items.map(i => i.label).join('|');
+  const allSame = myTodos.length > 1 && myTodos.every(x => !x.items.some(i => i.tone === 'red') && sig(x.items) === sig(myTodos[0].items));
 
   // 주기별 할 일(출석 · 진도 보고서 등)과 겹치지 않는, 지금 처리할 일만 (0건은 숨김)
   // 지금 처리할 일 = 오늘 할 것과 기다리는 것 (진도 보고서처럼 쿼터 단위 일은 아래 주기별 할 일에만)
@@ -154,8 +172,36 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <CadenceTodos students={active} today={today} scope="전체 재학생" />
+      {me && (
+        <div className="card dash-line my-students">
+          <div className="spread"><h2>내 담임 학생 {mine.length}명</h2><Link className="small" href="/students">학생 명단</Link></div>
+          {mine.length === 0 ? <p className="small muted">담임 학생이 없습니다. 학생 명단이나 교직원 화면에서 담임을 배정하세요.</p> : (
+            allSame ? (
+              <p className="my-todo-line small">{myTodos[0].items.length ? <>{mine.length}명 모두 <TodoLinks items={myTodos[0].items} /></> : <span className="muted">{mine.length}명 모두 할 일 없음</span>}</p>
+            ) : (
+            <ul className="todo">
+              {myTodos.map(({ s, items }) => (
+                <li key={s.id}>
+                  <Link href={`/students/${s.id}`}><b>{s.name}</b> <span className="tiny muted">{s.classGroup}</span></Link>
+                  <span className="my-todo-line small">{items.length ? <TodoLinks items={items} /> : <span className="muted">할 일 없음</span>}</span>
+                </li>
+              ))}
+            </ul>
+            )
+          )}
+        </div>
+      )}
 
+      <CadenceTodos students={mine.length ? mine : active} today={today} scope={mine.length ? '내 담임 학생' : '전체 재학생'} />
+
+      {!me && can(auth.me, 'admin') && (
+        <p className="small muted">이 계정은 교사와 연결되어 있지 않습니다. <Link href="/admin/users">계정 · 권한</Link>에서 교사와 연결하면 내 담임 학생의 할 일이 먼저 나옵니다.</p>
+      )}
     </div>
   );
+}
+
+/** 담임 학생 할 일: 알약 대신 회색 글자 링크 한 줄, 급한 것(지도 면담)만 빨간 글자 */
+function TodoLinks({ items }: { items: { label: string; href: string; tone: 'gold' | 'red' }[] }) {
+  return <>{items.map((i, n) => <span key={i.label}>{n > 0 && <span className="muted"> · </span>}<Link href={i.href} className={i.tone === 'red' ? 'todo-link urgent' : 'todo-link'}>{i.label}</Link></span>)}</>;
 }
