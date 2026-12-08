@@ -263,7 +263,7 @@ export function ConsultModal({ s, consult, onClose, onSaved }: { s: Student; con
   };
   const remove = () => {
     if (!consult) return;
-    undoableChange(hub, s, removeConsult(s, consult.id), `상담 일지(${consult.date})를 지웠습니다`);
+    undoableChange(hub, s, removeConsult(s, consult.id), `상담 일지(${consult.date})를 삭제했습니다`);
     onClose();
   };
   return (<Layer>

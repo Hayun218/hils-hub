@@ -297,7 +297,7 @@ export default function RoadmapEditor({ rm, onChange, newId }: { rm: RoadmapDef;
                     onBlur={e => { save({ items: rm.items.map(i => (i.id === it.id ? { ...i, label: e.target.value.trim() || i.label } : i)) }); setEditing(null); wrap.current?.focus(); }}
                     onKeyDown={e => { if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Escape') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); } }} aria-label="항목 이름" />
                 : it.label}
-              {selItem === it.id && !editingThis && <button className="xl-x" aria-label="항목 지우기" onPointerDown={e => e.stopPropagation()} onClick={() => removeItem(it.id)}>×</button>}
+              {selItem === it.id && !editingThis && <button className="xl-x" aria-label="항목 삭제" onPointerDown={e => e.stopPropagation()} onClick={() => removeItem(it.id)}>×</button>}
             </div>
           );
         })}

@@ -12,7 +12,8 @@ import { trackOf } from '@/lib/graduation';
 import { exampleItems, kpiId, kpiWindow, quarterRate, shownStatus, staffKpi } from '@/lib/quarterKpi';
 import { kpiNow } from '@/lib/kpiTodos';
 import type { QuarterKpi, ShownStatus } from '@/lib/types';
-import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
+import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select, ask } from '@/components/ui';
+import { askDo } from '@/lib/messages';
 import { toast } from '@/lib/toast';
 import { saveKpiQueue } from '@/lib/kpiQueue';
 import { hrText, myHomeroomStudents } from '@/lib/homeroom';
@@ -85,10 +86,10 @@ function KpiPage() {
   const pastFirst = [...new Set(pastWaiting.map(x => x.period))].sort().reverse()[0];
 
   // 반 전체에 기본 틀 넣기: 고른 반에서 장이 없는(미작성) 학생에게만 예시 초안. 이미 쓴 학생은 건너뛴다
-  const fillExamples = () => {
+  const fillExamples = async () => {
     const targets = rows.filter(r => !r.k).length;
     if (!targets) { toast('넣을 학생이 없습니다 (모두 이미 썼거나 초안이 있습니다)'); return; }
-    if (!window.confirm(`${cls === '전체' ? '전교생' : cls} 중 아직 안 쓴 ${targets}명에게 예시 틀을 넣을까요? 학생이 고쳐서 보냅니다.`)) return;
+    if (!await ask(askDo(`${cls === '전체' ? '전교생' : cls} 중 미작성 ${targets}명에게 예시 초안을 넣으시겠습니까?`, '넣기', '학생이 고쳐서 제출합니다.'))) return;
     let put = 0, skip = 0;
     for (const { s, k } of rows) {
       if (k) { skip++; continue; }

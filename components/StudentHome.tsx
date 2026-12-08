@@ -328,7 +328,7 @@ function Study({ me, save, friday, primary, kpiNote }: { me: Me; save: (p: Study
               <input value={i.book} onChange={e => setItem(i.id, { book: e.target.value })} placeholder="교재" aria-label="교재" className="pf-book" />
               <input value={i.amount} onChange={e => setItem(i.id, { amount: e.target.value })} placeholder="분량 (예: 4단원 개념, Unit 3)" aria-label="분량" className="pf-amount" />
             </div>
-            <button type="button" className="plan-x" onClick={() => edit({ ...p, items: items.filter(x => x.id !== i.id) })} aria-label="이 줄 지우기">×</button>
+            <button type="button" className="plan-x" onClick={() => edit({ ...p, items: items.filter(x => x.id !== i.id) })} aria-label="이 줄 삭제">×</button>
           </li>
         ))}</ul>}
         {unused.length > 0 && <div className="plan-add">

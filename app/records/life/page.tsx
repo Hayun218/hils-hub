@@ -11,6 +11,7 @@ import LifePaper, { type Sheet } from '@/components/LifePaper';
 import QuickMerit from '@/components/QuickMerit';
 import type { StudentRecord } from '@/lib/types';
 import { PageHead, ArtLink, Badge, ClassFilter, FilterBar, FormLink, ListTabs } from '@/components/ui';
+import { UNDO } from '@/lib/messages';
 
 export default function LifePage() {
   return <Suspense><Life /></Suspense>;
@@ -124,8 +125,8 @@ function Life() {
                   onSaved={(id, inc) => { setFresh(id); setIncFor(inc || ''); window.setTimeout(() => setFresh(f => (f === id ? '' : f)), 2000); }} />}
                 {recent.map(r => goneIds.has(r.id) ? (
                   <tr key={r.id} className="row-gone">
-                    <td colSpan={5} className="small muted">{name(r.studentId)} · {r.title} 기록을 지웠습니다{(() => { const n = (gone.find(x => x.rec.id === r.id)?.removed.length || 1) - 1; return n ? ` (지도 사유 ${n}건 포함)` : ''; })()}</td>
-                    <td className="num"><button ref={gone.at(-1)?.rec.id === r.id ? undoBtn : undefined} type="button" className="btn sm ghost" onClick={() => { const g = gone.find(x => x.rec.id === r.id); if (g) { restore(g); toast('실행을 취소했습니다', 'ok'); } }}>되돌리기</button></td>
+                    <td colSpan={5} className="small muted">{name(r.studentId)} · {r.title} 기록을 삭제했습니다{(() => { const n = (gone.find(x => x.rec.id === r.id)?.removed.length || 1) - 1; return n ? ` (지도 사유 ${n}건 포함)` : ''; })()}</td>
+                    <td className="num"><button ref={gone.at(-1)?.rec.id === r.id ? undoBtn : undefined} type="button" className="btn sm ghost" onClick={() => { const g = gone.find(x => x.rec.id === r.id); if (g) { restore(g); toast('실행을 취소했습니다', 'ok'); } }}>{UNDO}</button></td>
                   </tr>
                 ) : (
                   <tr key={r.id} data-rec={r.id} className={[r.id === fresh ? 'row-new' : '', r.type === 'incident' ? 'row-link' : ''].filter(Boolean).join(' ') || undefined}
@@ -137,7 +138,7 @@ function Life() {
                     <td className="small">{r.title}{r.data.action ? ` · ${r.data.action}` : ''}{r.data.note ? <span className="muted"> · {String(r.data.note)}</span> : ''}</td>
                     <td className="small">{hub.teacherName(r.author)}</td>
                     {/* 묻지 않고 지우고 되돌리기 (오더 U 패턴 5, check 1차 (4)). 이 벌점으로 생긴 지도 사유도 같이 지우고 같이 되돌린다 */}
-                    <td className="num"><button className="rec-del" title="지우기" aria-label={`${name(r.studentId)} ${r.title} 지우기`} onClick={e => { e.stopPropagation(); del(r); }}>×</button></td>
+                    <td className="num"><button className="rec-del" title="삭제" aria-label={`${name(r.studentId)} ${r.title} 삭제`} onClick={e => { e.stopPropagation(); del(r); }}>×</button></td>
                   </tr>
                 ))}
                 {recent.length === 0 && <tr><td colSpan={6} className="empty-cell">{sheet === '상점·벌점' ? '아직 상점 · 벌점 기록이 없습니다.' : '아직 생활지도 기록이 없습니다.'}</td></tr>}
