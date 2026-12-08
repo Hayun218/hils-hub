@@ -38,7 +38,7 @@ export default function DiscardAskHost() {
   return (
     // 화면 가운데 (아래 창과 위쪽이 겹쳐 보이지 않게, check 권장 1)
     <div className="discard-ask">
-      <ConfirmDialog title="적어 둔 내용이 사라집니다" ok="버리고 닫기" cancel="계속 쓰기" danger onClose={stay} onOk={() => { setAsk(null); ask.go(); }}>
+      <ConfirmDialog title="적어 둔 내용이 사라집니다" ok={ask.ok || '버리고 닫기'} cancel="계속 쓰기" danger onClose={stay} onOk={() => { setAsk(null); ask.go(); }}>
         <p>{ask.body || '닫으면 방금 적은 글이 저장되지 않습니다.'}</p>
       </ConfirmDialog>
     </div>

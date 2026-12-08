@@ -220,25 +220,3 @@ export function LevelForm({ s, onDone }: { s: Student; onDone: (m: string) => vo
   );
 }
 
-export function DiagnosisForm({ s, onDone }: { s: Student; onDone: (m: string) => void }) {
-  const hub = useHub();
-  const b = useBase(s);
-  const [v, setV] = useState({ 영어: '', 수학: '', 영성: '', 공동체: '' });
-  const week = hub.records.filter(r => r.studentId === s.id && r.type === 'diagnosis').length + 1;
-  const save = () => {
-    hub.addRecord({ studentId: s.id, type: 'diagnosis', date: b.date, title: `체험 입학 ${week}주차 진단`, author: b.author, private: false, data: Object.fromEntries(Object.entries(v).filter(([, x]) => x)) });
-    setV({ 영어: '', 수학: '', 영성: '', 공동체: '' });
-    onDone(`${week}주차 진단을 기록했습니다. 3주 진단 후 교사회 심사를 거쳐 '입학 처리'를 누르세요.`);
-  };
-  return (
-    <div className="stack">
-      <div className="spread"><span className="small muted">체험 입학 3주 동안 주마다 기록</span><FormLink no={2} /></div>
-      {(Object.keys(v) as (keyof typeof v)[]).map(k => (
-        <label key={k} className="field">{k}<input value={v[k]} onChange={e => setV({ ...v, [k]: e.target.value })} placeholder={k === '영어' ? '예: 듣기·쉐도잉 가능 (EN-MH 예상)' : ''} /></label>
-      ))}
-      <AuthorDate {...b} />
-      <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn primary" onClick={save}>{week}주차 진단 저장</button></div>
-    </div>
-  );
-}
-

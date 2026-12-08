@@ -551,7 +551,7 @@ create table if not exists quarter_kpis (  -- 쿼터 KPI (학생 × 쿼터 한 �
   student_id uuid not null references students (id) on delete cascade,
   period text not null,                         -- 'YYYY-Qn'
   status text not null default '작성 중' check (status in ('작성 중', '검토 대기', '돌려받음', '승인', '마감 제출', '확정')),
-  items jsonb not null default '[]',            -- [{id, kind, name, measure, unit, start, target, log: {주: 값}, fromCareerGoal}]
+  items jsonb not null default '[]',            -- [{id, kind, name, measure, unit, start, target(빈 칸 null), log: {주: 값}, fromCareerGoal}] 1~5개
   return_note text,
   drafted_by uuid references staff (id),
   approved_by uuid references staff (id), approved_at timestamptz,

@@ -197,7 +197,7 @@ test('교사 창 돌아보기 닫는 길: 끝난 쿼터는 목표 상태와 무�
   // 안 냈거나 이미 확정이면 없음
   assert.equal(reflectionOnlyConfirm(o('승인', true, { sent: false })), false);
   assert.equal(reflectionOnlyConfirm(o('승인', true, { confirmed: true })), false);
-  assert.equal(reflectionCloseHint(o('승인', true)), '쿼터가 끝났습니다. 대신 마감하고 발표 평가와 함께 확정하거나, 돌아보기만 확인할 수 있습니다.');
+  assert.equal(reflectionCloseHint(o('승인', true)), '쿼터가 끝났습니다. 대신 마감하고 발표 평가와 함께 확정하거나, 돌아보기만 확인합니다.');
   assert.equal(reflectionCloseHint(o('승인', false)), '확정은 학생이 마감 제출한 뒤 발표 평가와 함께 합니다.');
   assert.equal(reflectionCloseHint(o(undefined, true)), null);
 });

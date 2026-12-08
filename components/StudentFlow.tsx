@@ -39,7 +39,7 @@ function useFlow(s: Student): { stage: string; art?: number; steps: Step[] }[] {
       { label: '입학원서·학부모 질문지 (별지 9)', done: done(9), href: formHref(s.id, 9) },
       { label: '자기소개서 (별지 10, 선택)', done: done(10), href: formHref(s.id, 10) },
     ] },
-    { stage: '체험 입학 3주', art: 28, steps: [
+    { stage: '체험 입학', art: 28, steps: [
       // 주차는 별지 2의 1 · 2 · 3주 줄 + 예전 학생 기록(진단)으로 센다 (오더 AA)
       // 진단은 체험 마지막 주에 한 번 (오더 AE 가): 주차별 줄 대신 한 줄. 최종 심사는 같은 별지 2의 6. 최종 심사
       { label: '체험 입학 진단 (별지 2)', done: trialForms(hub.forms, s.id).cur?.status === '완료' || ji >= 2, note: trialForms(hub.forms, s.id).cur ? undefined : '마지막 주', href: trialHref(s.id) },

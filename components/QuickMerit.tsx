@@ -70,7 +70,7 @@ function QuickMeritRow({ onSaved, onClose, studentId }: { onSaved: (recordId: st
     toast(`${s.name} ${kind === 'merit' ? '상점' : '벌점'} ${points}점을 기록했습니다${item.action ? ` · 즉시 조치: ${item.action}` : ''}. 학생에게 그 자리에서 이유를 말해 주세요`, 'ok');
     onSaved(main?.id || '', inc ? s.id : undefined);
     // 이어 적기: 학생 칸만 비운다(구분 · 기준 · 날짜는 그대로). 같은 학생에게 같은 기록이 한 번 더 들어가지 않게
-    setSid(''); setPts(null); setEditPts(false); setErr('');
+    setSid(''); setPts(null); setEditPts(false); setErr(''); setText(''); // 직접 입력 글도 비운다 (같은 글이 다른 학생에게 또 들어가지 않게)
     first.current?.focus();
   };
   const onKey = (e: React.KeyboardEvent) => {

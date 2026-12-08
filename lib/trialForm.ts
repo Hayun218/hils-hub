@@ -85,6 +85,7 @@ export function prefillValues(blocks: Block[], s: Pick<Student, 'name' | 'school
   const out: Record<string, string> = {};
   const from = s.admission?.trialFrom;
   const dot = (d: string) => d.replaceAll('-', '. ');
+  const to = s.admission?.trialTo || (from ? new Date(Date.parse(`${from}T00:00:00Z`) + 20 * 864e5).toISOString().slice(0, 10) : undefined);
   for (const b of blocks) {
     if (b.t !== 'table' || sectionNo(b.key) !== 1) continue;
     for (const r of b.rows) {
@@ -94,7 +95,7 @@ export function prefillValues(blocks: Block[], s: Pick<Student, 'name' | 'school
       if (label === '학생 이름') out[c.key] = s.name;
       if (label === '학교급') out[c.key] = s.schoolLevel;
       if (label === '기숙 여부') out[c.key] = s.boarding ? '기숙' : '통학';
-      if (label === '체험 기간' && from) out[c.key] = `${dot(from)} –`;
+      if (label === '체험 기간' && from) out[c.key] = `${dot(from)} – ${dot(to!)}`; // 끝 = trialTo, 없으면 시작 + 3주 (check AE 권장 6)
     }
   }
   return out;

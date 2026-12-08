@@ -1569,7 +1569,7 @@ table.t td { height: var(--table-row-h); padding: 0 var(--table-cell-pad); }
 .stu-kpi-toggle { margin-left: auto; border: 0; background: none; font: 500 var(--t-label2); color: var(--fg-tertiary); cursor: pointer; padding: 4px 0; }
 .stu-kpi-lines { list-style: none; margin: 0; padding: 0; }
 .stu-kpi-lines li { display: flex; gap: 12px; font: 400 var(--t-label1); padding: 2px 0; }
-.stu-kpi-lines .nm { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stu-kpi-lines .nm { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; } /* 긴 목표도 잘리지 않게 (오더 AE 추가 3) */
 .stu-kpi-lines .val { flex: 0 0 auto; color: var(--fg-secondary); font-variant-numeric: tabular-nums; }
 .stu-kpi-open { display: flex; flex-direction: column; }
 .stu-kpi-item { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 4px 16px; padding: 14px 0; border-top: 1px solid var(--line-secondary); }
@@ -1637,7 +1637,7 @@ table.t td { height: var(--table-row-h); padding: 0 var(--table-cell-pad); }
 .kpi-page .kpi-actions { justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .kpi-page .kpi-hint { margin: 12px 0 0; }
 .kpi-page:focus { outline: none; } /* 창 상자는 화면 읽기용 포커스만, 테두리는 안 그림 (check U3 권장 3) */
-.kpi-page .kpi-refl-acts { justify-content: flex-end; gap: 8px; margin-top: 8px; min-height: 32px; align-items: center; } /* 돌아보기 구역 안 동작 줄(묶음 5) */
+.kpi-page .kpi-refl-acts { justify-content: flex-start; gap: 8px; margin-top: 8px; min-height: 32px; align-items: center; } /* 돌아보기 구역 안 동작 줄(묶음 5) */
 .kpi-page textarea.kpi-note-input { display: block; width: 100%; box-sizing: border-box; margin-top: 12px; }
 .kpi-page td.nowrap { white-space: nowrap; }
 .kpi-page .kpi-weeks { margin: 2px 0 0; }
@@ -1988,12 +1988,15 @@ table.t.t-2line td { height: var(--table-row-h-2); }
 .quick-merit-custom .input { flex: 1; min-width: 0; }
 .quick-merit-x { flex: none; width: 32px; height: 32px; border: 0; background: none; color: var(--text-muted, #888); font-size: 18px; cursor: pointer; border-radius: 8px; }
 .quick-merit-x:hover { background: var(--bg-secondary, #F4F4F5); }
-.quick-merit-pts { width: 76px; flex: none; }
+/* 직접 입력: 글 칸이 남는 폭, 점수는 좁은 고정 폭으로 항목 칸 안에 (check AE 반드시 2: 1512에서 점수 select가 교사 · 닫기 밑으로 넘침) */
+.quick-merit-item { min-width: 0; }
+.quick-merit-item .quick-merit-custom { flex: 1 1 0; min-width: 0; }
+.quick-merit-item select.quick-merit-pts, .life-table .quick-merit-item select.quick-merit-pts { width: 88px !important; min-width: 0; flex: none; }
 
 /* 쿼터 성장 목표 검토 전용 화면 (오더 AE 다): 한 칸 흐름, 본문 폭 880 */
 .kpi-page { max-width: 880px; }
 .kpi-page:focus { outline: none; }
-.kpi-page-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.kpi-page-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; min-height: 32px; } /* 이전 / 다음이 없어도 제목 y 같게 (check AE 권장 1) */
 .kpi-page-nav { display: inline-flex; align-items: center; gap: 8px; }
 .kpi-page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
 .kpi-page-head .kpi-plan-link { margin-top: 8px; white-space: nowrap; }
@@ -2048,3 +2051,26 @@ table.t.t-2line td { height: var(--table-row-h-2); }
 .kpi-field.grow .input { width: 100%; }
 .kpi-field.kpi-n .input { width: 80px; }
 .kpi-edit-row { align-items: flex-end; }
+
+/* 쿼터 성장 목표 쓰기 칸 (components/KpiItemsEditor.tsx, 오더 AE 추가): 목표마다 한 덩어리, 안은 같은 격자 — 교사 · 학생 화면 한 벌 */
+.kpi-ed { display: flex; flex-direction: column; gap: 32px; max-width: 720px; }
+.kpi-ed-item { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.kpi-ed-head { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+.kpi-ed-head b { font: 700 var(--t-body2); color: var(--fg-primary); }
+.kpi-ed-r1 { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px; align-items: start; }
+.kpi-ed-r3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.kpi-ed-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.kpi-ed-f > span { font: 500 var(--t-caption1); color: var(--fg-secondary); }
+.kpi-ed-f .input { width: 100%; min-width: 0; }
+.kpi-ed-text { resize: none; overflow: hidden; line-height: 1.5; padding-top: 8px; padding-bottom: 8px; height: auto; min-height: 0; }
+.kpi-ed-hint { font: 400 var(--t-caption1); color: var(--fg-tertiary); }
+.kpi-ed-err { display: block; min-height: 18px; margin: 0; font: 400 var(--t-caption1); } /* 자리는 늘 남겨 둔다: 한 줄이 생겨도 줄 높이가 밀리지 않게 */
+.kpi-ed-add { display: flex; align-items: center; gap: 12px; }
+.kpi-ed-del:disabled { visibility: hidden; }
+@media screen and (max-width: 760px) {
+  .kpi-ed { gap: 24px; max-width: none; }
+  .kpi-ed-r1 { grid-template-columns: minmax(0, 1fr); }
+  .kpi-ed-r3 { gap: 8px; }
+}
+/* 진행 중 표: 긴 목표 · 측정 방법도 잘리지 않고 줄바꿈 */
+.kpi-page .kpi-table td { white-space: normal; overflow-wrap: anywhere; }

@@ -1,6 +1,7 @@
 'use client';
 // 면담 일지 (별지 8)를 A4 한 장처럼 쓴다. 제목·지도 단계는 자동, 지도 면담은 비공개 (제38조).
 import Link from 'next/link';
+import { useLeaveGuard } from '@/lib/leaveGuard';
 import { useEffect, useRef, useState } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
@@ -38,12 +39,7 @@ export default function InterviewPaper({ record, studentId, initialKind, initial
     const t = window.setTimeout(() => (studentId || record ? storyRef.current : studentRef.current)?.focus({ preventScroll: true }), 0);
     return () => window.clearTimeout(t);
   }, [record?.id, studentId]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!dirty) return;
-    const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
-    window.addEventListener('beforeunload', h);
-    return () => window.removeEventListener('beforeunload', h);
-  }, [dirty]);
+  useLeaveGuard(dirty); // 새로 고침 · 메뉴 · 탭 · 링크 · 뒤로 (lib/leaveGuard.ts)
   const set = (p: Partial<Draft>) => setD(x => ({ ...x, ...p }));
 
   const s = hub.students.find(x => x.id === d.studentId);

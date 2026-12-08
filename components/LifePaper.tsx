@@ -9,6 +9,7 @@ import CellInput from './CellInput';
 import { defaultTeacher, optionLabel, pickable } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
 import { homeroomAuthors } from '@/lib/homeroom';
+import { useLeaveGuard } from '@/lib/leaveGuard';
 
 export type Sheet = '상점·벌점' | '생활지도 기록';
 
@@ -52,6 +53,8 @@ export default function LifePaper({ sheet, onSheet, studentId, onSaved }: { shee
   const count = s ? guidanceCount(hub.records, s.id) : 0;
   const next = stageFor(count + 1)!;
 
+  // 생활지도 기록을 적는 중이면 떠날 때 묻는다 (lib/leaveGuard.ts)
+  useLeaveGuard(sheet === '생활지도 기록' && [what, who, said, place, others].some(x => x.trim()));
   const saveMerit = () => {
     if (!s || needTeacher()) return;
     const triggers = kind === 'demerit' ? (item.area === '공동체' ? '제32조 행동' : item.area === '전자기기' ? '전자기기' : '') : '';

@@ -417,14 +417,14 @@ export interface StudyPlan {
   updatedAt: string;
 }
 /** 쿼터 KPI (묶음 K, spec docs/superpowers/specs/2026-12-05-quarter-kpi-design.md · 규칙 lib/quarterKpi.ts).
- *  학생이 쿼터마다 1~3개(종류마다 하나)를 쓰고 담임이 승인 · 발표 평가한다. 비공개 기록이 아니다 */
+ *  학생이 쿼터마다 1~5개(KPI_MAX, 구분은 겹쳐도 됨)를 쓰고 교사가 승인 · 발표 평가한다. 비공개 기록이 아니다 */
 export type KpiKind = '학업 결과' | '학업 과정' | '성장·진로';
 export type KpiStatus = '작성 중' | '검토 대기' | '돌려받음' | '승인' | '마감 제출' | '확정'; // 저장 값
 export type ShownStatus = KpiStatus | '미작성' | '작성 안 함'; // 화면용 계산 값, 저장하지 않음
 export interface KpiItem {
   id: string; kind: KpiKind;
   name: string; measure: string; unit: string;
-  start: number; target: number;          // target < start면 감소형
+  start: number | null; target: number | null; // 빈 칸 = null(쓰는 중 · 초안). 제출 · 승인에는 둘 다 숫자여야 한다. target < start면 감소형
   log: Record<string, number>;            // 주(월요일 YYYY-MM-DD) → 그 주의 "지금까지" 값
   fromCareerGoal?: string;
 }

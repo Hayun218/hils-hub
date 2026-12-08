@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 import { today } from '@/lib/rules';
 import { periodLabel } from '@/lib/reports';
 import { mondayOf } from '@/lib/studyPlan';
-import { achievement, canAcceptDraft, currentOf, editedSinceReturn, KPI_KINDS, quarterRate, type StudentKpiOp } from '@/lib/quarterKpi';
+import { achievement, canAcceptDraft, currentOf, editedSinceReturn, KPI_DEFAULT_ROWS, KPI_KINDS, KPI_MAX, numErrors, quarterRate, type StudentKpiOp } from '@/lib/quarterKpi';
+import KpiItemsEditor, { blankKpiItem } from './KpiItemsEditor';
 import type React from 'react';
 import type { CareerPlan, KpiItem, KpiKind, QuarterKpi, ShownStatus } from '@/lib/types';
 import { ConfirmDialog, Select } from './ui';
@@ -135,8 +136,13 @@ function Write({ kpi, career, post, goPlan }: { kpi: MeKpi; career: CareerPlan |
   const example = saved.length > 0 && saved.some(x => !nameOk(x));
   const accept = !!k && canAcceptDraft(k);
   const [editing, setEditing] = useState(!example && !accept);
-  const [items, setItems] = useState<KpiItem[]>(() => saved.map(x => ({ ...x })));
-  const changed = JSON.stringify(items) !== JSON.stringify(saved);
+  // 처음 쓰는 장은 빈 목표 3줄(KPI_DEFAULT_ROWS)로 시작. 열기만 하면 저장하지 않는다(빈 줄이 기준)
+  const [blank] = useState<KpiItem[]>(() => KPI_KINDS.slice(0, KPI_DEFAULT_ROWS).map(kind => blankKpiItem(kind)));
+  const base = saved.length ? saved : blank;
+  const [items, setItems] = useState<KpiItem[]>(() => base.map(x => ({ ...x })));
+  const changed = JSON.stringify(items) !== JSON.stringify(base);
+  const [showErr, setShowErr] = useState(false);
+  const numBlocked = items.some(x => Object.keys(numErrors(x)).length > 0);
   // 적은 값이 조용히 사라지지 않게(오더 Q R4): 여러 칸 양식이라 버튼 대신 쓰는 중 자동 저장 — 손을 멈추면(1.2초) · 이 묶음을 벗어나면 · 화면을 떠나면
   const [autoMsg, setAutoMsg] = useState('');
   const latest = useRef({ items, changed });
@@ -151,7 +157,6 @@ function Write({ kpi, career, post, goPlan }: { kpi: MeKpi; career: CareerPlan |
   const touch = (f: (xs: KpiItem[]) => KpiItem[]) => { setItems(f); setAutoMsg(''); };
   const edited = changed || editedSinceReturn(k); // 돌려받은 뒤 고쳤는가: 지금 고치는 중이거나, 저장된 장이 돌려받은 뒤에 저장됨
   const set = (id: string, p: Partial<KpiItem>) => touch(xs => xs.map(x => (x.id === id ? { ...x, ...p } : x)));
-  const add = (kind: KpiKind) => touch(xs => [...xs, { id: `k${Date.now().toString(36)}`, kind, name: '', measure: '', unit: '', start: 0, target: 0, log: {} }]);
   const goals = (career?.goals || []).filter(g => g.term === '올해' && !g.done);
   const returned = kpi.shown === '돌려받음';
 
@@ -176,34 +181,14 @@ function Write({ kpi, career, post, goPlan }: { kpi: MeKpi; career: CareerPlan |
     <div className="stu-kpi-open">
       {returned && k?.returnNote && <p className="stu-kpi-note">선생님: “{k.returnNote}”</p>}
       <div onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void autosave(); }}>
-      {KPI_KINDS.map((kind, n) => {
-        const x = items.find(i => i.kind === kind);
-        return (
-          <div key={kind} className="stu-kpi-item">
-            <span className="kind">{['①', '②', '③'][n]} {kind}</span>
-            {!x ? <div><p className="stu-sub">{GUIDE[kind]}{kpi.calling && kind === '성장·진로' ? ' (콜링반은 꼭 적어요)' : ''}</p><button type="button" className="stu-chip" onClick={() => add(kind)}>+ 적기</button></div> : (
-              <div className="stu-kpi-form">
-                <span className="stu-kpi-lab">이름</span>
-                <input value={x.name} onChange={e => set(x.id, { name: e.target.value })} placeholder="예: 수학 개념서 단원 끝내기" aria-label={`${kind} 이름`} />
-                {kind === '성장·진로' && goals.length > 0 && <select value="" onChange={e => e.target.value && set(x.id, { name: e.target.value, fromCareerGoal: goals.find(g => g.text === e.target.value)?.id })} aria-label="진로 목표에서 가져오기"><option value="">진로 목표에서 가져오기</option>{goals.map(g => <option key={g.id} value={g.text}>{g.text}</option>)}</select>}
-                <span className="stu-kpi-lab">어떻게 세나요</span>
-                <input value={x.measure} onChange={e => set(x.id, { measure: e.target.value })} placeholder="예: 지금까지 통과한 단원 수" aria-label={`${kind} 측정 방법`} />
-                <div className="stu-kpi-nums">
-                  <label>출발<input type="number" inputMode="numeric" value={x.start} onChange={e => set(x.id, { start: Number(e.target.value) })} /></label>
-                  <label>목표<input type="number" inputMode="numeric" value={x.target} onChange={e => set(x.id, { target: Number(e.target.value) })} /></label>
-                  <input className="unit" value={x.unit} onChange={e => set(x.id, { unit: e.target.value })} placeholder="단위" aria-label={`${kind} 단위`} />
-                  <button type="button" className="stu-kpi-x" onClick={() => touch(xs => xs.filter(i => i.id !== x.id))}>빼기</button>
-                </div>
-              </div>
-            )}
-          </div>
-        );
-      })}
+      <KpiItemsEditor student items={items} onChange={touch} showErrors={showErr}
+        placeholders={{ name: '예: 수학 개념서 단원 끝내기', measure: '예: 단원평가를 통과한 단원 수를 금요일마다 셉니다' }}
+        extra={x => x.kind === '성장·진로' && goals.length > 0 ? <select className="input" value="" onChange={e => e.target.value && set(x.id, { name: e.target.value, fromCareerGoal: goals.find(g => g.text === e.target.value)?.id })} aria-label="진로 목표에서 가져오기"><option value="">진로 목표에서 가져오기</option>{goals.map(g => <option key={g.id} value={g.text}>{g.text}</option>)}</select> : null} />
       </div>
       <div className="stu-kpi-acts">
-        <span className="stu-sub">1~3개, 종류마다 하나. 적는 대로 저장돼요. 다 쓰면 {hrText('담임', '선생님')}에게 보냅니다</span>
+        <span className="stu-sub">1~{KPI_MAX}개, 구분은 겹쳐도 돼요. 적는 대로 저장돼요. 다 쓰면 {hrText('담임', '선생님')}에게 보냅니다</span>
         {autoMsg && !changed && <span className="stu-saved" role="status">{autoMsg}</span>}
-        <button className="stu-cta" disabled={!items.length || (returned && !edited)} title={returned && !edited ? '고친 뒤에 다시 보낼 수 있어요' : undefined} onClick={() => post({ op: 'send', items })}>{returned ? '다시 보내기' : `${hrText('담임', '선생님')}에게 보내기`}</button>
+        <button className="stu-cta" disabled={!items.length || (returned && !edited)} title={returned && !edited ? '고친 뒤에 다시 보낼 수 있어요' : undefined} onClick={() => { if (numBlocked) { setShowErr(true); return; } void post({ op: 'send', items }); }}>{returned ? '다시 보내기' : `${hrText('담임', '선생님')}에게 보내기`}</button>
       </div>
       <button type="button" className="stu-kpi-plan" onClick={goPlan}>이번 주 계획으로 가기</button>
     </div>
@@ -243,7 +228,7 @@ function Progress({ k, kpi, week, final, post, goPlan }: {
     return true;
   };
   const bump = (x: KpiItem, d: number) => {
-    const next = String(Math.max(0, (vals[x.id] !== '' ? Number(vals[x.id]) : currentOf(x) ?? x.start) + d));
+    const next = String(Math.max(0, (vals[x.id] !== '' ? Number(vals[x.id]) : currentOf(x) ?? x.start ?? 0) + d));
     setVals(v => ({ ...v, [x.id]: next })); setSaved(null);
     void saveOne(x, next);
   };
