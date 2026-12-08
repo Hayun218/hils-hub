@@ -11,22 +11,24 @@ export const isGroup = (n: Node): n is Group => 'items' in n;
 
 export const MENU: Node[] = [
   // 홈(대시보드)은 메뉴에 두지 않고 로고를 누르면 간다 (사용자 결정 2026-12-02)
+  // 생활 · 기록 = 교사가 적는 일(매일 → 쿼터 → 학기), 학적 = 사람과 신분(입학 → 재학 → 졸업 → 증명) (오더 AB, 하윤 2026-12-08).
+  // 묶음 id(students · hakjeok)는 예전 그대로 둔다 — 주소 · 저장된 즐겨찾기(href)는 바뀌지 않는다.
   {
-    // 학생 = 매일 · 매주 하는 일, 학적 = 입학부터 졸업까지 한 번씩 (하윤 2026-12-07: 학생란이 너무 많다, 생애 주기로 나눔)
-    id: 'students', label: '학생', home: '/students', items: [
-      { href: '/students', label: '학생 명단' },
+    id: 'students', label: '생활 · 기록', home: '/records/attendance', items: [
       { href: '/records/attendance', label: '출석' },
       { href: '/records/life', label: '생활 기록' },
-      { href: '/students/kpi', label: '쿼터 KPI' },
       { href: '/records/interviews', label: '면담 일지' },
+      { href: '/students/kpi', label: '쿼터 KPI' },
+      { href: '/students/materials', label: '학생 자료' }, // 독서록 · 발표 · 과제 보관 (예전 졸업 요건의 "학생 기록" 탭)
+      { href: '/records/schoolrecord', label: '학교생활기록부' },
       { href: '/students/plans', label: '주간 계획', more: true }, // 학생이 쓰는 계획, 교사는 필요할 때 점검만
       { href: '/students/monthly', label: '월간 일지', more: true },
     ],
   },
   {
-    id: 'hakjeok', label: '학적', home: '/students/admission', items: [
+    id: 'hakjeok', label: '학적', home: '/students', items: [
+      { href: '/students', label: '학생 명단' }, // 학생 상세(/students/[id])도 여기 — 위쪽 탭은 학적
       { href: '/students/admission', label: '입학' },
-      { href: '/records/schoolrecord', label: '학교생활기록부' },
       { href: '/students/graduation', label: '졸업 요건' },
       { href: '/admin/certificates', label: '증명서' }, // 재학 · 졸업 · 성적 증명은 학적 일 (주소는 그대로)
     ],

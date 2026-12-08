@@ -1,5 +1,7 @@
 'use client';
-// 졸업 요건 > 학생 기록: 학생 한 명의 자료(독서록, 발표, 과제·보고서)를 한곳에 모아 보관한다.
+// 생활 · 기록 > 학생 자료 (/students/materials, 오더 AB에서 졸업 요건의 "학생 기록" 탭을 따로 꺼냄):
+// 학생 한 명의 자료(독서록, 발표, 과제·보고서)를 한곳에 모아 보관한다.
+// 위 지표 요약은 보기만 — 교사 기입(성경 읽기 · 암송 · 말씀 적용 · 공동체 · 수료)은 졸업 요건 현황 표에서 고친다(안 A), 칸을 누르면 그 학생 줄로.
 // 기록은 간결하게: 제목 · 날짜 · 파일 또는 링크 한 줄. 여기 쌓인 자료가 졸업 요건 현황(지표)에 자동 반영된다 (lib/graduation.ts).
 // 봉사·영어·수학·검정고시는 다른 화면의 기록을 읽기만 한다.
 import Link from 'next/link';
@@ -29,15 +31,13 @@ function kpiLine(list: QuarterKpi[], sid: string) {
   return done.map(x => { const r = quarterRate(x); return `${Number(x.period.slice(-1))}쿼터 달성 ${r === null ? '–' : `${Math.round(r * 100)}%`}${x.presentation ? ` · 발표 ${x.presentation.grade}` : ''}`; }).join(' / ');
 }
 
-export default function GradRecords({ students }: { students: Student[] }) {
+export default function GradRecords({ students, initial, onPick }: { students: Student[]; initial?: string; onPick?: (id: string) => void }) {
   const hub = useHub();
-  const [sid, setSid] = useState('');
+  const [sid, setSidRaw] = useState(initial || '');
+  useEffect(() => { if (initial) setSidRaw(initial); }, [initial]);
+  const setSid = (id: string) => { setSidRaw(id); onPick?.(id); };
   const [writing, setWriting] = useState<Submission | 'new' | null>(null);
-  const [check, setCheckRaw] = useState<string | null>(null); // 지표 칸에서 연 교사 기입 지표
-  const [adding, setAddingRaw] = useState<string | null>(null); // 입력 줄이 열린 구역
-  // 한 번에 하나만 열린다: 교사 기입을 열면 입력 줄이 닫히고, 그 반대도 (check 학적 권장)
-  const setCheck = (k: string | null) => { setCheckRaw(k); if (k) setAddingRaw(null); };
-  const setAdding = (k: string | null) => { setAddingRaw(k); if (k) setCheckRaw(null); };
+  const [adding, setAdding] = useState<string | null>(null); // 입력 줄이 열린 구역
   const s = students.find(x => x.id === sid) || students[0];
   // 학생을 바꾸거나 독서록 쓰기를 열 때 그 내용의 맨 위가 보이게, 독서록에서 돌아오면 보던 자리로 (manager 2026-12-07)
   const view = writing ? 'write' : `s-${s?.id}`;
@@ -93,21 +93,20 @@ export default function GradRecords({ students }: { students: Student[] }) {
           </div>
         </header>
 
-        {/* 지표: 아래 자료에서 자동. 교사 기입 지표(성경 · 암송 · 말씀 적용 · 공동체 · 수료)는 칸을 누르면 확인 · 메모 (check B-2 ②) */}
+        {/* 지표: 아래 자료에서 자동. 교사 기입 지표는 보기만(메모 글 포함) — 누르면 졸업 요건 현황 표의 그 학생 줄 (오더 AB 안 A) */}
         <div className="rec-indicators" aria-label="졸업 지표">
           {itemsOf(t).map(i => {
             const teacher = isTeacherKey(i.key, t);
             const need = teacher && !hub.gradChecks[s.id]?.[i.key]?.done;
+            const note = teacher ? hub.gradChecks[s.id]?.[i.key]?.note : undefined;
             const body = <>
               <span className="rec-ind-mark"><GradMark status={st[i.key].status} /></span>
               <span className="rec-ind-label">{i.label}</span>
               {/* 누르는 칸(교사 기입)만 "확인 필요", 자동 칸은 기록이 없으면 "기록 없음" (manager 권장: 같은 말이 두 색으로) */}
-              <span className="rec-ind-detail">{need ? '확인 필요' : st[i.key].detail === '확인 필요' ? '기록 없음' : st[i.key].detail}</span>
+              <span className="rec-ind-detail">{need ? '확인 필요' : st[i.key].detail === '확인 필요' ? '기록 없음' : st[i.key].detail}{note ? ` · ${note}` : ''}</span>
             </>;
-            // 교사 기입 줄은 누른 칸 바로 다음 줄에 (지표 묶음 맨 아래가 아니라, check 학적 권장)
             return teacher
-              ? [<button key={i.key} type="button" id={`ind-${i.key}`} className={`rec-ind teach g-${st[i.key].status}${need ? ' need' : ''}${check === i.key ? ' on' : ''}`} aria-expanded={check === i.key} title={`${i.target[t]} · 눌러서 확인`} onClick={() => setCheck(check === i.key ? null : i.key)}>{body}</button>,
-                check === i.key && <TeacherCheck key={`${s.id}-${check}-pop`} student={s} k={check} onClose={() => { setCheck(null); requestAnimationFrame(() => document.getElementById(`ind-${i.key}`)?.focus()); }} />]
+              ? <Link key={i.key} href={`/students/graduation?student=${s.id}&check=${i.key}`} className={`rec-ind teach g-${st[i.key].status}${need ? ' need' : ''}`} title={`${i.target[t]} · 졸업 요건 현황에서 고칩니다`}>{body}</Link>
               : <div key={i.key} className={`rec-ind g-${st[i.key].status}`} title={`${i.target[t]} · ${i.source}`}>{body}</div>;
           })}
         </div>
@@ -238,14 +237,14 @@ function AddRow({ studentId, kinds, present, titleHolder, extra, onClose }: { st
   );
 }
 
-/** 교사 기입 지표: 성경 읽기·암송·말씀 적용·공동체 역할·(초·중) 수료 확인. 자료를 올리지 않고 담임이 확인과 짧은 메모만 남긴다.
+/** 교사 기입 지표: 성경 읽기·암송·말씀 적용·공동체 역할·(초·중) 수료 확인. 자료를 올리지 않고 교사가 확인과 짧은 메모만 남긴다.
  *  고등 졸업 확인은 졸업 심사(별지 5)라 여기서 다루지 않는다. 졸업 요건 현황 표의 같은 칸과 같은 값이다 (hub.gradChecks) */
 export const TEACHER_KEYS = ['bible', 'memorize', 'word', 'community', 'final'];
 /** 교사 기입 지표인가: 고등 졸업 확인은 졸업 심사(별지 5)라 아니다 */
-const isTeacherKey = (key: string, t: GradTrack) => TEACHER_KEYS.includes(key) && !(key === 'final' && t === '고등');
+export const isTeacherKey = (key: string, t: GradTrack) => TEACHER_KEYS.includes(key) && !(key === 'final' && t === '고등');
 
-/** 교사 기입 지표 하나: 지표 칸을 누르면 그 아래 한 줄로 확인 · 메모(선택). 졸업 요건 현황 표의 같은 칸과 같은 값 (hub.gradChecks) */
-function TeacherCheck({ student, k, onClose }: { student: Student; k: string; onClose: () => void }) {
+/** 교사 기입 지표 하나: 졸업 요건 현황 표의 칸을 누르면 그 학생 줄 아래 한 줄로 확인 · 메모(선택) (hub.gradChecks, 오더 AB 안 A) */
+export function TeacherCheck({ student, k, onClose }: { student: Student; k: string; onClose: () => void }) {
   const hub = useHub();
   const t: GradTrack = trackOf(student);
   const i = itemsOf(t).find(x => x.key === k);
