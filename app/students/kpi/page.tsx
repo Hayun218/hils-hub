@@ -85,7 +85,7 @@ function KpiPage() {
   const pastWaiting = nowRows.filter(x => x.period < thisPeriod);
   const pastFirst = [...new Set(pastWaiting.map(x => x.period))].sort().reverse()[0];
 
-  // 반 전체에 기본 틀 넣기: 고른 반에서 장이 없는(미작성) 학생에게만 예시 초안. 이미 쓴 학생은 건너뛴다
+  // 반 전체에 예시 초안 넣기: 고른 반에서 장이 없는(미작성) 학생에게만 예시 초안. 이미 쓴 학생은 건너뛴다
   const fillExamples = async () => {
     const targets = rows.filter(r => !r.k).length;
     if (!targets) { toast('넣을 학생이 없습니다 (모두 이미 썼거나 초안이 있습니다)'); return; }
@@ -118,7 +118,7 @@ function KpiPage() {
           <div className="more">
             <button className="btn icon" onClick={() => setMore(!more)} aria-label="더보기" aria-expanded={more}>⋯</button>
             {more && <div className="more-menu" onMouseLeave={() => setMore(false)} onClick={() => setMore(false)}>
-              <button onClick={fillExamples}>반 전체에 기본 틀 넣기 <span className="tiny muted">· 미작성 학생에게 예시 틀</span></button>
+              <button onClick={fillExamples}>반 전체에 예시 초안 넣기 <span className="tiny muted">· 미작성 학생에게</span></button>
             </div>}
           </div>
         )}
