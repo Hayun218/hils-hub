@@ -64,3 +64,19 @@ test('최종 심사 "씀"은 6. 최종 심사 표 칸으로만 — 교사 의견
   assert.deepEqual(unwrittenParts({ [opinion!]: '가' }), ['최종 심사', '기본 정보 · 역량 진단', '1주 관찰', '2주 관찰', '3주 관찰']);
   assert.equal(trialStatus({ [k(/^6\. 최종 심사.*\|사유/)]: '가상' })[4].written, true);
 });
+
+test('주민번호 칸: 별지 9 "주민번호" 하나만 sensitive, 다른 별지엔 없음 · 가리기는 뒤 7자리', async () => {
+  const { maskSensitive } = await import('./formTemplate.ts');
+  const found: string[] = [];
+  for (let no = 1; no <= 11; no++) {
+    const t = parseForm(readFileSync(new URL(`../content/forms/byeolji-${no}.md`, import.meta.url), 'utf8'));
+    for (const b of t.blocks) if (b.t === 'table') for (const r of b.rows) for (const c of r) if (c.kind === 'input' && c.sensitive) found.push(`${no}:${c.key}`);
+  }
+  assert.deepEqual(found, ['9:지원자|표:항목/내용|주민번호|1']);
+  assert.equal(maskSensitive('000101-3000000'), '000101-●●●●●●●');
+  assert.equal(maskSensitive(''), '');
+  assert.equal(maskSensitive('12'), '●●●●');
+  const { maskSensitiveValues } = await import('./formTemplate.ts');
+  assert.deepEqual(maskSensitiveValues({ '지원자|표:항목/내용|주민번호|1': '000101-3000000', '지원자|표:항목/내용|성명|1': '가상' }),
+    { '지원자|표:항목/내용|주민번호|1': '000101-●●●●●●●', '지원자|표:항목/내용|성명|1': '가상' });
+});

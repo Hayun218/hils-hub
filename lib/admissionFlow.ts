@@ -82,7 +82,8 @@ export function nowLine(s: Student, forms: FormRecord[]): string {
     case '문의': return s.admission?.note || s.note || '';
     case '상담': return [n ? `상담 ${n}회` : '상담 일지 없음', doc(9)].join(' · ');
     case '체험 입학': { const w = trialStatus(trialForms(forms, s.id).cur?.values).filter(p => p.written).length; return `별지 2 · 다섯 구역 중 ${w} 씀`; }
-    case '합격 여부': return '별지 2 최종 심사 완료';
+    // 안 쓴 구역이 있는 채 완료한 학생도 있다 (check AA 권장 1): 최종 심사가 비었으면 그 낱말
+    case '합격 여부': return trialStatus(trialForms(forms, s.id).cur?.values)[4].written ? '별지 2 완료' : '별지 2 완료 · 최종 심사 안 씀';
     case '입학': return [doc(9), doc(11)].join(' · ');
     default: return stageOf(s) || '';
   }

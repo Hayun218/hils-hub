@@ -36,6 +36,14 @@ function useTemplate(no: number) {
   return useMemo(() => (md ? parseForm(md) : null), [md]);
 }
 
+/** 쓰지 못할 때 머리 글: 단계에 맞게 (manager AA 직접 확인 2차) */
+export function readOnlyNote(s: Student, no: StudentFormNo): string {
+  const st = stageOf(s);
+  if (st === '보류' || st === '불합격') return `보기만 (${st} — 다시 진행하면 쓸 수 있습니다)`;
+  if (no === 2 && (st === '문의' || st === '상담')) return '체험 입학을 시작하면 쓸 수 있습니다';
+  return '보기만 (입학 절차가 끝난 학생)';
+}
+
 /** 쓸 수 있는가: 별지 2는 체험입학 중, 입학 서류는 입학 절차 중(문의 ~ 합격). 재학 이후 · 보류 · 불합격은 보기만 */
 export function formEditable(s: Student, no: StudentFormNo) {
   if (no === 2) return s.status === '체험입학';
@@ -118,7 +126,7 @@ export function StudentFormScreen({ s, no, part }: { s: Student; no: StudentForm
     const next = { ...cur, values, status: on ? '완료' as const : '작성중' as const, updatedAt: new Date().toISOString() };
     setCur(next); hub.saveForm(next); setSaved(true);
   };
-  const state = !editable ? '보기만 (입학 절차가 끝난 학생)' : !cur ? '쓰면 바로 저장됩니다' : saved ? '저장됨' : '저장 중';
+  const state = !editable ? readOnlyNote(s, no) : !cur ? '쓰면 바로 저장됩니다' : saved ? '저장됨' : '저장 중';
   // 별지 2: 안 쓴 구역이 있으면 막지 않고 되묻는다(종이로 받은 경우, manager 결정 1)
   const markDone = () => { const miss = no === 2 ? unwrittenParts(values) : []; if (miss.length) setAsk(miss); else setDone(true); };
 

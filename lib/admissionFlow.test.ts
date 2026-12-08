@@ -38,6 +38,7 @@ test('다섯 단계를 가상 학생 하나로 처음부터 끝까지 (문의 �
   // 별지 2 "완료로 표시" = 합격 여부를 고를 수 있다
   forms = [form(2, '완료')];
   assert.equal(stepOf(s, forms), '합격 여부');
+  assert.equal(nowLine(s, forms), '별지 2 완료 · 최종 심사 안 씀');
   assert.equal(nextAction(s, forms)?.kind, 'decide');
 
   s = apply(s, decide(s, '합격', '2027-03-02'), '2027-03-02');

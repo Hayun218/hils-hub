@@ -11,7 +11,7 @@ import type { FormValue } from './types';
 
 export type Cell =
   | { kind: 'static'; text: string }
-  | { kind: 'input'; key: string; prefix?: string; suffix?: string; placeholder?: string; date?: boolean; student?: boolean }
+  | { kind: 'input'; key: string; prefix?: string; suffix?: string; placeholder?: string; date?: boolean; student?: boolean; sensitive?: boolean }
   | { kind: 'choice'; key: string; options: string[]; multi: boolean };
 
 export type Block =
@@ -26,6 +26,21 @@ export type Block =
 
 const DATE_HINT = /(일|일자|일시)$/;
 const MULTI_HINT = /(참석|대상)/;
+/** 주민등록번호 같은 칸(칸 이름으로 찾음, 지금은 별지 9 "주민번호" 하나): 보안 저장(오더 AC) 전까지 웹 입력을 끄고, 이미 있는 값은 뒤 7자리를 가린다 (manager 12/8) */
+export const SENSITIVE_HINT = /주민(등록)?번호|외국인\s*등록\s*번호/;
+export const SENSITIVE_PLACEHOLDER = '보안 저장 준비 중 · 원본 서류로 받음';
+/** 기록 값 묶음에서 주민번호 같은 칸(열쇠에 칸 이름이 들어 있다)만 가린 사본 — 기록 ZIP 원자료용 */
+export function maskSensitiveValues<T>(values: Record<string, T>): Record<string, T> {
+  const out: Record<string, T> = { ...values };
+  for (const k of Object.keys(out)) if (SENSITIVE_HINT.test(k) && typeof out[k] === 'string') out[k] = maskSensitive(out[k] as string) as T;
+  return out;
+}
+/** 가린 값: 앞 6자리-●●●●●●● (숫자가 7자리 미만이면 모두 ●) — 저장 값은 그대로 둔다 */
+export function maskSensitive(v: string): string {
+  const d = v.replace(/\D/g, '');
+  if (!v.trim()) return '';
+  return d.length >= 7 ? `${d.slice(0, 6)}-●●●●●●●` : '●'.repeat(Math.max(4, d.length));
+}
 
 /** meta: 근거·작성자 줄, guide: 본문 앞 작성 안내. 둘 다 문서 본문이 아니라 화면 위쪽 설명으로 보여 준다 */
 export function parseForm(md: string): { title: string; meta: string; guide: string; blocks: Block[] } {
@@ -76,7 +91,7 @@ export function parseForm(md: string): { title: string; meta: string; guide: str
         const k = `${tkey}|${rowLabel}|${colLabel || ci}`;
         if (!c) {
           const label = twoCol ? rowLabel : colLabel;
-          return { kind: 'input', key: k, date: DATE_HINT.test(label) && !/일시/.test(label) ? true : undefined, student: label === '학생' || undefined };
+          return { kind: 'input', key: k, date: DATE_HINT.test(label) && !/일시/.test(label) ? true : undefined, student: label === '학생' || undefined, sensitive: SENSITIVE_HINT.test(label) || undefined };
         }
         const opts = c.split(' / ').map(x => x.trim()).filter(Boolean);
         if (opts.length >= 2 && opts.every(o => o.length <= 24)) return { kind: 'choice', key: k, options: opts, multi: MULTI_HINT.test(rowLabel) };

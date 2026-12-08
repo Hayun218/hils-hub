@@ -18,11 +18,29 @@ import {
   type Action, type Decision, type DocNo, type Step, type Word,
 } from '@/lib/admissionFlow';
 import { nextPart, trialForms, trialHref, trialStatus } from '@/lib/trialForm';
-import { undoToast } from '@/lib/toast';
+import { toast } from '@/lib/toast';
 import type { AdmissionConsult, Student } from '@/lib/types';
 import { ArtLink, backdropClose } from './ui';
 
 const md = (d?: string) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : '');
+
+/** 학생마다 입학 절차를 바꾼 횟수: 알림의 "되돌리기"는 그 뒤로 더 바꾸지 않았을 때만 (먼저 알림이 최신 값을 옛 값으로 덮지 않게, check AA 권장 2) */
+const changeSeq = new Map<string, number>();
+function undoableChange(hub: ReturnType<typeof useHub>, s: Student, p: Partial<Student>, msg: string) {
+  const prev: Partial<Student> = { status: s.status, admission: s.admission, history: s.history || [] };
+  hub.updateStudent(s.id, p);
+  const mine = (changeSeq.get(s.id) || 0) + 1;
+  changeSeq.set(s.id, mine);
+  toast(`${s.name}: ${msg}`, 'ok', {
+    label: '되돌리기',
+    run: () => {
+      if (changeSeq.get(s.id) !== mine) { toast('그 뒤에 다시 바꾼 내용이 있어 되돌리지 않았습니다', 'info'); return; }
+      hub.updateStudent(s.id, prev);
+      changeSeq.set(s.id, mine + 1);
+      toast('되돌렸습니다', 'ok');
+    },
+  });
+}
 
 /** 서류 한 줄: 점(--tone-*) · 이름 · 상태 낱말(lib/admissionFlow wordOf · partWord 한 벌). "다음에 쓸 것" 하나만 바탕까지 caution */
 function DocLine({ href, label, word, extra, optional }: { href: string; label: string; word: Word; extra?: string; optional?: boolean }) {
@@ -167,12 +185,7 @@ export function AdmissionAction({ s, primary, onAdmit, admitHref, onChanged, wit
   const [deciding, setDeciding] = useState(false);
   const act: Action | null = nextAction(s, hub.forms);
   const cls = `btn${primary ? ' primary' : ' sm'}`;
-  const change = (p: Partial<Student>, msg: string) => {
-    const prev: Partial<Student> = { status: s.status, admission: s.admission, history: s.history || [] };
-    hub.updateStudent(s.id, p);
-    onChanged?.();
-    undoToast(`${s.name}: ${msg}`, () => hub.updateStudent(s.id, prev));
-  };
+  const change = (p: Partial<Student>, msg: string) => { undoableChange(hub, s, p, msg); onChanged?.(); };
   const step = stepOf(s, hub.forms);
   const hold = withHold && (step === '문의' || step === '상담' || step === '체험 입학');
   if (!act) return null;
@@ -206,14 +219,13 @@ export function ConsultModal({ s, consult, onClose, onSaved }: { s: Student; con
   const save = () => {
     const clean: AdmissionConsult = { ...c, time: c.time || undefined, traits: c.traits?.trim() || undefined, attitude: c.attitude?.trim() || undefined, family: c.family?.trim() || undefined };
     hub.updateStudent(s.id, saveConsult(s, clean, d));
+    changeSeq.set(s.id, (changeSeq.get(s.id) || 0) + 1);
     onSaved?.();
     onClose();
   };
   const remove = () => {
     if (!consult) return;
-    const prev = s.admission;
-    hub.updateStudent(s.id, removeConsult(s, consult.id));
-    undoToast(`${s.name}: 상담 일지(${consult.date})를 지웠습니다`, () => hub.updateStudent(s.id, { admission: prev }));
+    undoableChange(hub, s, removeConsult(s, consult.id), `상담 일지(${consult.date})를 지웠습니다`);
     onClose();
   };
   return (<Layer>

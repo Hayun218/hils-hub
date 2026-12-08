@@ -20,7 +20,7 @@ import { readingLogDocx } from './readingLog';
 import { attendanceOf, recordTeacher } from './schoolRecordModel';
 import { schoolRecordDocx } from './schoolRecord';
 import { getFile } from './fileStore';
-import { parseForm } from './formTemplate';
+import { maskSensitiveValues, parseForm } from './formTemplate';
 import { formToDocx } from './formDocx';
 import { FORMS } from './forms';
 import { periodLabel, periodOf, gradesFor } from './reports';
@@ -168,7 +168,7 @@ ${hub.prayers[r.period] ? `<h2>기도제목</h2><p>${esc(hub.prayers[r.period])}
 
   if (keepAll) raw.file('학생기록.json', JSON.stringify({
     student: s, records: open, grades: grades.map(g => ({ ...g, scores: { [s.id]: g.scores[s.id] }, students: [s.id] })),
-    gedExams: ged, submissions: subs, schoolRecords: hub.schoolRecords.filter(d => d.studentId === s.id), forms: forms.filter(f => !isTalk(f)),
+    gedExams: ged, submissions: subs, schoolRecords: hub.schoolRecords.filter(d => d.studentId === s.id), forms: forms.filter(f => !isTalk(f)).map(f => ({ ...f, values: maskSensitiveValues(f.values) })),
     reports: hub.reports.filter(r => r.studentId === s.id), diagnostics: hub.diagnostics.filter(d => d.results[s.id]).map(d => ({ ...d, students: [s.id], results: { [s.id]: d.results[s.id] } })), gradChecks: hub.gradChecks[s.id] || {},
   }, null, 2));
 
