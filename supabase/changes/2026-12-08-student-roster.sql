@@ -17,6 +17,7 @@
 --            출생연도 필수(없으면 화면에 "만 NaN세"), 반은 비움(입학 처리 때 정함), 같은 이름의 재학 · 진행 중 학생이 있으면 멈춤.
 --      c. 계정 삭제(명시할 때만): --delete-account-of <학생 id>  (혼자 써도 된다)
 --         → profiles에서 student_id가 그 id인 계정이 정확히 1개 · role=student일 때만. 교직원 계정이거나 0 · 2개 이상이면 멈춘다.
+--         → 그 학생이 명단(students, 같은 실행의 --remove 반영 뒤)에 남아 있으면 멈춘다(재학생 계정을 잘못 지우지 않게). dry-run에 "명단에 없음".
 --         → Auth 사용자를 지우면 profiles 줄은 on delete cascade로 같이 지워진다. 기록 변경을 다 쓴 뒤 마지막에 지운다.
 --         → **계정 삭제는 --restore로 되돌릴 수 없다.** 백업 파일 deletedAccounts에 profiles 줄만 남는다(비밀번호 없음).
 --            되살릴 때는 관리자가 계정 · 권한 화면에서 새로 만든다. 출력에는 login_id · 이름을 쓰지 않는다(건수 · role · 상태만).
@@ -42,5 +43,8 @@
 --    2026-12-08 14:16 manager: 914e574로 학생 2명 삭제(자퇴 1 · 시험용 1). dry-run → --also forms dry-run → --apply.
 --      students 22 → 20(남은 학생 모두 재학), schoolRecords 1 → 0(작성중 1건), forms 1 → 0(시험용 학생의 서식 1건).
 --      백업: 레포 밖 백업 폴더의 hub_kv-student-roster-2026-12-08T05-16-44-067Z.json (권한 600). 적용 뒤 읽기 전용 조회로 수 확인.
---    남은 것: 시험용 학생 계정 삭제(--delete-account-of, check 검수 뒤 manager), 체험 입학 학생 추가(출생연도 대기).
+--    2026-12-08 14:21 manager: d687d04로 시험용 학생 계정 1개 삭제. 실행 전 그 id가 운영 명단에 없음을 읽기 전용 조회로 확인(학생 20명 모두 재학)
+--      → dry-run → --apply. profiles 2 → 1. 백업: hub_kv-student-roster-2026-12-08T05-21-14-813Z.json.
+--      (그 뒤 "명단에 남은 학생이면 멈춤" 검사를 스크립트에 넣음 — check 반드시)
+--    남은 것: 체험 입학 학생 추가(출생연도 대기).
 select 1; -- 이 파일은 절차 문서다. 실행할 SQL 없음

@@ -9,6 +9,7 @@
 // - 계정(Supabase Auth · profiles)은 --remove로는 건드리지 않는다. dry-run에 "연결된 계정 N개"만 알린다.
 // - --delete-account-of <학생 id> (명시할 때만, 혼자 써도 된다): profiles에서 student_id가 그 id인 계정이 정확히 1개이고 role=student일 때만
 //   Auth 사용자를 지운다(profiles 줄은 on delete cascade로 같이 지워짐). 교직원 계정이거나 2개 이상이면 멈춘다.
+//   그 학생이 명단(students, 이번 --remove를 반영한 뒤)에 남아 있으면 멈춘다 — 재학생 계정을 잘못 지우지 않게.
 //   **계정 삭제는 --restore로 되돌릴 수 없다.** 지우기 전 profiles 줄을 백업 파일에 넣는다(비밀번호는 없음).
 //   되살릴 때는 관리자가 계정 · 권한 화면에서 새로 만든다. 출력에는 login_id · 이름을 쓰지 않는다(건수 · role만).
 // - --add-trial "이름:성별:기숙|통학:출생연도": 앱의 입학 화면에서 문의 → 상담 → 체험으로 넘긴 학생과 같은 모양으로 한 줄
@@ -211,6 +212,8 @@ if (addSpec) {
 const accounts = []; // 지울 profiles 줄 (백업용, 비밀번호 없음)
 for (const id of accountOf) {
   if (!/^[A-Za-z0-9_-]+$/.test(id)) die(`학생 id 형식이 아닙니다: ${id}`);
+  const still = stList.cur.find(x => x.id === id);
+  if (still) die(`명단에 있는 학생(${id}, 상태 ${still.status})의 계정은 지우지 않습니다 — 먼저 --remove로 명단에서 빼세요. 아무것도 쓰지 않았습니다`);
   const r = await fetch(`${url}/rest/v1/profiles?student_id=eq.${encodeURIComponent(id)}&select=*`, { headers: H });
   if (!r.ok) die(`계정 조회 실패 ${r.status}`);
   const ps = await r.json();
@@ -218,7 +221,7 @@ for (const id of accountOf) {
   if (ps.length !== 1) die(`${id}에 연결된 계정이 ${ps.length}개(role ${roles}) — 정확히 1개일 때만 지웁니다. 아무것도 쓰지 않았습니다`);
   if (ps[0].role !== 'student') die(`${id}에 연결된 계정 role이 ${ps[0].role} — 학생 계정만 지웁니다. 아무것도 쓰지 않았습니다`);
   accounts.push(ps[0]);
-  console.log(`지울 계정: 학생 ${id}에 연결된 계정 1개 · role student · 상태 ${ps[0].status || '-'}`);
+  console.log(`지울 계정: 학생 ${id}(명단에 없음)에 연결된 계정 1개 · role student · 상태 ${ps[0].status || '-'}`);
 }
 if (accounts.length) console.log(`주의: 계정 삭제는 --restore로 되돌릴 수 없습니다(로그인 사용자 자체를 지움). 백업에는 profiles 줄만 남고 비밀번호는 없습니다. 되살리려면 관리자가 계정 · 권한 화면에서 새로 만듭니다`);
 
