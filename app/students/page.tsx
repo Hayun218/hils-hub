@@ -7,7 +7,7 @@ import type { SchoolLevel, Student, StudentStatus } from '@/lib/types';
 import { useAuth } from '@/lib/auth';
 import StudentEdit from '@/components/StudentEdit';
 import RosterExport from '@/components/RosterExport';
-import { homeroomCandidates } from '@/lib/homeroom';
+import { HOMEROOM_ON, homeroomCandidates } from '@/lib/homeroom';
 import { schoolYear, age, gradeLabel } from '@/lib/rules';
 import { backdropClose, PageHead, Badge, StatusBadge, ArtLink, ListTabs, FilterBar, ClassFilter } from '@/components/ui';
 import { optionLabel, pickable } from '@/lib/staff';
@@ -22,7 +22,7 @@ const inView = (v: View, st: StudentStatus) => (v === '재학' ? st === '재학'
 export default function StudentsPage() {
   const hub = useHub();
   const auth = useAuth();
-  const mine = auth.me?.teacherId;
+  const mine = HOMEROOM_ON ? auth.me?.teacherId : undefined; // 담임 스위치가 꺼져 있으면 "내 담임" 없음 (오더 Z)
   const [status, setStatus] = useState<View>('재학');
   const [more, setMore] = useState(false);
   const [byHomeroom, setByHomeroom] = useState(false); // ⋯ 담임별 인원 (제35조)
@@ -44,7 +44,7 @@ export default function StudentsPage() {
 
   const activeCount = (tid: string) => hub.students.filter(s => s.homeroom === tid && s.status === '재학').length;
   const homerooms = hub.teachers.filter(t => activeCount(t.id) > 0);
-  const noHomeroom = hub.students.filter(s => s.status === '재학' && !s.homeroom).length;
+  const noHomeroom = HOMEROOM_ON ? hub.students.filter(s => s.status === '재학' && !s.homeroom).length : 0;
 
   return (
     <div className="page flat">
@@ -58,7 +58,7 @@ export default function StudentsPage() {
             {more && <div className="more-menu" onMouseLeave={() => setMore(false)} onClick={() => setMore(false)}>
               <button onClick={() => setExporting(true)}>명단 내보내기</button>
               <Link href="/students/safety">안전 정보</Link>
-              <button onClick={() => { setStatus('재학'); setByHomeroom(!byHomeroom); }}>{byHomeroom ? '담임별 인원 닫기' : '담임별 인원 (제35조)'}</button>
+              {HOMEROOM_ON && <button onClick={() => { setStatus('재학'); setByHomeroom(!byHomeroom); }}>{byHomeroom ? '담임별 인원 닫기' : '담임별 인원 (제35조)'}</button>}
             </div>}
           </div>
         </>}
@@ -84,7 +84,7 @@ export default function StudentsPage() {
         <table className="t">
           <thead>
             {/* 재학 탭에서는 상태가 모두 재학이라 상태 칸을 뺀다 (manager 권장) */}
-            <tr><th>이름</th><th>반</th><th>학년</th><th>담임</th>{status !== '재학' && <th>상태</th>}<th /></tr>
+            <tr><th>이름</th><th>반</th><th>학년</th>{HOMEROOM_ON && <th>담임</th>}{status !== '재학' && <th>상태</th>}<th /></tr>
           </thead>
           <tbody>
             {list.map(s => (
@@ -98,7 +98,7 @@ export default function StudentsPage() {
                 </td>
                 <td className="small">{s.classGroup || s.schoolLevel}</td>
                 <td className="small">{gradeLabel(s.birthYear)}{!gradeLabel(s.birthYear).startsWith('만') && <span className="muted"> {age(s.birthYear)}세</span>}</td>
-                <td className="small">{s.homeroom ? hub.teacherName(s.homeroom) : s.status === '재학' ? <Badge tone="gold">미지정</Badge> : <span className="muted">-</span>}</td>
+                {HOMEROOM_ON && <td className="small">{s.homeroom ? hub.teacherName(s.homeroom) : s.status === '재학' ? <Badge tone="gold">미지정</Badge> : <span className="muted">-</span>}</td>}
                 {status !== '재학' && <td>
                   <StatusBadge s={s.status} />
                   {s.status === '퇴교' && s.leaveType && <span className="tiny muted"> {s.leaveType}</span>}
@@ -107,7 +107,7 @@ export default function StudentsPage() {
                 <td className="chev-cell"><button className="btn sm ghost" onClick={e => { e.stopPropagation(); setEditing(s); }}>편집</button><span className="chev" aria-hidden>›</span></td>
               </tr>
             ))}
-            {list.length === 0 && <tr><td colSpan={status === '재학' ? 5 : 6} className="empty-cell">조건에 맞는 학생이 없습니다. 반이나 상태를 바꿔 보세요.</td></tr>}
+            {list.length === 0 && <tr><td colSpan={(status === '재학' ? 4 : 5) + (HOMEROOM_ON ? 1 : 0)} className="empty-cell">조건에 맞는 학생이 없습니다. 반이나 상태를 바꿔 보세요.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -157,12 +157,12 @@ function AddStudent({ onClose }: { onClose: () => void }) {
           <label className="field">상태
             <select value={status} onChange={e => setStatus(e.target.value as StudentStatus)}><option>문의</option><option>체험입학</option></select>
           </label>
-          <label className="field">담임 (제35조)
+          {HOMEROOM_ON && <label className="field">담임 (제35조)
             <select value={homeroom} onChange={e => setHomeroom(e.target.value)}>
               <option value="">미지정</option>
               {teachers.map(t => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())} (현재 {hub.students.filter(s => s.homeroom === t.id && s.status === '재학').length}명)</option>)}
             </select>
-          </label>
+          </label>}
           <label className="field">보호자<input value={guardian} onChange={e => setGuardian(e.target.value)} /></label>
           <label className="field">보호자 연락처<input value={phone} onChange={e => setPhone(e.target.value)} placeholder="010-" /></label>
         </div>

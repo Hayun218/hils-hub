@@ -4,6 +4,7 @@
 import { useMemo, useState } from 'react';
 import { backdropClose } from './ui';
 import { useHub } from '@/lib/store';
+import { HOMEROOM_ON } from '@/lib/homeroom';
 import { today, schoolYear, age, gradeLabel } from '@/lib/rules';
 import { downloadBlob } from '@/lib/formDocx';
 import { xlsxBlob } from '@/lib/xlsx';
@@ -23,7 +24,7 @@ export default function RosterExport({ students, onClose }: { students: Student[
     { key: 'grade', label: '학년', width: 7, get: s => gradeLabel(s.birthYear), on: true, center: true },
     { key: 'age', label: '나이', width: 6, get: s => `${age(s.birthYear)}세`, center: true },
     { key: 'gender', label: '성별', width: 6, get: s => s.gender || '', on: true, center: true },
-    { key: 'homeroom', label: '담임', width: 9, get: s => (s.homeroom ? hub.teacherName(s.homeroom) : ''), on: true },
+    ...(HOMEROOM_ON ? [{ key: 'homeroom', label: '담임', width: 9, get: (s: Student) => (s.homeroom ? hub.teacherName(s.homeroom) : ''), on: true }] : []),
     { key: 'boarding', label: '기숙', width: 7, get: s => (s.boarding ? '기숙' : '통학'), on: true, center: true },
     { key: 'status', label: '상태', width: 8, get: s => s.status, center: true },
     { key: 'en', label: '영어 레벨', width: 9, get: s => s.enLevel || '', center: true },

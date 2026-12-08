@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { PageHead, ArtLink, FormLink, Badge } from '@/components/ui';
+import { HOMEROOM_ON } from '@/lib/homeroom';
 
 export const metadata = { title: '학생 여정 · HILS Hub' };
 
@@ -16,12 +17,12 @@ const STAGES = [
   },
   {
     no: '03', name: '입학', arts: [28], forms: [],
-    items: ['학생 기록 수집·이용 동의 (제28조 제4항)', '전자기기 제출 (제31조 제2항)', '담임 지정 (제35조)', '레벨 확정 (제20조)'],
-    data: '동의 여부, 기기 제출, 담임, 레벨',
+    items: ['학생 기록 수집·이용 동의 (제28조 제4항)', '전자기기 제출 (제31조 제2항)', ...(HOMEROOM_ON ? ['담임 지정 (제35조)'] : []), '레벨 확정 (제20조)'],
+    data: HOMEROOM_ON ? '동의 여부, 기기 제출, 담임, 레벨' : '동의 여부, 기기 제출, 레벨',
   },
   {
     no: '04', name: '재학 (쿼터 반복)', arts: [25, 29, 31, 33], forms: [3, 4, 8],
-    items: ['쿼터 첫 주: 진단·레벨 이동', '매일: 상점·벌점, 독서', '월 1회: 담임 정기 모임', '쿼터마다: 개별 정기 면담', '쿼터 마지막 주: 성장 보고서'],
+    items: ['쿼터 첫 주: 진단·레벨 이동', '매일: 상점·벌점, 독서', ...(HOMEROOM_ON ? ['월 1회: 담임 정기 모임'] : []), '쿼터마다: 개별 정기 면담', '쿼터 마지막 주: 성장 보고서'],
     data: '레벨, 상점·벌점, 독서, 면담, 지도 사유',
   },
   {

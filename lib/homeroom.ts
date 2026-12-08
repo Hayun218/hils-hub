@@ -1,4 +1,7 @@
-// 담임 배정 (제35조 제3항)
+// 담임 배정 — 스위치 HOMEROOM_ON으로 켜고 끈다.
+// 2026-12-08 하윤: 담임 제도를 학칙에서 뺐다(교사 2명, 한 명이 전체 담임이면 부담). 배정 화면 · 코드는 지우지 않고 꺼 둔다(오더 Z).
+// 꺼진 동안: 담임 열 · 고르기 · 다시 배정 · "내 담임" 좁히기가 숨고, 할 일 · 목록은 전체 학생 기준. 저장된 Student.homeroom · Teacher.homeroomFor 값은 그대로 둔다.
+// 다시 켜면(true) 예전 담임 화면이 그대로 돌아온다. 아래 1–5는 켰을 때의 배정 규칙(옛 제35조 제3항).
 // 1. 초등은 별도 담임 (Teacher.homeroomFor = '초등')
 // 2. 중고등은 혼합 연령 소그룹: 나이 많은 순으로 인원이 적은 담임에게, 같으면 성별·반이 덜 겹치는 담임에게
 // 3. 인원 제한은 두지 않는다 (교사 2~3명 운영, 2026-12-03 학칙에서 뺐다). 담임끼리 고르게 나누기만 한다
@@ -7,6 +10,24 @@
 import type { Student, Teacher } from './types';
 import { isLeaving, isRetired } from './staff.ts';
 import { today as kstToday } from './rules.ts';
+
+/** 담임 스위치. false = 꺼 둠 (오더 Z, 2026-12-08) */
+export const HOMEROOM_ON = false;
+
+/** 켰을 때 글자 / 껐을 때 글자 */
+export const hrText = <T,>(on: T, off: T, flag = HOMEROOM_ON): T => (flag ? on : off);
+
+/** 이 교사가 담임인 재학생 (스위치가 꺼져 있거나 교사 연결이 없으면 빈 목록) */
+export function myHomeroomStudents(students: Student[], teacherId: string | undefined, flag = HOMEROOM_ON): Student[] {
+  if (!flag || !teacherId) return [];
+  return students.filter(s => s.status === '재학' && s.homeroom === teacherId);
+}
+
+/** 할 일 · 목록 범위: 켜져 있고 내 담임 학생이 있으면 그 학생만, 아니면 넘긴 학생 전부 */
+export function scopeStudents<S extends Pick<Student, 'id' | 'homeroom'>>(students: S[], teacherId: string | undefined, all: Student[], flag = HOMEROOM_ON): S[] {
+  const mine = myHomeroomStudents(all, teacherId, flag);
+  return mine.length ? students.filter(s => s.homeroom === teacherId) : students;
+}
 
 export function assignHomerooms(students: Student[], teachers: Teacher[], today = kstToday()) {
   const out = (t: Teacher) => isRetired(t, today);
