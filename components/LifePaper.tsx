@@ -138,7 +138,7 @@ export default function LifePaper({ sheet, onSheet, studentId, onSaved }: { shee
             </tr>
           </tbody></table>
           <section className="paper-sec">
-            <h2>사실 기록 <span className="tiny muted" style={{ fontWeight: 400 }}>보고 들은 사실만 기록</span></h2>
+            <h2>사실 기록 <span className="tiny muted" style={{ fontWeight: 400 }}>보고 들은 사실만 기록해 주세요.</span></h2>
             <table className="paper-table"><tbody>
               <tr><th>사실 관계</th><td><textarea className="paper-area" value={what} onChange={e => setWhat(e.target.value)} aria-label="사실 관계" /></td></tr>
               <tr><th>목격자</th><td><CellInput value={who} onChange={e => setWho(e.target.value)} aria-label="목격자" /></td></tr>
@@ -147,7 +147,7 @@ export default function LifePaper({ sheet, onSheet, studentId, onSaved }: { shee
           </section>
           <table className="paper-table"><tbody>
             <tr><th>면담 단계 <span className="tiny muted" style={{ fontWeight: 400 }}>자동</span></th><td>{next.label} · 이번 학년도 {count + 1}건째 <ArtLink no={33} /></td></tr>
-            <tr><th>안전 사안</th><td><label className="check small"><input type="checkbox" checked={safety} onChange={e => setSafety(e.target.checked)} /> 안전 관련 사안 · 당일 보호자 통보</label>{safety && <div className="tiny muted" style={{ marginTop: 4 }}>보호자 통보 필요 · 제33조 ④</div>}</td></tr>
+            <tr><th>안전 사안</th><td><label className="check small"><input type="checkbox" checked={safety} onChange={e => setSafety(e.target.checked)} /> 안전 관련 사안 · 당일 보호자 통보</label>{safety && <div className="tiny muted" style={{ marginTop: 4 }}>오늘 보호자에게 알려 주세요. (제33조 ④)</div>}</td></tr>
           </tbody></table>
           <div className="paper-actions no-print">
             <span className="tiny muted">비공개 · 제38조 ②</span>

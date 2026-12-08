@@ -1963,3 +1963,13 @@ table.t.t-2line td { height: var(--table-row-h-2); }
 .life-sum-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .quick-merit-note td { padding-top: 0 !important; }
 @media screen and (max-width: 760px) { .life-sum col.c-num { width: 52px; } .life-sum col.c-result { width: 96px; } }
+/* 면담 일지 "학생 신청" 탭 (오더 AD 나 3) */
+.req-table col.c-date { width: 88px; } .req-table col.c-student { width: 128px; } .req-table col.c-status { width: 108px; } .req-table col.c-chev { width: 32px; }
+.req-view { max-width: 720px; }
+.req-title { display: flex; align-items: center; gap: 8px; margin: 16px 0 4px; }
+.req-body { margin: 16px 0; display: grid; gap: 14px; }
+.req-body dt { font: 600 var(--t-label1); color: var(--fg-tertiary); margin-bottom: 4px; }
+.req-body dd { margin: 0; white-space: pre-wrap; line-height: 1.6; }
+.req-act { display: grid; gap: 8px; margin-top: 8px; }
+.req-act textarea { width: 100%; }
+@media screen and (max-width: 760px) { .req-table col.c-date { width: 52px; } .req-table col.c-student { width: 76px; } .req-table col.c-status { width: 84px; } }

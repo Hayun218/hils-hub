@@ -541,7 +541,10 @@ create table if not exists interview_requests (  -- 학생 자기 평가 · 면�
   submitted_at timestamptz,
   written_by uuid references staff (id),        -- 담임이 대신 적음 (초1 · 2)
   feedback text, feedback_by uuid references staff (id), feedback_at timestamptz,  -- 저장 ≠ 확정
-  confirmed_at timestamptz, confirmed_by uuid references staff (id)
+  confirmed_at timestamptz, confirmed_by uuid references staff (id),
+  -- 추가 진단평가 신청 결정 (오더 AD, 면담 일지 "학생 신청" 탭): 반려는 사유 필수
+  diagnosis_decision text check (diagnosis_decision in ('승인', '반려')), diagnosis_note text,
+  diagnosis_by uuid references staff (id), diagnosis_at timestamptz
 );
 create table if not exists quarter_kpis (  -- 쿼터 KPI (학생 × 쿼터 한 장, lib/quarterKpi.ts)
   id text primary key,                          -- 'kpi-학생-YYYY-Qn'

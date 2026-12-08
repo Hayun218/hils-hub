@@ -465,6 +465,8 @@ export interface InterviewRequest {
   writtenBy?: string; // 담임이 대신 적었으면 교사 id (초1 · 2)
   feedback?: string; feedbackBy?: string; feedbackAt?: string; // 교사 피드백(학생에게 보임). 저장 ≠ 확정
   confirmedAt?: string; confirmedBy?: string;
+  // 추가 진단평가 신청 결정 (오더 AD 나 3, 면담 일지 "학생 신청" 탭): 반려는 사유 필수, 학생 화면에 보임
+  diagnosisDecision?: '승인' | '반려'; diagnosisNote?: string; diagnosisBy?: string; diagnosisAt?: string;
 }
 /** 학부모 월간 일지 (기획 7장 4번): 숫자 · 목록은 기록에서 매번 다시 계산하고, 담임이 쓴 한마디와 상태만 저장한다.
  *  보낼 때(발송) 그때의 글 전체를 sentText로 남긴다 (나중에 기록이 바뀌어도 보낸 것은 그대로). 비공개 기록(제38조)은 절대 들어가지 않는다 */
