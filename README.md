@@ -7,6 +7,7 @@
 
 - 기획: `docs/plan/system-spec.md` (피그마 인계 `figma-handoff.md`, 과거 자료 `past-reference.md`, 교재안 `curriculum-key-draft.md`)
 - 화면 규칙: `DESIGN.md` · 작업 규칙: `CLAUDE.md`
+- 개발 규칙: `CLAUDE.md` "개발 규칙" 장 — 저장소 폴더 하나(`~/GitHub/hils-hub`)에서 브랜치를 바꿔 가며 작업(worktree 안 씀), 브랜치 이름 `<종류>/<카드>-<기능>-<무엇>`, main에는 squash 병합, push는 하윤 승인 뒤 매니저만(`deploy/YYYY-MM-DD` 태그)
 
 ## 실행
 

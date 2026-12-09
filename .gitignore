@@ -29,3 +29,7 @@ reference/private/
 supabase/.temp/
 .claude/last-check.txt
 .claude/.check-fails
+
+# ── 매니저 진행 노트 · 리뷰 맥락 (git 밖, CLAUDE.md "개발 규칙") ──
+.claude/manager-notes.md
+.claude/review-context.md
