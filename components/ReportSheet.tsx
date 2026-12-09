@@ -92,7 +92,7 @@ export default function ReportSheet({ report: r, editable, onChange }: Props) {
                     <div className="rs-comment">
                       <textarea ref={auto} className="rs-area" value={c.text} placeholder={`${c.subject} 수업에서의 모습, 진도, 칭찬할 점`} aria-label={`${c.subject} 평가`}
                         onChange={e => { auto(e.target); set({ comments: r.comments.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) }); }} />
-                      <button type="button" className="rs-x no-print" title="과목 빼기" onClick={() => set({ comments: r.comments.filter((_, j) => j !== i) })}>×</button>
+                      <button type="button" className="rs-x no-print" title="과목 삭제" onClick={() => set({ comments: r.comments.filter((_, j) => j !== i) })}>×</button>
                     </div>
                   ) : <p className="rs-text">{c.text}</p>}
                 </td>

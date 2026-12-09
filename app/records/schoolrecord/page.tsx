@@ -431,7 +431,7 @@ function Rows<T extends object>({ cols, rows, onChange, ro, blank, extra }: {
                 : <CellInput value={String(r[c.k] ?? '')} onChange={e => set(i, c.k, e.target.value)} disabled={ro} placeholder={c.ph} aria-label={c.label} />}</td>
             ))}
             {extra && <td className="center">{extra.value(r, i)}</td>}
-            {!ro && <td className="no-print center"><button className="sr-del" title="행 지우기" onClick={() => onChange(rows.filter((_, j) => j !== i))}>×</button></td>}
+            {!ro && <td className="no-print center"><button className="sr-del" title="행 삭제" onClick={() => onChange(rows.filter((_, j) => j !== i))}>×</button></td>}
           </tr>
         ))}
         {rows.length === 0 && <tr><td colSpan={span} className="center muted small">해당 사항 없음</td></tr>}
@@ -460,7 +460,7 @@ function SubjectBlock({ kind, d, up, ro, busy, draft }: { kind: SrSubjectKind; d
           {idx.map(([x, i]) => (
             <tr key={i}>
               {cols.map(([k]) => <td key={k}><CellInput value={String(x[k] ?? '')} onChange={e => set(i, { [k]: e.target.value })} disabled={ro} aria-label={String(k)} /></td>)}
-              {!ro && <td className="no-print"><button className="sr-del" title="과목 지우기" onClick={() => up({ subjects: d.subjects.filter((_, j) => j !== i) })}>×</button></td>}
+              {!ro && <td className="no-print"><button className="sr-del" title="과목 삭제" onClick={() => up({ subjects: d.subjects.filter((_, j) => j !== i) })}>×</button></td>}
             </tr>
           ))}
           {!ro && <tr className="no-print"><td colSpan={cols.length + 1} style={{ textAlign: 'left' }}><button className="linklike small" onClick={() => up({ subjects: [...d.subjects, blankSubject(kind)] })}>+ 과목 추가</button></td></tr>}

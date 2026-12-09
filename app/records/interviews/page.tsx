@@ -9,7 +9,7 @@ import InterviewPaper from '@/components/InterviewPaper';
 import { fromRequestData, readFromRequest } from '@/lib/interviewRequest';
 import { useSearchParams } from 'next/navigation';
 import { useFormRoute } from '@/lib/useFormRoute';
-import { PageHead, Badge, FilterChips, ListTabs, Select, askDiscard, rowLink } from '@/components/ui';
+import { PageHead, Badge, FilterChips, ListTabs, Select, askDiscard, rowLink, PageLoading } from '@/components/ui';
 import StudentRequests, { requestRows } from '@/components/StudentRequests';
 import { toast } from '@/lib/toast';
 import { TOPICS, matchInterview, readInterview } from '@/lib/interviewKind';
@@ -20,7 +20,7 @@ type Kind = '전체' | '정기' | '신청' | '지도';
 type Topic = '전체' | InterviewTopic;
 
 export default function InterviewsPage() {
-  return <Suspense><Interviews /></Suspense>;
+  return <Suspense fallback={<PageLoading />}><Interviews /></Suspense>;
 }
 
 function Interviews() {
@@ -78,7 +78,7 @@ function Interviews() {
   });
 
   const req = fromReq ? (hub.interviewRequests || []).find(r => r.id === fromReq) : undefined;
-  const [tab, setTab] = useState<'면담 일지' | '학생 신청'>(params.get('tab') === 'requests' ? '학생 신청' : '면담 일지');
+  const [tab, setTab] = useState<'면담 일지' | '학생 요청'>(params.get('tab') === 'requests' ? '학생 요청' : '면담 일지');
   const waiting = requestRows(hub.interviewRequests, hub.certRequests, hub.quarterKpis).filter(x => x.status === '대기' && hub.students.some(s => s.id === x.sid)).length;
   const nameOf = (id: string) => hub.students.find(s => s.id === id)?.name || '';
 
@@ -98,7 +98,7 @@ function Interviews() {
       />}
 
       {/* 탭 둘 (오더 AD 나 3): 대면 면담 기록 | 학생이 보낸 것(자기 평가 · 면담 신청 · 추가 진단 · 증명서). 줄 순서 = 탭 → 요약 → 칩 (디자인 검수 묶음 1) */}
-      {!writing && <ListTabs items={[{ key: '면담 일지' as const }, { key: '학생 신청' as const, count: waiting }]} value={tab} onChange={setTab} />}
+      {!writing && <ListTabs items={[{ key: '면담 일지' as const }, { key: '학생 요청' as const, count: waiting }]} value={tab} onChange={setTab} />}
 
       {/* 4차 검수: 큰 숫자 칸 3개 → 요약 한 줄 (목록이 첫 화면 안에 보이게) */}
       {/* 요약과 할 일을 한 줄로 (check 목록 3 H-2 · 3): 수를 누르면 남은 학생, 학생을 누르면 바로 쓰기. 기록 건수는 표가 바로 아래라 뺌 */}
@@ -129,7 +129,7 @@ function Interviews() {
             {flash && <span className="callout gold small">{flash}</span>}
           </div>
           {req && !openRec && <div className="callout small iv-from-req">
-            <b>{nameOf(req.studentId)}의 {req.kind}</b>{req.wantDiagnosis ? ` · 추가 진단평가(${req.wantDiagnosis}) 신청` : ''}
+            <b>{nameOf(req.studentId)}의 {req.kind}</b>{req.wantDiagnosis ? ` · 진단평가 재응시(${req.wantDiagnosis}) 요청` : ''}
             {/* 저장할 때 data.fromRequest로 남는 것과 같은 글만 (쓰는 중 돌아보기는 아직 보낸 것이 아니라 뺀다) */}
             {(() => { const f = fromRequestData(req); return <>
               {f.good && <p>잘한 것: {f.good}</p>}
@@ -140,7 +140,7 @@ function Interviews() {
           </div>}
           {/* 저장된 면담: 그때 학생이 보낸 글 (data.fromRequest) */}
           {openRec && (() => { const f = readFromRequest(openRec.data); return f && <div className="callout small iv-from-req">
-            <b>면담 때 학생이 보낸 {f.kind || '글'}</b>{f.wantDiagnosis ? ` · 추가 진단평가(${f.wantDiagnosis}) 신청` : ''}
+            <b>면담 때 학생이 보낸 {f.kind || '글'}</b>{f.wantDiagnosis ? ` · 진단평가 재응시(${f.wantDiagnosis}) 요청` : ''}
             {f.good && <p>잘한 것: {f.good}</p>}
             {f.hard && <p>어려웠던 것: {f.hard}</p>}
             {f.next && <p>다음 쿼터에 바꿀 것: {f.next}</p>}
@@ -152,7 +152,7 @@ function Interviews() {
             if (req && req.status === '신청') hub.saveInterviewRequest({ ...req, status: '면담 완료', interviewId: id });
           }} />
         </div>
-      ) : tab === '학생 신청' ? (
+      ) : tab === '학생 요청' ? (
         <StudentRequests onInterview={r => { setOpenId(null); setFlash(''); setSid(r.studentId); setNewKind(undefined); setFromReq(r.id); setWriting(true); }} />
       ) : (
         <div className="table-wrap">

@@ -173,7 +173,7 @@ function StaffPanel({ t, fresh, onGone }: { t: Teacher; fresh: boolean; onGone: 
               <option value="">+ 영역 추가</option>{AREAS.map(a => <option key={a}>{a}</option>)}
             </select>
           </label>
-          {t.areas.length > 0 && <div className="chips-edit hr-wide">{t.areas.map(a => <span key={a} className="chip-x">{a}<button onClick={() => up({ areas: t.areas.filter(x => x !== a) })} aria-label={`${a} 빼기`}>×</button></span>)}</div>}
+          {t.areas.length > 0 && <div className="chips-edit hr-wide">{t.areas.map(a => <span key={a} className="chip-x">{a}<button onClick={() => up({ areas: t.areas.filter(x => x !== a) })} aria-label={`${a} 삭제`}>×</button></span>)}</div>}
           <label className="field hr-wide">강점 TOP 5 <span className="tiny muted">Gallup, 역할 배치 참고용</span>
             <input className="input" defaultValue={(t.strengths || []).join(', ')} onBlur={e => up({ strengths: list(e.target.value) })} placeholder="신념, 지휘, …" />
           </label>

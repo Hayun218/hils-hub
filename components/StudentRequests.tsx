@@ -14,7 +14,7 @@ import KpiChangeDecide from './KpiChangeDecide';
 import { Badge, FilterChips } from './ui';
 import { rowLink } from './ui';
 
-export type ReqKind = '자기 평가' | '면담 신청' | '추가 진단 신청' | '증명서 신청' | '성장 목표 변경 요청';
+export type ReqKind = '자기 평가' | '면담 요청' | '진단평가 재응시 요청' | '증명서 요청' | '성장 목표 변경 요청'; // 화면 글자(줄 종류). 저장 값(InterviewRequest.kind '면담 신청' 등)은 그대로
 export type ReqStatus = '대기' | '확인' | '면담 완료' | '승인' | '반려' | '발급';
 export interface ReqRow { key: string; kind: ReqKind; sid: string; at: string; status: ReqStatus; r?: InterviewRequest; c?: CertRequest; k?: QuarterKpi }
 
@@ -22,14 +22,14 @@ export interface ReqRow { key: string; kind: ReqKind; sid: string; at: string; s
 export function requestRows(reqs: InterviewRequest[] = [], certs: CertRequest[] = [], kpis: QuarterKpi[] = []): ReqRow[] {
   const rows: ReqRow[] = [];
   for (const r of reqs) {
-    if (r.kind === '면담 신청') rows.push({ key: r.id, kind: '면담 신청', sid: r.studentId, at: r.createdAt, status: r.status === '면담 완료' ? '면담 완료' : '대기', r });
+    if (r.kind === '면담 신청') rows.push({ key: r.id, kind: '면담 요청', sid: r.studentId, at: r.createdAt, status: r.status === '면담 완료' ? '면담 완료' : '대기', r });
     else {
       if (reflectionSubmitted(r) || r.ask) rows.push({ key: r.id, kind: '자기 평가', sid: r.studentId, at: r.submittedAt || r.createdAt, status: r.status === '면담 완료' ? '면담 완료' : r.feedback || r.confirmedAt ? '확인' : '대기', r });
-      if (r.wantDiagnosis) rows.push({ key: `${r.id}-d`, kind: '추가 진단 신청', sid: r.studentId, at: r.createdAt, status: r.diagnosisDecision || (r.status === '면담 완료' ? '면담 완료' : '대기'), r });
+      if (r.wantDiagnosis) rows.push({ key: `${r.id}-d`, kind: '진단평가 재응시 요청', sid: r.studentId, at: r.createdAt, status: r.diagnosisDecision || (r.status === '면담 완료' ? '면담 완료' : '대기'), r });
     }
   }
   for (const k of kpis) if (k.changeRequest) rows.push({ key: `kpi-${k.id}-${k.changeRequest.at}`, kind: '성장 목표 변경 요청', sid: k.studentId, at: k.changeRequest.at, status: k.changeRequest.status, k });
-  for (const c of certs) if (c.studentId) rows.push({ key: c.id, kind: '증명서 신청', sid: c.studentId, at: c.requestedAt, status: c.status === '신청' ? '대기' : c.status === '발급' ? '발급' : '반려', c });
+  for (const c of certs) if (c.studentId) rows.push({ key: c.id, kind: '증명서 요청', sid: c.studentId, at: c.requestedAt, status: c.status === '신청' ? '대기' : c.status === '발급' ? '발급' : '반려', c });
   return rows.sort((a, b) => (a.status === '대기' ? 0 : 1) - (b.status === '대기' ? 0 : 1) || b.at.localeCompare(a.at));
 }
 
@@ -56,12 +56,12 @@ export default function StudentRequests({ onInterview }: { onInterview: (r: Inte
             <tr key={x.key} {...rowLink(() => setOpen(x.key))}>
               <td className="small date">{md(x.at)}</td>
               <td className="m-main"><b>{name(x.sid)}</b></td>
-              <td className="small">{x.kind}{x.k ? <span className="muted"> · {Number(x.k.period.slice(6))}쿼터</span> : ''}{x.r && x.kind !== '면담 신청' ? <span className="muted"> · {Number(x.r.period.slice(6))}쿼터</span> : ''}{x.c ? <span className="muted"> · {x.c.kind}</span> : ''}</td>
+              <td className="small">{x.kind}{x.k ? <span className="muted"> · {Number(x.k.period.slice(6))}쿼터</span> : ''}{x.r && x.kind !== '면담 요청' ? <span className="muted"> · {Number(x.r.period.slice(6))}쿼터</span> : ''}{x.c ? <span className="muted"> · {x.c.kind}</span> : ''}</td>
               <td className="m-end"><Badge tone={TONE[x.status]}>{x.status}</Badge></td>
               <td className="chev" aria-hidden>›</td>
             </tr>
           ))}
-          {list.length === 0 && <tr><td colSpan={5} className="empty-cell">{filter === '대기' ? '기다리는 신청이 없습니다.' : '받은 신청이 없습니다.'}</td></tr>}
+          {list.length === 0 && <tr><td colSpan={5} className="empty-cell">{filter === '대기' ? '기다리는 요청이 없습니다.' : '받은 요청이 없습니다.'}</td></tr>}
         </tbody>
       </table>
     </div>
@@ -78,17 +78,17 @@ function RequestView({ row, name, onBack, onInterview }: { row: ReqRow; name: st
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');
   const now = () => new Date().toISOString();
-  const lines: [string, string | undefined][] = r ? (row.kind === '추가 진단 신청'
+  const lines: [string, string | undefined][] = r ? (row.kind === '진단평가 재응시 요청'
     ? [['과목', r.wantDiagnosis], ['함께 보낸 질문', r.ask]]
-    : row.kind === '면담 신청' ? [['이야기하고 싶은 것', r.ask]]
-    : [['잘한 것', r.good], ['어려웠던 것', r.hard], ['다음 쿼터에 바꿀 것', r.next], ['묻고 싶은 것', r.ask], ['추가 진단평가 신청', r.wantDiagnosis]])
+    : row.kind === '면담 요청' ? [['이야기하고 싶은 것', r.ask]]
+    : [['잘한 것', r.good], ['어려웠던 것', r.hard], ['다음 쿼터에 바꿀 것', r.next], ['정기 면담 때 나눌 이야기', r.ask], ['진단평가 재응시 요청', r.wantDiagnosis]])
     : row.c ? [['증명서', row.c.kind], ['용도', row.c.purpose], ['제출처', row.c.submitTo]]
     : row.k?.changeRequest ? (() => { const c = row.k!.changeRequest!; const it = row.k!.items.find(x => x.id === c.itemId); return [['목표', it?.name], ['바꿀 것', CHANGE_LABEL[c.field]], ['현재', c.from], ['바꿀 값', c.to], ['까닭', c.why], ['반려 사유', c.note]] as [string, string | undefined][]; })() : [];
   const decide = (d: '승인' | '반려') => {
     if (!r) return;
     if (d === '반려' && !note.trim()) { setErr('반려 사유를 적어 주세요'); return; }
     hub.saveInterviewRequest({ ...r, diagnosisDecision: d, diagnosisNote: d === '반려' ? note.trim() : undefined, diagnosisBy: by, diagnosisAt: now() });
-    toast(`${name} 추가 진단 신청을 ${d}했습니다`, 'ok'); onBack();
+    toast(`${name} 진단평가 재응시 요청을 ${d}했습니다`, 'ok'); onBack();
   };
   return (
     <div className="req-view">
@@ -112,8 +112,8 @@ function RequestView({ row, name, onBack, onInterview }: { row: ReqRow; name: st
           {r.status !== '면담 완료' && <button className="btn" onClick={() => onInterview(r)}>면담 기록</button>}
         </div>
       </div>}
-      {row.kind === '면담 신청' && r && r.status !== '면담 완료' && <div className="req-act row"><button className="btn primary" onClick={() => onInterview(r)}>면담 기록</button><span className="tiny muted">만난 뒤 기록해 주세요.</span></div>}
-      {row.kind === '추가 진단 신청' && r && !r.diagnosisDecision && <div className="req-act">
+      {row.kind === '면담 요청' && r && r.status !== '면담 완료' && <div className="req-act row"><button className="btn primary" onClick={() => onInterview(r)}>면담 기록</button><span className="tiny muted">만난 뒤 기록해 주세요.</span></div>}
+      {row.kind === '진단평가 재응시 요청' && r && !r.diagnosisDecision && <div className="req-act">
         {rejecting && <><label className="field-label" htmlFor="req-note">반려 사유</label><input id="req-note" className="input" value={note} onChange={e => { setNote(e.target.value); setErr(''); }} autoFocus aria-invalid={!!err}
           onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); decide('반려'); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setRejecting(false); setErr(''); } }} />{err && <p className="field-err" role="alert">{err}</p>}</>}
         <div className="row">
@@ -130,8 +130,8 @@ function RequestView({ row, name, onBack, onInterview }: { row: ReqRow; name: st
         if ('error' in out) { toast(out.error, 'error'); return; }
         hub.saveQuarterKpi(out); toast(`${name} 변경 요청을 ${op.op === 'approveChange' ? '승인' : '반려'}했습니다`, 'ok'); onBack();
       }} />}
-      {row.kind === '증명서 신청' && <div className="req-act"><Link className="btn" href="/admin/certificates">증명서 화면에서 처리 ›</Link></div>}
-      {r?.diagnosisDecision && row.kind === '추가 진단 신청' && <p className="small muted">{r.diagnosisDecision} · {hub.teacherName(r.diagnosisBy || '') || ''} {r.diagnosisAt ? md(r.diagnosisAt) : ''}</p>}
+      {row.kind === '증명서 요청' && <div className="req-act"><Link className="btn" href="/admin/certificates">증명서 화면에서 처리 ›</Link></div>}
+      {r?.diagnosisDecision && row.kind === '진단평가 재응시 요청' && <p className="small muted">{r.diagnosisDecision} · {hub.teacherName(r.diagnosisBy || '') || ''} {r.diagnosisAt ? md(r.diagnosisAt) : ''}</p>}
     </div>
   );
 }

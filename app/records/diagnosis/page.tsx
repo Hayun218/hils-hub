@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useHub } from '@/lib/store';
 import { today, gradeLabel } from '@/lib/rules';
-import { DIAG_GUIDE, DIAG_ROUNDS, DIAG_SUBJECTS, ROUND_LABEL, currentOf, extraThisSemester, lastResult, newExam, semesterLabel } from '@/lib/diagnosis';
+import { DIAG_GUIDE, DIAG_ROUNDS, DIAG_SUBJECTS, ROUND_LABEL, roundName, currentOf, extraThisSemester, lastResult, newExam, semesterLabel } from '@/lib/diagnosis';
 import { deleteFile, openFile, putFile } from '@/lib/fileStore';
 import type { DiagRound, DiagSubject, DiagnosticExam, Student } from '@/lib/types';
 import { ArtLink, Badge, PageHead, YearSelect, EmptyState } from '@/components/ui';
@@ -67,7 +67,7 @@ function Archive({ onOpen }: { onOpen: (id: string) => void }) {
         <input className="input" type="date" value={date} onChange={e => setDate(e.target.value)} aria-label="날짜" />
         <button className="btn primary" onClick={create}>만들기</button>
         </span>
-        <span className="tiny muted">정기는 재학생 전체가 들어가고, 추가·입학은 응시 학생을 골라 넣습니다.</span>
+        <span className="tiny muted">정기는 재학생 전체가 들어가고, 재응시 · 입학은 응시 학생을 골라 넣습니다.</span>
       </div>
       {/* 만들기 줄(양식) 아래는 구역 간격, 연도 고르기 → 표는 한 덩어리(--control-gap) (디자인 검수 묶음 1) */}
       <div className="row diag-year">
@@ -86,7 +86,7 @@ function Archive({ onOpen }: { onOpen: (id: string) => void }) {
                     <td className="date">{d.date}</td>
                     <td className="m-end"><Badge tone={TONE[d.subject]}>{d.subject}</Badge></td>
                     <td className="m-main"><b>{d.title}</b> <span className="tiny muted">{d.form}</span></td>
-                    <td className="small">{d.round}</td>
+                    <td className="small">{roundName(d.round)}</td>
                     <td className="small">{hub.teacherName(d.teacher)}</td>
                     <td data-label="응시">{d.students.length}명</td>
                     <td data-label="판정">{judged}/{d.students.length}</td>
@@ -166,7 +166,7 @@ function ExamSheet({ exam: d, onBack }: { exam: DiagnosticExam; onBack: () => vo
             </span>
           ))}
           <label className="btn sm" style={{ cursor: 'pointer' }}>+ 파일 올리기<input type="file" multiple hidden onChange={e => { addFiles(e.target.files); e.target.value = ''; }} /></label>
-          <span className="tiny muted">정기와 추가 진단평가는 가형·나형을 나눠 씁니다 (별표 7 제4호 ③)</span>
+          <span className="tiny muted">정기 진단평가와 재응시는 가형·나형을 나눠 씁니다 (별표 7 제4호 ③)</span>
         </div>
       </div>
 
@@ -185,7 +185,7 @@ function ExamSheet({ exam: d, onBack }: { exam: DiagnosticExam; onBack: () => vo
         <div className="table-wrap"><table className="t diag-table">
           <thead>
             <tr>
-              <th>학생</th>{d.round === '추가' && <th title="제20조 제3항: 쿼터별 정기 면담에서 신청, 면담한 교사가 과목 교사와 시행 결정. 학기마다 1회까지">정기 면담 · 학기 1회</th>}<th>현재 레벨</th>
+              <th>학생</th>{d.round === '추가' && <th title="제20조 제3항: 진단평가 재응시는 쿼터별 정기 면담에서 요청, 면담한 교사가 과목 교사와 시행 결정. 학기마다 1회까지">정기 면담 · 학기 1회</th>}<th>현재 레벨</th>
               {d.sections.map(x => <th key={x}>{x}</th>)}
               <th>판정</th>{d.subject === '수학' && <th>빈 단원</th>}<th>메모</th>{levelField && <th>반영</th>}<th />
             </tr>
@@ -212,11 +212,11 @@ function ExamSheet({ exam: d, onBack }: { exam: DiagnosticExam; onBack: () => vo
                   {d.subject === '수학' && <td><CellInput className="input compact" value={r.gaps || ''} onChange={e => setRes(s.id, { gaps: e.target.value })} placeholder="예: 분수의 나눗셈" aria-label="빈 단원" /></td>}
                   <td><CellInput className="input compact" value={r.note || ''} onChange={e => setRes(s.id, { note: e.target.value })} aria-label="메모" /></td>
                   {levelField && <td>{r.applied ? <span className="tiny" style={{ color: 'var(--green)' }}>✓ 반영</span> : r.level ? <button className="btn sm" onClick={() => apply([s])}>{changed ? `${s[levelField] || '없음'} → ${r.level}` : '확인'}</button> : null}</td>}
-                  <td><button className="sr-del" title="응시 학생에서 빼기" onClick={() => { const { [s.id]: _, ...rest } = d.results; void _; up({ students: d.students.filter(x => x !== s.id), results: rest }); }}>×</button></td>
+                  <td><button className="sr-del" title="응시 제외" onClick={() => { const { [s.id]: _, ...rest } = d.results; void _; up({ students: d.students.filter(x => x !== s.id), results: rest }); }}>×</button></td>
                 </tr>
               );
             })}
-            {students.length === 0 && <tr><td colSpan={d.sections.length + 6} className="empty-cell">응시 학생을 넣으세요{d.round === '추가' ? ' (정기 면담에서 신청하고 교사가 시행을 정한 학생, 제20조 제3항)' : ''}</td></tr>}
+            {students.length === 0 && <tr><td colSpan={d.sections.length + 6} className="empty-cell">응시 학생을 넣으세요{d.round === '추가' ? ' (정기 면담에서 요청하고 교사가 시행을 정한 학생, 제20조 제3항)' : ''}</td></tr>}
           </tbody>
         </table></div>
         <p className="tiny muted" style={{ padding: '8px 0', margin: 0 }}>
@@ -248,7 +248,7 @@ function History() {
             return (
               <tr key={d.id}>
                 <td className="small m-hide">{semesterLabel(d.date)}</td><td className="date m-main">{d.date}</td>
-                <td className="m-end"><Badge tone={TONE[d.subject]}>{d.subject}</Badge></td><td className="small">{d.round}</td>
+                <td className="m-end"><Badge tone={TONE[d.subject]}>{d.subject}</Badge></td><td className="small">{roundName(d.round)}</td>
                 <td className="tiny">{d.sections.map(x => `${x} ${r.scores[x] || '-'}`).join(' · ')}</td>
                 <td data-label="판정"><b>{r.level || '-'}</b></td><td className="small">{[r.gaps, r.note].filter(Boolean).join(' / ')}</td>
               </tr>
@@ -270,14 +270,14 @@ function Guide() {
         <tbody>
           {DIAG_SUBJECTS.map(k => {
             const g = DIAG_GUIDE[k];
-            return <tr key={k}><td><b>{k}</b></td><td className="small" data-label="시기">입학 첫 주, 매년 1쿼터 첫 주 (추가: 학생 신청 · 교사 결정, 학기마다 1회까지)</td><td className="small" data-label="방법">{g.method}</td><td className="small" data-label="시간 · 장소">{g.time}<br />{g.place}</td><td className="small" data-label="담당">{g.teacher}</td><td className="small" data-label="결과">{g.result}</td></tr>;
+            return <tr key={k}><td><b>{k}</b></td><td className="small" data-label="시기">입학 첫 주, 매년 1쿼터 첫 주 (재응시: 학생 요청 · 교사 결정, 학기마다 1회까지)</td><td className="small" data-label="방법">{g.method}</td><td className="small" data-label="시간 · 장소">{g.time}<br />{g.place}</td><td className="small" data-label="담당">{g.teacher}</td><td className="small" data-label="결과">{g.result}</td></tr>;
           })}
         </tbody>
       </table>
       <ul className="small" style={{ lineHeight: 1.8 }}>
         <li>입학 첫 주(체험 입학 1주차)에 보고, 재학생은 원칙적으로 매년 1쿼터 첫 주에 모두 봅니다. 오전 블록에서 치르고 코어 수업을 하루 넘게 쓰지 않습니다.</li>
-        <li>레벨을 다시 편성받고 싶은 학생은 쿼터마다 하는 정기 면담에서 신청하고, 시행 여부는 면담한 교사가 과목 교사와 정합니다. 학생 1인당 학기(6개월)마다 1회까지이며, 레벨 이동은 다음 쿼터 첫 주에 합니다 (제20조 제3항).</li>
-        <li>정기와 추가 진단평가는 가형·나형을 나눠 쓰고, 문항지와 결과는 이 화면에 학년도별로 보관합니다.</li>
+        <li>레벨을 다시 편성받고 싶은 학생은 쿼터마다 하는 정기 면담에서 진단평가 재응시를 요청하고, 시행 여부는 면담한 교사가 과목 교사와 정합니다. 학생 1인당 학기(6개월)마다 1회까지이며, 레벨 이동은 다음 쿼터 첫 주에 합니다 (제20조 제3항).</li>
+        <li>정기 진단평가와 재응시는 가형·나형을 나눠 쓰고, 문항지와 결과는 이 화면에 학년도별로 보관합니다.</li>
         <li>단원평가(배운 범위의 성취)는 성적 화면에, 진단평가(학년 범위 전체의 출발선)는 여기에 남깁니다.</li>
       </ul>
     </div>

@@ -290,7 +290,7 @@ export function ConsultModal({ s, consult, onClose, onSaved }: { s: Student; con
           <label className="field">가정 · 학부모<textarea className="af-ta" rows={2} value={c.family || ''} placeholder="지원 동기 · 요청" onChange={e => set({ family: e.target.value })} /></label>
         </div>
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 18 }}>
-          {consult && <button className="btn ghost" style={{ marginRight: 'auto' }} onClick={remove}>지우기</button>}
+          {consult && <button className="btn ghost" style={{ marginRight: 'auto' }} onClick={remove}>삭제</button>}
           <button className="btn" onClick={onClose}>취소</button>
           <button className="btn primary" onClick={save}>저장</button>
         </div>

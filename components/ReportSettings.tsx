@@ -19,7 +19,7 @@ export default function ReportSettings() {
     <div className="field">{label}
       <div className="chips-edit">
         {tpl[key].map((x, i) => (
-          <span key={i} className="chip-x">{x}{editable && <button aria-label={`${x} 빼기`} onClick={() => hub.setReportTemplate({ ...tpl, [key]: tpl[key].filter((_, j) => j !== i) })}>×</button>}</span>
+          <span key={i} className="chip-x">{x}{editable && <button aria-label={`${x} 삭제`} onClick={() => hub.setReportTemplate({ ...tpl, [key]: tpl[key].filter((_, j) => j !== i) })}>×</button>}</span>
         ))}
         {editable && <input className="input" style={{ width: 130, padding: '3px 8px' }} placeholder="+ 과목 (Enter)" onKeyDown={e => {
           const v = (e.target as HTMLInputElement).value.trim();

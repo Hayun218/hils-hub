@@ -10,7 +10,7 @@ import { useHub } from '@/lib/store';
 import { today, gradeLabel } from '@/lib/rules';
 import { TRACK_CLASS, TRACK_LABEL, checkChanges, gradStatus, gradSummary, itemsOf, reviewedThisSemester, semesterOf, trackOf, type GradStatus } from '@/lib/graduation';
 import type { GradTrack, Student } from '@/lib/types';
-import { PageHead, ArtLink, Badge, ClassFilter, FilterBar, EmptyState, StudentPicker } from '@/components/ui';
+import { PageHead, ArtLink, Badge, ClassFilter, FilterBar, EmptyState, StudentPicker, PageLoading } from '@/components/ui';
 import { TeacherCheck, isTeacherKey } from '@/components/GradRecords';
 import GradMark, { GradLegend } from '@/components/GradMark';
 import { undoToast } from '@/lib/toast';
@@ -30,7 +30,7 @@ type Tab = '졸업 요건 현황' | '기준 설정';
 type Open = { sid: string; key: string } | null;
 
 export default function GraduationPage() {
-  return <Suspense><Graduation /></Suspense>;
+  return <Suspense fallback={<PageLoading />}><Graduation /></Suspense>;
 }
 
 function Graduation() {

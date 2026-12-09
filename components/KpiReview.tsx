@@ -1,4 +1,5 @@
 'use client';
+import type React from 'react';
 // 쿼터 성장 목표 검토 화면 (오더 AE 다, 하윤 A안 12/8): 창(모달)이 아니라 /students/kpi/[학생]?period= 전용 화면.
 // 머리(학생 · 쿼터 · 상태 · 이전 / 다음 학생) → 변경 요청(대기면 맨 위) → 목표 → 교사 의견 · 승인 / 반려 (평가 대기면 발표 평가 · 돌아보기) → 접힌 "참고".
 // 승인 · 반려 뒤에는 그 자리에서 상태만 바뀌고 "다음 학생" 단추가 보인다(자동으로 넘기지 않음). 적어 둔 글이 있는데 떠나면 묻는다.
@@ -31,8 +32,9 @@ const pct = (r: number | null) => (r === null ? '–' : `${Math.round(r * 100)}%
 
 const STATUS_WORD: Record<string, string> = { '작성 중': '작성 중', '검토 대기': '승인 대기', 돌려받음: '반려', 승인: '진행 중', '마감 제출': '평가 대기', 확정: '확정' };
 
-export default function KpiReview({ sid, period, queue, ctxFor, onGo, onBack }: {
+export default function KpiReview({ sid, period, queue, ctxFor, onGo, onBack, top }: {
   sid: string; period: string; queue: string[]; ctxFor: KpiCtxFor; onGo: (id: string) => void; onBack: () => void;
+  top?: React.ReactNode; // 머리 바로 아래 한 줄 (B-61 나의 목표)
 }) {
   const hub = useHub();
   const s = hub.students.find(x => x.id === sid)!;
@@ -132,13 +134,13 @@ export default function KpiReview({ sid, period, queue, ctxFor, onGo, onBack }: 
           <KpiItemsEditor items={items} onChange={setItems} showErrors={showNumErr} />
         ) : k && (
           <table className="t small kpi-table">
-            <thead><tr><th>목표</th><th className="num">출발</th><th className="num">현재</th><th className="num">목표 값</th><th className="num">달성</th>{st === '승인' && <th />}</tr></thead>
+            <thead><tr><th>목표</th><th className="num">시작</th><th className="num">현재</th><th className="num">목표 값</th><th className="num">달성</th>{st === '승인' && <th />}</tr></thead>
             <tbody>{k.items.map(x => (
               <tr key={x.id}>
                 <td><b>{x.name}</b><div className="tiny muted">{x.kind} · {x.measure}</div>
                   {/* 주마다 적은 값 (최근 4주): 코칭할 때 */}
                   {Object.keys(x.log || {}).length > 0 && <div className="tiny muted kpi-weeks">{Object.keys(x.log).sort().slice(-4).map(w => `${Number(w.slice(5, 7))}/${Number(w.slice(8, 10))} 주 ${x.log[w]}`).join(' → ')}</div>}</td>
-                <td className="num" data-label="출발">{x.start}</td><td className="num" data-label="현재">{currentOf(x) ?? ((st === '마감 제출' || st === '확정') ? <span className="kpi-nofinal">최종 값 없음</span> : '–')}</td><td className="num nowrap" data-label="목표 값">{x.target} {x.unit}</td><td className="num" data-label="달성">{(st === '마감 제출' || st === '확정') && currentOf(x) === null ? '0%' : pct(achievement(x))}</td>
+                <td className="num" data-label="시작">{x.start}</td><td className="num" data-label="현재">{currentOf(x) ?? ((st === '마감 제출' || st === '확정') ? <span className="kpi-nofinal">최종 값 없음</span> : '–')}</td><td className="num nowrap" data-label="목표 값">{x.target} {x.unit}</td><td className="num" data-label="달성">{(st === '마감 제출' || st === '확정') && currentOf(x) === null ? '0%' : pct(achievement(x))}</td>
                 {st === '승인' && <td className="nowrap"><button className="linklike tiny" onClick={() => setEdit({ itemId: x.id, target: String(x.target), reason: '' })}>고치기</button></td>}
               </tr>
             ))}</tbody>
@@ -232,6 +234,7 @@ export default function KpiReview({ sid, period, queue, ctxFor, onGo, onBack }: 
         {/* 코칭할 때 그 학생의 주간 계획(학생이 쓰는 계획, 점검용)으로 */}
         <Link className="small kpi-plan-link" href={`/students/plans?student=${encodeURIComponent(s.id)}`}>주간 계획 보기</Link>
       </div>
+      {top}
       {done && <div className="kpi-done" role="status"><span className="small">{done}</span>
         {nextId ? <button type="button" className="btn sm primary" onClick={() => onGo(nextId)}>다음 학생 →</button> : <button type="button" className="btn sm" onClick={onBack}>목록으로</button>}
       </div>}
@@ -266,13 +269,13 @@ export default function KpiReview({ sid, period, queue, ctxFor, onGo, onBack }: 
 
         {/* 고른 뒤에도 자리는 남긴다: 확정 단추가 커서 밑에서 움직이지 않게 (check AE 반드시 3) */}
         {st === '마감 제출' && <p className="tiny muted kpi-hint" style={grade ? { visibility: 'hidden' } : undefined} aria-hidden={!!grade}>발표 평가를 골라 주세요.</p>}
-        {st === '검토 대기' && !returning && !noDraft && <p className="tiny muted kpi-hint">승인 전에 볼 것: 셀 수 있나 · 내 힘으로 · 출발점 · 주 단위</p>}
+        {st === '검토 대기' && !returning && !noDraft && <p className="tiny muted kpi-hint">승인 전에 볼 것: 셀 수 있나 · 내 힘으로 · 시작 값 · 주 단위</p>}
         {/* 아래 줄: 오른쪽 정렬, 간격 8, 닫기(또는 취소) → 보조 → 주요 순 */}
         <div className="row kpi-actions">
           {returning && <button className="btn" onClick={() => { setReturning(false); setNote(''); }}>취소</button>}
           {st === '검토 대기' && !returning && !noDraft && <>
             <button className="btn" onClick={() => setReturning(true)}>반려</button>
-            <button className="btn primary" onClick={() => { if (numBlocked) { setShowNumErr(true); toast('출발 · 목표 값 · 단위를 칸마다 적어 주세요.', 'error'); focusFirstErr(); return; } run({ op: 'approve', seen, ...(changed ? { items } : {}) }, changed ? '고쳐서 승인했습니다' : '승인했습니다'); }}>{changed ? '고쳐서 승인' : '승인'}</button>
+            <button className="btn primary" onClick={() => { if (numBlocked) { setShowNumErr(true); toast('시작 · 목표 값 · 단위를 칸마다 적어 주세요.', 'error'); focusFirstErr(); return; } run({ op: 'approve', seen, ...(changed ? { items } : {}) }, changed ? '고쳐서 승인했습니다' : '승인했습니다'); }}>{changed ? '고쳐서 승인' : '승인'}</button>
           </>}
           {st === '검토 대기' && returning && !noDraft && <button className="btn primary" onClick={() => run({ op: 'return', note }, '반려했습니다')}>반려</button>}
           {!rfOnly && !noDraft && (!k || st === '작성 중' || st === '돌려받음') && draftOpen && <button className="btn primary" onClick={() => run({ op: 'draft', items }, '초안을 넣었습니다. 학생이 고쳐서 보냅니다', false)}>초안 넣기</button>}

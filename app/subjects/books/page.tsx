@@ -127,7 +127,7 @@ function BookCard({ t, editable, subjects, onCheck, busy }: { t: Textbook; edita
           {t.checkedYear ? `최신판 확인 ${t.checkedAt?.slice(0, 10)}` : '최신판 확인 전'}
           <button className="linklike tiny" onClick={onCheck} disabled={busy}>{busy ? '확인 중…' : '최신판 확인'}</button>
           {editable && <><button className="linklike tiny" onClick={() => setEdit(true)}>고치기</button>
-            <button className="linklike tiny" onClick={async () => { if (await ask(askRemove(`「${t.title}」`))) hub.removeTextbook(t.id); }}>지우기</button></>}
+            <button className="linklike tiny" onClick={async () => { if (await ask(askRemove(`「${t.title}」`))) hub.removeTextbook(t.id); }}>삭제</button></>}
         </div>
       </div>
     </div>

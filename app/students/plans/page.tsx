@@ -1,14 +1,17 @@
 'use client';
 // 주간 계획 (교사, 점검용): 학생이 쓰는 자기주도 학습 주간 계획을 교사가 필요할 때 본다. 피드백은 선택 (오더 M, 하윤 2026-12-07: 교사 업무가 늘지 않게).
 // 학생은 학생 화면 "계획"에서 과목별 할 일을 적고 끝낼 때마다 체크한다. 여기서는 진도(끝낸 줄/전체)와 돌아보기를 본다.
+// 학생 줄을 누르면 그 학생의 주차별 표(학생 화면과 같은 부품, components/PlanWeeks): 펼친 주에서 피드백 · 잠긴 주 잠금 해제 (B-61).
 import { Suspense, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { PlanView, PlanWeekTable } from '@/components/PlanWeeks';
+import { isNoClassDay, md } from '@/lib/weeks';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { today, gradeLabel } from '@/lib/rules';
-import { mondayOf, planProgress, planState, type PlanState } from '@/lib/studyPlan';
-import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select } from '@/components/ui';
+import { addDays, mondayOf, nextClassDay, planProgress, planState, planWindow, type PlanState } from '@/lib/studyPlan';
+import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select, PageLoading } from '@/components/ui';
 import { rowLink } from '@/components/ui';
 import { toast } from '@/lib/toast';
 import { hrText, myHomeroomStudents } from '@/lib/homeroom';
@@ -22,7 +25,7 @@ const STATES: (PlanState | '전체')[] = ['전체', '미제출', '진행', '돌�
 const SHOWN: Partial<Record<PlanState | '전체', string>> = { '피드백 완료': '확인함' };
 
 export default function Page() {
-  return <Suspense><PlansPage /></Suspense>;
+  return <Suspense fallback={<PageLoading />}><PlansPage /></Suspense>;
 }
 
 function PlansPage() {
@@ -47,13 +50,14 @@ function PlansPage() {
   const rows = students.map(s => ({ s, p: planOf(s.id), st: planState(planOf(s.id)) }));
   const count = (x: PlanState) => rows.filter(r => r.st === x).length;
   const shown = rows.filter(r => state === '전체' || r.st === state);
-  const open = rows.find(r => r.s.id === openId);
+  const open = openId ? hub.students.find(s => s.id === openId) : undefined;
 
   return (
     <div className="page flat">
       <PageHead
         title="주간 계획"
       />
+      {open ? <StudentWeeks sid={open.id} week={week} students={students.some(s => s.id === open.id) ? students : [open, ...students]} onPick={setOpenId} onBack={() => setOpenId(null)} /> : <>
       <div className="report-bar">
         <Select title="주" value={week} onChange={v => { setWeek(v); setOpenId(null); }} options={weeks.map(w => ({ value: w, label: `${w.slice(5).replace('-', '/')} 주${w === thisWeek ? ' (현재)' : ''}` }))} />
         <p className="summary-line">
@@ -63,14 +67,13 @@ function PlansPage() {
       <ListTabs value={state} onChange={setState} items={STATES.map(x => ({ key: x, label: SHOWN[x] || x, count: x === '전체' ? rows.length : count(x) }))} />
       <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} /></FilterBar>
 
-      <div className={open ? 'plans-split' : ''}>
         <div className="table-wrap"><table className="t m-rows">
           <thead><tr><th>이름</th><th>할 일</th><th>진도</th><th>돌아보기</th><th>상태</th><th /></tr></thead>
           <tbody>
             {shown.map(({ s, p, st }) => {
               const pr = planProgress(p);
               return (
-                <tr key={s.id} {...rowLink(() => { const next = openId === s.id ? null : s.id; setOpenId(next); if (next && window.innerWidth <= 1100) setTimeout(() => document.querySelector('.plan-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }, openId === s.id ? 'on' : '')}>
+                <tr key={s.id} {...rowLink(() => { setOpenId(s.id); window.scrollTo(0, 0); })}>
                   <td><b>{s.name}</b> <span className="tiny muted">{[gradeLabel(s.birthYear), s.classGroup].filter(Boolean).join(' · ')}</span></td>
                   <td className="small">{p ? ((p.items || []).map(i => i.subject).filter(Boolean).join(' · ') || (p.goals.split('\n')[0] || '')) : null}</td>
                   <td className="num" data-label="진도">{pr.total ? `${pr.done}/${pr.total}` : ''}</td>
@@ -84,52 +87,65 @@ function PlansPage() {
           </tbody>
         </table></div>
 
-        {open && <PlanPanel key={`${open.s.id}-${week}`} sid={open.s.id} week={week} onClose={() => setOpenId(null)} />}
-      </div>
+      </>}
     </div>
   );
 }
 
-function PlanPanel({ sid, week, onClose }: { sid: string; week: string; onClose: () => void }) {
+/** 학생 한 명의 주차별 표 (학생 화면과 같은 부품): 학생 고르기 + 표, 펼친 주에서 피드백 · 다시 열기 */
+function StudentWeeks({ sid, week, students, onPick, onBack }: { sid: string; week: string; students: { id: string; name: string }[]; onPick: (id: string) => void; onBack: () => void }) {
+  const hub = useHub();
+  const plans = (hub.studyPlans || []).filter(p => p.studentId === sid);
+  return (
+    <>
+      <div className="report-bar">
+        <Select title="학생" value={sid} onChange={onPick} options={students.map(s => ({ value: s.id, label: s.name }))} />
+        <button type="button" className="btn sm" onClick={onBack}>목록</button>
+        <Link className="btn sm" href={`/students/${sid}`}>학생 상세</Link>
+      </div>
+      <PlanWeekTable key={sid} plans={plans} current={mondayOf(today())} initialOpen={week} summary>
+        {(w, p) => <WeekPanel key={`${sid}-${w}`} sid={sid} week={w} />}
+      </PlanWeekTable>
+    </>
+  );
+}
+
+function WeekPanel({ sid, week }: { sid: string; week: string }) {
   const hub = useHub();
   const auth = useAuth();
-  const s = hub.students.find(x => x.id === sid)!;
   const p = (hub.studyPlans || []).find(x => x.studentId === sid && x.week === week);
   const [fb, setFb] = useState(p?.feedback || '');
-  const pr = planProgress(p);
+  const t = today();
+  const noClass = (d: string) => isNoClassDay(hub.calendar, d);
+  const w = planWindow(week, t, noClass, p);
+  const locked = t > w.locksAt; // 작성 기간이 끝난 주 (잠금 해제 중이면 「잠금」)
+  const reopen = () => {
+    const until = nextClassDay(addDays(t, 1), noClass);
+    const base = p || { id: `sp${Date.now().toString(36)}`, studentId: sid, week, items: [], goals: '', reading: '', reflection: '', updatedAt: '' };
+    hub.saveStudyPlan({ ...base, reopenUntil: until });
+    toast(`${md(until)}까지 잠금을 해제했습니다`, 'ok');
+  };
+  const relock = () => { if (p) { const { reopenUntil: _r, ...rest } = p; hub.saveStudyPlan(rest); toast('잠금했습니다', 'ok'); } };
   return (
-    <aside className="plan-panel">
-      <div className="spread">
-        <h2>{s.name} · {week.slice(5).replace('-', '/')} 주</h2>
-        <button className="btn sm" onClick={onClose}>닫기</button>
-      </div>
-      {!p ? (
-        <p className="muted">아직 이 주 계획을 내지 않았습니다. 월요일 아침 조회 때 학생 화면 "계획"에서 쓰도록 안내해 주세요.</p>
-      ) : (
-        <>
-          {(p.items || []).length > 0 && <>
-            <h3>할 일 <span className="tiny muted">{pr.done}/{pr.total} 끝냄</span></h3>
-            <ul className="plan-view">{(p.items || []).map(i => (
-              <li key={i.id} className={i.done ? 'done' : ''}><span aria-hidden>{i.done ? '✓' : '·'}</span><div><b>{i.subject}</b> {i.amount}{i.book && <div className="tiny muted">{i.book}</div>}</div></li>
-            ))}</ul>
-          </>}
-          {p.goals && <><h3>메모</h3><p className="pre">{p.goals}</p></>}
-          {p.reading && <><h3>읽을 책</h3><p className="pre">{p.reading}</p></>}
-          <h3>돌아보기</h3>
-          <p className="pre">{p.reflection || <span className="muted">아직 쓰지 않았습니다 (금요일에 씁니다).</span>}</p>
-          <label className="field">
-            <span>{hrText('담임', '교사')} 피드백 <span className="tiny muted">선택 · 남기면 학생 화면에 그대로 보입니다</span></span>
-            <textarea className="input" rows={3} value={fb} onChange={e => setFb(e.target.value)} placeholder="잘한 것 한 가지, 다음 주에 바꿀 것 한 가지" />
-          </label>
-          <div className="row">
-            <Link className="btn" href={`/students/${sid}`}>학생 상세</Link>
-            <button className="btn" disabled={!fb.trim() || fb === (p.feedback || '')} onClick={() => {
-              hub.saveStudyPlan({ ...p, feedback: fb.trim(), feedbackBy: auth.me?.teacherId || auth.me?.name });
-              toast('피드백을 저장했습니다', 'ok');
-            }}>피드백 저장</button>
-          </div>
-        </>
-      )}
-    </aside>
+    <div className="pw-view">
+      <PlanView plan={p} showFeedback={false} />
+      {locked && <div className="row">
+        {w.reopened
+          ? <><span className="small">잠금 해제 · {md(p!.reopenUntil!)}까지</span><button type="button" className="btn sm" onClick={relock}>잠금</button></>
+          : <><span className="small muted">잠김 · 학생은 할 일 체크와 추가만</span><button type="button" className="btn sm" onClick={reopen}>잠금 해제</button></>}
+      </div>}
+      {p && <>
+        <label className="field">
+          <span>{hrText('담임 교사', '교사')} 피드백 <span className="tiny muted">선택 · 남기면 학생 화면에 그대로 보입니다</span></span>
+          <textarea className="input" rows={3} value={fb} onChange={e => setFb(e.target.value)} placeholder="잘한 것 한 가지, 다음 주에 바꿀 것 한 가지" />
+        </label>
+        <div className="row">
+          <button className="btn" disabled={!fb.trim() || fb === (p.feedback || '')} onClick={() => {
+            hub.saveStudyPlan({ ...p, feedback: fb.trim(), feedbackBy: auth.me?.teacherId || auth.me?.name });
+            toast('피드백을 저장했습니다', 'ok');
+          }}>피드백 저장</button>
+        </div>
+      </>}
+    </div>
   );
 }

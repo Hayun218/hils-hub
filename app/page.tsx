@@ -82,8 +82,8 @@ export default function Dashboard() {
     // 체험 입학 진단(별지 2): 체험 마지막 주부터, 완료 전까지 (오더 AE 가). 한 명이면 그 학생의 진단으로 바로
     ...(() => { const due = hub.students.filter(x => trialDue(x, hub.forms, today)); return [{ label: '체험 입학 진단 (별지 2)', href: due.length === 1 ? `/students/${due[0].id}?form=trial` : '/students/admission', n: due.length, tone: 'gold' as const }]; })(),
     // 증명서 승인 대기 (오더 C): 학생 신청은 교직원 모두, 관리자는 교직원 본인 신청까지
-    { label: '증명서 신청 승인 대기', href: '/admin/certificates', n: (hub.certRequests || []).filter(r => r.status === '신청' && (r.studentId || can(auth.me, 'admin'))).length, tone: 'gold' },
-    { label: '학생 신청', href: '/records/interviews?tab=requests', n: requestRows(hub.interviewRequests, hub.certRequests, hub.quarterKpis).filter(x => x.status === '대기' && x.kind !== '증명서 신청' && planStudents.some(s => s.id === x.sid)).length, tone: 'gold' },
+    { label: '증명서 요청 승인 대기', href: '/admin/certificates', n: (hub.certRequests || []).filter(r => r.status === '신청' && (r.studentId || can(auth.me, 'admin'))).length, tone: 'gold' },
+    { label: '학생 요청', href: '/records/interviews?tab=requests', n: requestRows(hub.interviewRequests, hub.certRequests, hub.quarterKpis).filter(x => x.status === '대기' && x.kind !== '증명서 요청' && planStudents.some(s => s.id === x.sid)).length, tone: 'gold' },
     { label: `${periodLabel(period)} 학습 진도 보고서 작성 전`, href: '/reports', n: noReport.length + (reports.length - reportDone), tone: 'gold' },
     // 수업 없는 날(주말 · 휴일 · 방학)에는 출석 할 일을 띄우지 않는다
     { label: '오늘 출석 미기록', href: '/records/attendance', n: isNoClassDay(hub.calendar, today) ? 0 : active.length - checked, tone: 'gold' },

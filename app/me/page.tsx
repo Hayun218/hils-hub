@@ -1,5 +1,5 @@
 'use client';
-// 마이페이지 (교직원): 내 정보 · 비밀번호 바꾸기 · 내 증명서 신청 · 로그아웃. 오른쪽 위 프로필 → "마이페이지" (사용자 결정 2026-12-03).
+// 마이페이지 (교직원): 내 정보 · 비밀번호 변경 · 내 증명서 신청 · 로그아웃. 오른쪽 위 프로필 → "마이페이지" (사용자 결정 2026-12-03).
 // 다른 사람의 계정 · 권한은 "계정" 탭(관리자)에서 다룬다.
 import Link from 'next/link';
 import { HOMEROOM_ON } from '@/lib/homeroom';
@@ -55,14 +55,14 @@ export default function MyPage() {
       </section>
 
       <section className="me-sec">
-        <h2>비밀번호 바꾸기</h2>
+        <h2>비밀번호 변경</h2>
         {auth.cloud ? (
           <form className="me-form" onSubmit={change}>
             <label className="field">새 비밀번호<input className="input" type="password" value={pw} onChange={e => { setPw(e.target.value); setPwErr(''); }} autoComplete="new-password" minLength={8} required /></label>
             <label className="field">한 번 더<input className="input" type="password" value={pw2} onChange={e => { setPw2(e.target.value); setPwErr(''); }} autoComplete="new-password" minLength={8} required /></label>
             <p className="small muted" style={{ margin: 0 }}>8자 이상.</p>
             {pwErr && <div className="callout small red">{pwErr}</div>}
-            <div><button className="btn primary" type="submit" disabled={busy}>비밀번호 바꾸기</button></div>
+            <div><button className="btn primary" type="submit" disabled={busy}>비밀번호 변경</button></div>
           </form>
         ) : <p className="small muted">시안 모드에서는 비밀번호를 바꾸지 않습니다. 운영 서버에서 바꿀 수 있습니다.</p>}
       </section>
@@ -75,16 +75,16 @@ export default function MyPage() {
             <input className="input" value={cert.purpose} onChange={e => setCert({ ...cert, purpose: e.target.value })} placeholder="용도 (예: 은행 제출)" aria-label="용도" />
             <button className="btn" disabled={!cert.purpose.trim()} onClick={() => {
               hub.saveCertRequest({ id: `cr${Date.now().toString(36)}`, kind: cert.kind, teacherId: me.teacherId, purpose: cert.purpose.trim(), requestedBy: me.name, requestedAt: new Date().toISOString(), status: '신청' });
-              setCert({ ...cert, purpose: '' }); toast('증명서를 신청했습니다. 관리자가 발급합니다', 'ok');
-            }}>신청</button>
+              setCert({ ...cert, purpose: '' }); toast('증명서를 요청했습니다. 관리자가 발급합니다', 'ok');
+            }}>요청</button>
           </div>
-        ) : <p className="small muted">교직원 명단과 연결된 계정만 증명서를 신청할 수 있습니다. 관리자에게 계정 연결을 요청하세요.</p>}
+        ) : <p className="small muted">교직원 명단과 연결된 계정만 증명서를 요청할 수 있습니다. 관리자에게 계정 연결을 요청하세요.</p>}
         {myReqs.length ? (
           <table className="t m-rows">
-            <thead><tr><th>신청일</th><th>종류</th><th>용도</th><th>상태</th></tr></thead>
-            <tbody>{myReqs.map(r => <tr key={r.id}><td>{r.requestedAt.slice(0, 10)}</td><td className="m-main">{r.kind}</td><td>{r.purpose}</td><td className="m-end">{r.status}</td></tr>)}</tbody>
+            <thead><tr><th>요청일</th><th>종류</th><th>용도</th><th>상태</th></tr></thead>
+            <tbody>{myReqs.map(r => <tr key={r.id}><td>{r.requestedAt.slice(0, 10)}</td><td className="m-main">{r.kind}</td><td>{r.purpose}</td><td className="m-end">{r.status === '신청' ? '요청' : r.status}</td></tr>)}</tbody>
           </table>
-        ) : <EmptyState>신청한 증명서가 없습니다.</EmptyState>}
+        ) : <EmptyState>요청한 증명서가 없습니다.</EmptyState>}
       </section>
     </div>
   );

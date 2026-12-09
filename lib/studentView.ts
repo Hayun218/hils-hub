@@ -4,12 +4,14 @@
 import type { HubState } from './types';
 import { gradStatus, itemsOf, readingCount, trackOf, TRACK_LABEL } from './graduation';
 import { kindsFor } from './certificates';
-import { bookOptions } from './studyPlan';
+import { addDays, bookOptions, mondayOf } from './studyPlan';
+import { isNoClassDay } from './weeks';
 import { periodOf } from './reports';
 import { gradeLabel, schoolYear, today } from './rules';
 import { kpiId, kpiWindow, shownStatus } from './quarterKpi';
 import { metricsFor, pastQuarters } from './quarterReflection';
 import { HOMEROOM_ON } from './homeroomSwitch.ts';
+import { upcoming } from './calendar';
 
 export type StudentView = NonNullable<ReturnType<typeof studentView>>;
 
@@ -33,21 +35,28 @@ export function studentView(h: Partial<HubState>, sid: string) {
     // 담임 이름은 담임 스위치가 켜져 있을 때만 보낸다 (오더 Z)
     homeroom: HOMEROOM_ON ? (h.teachers || []).find(x => x.id === s.homeroom)?.name || '' : '',
     track: TRACK_LABEL[t],
-    indicators: itemsOf(t).map(i => ({ key: i.key, area: i.area, label: i.label, target: i.target[t], status: st[i.key].status, detail: st[i.key].detail })),
+    indicators: itemsOf(t).map(i => ({ key: i.key, area: i.area, label: i.label, target: i.target[t], status: st[i.key].status, detail: st[i.key].detail, manual: i.confirm })), // manual: 교사 기입 요건 (학생 화면 「교사 확인」)
     reading: { count: readingCount(mini, sid), target: h.gradSettings?.[t]?.readingCount ?? null },
-    submissions: subs.map(({ content, ...x }) => ({ ...x, hasContent: !!content })),
+    // 독서록은 웹 서식(머리 · 챕터 · 마무리)을 학생 상세에서 읽으려고 글까지 보낸다. 피드백한 교사는 id 대신 이름만 (B-61)
+    submissions: subs.map(({ content, feedbackBy, ...x }) => ({ ...x, content: x.kind === '독서록' ? content : undefined, hasContent: !!content, feedbackName: x.feedback ? (h.teachers || []).find(t => t.id === feedbackBy)?.name || '교사' : undefined })),
     // 선생님이 적은 독서 기록 (지표 독서 수에 들어가므로 학생 목록에도 보인다)
     readingRecords: recs.filter(r => r.type === 'reading').map(r => ({ id: r.id, date: r.date, title: r.title })),
     merits: recs.filter(r => r.type === 'merit' || r.type === 'demerit').map(r => ({ id: r.id, date: r.date, type: r.type, title: r.title, points: Number(r.data.points || 0) })),
     grades,
     attendance: { 출석: count('출석'), 지각: count('지각'), 결석: count('결석'), 조퇴: count('조퇴'), 외출: count('외출') },
     studyPlans: (h.studyPlans || []).filter(x => x.studentId === sid).sort((a, b) => b.week.localeCompare(a.week)),
+    // 주간 계획 작성 기간(planWindow)을 화면에서 같게 보려고: 오늘 앞뒤 3주의 수업 없는 날(주말 · 학사일정 휴일 · 방학). 저장은 서버 쓰기 규칙(lib/studentWrite)이 다시 본다
+    noClassDays: Array.from({ length: 43 }, (_, i) => addDays(today(), i - 21)).filter(d => isNoClassDay(h.calendar || [], d)),
+    // 주간 계획 주차별 표의 쿼터 고르기: 계획이 있는 주 + 현재 주 → 쿼터(그 주 금요일 기준, 학사일정 개학 날짜). 화면 components/PlanWeeks weekPeriod와 같은 규칙
+    weekPeriods: Object.fromEntries([mondayOf(today()), ...(h.studyPlans || []).filter(x => x.studentId === sid).map(x => x.week)].map(w => [w, periodOf(addDays(w, 4))])),
     // 계획 줄을 고를 때 쓰는 교재: 교과 로드맵(현행)의 내 학년 열
     books: bookOptions(h.roadmaps, gradeLabel(s.birthYear)),
     // 내 자기 평가 · 면담 신청 (교사 메모는 없다: 면담 일지는 교사용이라 보내지 않는다)
     // 교사 id(피드백 · 확정 · 대신 적기)는 보내지 않고 "선생님이 받아 적음" 여부만
     interviewRequests: (h.interviewRequests || []).filter(r => r.studentId === sid).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(({ interviewId, feedbackBy, confirmedBy, writtenBy, ...r }) => ({ ...r, writtenByTeacher: !!writtenBy })),
     period: periodOf(today()),
+    // 다가오는 학사일정 5개: 학교 공통 일정만, 월간 일지와 같이 상담 · 검정고시는 빼고 메모(note)도 보내지 않는다
+    calendar: upcoming(today(), 5, (h.calendar || []).filter(e => e.kind !== '상담' && e.kind !== '검정고시')).map(e => ({ start: e.start, end: e.end, title: e.title, kind: e.kind })),
     careerPlan: (h.careerPlans || {})[sid] || null,
     certKinds: kindsFor({ ...mini, teachers: [] } as unknown as HubState, { studentId: sid }),
     certRequests: (h.certRequests || []).filter(r => r.studentId === sid).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)),

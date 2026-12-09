@@ -97,7 +97,7 @@ function LocalAuthProvider({ children }: { children: ReactNode }) {
       ready,
       cloud: false,
       token: async () => null,
-      changePassword: async () => ({ ok: false, message: '시안 모드에서는 비밀번호를 바꿀 수 없습니다' }),
+      changePassword: async () => ({ ok: false, message: '시안 모드에서는 비밀번호를 변경할 수 없습니다' }),
       reloadAccounts: async () => {},
       me,
       accounts: saved.accounts,
@@ -232,7 +232,7 @@ function CloudAuthProvider({ children }: { children: ReactNode }) {
         if (error) return { ok: false, message: passwordErrorMessage(error) };
         await sb.rpc('password_changed');
         await loadMe(me?.id);
-        return { ok: true, message: '비밀번호를 바꿨습니다' };
+        return { ok: true, message: '비밀번호를 변경했습니다' };
       },
       logout: () => { sb.auth.signOut(); },
       enterAsAdmin: () => {},

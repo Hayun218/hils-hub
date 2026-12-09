@@ -409,12 +409,20 @@ export interface Submission {
   content?: Record<string, string>; // 웹에서 쓴 독서록 (lib/readingLog.ts 칸)
   presentType?: PresentType; // 발표: 종류 (졸업 지표 자동 반영에 씀)
   by?: 'student' | 'teacher'; // 올린 사람 (학생 계정이 올린 자료는 student)
+  chapters?: ReadingChapter[]; // 독서록 챕터별 기록 (늘어나는 줄, lib/readingLog.ts CHAPTER_FIELDS, B-61)
+  totalChapters?: number; // 독서록: 책의 전체 챕터 수 (선택, 「3 / 12장」)
+  doneAt?: string; // 독서록: 학생이 완료 표시한 날 YYYY-MM-DD
+  feedback?: string; // 독서록 교사 피드백 (학생은 못 씀, lib/studentWrite.ts가 이전 값으로 덮음)
+  feedbackBy?: string; // 피드백한 교사 id
+  feedbackAt?: string; // 피드백한 날 YYYY-MM-DD
 }
+/** 독서록 챕터 한 덩어리: 챕터(「1장. 챕터 제목」 꼴, 챕터 하나 = 덩어리 하나) · 읽은 날 · 기록(읽은 내용과 생각을 통으로, 줄바꿈 그대로) */
+export interface ReadingChapter { id: string; name: string; date: string; text: string }
 
 // ───────── 학생 계정: 자기주도 학습 · 진로 설계 (학생이 쓰고 담임이 피드백) ─────────
 /** 한 주 자기주도 학습 계획: 월요일에 목표, 금요일에 돌아보기, 담임 피드백 */
 /** 주간 계획 한 줄: 과목 · 교재 · 분량, 학생이 끝내면 done (진도 체크) */
-export interface PlanItem { id: string; subject: string; book: string; amount: string; done: boolean }
+export interface PlanItem { id: string; subject: string; book: string; amount: string; done: boolean; added?: boolean } // added: 작성 기간이 끝난 뒤 학생이 더한 할 일 (B-61, lib/studyPlan mergeStudentPlan)
 export interface StudyPlan {
   id: string;
   studentId: string;
@@ -425,6 +433,7 @@ export interface StudyPlan {
   reflection: string; // 돌아보기: 지킨 것·못 지킨 것·다음 주
   feedback?: string; // 담임 피드백
   feedbackBy?: string;
+  reopenUntil?: string; // 교사가 다시 연 마지막 날 YYYY-MM-DD (그날 끝까지 학생이 다시 고침, B-61)
   updatedAt: string;
 }
 /** 쿼터 KPI (묶음 K, spec docs/superpowers/specs/2026-12-05-quarter-kpi-design.md · 규칙 lib/quarterKpi.ts).
@@ -453,6 +462,8 @@ export interface QuarterKpi {
   history: { at: string; by: string; text: string; toStudent?: boolean }[];
   /** 성장 목표 변경 요청서 (오더 AD 나 4): 승인 뒤 학생은 목표를 직접 못 고치고 요청한다. 한 번에 하나, 끝난 요청은 이력에 한 줄 */
   changeRequest?: KpiChangeRequest;
+  /** 나의 목표 한 문장 (B-61, 형용사 + 명사 예 "끝까지 묻는 연구자"): 쿼터마다 한 장이라 지난 쿼터 문장이 남는다. 학생이 그 쿼터 안에서 고친다 */
+  sentence?: string;
   updatedAt: string;
 }
 export type KpiChangeField = 'target' | 'measure' | 'name';

@@ -21,7 +21,7 @@ export default function ReflectionMetrics({ m, teacher }: { m: QuarterMetrics; t
           return (
             <li key={k.id}>
               <b>{k.name}</b>
-              <span>출발 {k.start} → 목표 {k.target} {k.unit} · {k.now === null ? '아직 적은 값이 없어요' : `지금 ${k.now} (${pct(k.rate)})`}</span>
+              <span>시작 {k.start} → 목표 {k.target}{k.unit} · {k.now === null ? '아직 적은 값이 없어요' : `현재 ${k.now} (${pct(k.rate)})`}</span>
               {/* 값 있는 주만 "3/22 주 3 → 3/29 주 5" (교사 창 표와 같은 모양, check Q 권장 3) */}
               {logged && <span className="rf-weeks">{k.byWeek.map((v, i) => ({ v, w: m.weeks[i] })).filter(x => x.v !== null).map(x => `${md(x.w)} 주 ${x.v}`).join(' → ')}</span>}
               {isReading(k) && m.reading !== (k.now ?? 0) && <span className="rf-note">독서록은 이번 쿼터에 {m.reading}권 올렸어요</span>}

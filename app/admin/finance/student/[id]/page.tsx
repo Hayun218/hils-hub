@@ -12,7 +12,7 @@ import { toast } from '@/lib/toast';
 import { fiscalMonths } from '@/lib/budget';
 import { today as kstToday, won } from '@/lib/rules';
 import { askRemove } from '@/lib/messages';
-import { CountStrip, PageHead, Select, EmptyState, ask, rowLink } from '@/components/ui';
+import { CountStrip, PageHead, Select, EmptyState, ask, rowLink, PageLoading } from '@/components/ui';
 import InvoiceEdit from '@/components/InvoiceEdit';
 import { useAutoBilling } from '@/components/Finance';
 import type { FeeItem, Student } from '@/lib/types';
@@ -24,7 +24,7 @@ export default function StudentFinancePage() {
   if (!can(auth.me, 'accounting')) {
     return <div className="page flat"><PageHead title="학생별 수납" /><p className="small muted">학생별 수납은 회계 권한이 있는 교직원만 봅니다. 관리자에게 권한을 요청해 주세요.</p></div>;
   }
-  return <Suspense><StudentFinance /></Suspense>;
+  return <Suspense fallback={<PageLoading />}><StudentFinance /></Suspense>;
 }
 
 function StudentFinance() {
@@ -37,6 +37,7 @@ function StudentFinance() {
   const qMonth = useSearchParams().get('month'); // 수납 내역 · 미리보기에서 들어오면 그 달
   const [ym, setYm] = useState(qMonth && /^\d{4}-\d{2}$/.test(qMonth) ? qMonth : today.slice(0, 7)); // 기준 달: 금액표 · 청구 펼침 기준
   const [openFee, setOpenFee] = useState<string | null>(null);
+  if (!hub.loaded) return <PageLoading />;
   if (!s) return <div className="page flat"><PageHead title="학생별 수납" back={{ href: '/admin/finance', label: '수납으로' }} /><EmptyState>학생을 찾지 못했습니다.</EmptyState></div>;
 
   const months = [...new Set([...fiscalMonths(today, hub.schoolInfo?.fiscalStartMonth ?? 1), ym])].sort();

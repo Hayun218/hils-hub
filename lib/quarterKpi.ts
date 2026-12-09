@@ -66,7 +66,7 @@ export function validateItems(items: KpiItem[], calling: boolean): string | null
   if (items.some(x => !KPI_KINDS.includes(x.kind))) return '종류를 골라 주세요';
   if (items.some(x => !x.name?.trim() || !x.measure?.trim() || !x.unit?.trim())) return '이름 · 측정 방법 · 단위를 적어 주세요';
   if (items.some(x => x.name.trim().startsWith(EXAMPLE.trim()))) return '예시를 내 목표로 고쳐 주세요';
-  if (items.some(x => !isNum(x.start) || !isNum(x.target))) return '출발 · 목표는 숫자로 적어요';
+  if (items.some(x => !isNum(x.start) || !isNum(x.target))) return '시작 · 목표는 숫자로 적어요';
   if (calling && !items.some(x => x.kind === '성장·진로')) return '콜링반은 성장·진로 목표가 꼭 있어야 해요';
   return null;
 }
@@ -78,14 +78,14 @@ export const sameStartTarget = (items: KpiItem[]) => items.filter(x => isNum(x.s
 export type NumErrors = Partial<Record<'start' | 'target' | 'unit', string>>;
 export function numErrors(x: Pick<KpiItem, 'start' | 'target' | 'unit'>): NumErrors {
   const e: NumErrors = {};
-  if (!isNum(x.start)) e.start = '출발을 숫자로 적어 주세요.';
+  if (!isNum(x.start)) e.start = '시작을 숫자로 적어 주세요.';
   if (!isNum(x.target)) e.target = '목표 값을 숫자로 적어 주세요.';
-  else if (isNum(x.start) && x.start === x.target) e.target = '출발과 목표 값이 같습니다.';
+  else if (isNum(x.start) && x.start === x.target) e.target = '시작과 목표 값이 같습니다.';
   if (!x.unit?.trim()) e.unit = '단위를 적어 주세요.';
   return e;
 }
 
-/** 담임이 숫자까지 넣은 개별 초안이면 학생 화면에 "이대로 할게요" */
+/** 담임이 숫자까지 넣은 개별 초안이면 학생 화면에 "적용" */
 export const canAcceptDraft = (s: QuarterKpi) =>
   !!s.draftedBy && s.status === '작성 중' && validateItems(s.items, false) === null && sameStartTarget(s.items).length === 0;
 
@@ -149,6 +149,9 @@ function cleanItems(raw: unknown, existing: KpiItem[] = []): KpiItem[] {
 
 const blank = (sid: string, period: string, now: string): QuarterKpi => ({ id: kpiId(sid, period), studentId: sid, period, status: '작성 중', items: [], history: [], updatedAt: now });
 
+/** 나의 목표 한 문장 길이 */
+export const SENTENCE_MAX = 40;
+
 export type StudentKpiOp =
   | { op: 'save'; items: KpiItem[] }
   | { op: 'send'; items?: KpiItem[] }
@@ -156,7 +159,8 @@ export type StudentKpiOp =
   | { op: 'log'; itemId: string; week: string; value: number | null } // null = 그 주 값 지움 (없는 것과 0은 다르다)
   | { op: 'close' }
   | { op: 'requestChange'; itemId: string; field: KpiChangeField; to: string; why: string }
-  | { op: 'cancelChange' };
+  | { op: 'cancelChange' }
+  | { op: 'sentence'; sentence: string }; // 나의 목표 한 문장 (B-61)
 export interface StudentCtx { sid: string; period: string; calling: boolean; now: string; week: string; finalOpen: boolean; range: { start: string; end: string } }
 
 /** 학생 쓰기: 학생 자신의 이번 쿼터 장 하나만 바꾼 전체 목록 */
@@ -175,6 +179,13 @@ export function studentKpi(list: QuarterKpi[], req: StudentKpiOp, ctx: StudentCt
   const editable = !cur || cur.status === '작성 중' || cur.status === '돌려받음';
   const base = cur || blank(ctx.sid, ctx.period, ctx.now);
 
+  // 나의 목표 한 문장: 서버가 정한 그 쿼터 장만(지난 쿼터는 이 길로 못 고침). 지표와 함께 교사가 승인하므로 고칠 수 있는 때도 지표와 같다(작성 중 · 돌려받음)
+  if (req.op === 'sentence') {
+    if (!editable) return { error: NO };
+    const sentence = String(req.sentence ?? '').replace(/\s+/g, ' ').trim();
+    if (sentence.length > SENTENCE_MAX) return { error: `나의 목표는 ${SENTENCE_MAX}자까지 적어요` };
+    return put({ ...base, sentence: sentence || undefined, updatedAt: ctx.now });
+  }
   if (req.op === 'save') {
     if (!editable) return { error: NO };
     const items = cleanItems(req.items, base.items);
@@ -186,7 +197,7 @@ export function studentKpi(list: QuarterKpi[], req: StudentKpiOp, ctx: StudentCt
     const items = req.items ? cleanItems(req.items, base.items) : base.items;
     const bad = validateItems(items, ctx.calling);
     if (bad) return { error: bad };
-    if (sameStartTarget(items).length) return { error: '출발과 목표 값이 같은 목표가 있어요' };
+    if (sameStartTarget(items).length) return { error: '시작과 목표 값이 같은 목표가 있어요' };
     return put({ ...base, items, status: '검토 대기', returnNote: undefined, history: [...base.history, log('선생님께 보냄')], updatedAt: ctx.now });
   }
   if (!cur) return { error: NO };
@@ -273,7 +284,7 @@ export function staffKpi(s: QuarterKpi | undefined, op: StaffKpiOp, ctx: StaffCt
     const bad = validateItems(items, ctx.calling);
     if (bad) return { error: bad };
     // 숫자 지표 필수: 출발 = 목표 값이면 승인도 막는다 (오더 AE 추가 4, 예전에는 경고만)
-    if (sameStartTarget(items).length) return { error: '출발과 목표 값이 같은 목표가 있습니다' };
+    if (sameStartTarget(items).length) return { error: '시작과 목표 값이 같은 목표가 있습니다' };
     const changes = items.flatMap(x => {
       const o = s.items.find(y => y.id === x.id);
       return o && o.target !== x.target ? [`${x.name} 목표 ${o.target} → ${x.target} ${x.unit}`] : [];

@@ -40,9 +40,9 @@ test('예시 틀 그대로는 못 보낸다 · 출발 = 목표면 학생 보내�
   assert.deepEqual(sameStartTarget([it({ start: 0, target: 0 })]), ['수학 단원']);
   const items = [it({ start: 3, target: 3 })];
   const r = studentKpi([], { op: 'send', items }, sctx());
-  assert.deepEqual(r, { error: '출발과 목표 값이 같은 목표가 있어요' });
+  assert.deepEqual(r, { error: '시작과 목표 값이 같은 목표가 있어요' });
   const sheet: QuarterKpi = { id: kpiId('s1', '2027-Q1'), studentId: 's1', period: '2027-Q1', status: '검토 대기', items, history: [], updatedAt: 't' };
-  assert.deepEqual(staffKpi(sheet, { op: 'approve' }, tctx()), { error: '출발과 목표 값이 같은 목표가 있습니다' });
+  assert.deepEqual(staffKpi(sheet, { op: 'approve' }, tctx()), { error: '시작과 목표 값이 같은 목표가 있습니다' });
   // 교사 초안은 숫자가 비어도 넣을 수 있다(학생이 채움)
   assert.equal(ok(staffKpi(undefined, { op: 'draft', items: [it({ start: null, target: null })] }, tctx())).items[0].start, null);
   // 다 빈 줄은 초안에 넣지 않는다
@@ -72,10 +72,10 @@ test('검사: 1~KPI_MAX개 · 구분은 겹쳐도 됨 · 필수 칸 · 숫자 �
   assert.equal(validateItems(six.slice(0, 5), false), null); // 5개 · 구분 겹침 허용
   assert.equal(validateItems([it({}), it({ id: 'b' })], false), null);
   // 빈 칸(null)은 숫자가 아니다. 0은 직접 적으면 인정
-  assert.equal(validateItems([it({ start: null })], false), '출발 · 목표는 숫자로 적어요');
+  assert.equal(validateItems([it({ start: null })], false), '시작 · 목표는 숫자로 적어요');
   assert.equal(validateItems([it({ start: 0, target: 3 })], false), null);
-  assert.deepEqual(numErrors(it({ start: null, target: null })), { start: '출발을 숫자로 적어 주세요.', target: '목표 값을 숫자로 적어 주세요.' });
-  assert.deepEqual(numErrors(it({ start: 2, target: 2 })), { target: '출발과 목표 값이 같습니다.' });
+  assert.deepEqual(numErrors(it({ start: null, target: null })), { start: '시작을 숫자로 적어 주세요.', target: '목표 값을 숫자로 적어 주세요.' });
+  assert.deepEqual(numErrors(it({ start: 2, target: 2 })), { target: '시작과 목표 값이 같습니다.' });
   assert.deepEqual(numErrors(it({ unit: '' })), { unit: '단위를 적어 주세요.' });
   assert.deepEqual(numErrors(it({})), {});
   // 저장 길: 빈 칸은 0이 아니라 null로 남는다
@@ -85,7 +85,7 @@ test('검사: 1~KPI_MAX개 · 구분은 겹쳐도 됨 · 필수 칸 · 숫자 �
   // 예시 초안은 숫자가 비어 있다 (0 · 0이 채워진 것처럼 보이지 않게)
   assert.equal(exampleItems('초등')[0].start, null);
   assert.equal(validateItems([it({ name: '' })], false), '이름 · 측정 방법 · 단위를 적어 주세요');
-  assert.equal(validateItems([it({ target: Number.NaN })], false), '출발 · 목표는 숫자로 적어요');
+  assert.equal(validateItems([it({ target: Number.NaN })], false), '시작 · 목표는 숫자로 적어요');
   assert.equal(validateItems([it({})], true), '콜링반은 성장·진로 목표가 꼭 있어야 해요');
   assert.equal(validateItems([it({}), it({ id: 'c', kind: '성장·진로' })], true), null);
 });
@@ -386,4 +386,18 @@ test('성장 목표 변경 요청: 진행 중(승인)에만 · 한 번에 하나
   assert.match(appr.history.at(-1)!.text, /변경 요청 승인/);
   // 기다리는 요청이 없으면 승인 · 반려 없음
   assert.ok('error' in (staffKpi(appr, { op: 'approveChange' }, tctx()) as object));
+});
+
+test('나의 목표 한 문장 (B-61): 그 쿼터 장에만 저장, 지표와 같이 작성 중 · 돌려받음일 때만 고침, 40자까지, 다른 쿼터 장은 그대로', () => {
+  const past: QuarterKpi = { id: kpiId('s1', '2026-Q4'), studentId: 's1', period: '2026-Q4', status: '확정', items: [], history: [], sentence: '끝까지 묻는 연구자', updatedAt: 'x' };
+  let l = studentKpi([past], { op: 'sentence', sentence: '  매일 쓰는   작가 ' }, sctx()) as QuarterKpi[];
+  assert.ok(Array.isArray(l));
+  const cur = l.find(x => x.id === kpiId('s1', sctx().period))!;
+  assert.equal(cur.sentence, '매일 쓰는 작가');
+  assert.equal(l.find(x => x.period === '2026-Q4')!.sentence, '끝까지 묻는 연구자');
+  assert.ok('error' in (studentKpi(l, { op: 'sentence', sentence: '가'.repeat(41) }, sctx()) as object));
+  l = studentKpi(l, { op: 'save', items: [it({})] }, sctx()) as QuarterKpi[];
+  l = studentKpi(l, { op: 'send' }, sctx()) as QuarterKpi[];
+  assert.ok(Array.isArray(l));
+  assert.ok('error' in (studentKpi(l, { op: 'sentence', sentence: '바뀐 문장' }, sctx()) as object), '검토 대기 · 승인 뒤에는 잠김');
 });

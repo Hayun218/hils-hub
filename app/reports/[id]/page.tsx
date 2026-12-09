@@ -9,7 +9,7 @@ import { filled, periodLabel, roadmapOn } from '@/lib/reports';
 import type { ProgressReport, ReportStatus } from '@/lib/types';
 import ReportSheet from '@/components/ReportSheet';
 import { useOpenReport } from '@/components/useOpenReport';
-import { Badge } from '@/components/ui';
+import { Badge, PageLoading } from '@/components/ui';
 
 const SECTIONS: [keyof ProgressReport['sections'], string][] = [['grades', '평가 결과'], ['life', '생활(상점·벌점)'], ['career', '진로·입시']];
 const TONE = { 작성중: 'gold', 검토완료: 'green', 발송: 'deep' } as const;
@@ -19,7 +19,7 @@ export default function ReportEditor() {
   const hub = useHub();
   const r = hub.reports.find(x => x.id === id);
   const open = useOpenReport(r?.period || '');
-  if (!hub.loaded) return <div className="page muted flat">불러오는 중…</div>;
+  if (!hub.loaded) return <PageLoading />;
   if (!r) return <div className="page flat"><p>보고서를 찾을 수 없습니다. <Link href="/reports">목록으로</Link></p></div>;
   const s = hub.students.find(x => x.id === r.studentId)!;
 

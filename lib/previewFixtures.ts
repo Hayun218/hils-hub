@@ -43,7 +43,14 @@ export function withPreviewRecords<T extends Pick<HubState, 'students'> & Partia
         ] },
     );
     submissions.push(
-      { id: `${p}-r1`, studentId: sid, kind: '독서록', title: '작은 씨앗의 긴 여행', date: shift(today, -3), by: 'student' },
+      // 웹 서식 독서록 (B-61): 챕터 두 덩어리 + 교사 피드백 — 가상 글
+      { id: `${p}-r1`, studentId: sid, kind: '독서록', title: '작은 씨앗의 긴 여행', author: '가상 지은이', date: shift(today, -3), by: 'student', totalChapters: 6,
+        content: { title: '작은 씨앗의 긴 여행', author: '가상 지은이', publisher: '가상 출판사', period: '4/1–', category: '자유', quote: '멀리 가려면 먼저 땅속으로 내려가야 한다. (12쪽)' },
+        chapters: [
+          { id: 'ch1', name: '1장. 낯선 들판', date: '4/1', text: '씨앗이 바람에 날려 낯선 들판에 떨어지는 이야기로 시작한다. 씨앗은 처음에 자기가 어디에 왔는지 몰라 무서워했다. 비가 오고 흙이 덮이자 씨앗은 어둠 속에서 기다리는 법을 배운다.\n\n나도 새 학교에 처음 왔을 때 비슷한 마음이었다. 기다리는 시간이 헛된 시간이 아니라는 말이 오래 남았다. 다음 장에서는 씨앗이 싹을 틔울지 궁금하다.' },
+          { id: 'ch2', name: '2장. 첫 싹', date: '4/5', text: '싹이 흙을 뚫고 올라온다. 아직 짧다.' },
+        ],
+        feedback: '1장에서 네 경험과 이어 생각한 점이 좋았어요. 2장도 같은 방식으로 적어 보세요.', feedbackAt: shift(today, -2) },
       { id: `${p}-r2`, studentId: sid, kind: '독서록', title: '바람이 지나간 자리에 남은 것들 — 열두 달의 숲 이야기와 그 숲을 지킨 사람들', date: shift(today, -10), by: 'student' },
       { id: `${p}-r3`, studentId: sid, kind: '독서록', title: '별을 세는 아이', date: shift(today, -17), by: 'teacher' },
     );

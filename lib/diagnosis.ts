@@ -5,7 +5,9 @@ import type { DiagRound, DiagSubject, DiagnosticExam, HubState } from './types';
 
 export const DIAG_SUBJECTS: DiagSubject[] = ['문해력', '영어', '수학'];
 export const DIAG_ROUNDS: DiagRound[] = ['정기', '추가', '입학'];
-export const ROUND_LABEL: Record<DiagRound, string> = { 정기: '정기 (매년 1쿼터 첫 주)', 추가: '추가 (학생 신청 · 교사 결정)', 입학: '입학 (입학 첫 주)' };
+export const ROUND_LABEL: Record<DiagRound, string> = { 정기: '정기 (매년 1쿼터 첫 주)', 추가: '재응시 (학생 요청 · 교사 결정)', 입학: '입학 (입학 첫 주)' };
+/** 회차 표시 이름 (B-61): 저장 값 '추가'는 그대로 두고 화면에는 「재응시」 */
+export const roundName = (r: DiagRound | string): string => (r === '추가' ? '재응시' : r);
 /** 예전 이름 → 지금 이름 */
 export const normalizeRound = (r: string): DiagRound => (r === '학기 첫 주' ? '정기' : r.startsWith('추가') ? '추가' : r === '체험 입학' ? '입학' : (r as DiagRound));
 
@@ -50,7 +52,7 @@ export function lastResult(hub: HubState, sid: string, subject: DiagSubject, bef
 }
 
 export const defaultTitle = (subject: DiagSubject, round: DiagRound, date: string) =>
-  round === '입학' ? `입학 ${subject} 진단평가 (${date})` : round === '정기' ? `${date.slice(0, 4)}학년도 ${subject} 진단평가` : `${semesterLabel(date)} ${subject} 추가 진단평가`;
+  round === '입학' ? `입학 ${subject} 진단평가 (${date})` : round === '정기' ? `${date.slice(0, 4)}학년도 ${subject} 진단평가` : `${semesterLabel(date)} ${subject} 진단평가 재응시`;
 
 /** 추가 진단평가는 학생 1인당 학기(6개월)마다 1회까지 (제20조 제3항): 같은 학기에 이미 본 추가 진단평가 */
 export const extraThisSemester = (hub: HubState, sid: string, subject: DiagSubject, date: string, exceptId?: string) =>

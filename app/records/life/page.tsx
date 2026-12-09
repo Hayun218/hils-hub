@@ -11,12 +11,12 @@ import LifePaper, { type Sheet } from '@/components/LifePaper';
 import QuickMerit from '@/components/QuickMerit';
 import { pointLabel } from '@/lib/recordDetail';
 import type { StudentRecord } from '@/lib/types';
-import { PageHead, ArtLink, Badge, ClassFilter, FilterBar, FormLink, ListTabs } from '@/components/ui';
+import { PageHead, ArtLink, Badge, ClassFilter, FilterBar, FormLink, ListTabs, PageLoading } from '@/components/ui';
 import { rowLink } from '@/components/ui';
 import { UNDO } from '@/lib/messages';
 
 export default function LifePage() {
-  return <Suspense><Life /></Suspense>;
+  return <Suspense fallback={<PageLoading />}><Life /></Suspense>;
 }
 
 function Life() {

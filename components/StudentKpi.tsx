@@ -1,16 +1,21 @@
 'use client';
 // 학생 화면 "계획" 탭 맨 위의 쿼터 KPI 띠 (묶음 K4). 평소엔 접힌 띠(KPI당 한 줄), 써야 할 때만 펼친 채 나온다.
 // 저장은 /api/me { action: 'kpi', req } — 규칙 · 상태는 서버의 studentKpi가 정한다. 막대 없이 글자만, 상태 색은 tone 네 가지.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { today } from '@/lib/rules';
 import { periodLabel } from '@/lib/reports';
 import { mondayOf } from '@/lib/studyPlan';
-import { achievement, canAcceptDraft, currentOf, editedSinceReturn, KPI_DEFAULT_ROWS, KPI_KINDS, KPI_MAX, numErrors, quarterRate, type StudentKpiOp } from '@/lib/quarterKpi';
-import KpiItemsEditor, { blankKpiItem } from './KpiItemsEditor';
+import { SENTENCE_MAX, achievement, canAcceptDraft, currentOf, editedSinceReturn, KPI_DEFAULT_ROWS, KPI_KINDS, KPI_MAX, numErrors, quarterRate, type StudentKpiOp } from '@/lib/quarterKpi';
+import { blankKpiItem } from './KpiItemsEditor';
+import { useLeaveGuard } from '@/lib/leaveGuard';
+import { STUDENT_ASK_DISCARD_EDIT } from '@/lib/messages';
 import type React from 'react';
 import type { CareerPlan, KpiItem, KpiKind, QuarterKpi, ShownStatus } from '@/lib/types';
-import { ConfirmDialog, Select } from './ui';
-import { hrText } from '@/lib/homeroom';
+import { Badge, Card, ConfirmDialog, Select, type CardTone } from './ui';
+
+/** 카테고리 색 (B-61): 학업 결과 = deep, 학업 과정 = teal, 성장·진로 = gold (tokens --cat-1/2/3) */
+const catOf = (k: KpiKind): CardTone => (k === '학업 결과' ? 1 : k === '학업 과정' ? 2 : 3);
+import { toast } from '@/lib/toast';
 
 export type MeKpi = {
   period: string; calling: boolean; young: boolean;
@@ -20,8 +25,8 @@ export type MeKpi = {
 
 const EX = '예시 · ';
 const GUIDE: Record<KpiKind, string> = {
-  '학업 결과': '쿼터 끝에 숫자로 확인할 결과 — 예: 지금까지 통과한 단원 수',
-  '학업 과정': '매주 하는 공부 습관 — 예: 지금까지 영어 낭독한 날 수',
+  '학업 결과': '쿼터 끝에 숫자로 확인할 결과 — 예: 통과한 단원 수',
+  '학업 과정': '매주 하는 공부 습관 — 예: 영어 낭독한 날 수',
   '성장·진로': '진로 목표를 이번 쿼터에 셀 수 있게 자른 것',
 };
 const md = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일`;
@@ -36,14 +41,13 @@ export default function StudentKpi({ kpi, career, post, goPlan, children, pastNo
   post: (req: StudentKpiOp) => Promise<boolean>; goPlan: () => void;
   friday?: boolean; // 그 주 마지막 수업일부터: 이번 주 값 칸을 펼쳐 둔다
   children?: React.ReactNode; // 쿼터 돌아보기 (오더 Q) — 띠 안, 지난 쿼터 위
-  pastNote?: (period: string) => React.ReactNode; // 지난 쿼터의 돌아보기 · 선생님 피드백
+  pastNote?: (period: string) => React.ReactNode; // 지난 쿼터의 돌아보기 → 교사 피드백
 }) {
   const k = kpi.current;
   const st = kpi.shown;
   const week = mondayOf(today());
   const final = st === '승인' && kpi.window.finalOpen;
-  const needsWork = st === '미작성' || st === '작성 중' || st === '돌려받음' || final;
-  const [open, setOpen] = useState(needsWork || (st === '승인' && !!friday));
+  void friday; // 미션 카드는 늘 펼쳐 있다 (B-61): 주간 값 칸이 카드 안에 있다
   const [pastId, setPastId] = useState('');
   const past = kpi.past.find(x => x.id === pastId);
 
@@ -58,29 +62,29 @@ export default function StudentKpi({ kpi, career, post, goPlan, children, pastNo
     return { text: '이번 쿼터는 쓰지 않았어요', tone: 'neutral' };
   })();
   const avg = k && ['승인', '마감 제출', '확정'].includes(k.status) ? quarterRate(k) : null;
-  const canToggle = !!k && k.items.length > 0 && !(st === '미작성' || st === '작성 중' || st === '돌려받음');
 
+  // 구역 머리: 제목 왼쪽, 상태 글자 + (쓰기 상태면) 「수정」 또는 「취소 · 저장」 오른쪽 — 단추 자리는 보기 · 수정 모두 여기 하나 (B-61)
+  const headRow = (actions?: React.ReactNode) => (
+    <div className="stu-row-head stu-kpi-head">
+      <h2>{qName(kpi.period)}</h2>
+      <span className={`stu-kpi-state t-${head.tone}`}>{head.text}{avg !== null && st !== '확정' ? ` · 평균 ${Math.round(avg * 100)}%` : ''}</span>
+      {actions && <span className="stu-kpi-head-acts">{actions}</span>}
+    </div>
+  );
+  const board = st === '미작성' || st === '작성 중' || st === '돌려받음' || st === '검토 대기';
+  const sentence = <MySentence key={kpi.period} value={k?.sentence || ''} locked={!(st === '미작성' || st === '작성 중' || st === '돌려받음')} post={post} />;
   return (
     <section className="stu-block stu-kpi">
-      <div className="stu-kpi-head">
-        <h2>{qName(kpi.period)}</h2>
-        <span className={`stu-kpi-state t-${head.tone}`}>{head.text}</span>
-        {avg !== null && st !== '확정' && <span className="stu-meta">평균 {rateWord(avg) === '목표 넘음' || rateWord(avg) === '목표 도달' ? rateWord(avg) : `${Math.round(avg * 100)}%`}</span>}
-        {canToggle && <button type="button" className="stu-kpi-toggle" onClick={() => setOpen(o => !o)} aria-expanded={open}>{open ? '접기 ▴' : '펼치기 ▾'}</button>}
-      </div>
-
-      {!open && k && k.items.length > 0 && <Lines k={k} week={week} st={st} />}
-      {!open && st === '확정' && k && <p className="stu-kpi-fin">쿼터 달성 {avg === null ? '–' : `${Math.round(avg * 100)}%`}{k.presentation?.note ? ` · 선생님 한마디 "${k.presentation.note}"` : ''}</p>}
-      {!open && st === '검토 대기' && <div className="stu-kpi-acts"><span className="stu-sub">{k?.history.filter(h => h.text === '선생님께 보냄').slice(-1).map(h => `${md(h.at.slice(0, 10))} 보냄`)}</span><button className="stu-ghost" onClick={() => post({ op: 'recall' })}>다시 고치기</button></div>}
-
-      {open && (st === '미작성' || st === '작성 중' || st === '돌려받음') && <Write kpi={kpi} career={career} post={post} goPlan={goPlan} />}
-      {open && st === '승인' && k && <Progress k={k} kpi={kpi} week={week} final={final} post={post} goPlan={goPlan} />}
-      {open && (st === '검토 대기' || st === '마감 제출' || st === '확정') && k && <Read k={k} />}
+      {board
+        ? <MissionBoard key={kpi.period} kpi={kpi} career={career} post={post} goPlan={goPlan} head={headRow} sentence={sentence} />
+        : <>{headRow()}{sentence}</>}
+      {st === '승인' && k && <Progress k={k} kpi={kpi} week={week} final={final} post={post} goPlan={goPlan} />}
+      {(st === '마감 제출' || st === '확정') && k && <Read k={k} />}
 
       {children}
 
       {kpi.past.length > 0 && <div className="stu-kpi-past">
-        <Select label="지난 쿼터" value={pastId} onChange={setPastId} placeholder="선택" options={kpi.past.map(x => ({ value: x.id, label: periodLabel(x.period) }))} />
+        <Select label="쿼터별 기록" value={pastId} onChange={setPastId} placeholder="선택" options={kpi.past.map(x => ({ value: x.id, label: periodLabel(x.period) }))} />
         {past && <Read k={past} />}
         {past && pastNote?.(past.period)}
       </div>}
@@ -88,19 +92,43 @@ export default function StudentKpi({ kpi, career, post, goPlan, children, pastNo
   );
 }
 
-/** 접힌 띠: KPI당 한 줄 "지금 4 / 목표 6 단원", 이번 주에 안 적었으면 뒤에 caution 글자 */
-function Lines({ k, week, st }: { k: QuarterKpi; week: string; st: ShownStatus }) {
-  const running = st === '승인';
+/** 미션 카드 (B-61, 학생 화면만): 목표 하나 = 카드 하나. 이름 → 큰 「현재」 값 / 목표 → 시작~목표 막대 → 「시작 n · 달성률」 → (진행 중) 값 칸.
+ *  재미 요소는 하나: 목표에 닿으면 「달성」 배지 + 위 노란 강조선. 값이 없는 상태(쓰기 · 검토 대기)는 같은 틀에 「현재 –」.
+ *  학교 지정 필수 항목이 생기면(B-63) 나의 목표와 본인 지표 사이에 같은 Card + 「필수」 배지 */
+function MissionCard({ x, empty, children }: { x: KpiItem; empty?: boolean; children?: React.ReactNode }) {
+  const c = empty ? null : currentOf(x);
+  const r = empty ? null : achievement(x);
+  const done = r !== null && r >= 1;
+  const fill = r === null ? 0 : Math.max(0, Math.min(1, r));
   return (
-    <ul className="stu-kpi-lines">{k.items.map(x => (
-      <li key={x.id}>
-        <span className="nm">{x.name}</span>
-        <span className="val">
-          {st === '검토 대기' ? `출발 ${x.start} → 목표 ${x.target} ${x.unit}` : st === '확정' || st === '마감 제출' ? `${now(x)} / ${x.target} ${x.unit}` : `지금 ${now(x)} / 목표 ${x.target} ${x.unit}`}
-          {running && !(week in (x.log || {})) && <em className="t-caution"> · 이번 주 안 적음</em>}
-        </span>
-      </li>
-    ))}</ul>
+    <Card as="li" tone={catOf(x.kind)} cat={x.kind} actions={done ? <Badge tone="green">달성</Badge> : undefined} className="mission">
+      <h3 className="mission-name">{nameOk(x) ? x.name : <><span className="stu-kpi-ex">예시</span>{x.name.slice(EX.length)}</>}</h3>
+      <p className="mission-measure" title={x.measure}>{x.measure || '측정 방법 없음'}</p>
+      <p className="mission-now"><span>현재</span> <b>{c ?? '–'}</b> <span>/ {x.target}{x.unit}</span></p>
+      <div className="mission-bar" aria-hidden><span style={{ '--mission-fill': fill } as React.CSSProperties} /></div>
+      <p className="mission-foot">시작 {x.start} · {r === null ? '기록 없음' : `${Math.round(r * 100)}%`}</p>
+      {children}
+    </Card>
+  );
+}
+
+/** 나의 목표 한 문장 (B-61): 쿼터 성장 목표 맨 위 큰 글자 한 줄, 상자 없는 제자리 입력. 칸을 벗어나면 저장(그 쿼터 장만, 확정 뒤 읽기만) */
+function MySentence({ value, locked, post }: { value: string; locked: boolean; post: (r: StudentKpiOp) => Promise<boolean> }) {
+  const [v, setV] = useState(value);
+  const saved = useRef(value);
+  const save = async () => {
+    const t = v.replace(/\s+/g, ' ').trim();
+    if (t === saved.current) return;
+    if (await post({ op: 'sentence', sentence: t })) { saved.current = t; toast('나의 목표를 저장했어요', 'ok'); }
+  };
+  return (
+    <div className="my-goal">
+      <span className="my-goal-k" id="my-goal-k">나의 목표</span>
+      {locked
+        ? <span className="my-goal-text">{value || '–'}</span>
+        : <input className="ei-text my-goal-text" value={v} maxLength={SENTENCE_MAX} onChange={e => setV(e.target.value)} onBlur={save} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+          placeholder="형용사 + 명사로 적어요 (예: 끝까지 묻는 연구자)" aria-labelledby="my-goal-k" />}
+    </div>
   );
 }
 
@@ -109,13 +137,8 @@ function Read({ k }: { k: QuarterKpi }) {
   const rate = quarterRate(k);
   return (
     <div className="stu-kpi-open">
-      {k.items.map(x => (
-        <div key={x.id} className="stu-kpi-item">
-          <span className="kind">{x.kind}</span>
-          <div><b className="iname">{x.name}</b><div className="stu-sub">{x.measure}</div>
-            <div className="stu-kpi-nums"><span>출발 {x.start} → 목표 {x.target} {x.unit}</span>{currentOf(x) !== null && <span>지금까지 {now(x)} {x.unit} · {rateWord(achievement(x))}</span>}</div></div>
-        </div>
-      ))}
+      {k.sentence && <p className="my-goal"><span className="my-goal-k">나의 목표</span><span className="my-goal-text">{k.sentence}</span></p>}
+      <ul className="mission-grid">{k.items.map(x => <MissionCard key={x.id} x={x} empty={k.status === '검토 대기'} />)}</ul>
       {['마감 제출', '확정'].includes(k.status) && <p className="stu-kpi-fin">쿼터 달성 {rate === null ? '–' : `${Math.round(rate * 100)}%`}{k.presentation ? ` · 발표 ${k.presentation.grade}${k.presentation.note ? ` · "${k.presentation.note}"` : ''}` : ''}</p>}
       <History k={k} />
     </div>
@@ -129,69 +152,98 @@ function History({ k }: { k: QuarterKpi }) {
   return idx.length ? <ul className="stu-kpi-hist">{idx.map(({ h, i }) => <li key={i} className={answered(i) ? 'done' : ''}>· {h.text} ({md(h.at.slice(0, 10)).replace('월 ', '/').replace('일', '')}){answered(i) ? ' · 고쳐서 다시 보냄' : ''}</li>)}</ul> : null;
 }
 
-/** 쓰기: 아직 안 씀 · 쓰는 중 · 돌려받음. 반 전체 예시 틀은 "내 목표로 고치기"만, 담임 개별 초안은 "고치기" · "이대로 할게요" */
-function Write({ kpi, career, post, goPlan }: { kpi: MeKpi; career: CareerPlan | null; post: (r: StudentKpiOp) => Promise<boolean>; goPlan: () => void }) {
+/** 쓰기 · 돌려받음 · 검토 대기 (B-61 제자리 편집): 같은 미션 카드 틀 그대로. 「수정」을 누르면 모든 카드의 글자 자리만 입력 칸으로 바뀌고(카드 크기 · 순서 그대로),
+ *  「수정」 자리에 「취소 · 저장」(단추 자리 고정). 지표 추가는 그리드 아래 글자 단추, 삭제는 카드 오른쪽 위 글자 단추(편집 중에만). 검토 대기에서 「수정」은 먼저 가져온다(recall).
+ *  반 전체 예시 틀은 「수정」으로 고쳐 보내고, 담임 개별 초안은 「수정」 · 「적용」 */
+function MissionBoard({ kpi, career, post, goPlan, head, sentence }: { kpi: MeKpi; career: CareerPlan | null; post: (r: StudentKpiOp) => Promise<boolean>; goPlan: () => void; head: (actions?: React.ReactNode) => React.ReactNode; sentence: React.ReactNode }) {
   const k = kpi.current;
+  const st = kpi.shown;
   const saved = k?.items || [];
-  const example = saved.length > 0 && saved.some(x => !nameOk(x));
-  const accept = !!k && canAcceptDraft(k);
-  const [editing, setEditing] = useState(!example && !accept);
-  // 처음 쓰는 장은 빈 목표 3줄(KPI_DEFAULT_ROWS)로 시작. 열기만 하면 저장하지 않는다(빈 줄이 기준)
-  const [blank] = useState<KpiItem[]>(() => KPI_KINDS.slice(0, KPI_DEFAULT_ROWS).map(kind => blankKpiItem(kind)));
-  const base = saved.length ? saved : blank;
-  const [items, setItems] = useState<KpiItem[]>(() => base.map(x => ({ ...x })));
-  const changed = JSON.stringify(items) !== JSON.stringify(base);
+  const waiting = st === '검토 대기';
+  const returned = st === '돌려받음';
+  const accept = !!k && !waiting && canAcceptDraft(k);
+  const example = saved.some(x => !nameOk(x));
+  const fresh = () => KPI_KINDS.slice(0, KPI_DEFAULT_ROWS).map(kind => blankKpiItem(kind));
+  const [editing, setEditing] = useState(saved.length === 0 && !waiting);
+  const [items, setItems] = useState<KpiItem[]>(() => (saved.length ? saved.map(x => ({ ...x })) : fresh()));
+  const base = useRef(JSON.stringify(saved.length ? saved : items));
+  const changed = editing && JSON.stringify(items) !== base.current;
   const [showErr, setShowErr] = useState(false);
-  const numBlocked = items.some(x => Object.keys(numErrors(x)).length > 0);
-  // 적은 값이 조용히 사라지지 않게(오더 Q R4): 여러 칸 양식이라 버튼 대신 쓰는 중 자동 저장 — 손을 멈추면(1.2초) · 이 묶음을 벗어나면 · 화면을 떠나면
-  const [autoMsg, setAutoMsg] = useState('');
-  const latest = useRef({ items, changed });
-  latest.current = { items, changed };
-  const autosave = async () => {
-    const cur = latest.current;
-    if (!cur.changed) return;
-    if (await post({ op: 'save', items: cur.items })) setAutoMsg('저장됨');
+  const [askCancel, setAskCancel] = useState(false);
+  const [askDel, setAskDel] = useState<string | null>(null);
+  // 제자리 입력 textarea는 글 길이만큼(보기 글자와 같은 줄바꿈 → 보기 · 수정 높이 같음)
+  const gridRef = useRef<HTMLUListElement>(null);
+  useLayoutEffect(() => {
+    gridRef.current?.querySelectorAll<HTMLTextAreaElement>('textarea.ei-text').forEach(t => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; });
+  }, [items, editing]);
+  useLeaveGuard(changed, saved.length > 0);
+  void career; // 진로 목표에서 가져오기는 제자리 편집에서 뺐다(칸 높이가 튀지 않게)
+  const set = (id: string, p: Partial<KpiItem>) => setItems(xs => xs.map(x => (x.id === id ? { ...x, ...p } : x)));
+  const start = async () => {
+    if (waiting && !(await post({ op: 'recall' }))) return;
+    setItems(saved.length ? saved.map(x => ({ ...x })) : fresh()); base.current = JSON.stringify(saved.length ? saved : items); setShowErr(false); setEditing(true);
   };
-  useEffect(() => { if (!changed) return; const t = setTimeout(() => void autosave(), 1200); return () => clearTimeout(t); }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { if (latest.current.changed) void post({ op: 'save', items: latest.current.items }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const touch = (f: (xs: KpiItem[]) => KpiItem[]) => { setItems(f); setAutoMsg(''); };
-  const edited = changed || editedSinceReturn(k); // 돌려받은 뒤 고쳤는가: 지금 고치는 중이거나, 저장된 장이 돌려받은 뒤에 저장됨
-  const set = (id: string, p: Partial<KpiItem>) => touch(xs => xs.map(x => (x.id === id ? { ...x, ...p } : x)));
-  const goals = (career?.goals || []).filter(g => g.term === '올해' && !g.done);
-  const returned = kpi.shown === '돌려받음';
-
-  if (!editing && (example || accept)) return (
-    <div className="stu-kpi-open">
-      {saved.map(x => (
-        <div key={x.id} className="stu-kpi-item">
-          <span className="kind">{x.kind}</span>
-          <div><b className="iname">{!nameOk(x) ? <><span className="stu-kpi-ex">예시</span>{x.name.slice(EX.length)}</> : x.name}</b><div className="stu-sub">{x.measure}</div>
-            {accept && <div className="stu-kpi-nums"><span>출발 {x.start} → 목표 {x.target} {x.unit}</span></div>}</div>
-        </div>
-      ))}
-      <p className="stu-sub">{accept ? '선생님이 넣은 초안이에요. 고쳐도 되고, 그대로 해도 돼요.' : '선생님이 넣은 예시예요. 내 목표와 숫자로 고쳐서 보내요.'}</p>
-      <div className="stu-kpi-acts">
-        {accept ? <><button className="stu-ghost" onClick={() => setEditing(true)}>고치기</button><button className="stu-cta" onClick={() => post({ op: 'send' })}>이대로 할게요</button></>
-          : <button className="stu-cta" onClick={() => setEditing(true)}>내 목표로 고치기</button>}
-      </div>
-    </div>
-  );
-
+  const cancel = () => { const back = saved.length ? saved.map(x => ({ ...x })) : fresh(); setItems(back); base.current = JSON.stringify(back); setShowErr(false); setEditing(saved.length === 0); setAskCancel(false); };
+  const save = async () => { if (noSentence) { toast('목표 한 문장을 먼저 적어요', 'error'); document.querySelector<HTMLInputElement>('.my-goal input')?.focus(); return; } if (await post({ op: 'save', items })) { base.current = JSON.stringify(items); setEditing(false); toast('저장했어요', 'ok'); } };
+  const shown = editing ? items : saved;
+  const numBlocked = shown.some(x => Object.keys(numErrors(x)).length > 0);
+  const noSentence = !k?.sentence?.trim();
+  const send = async () => {
+    if (noSentence) { toast('목표 한 문장을 먼저 적어요', 'error'); document.querySelector<HTMLInputElement>('.my-goal input')?.focus(); return; }
+    if (numBlocked || example) { setShowErr(true); if (!editing) { setItems(saved.map(x => ({ ...x }))); setEditing(true); } return; }
+    if (await post({ op: 'send', items: shown })) toast(accept ? '적용했어요' : '검토를 요청했어요', 'ok');
+  };
+  const edited = editedSinceReturn(k);
   return (
-    <div className="stu-kpi-open">
+    <>
+      {head(editing ? <>
+        <button type="button" className="btn" onClick={() => (changed ? setAskCancel(true) : cancel())}>취소</button>
+        <button type="button" className="btn primary" onClick={save}>저장</button>
+      </> : <button type="button" className="btn" onClick={start}>수정</button>)}
+      {sentence}
       {returned && k?.returnNote && <p className="stu-kpi-note">선생님: “{k.returnNote}”</p>}
-      <div onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void autosave(); }}>
-      <KpiItemsEditor student items={items} onChange={touch} showErrors={showErr}
-        placeholders={{ name: '예: 수학 개념서 단원 끝내기', measure: '예: 단원평가를 통과한 단원 수를 금요일마다 셉니다' }}
-        extra={x => x.kind === '성장·진로' && goals.length > 0 ? <select className="input" value="" onChange={e => e.target.value && set(x.id, { name: e.target.value, fromCareerGoal: goals.find(g => g.text === e.target.value)?.id })} aria-label="진로 목표에서 가져오기"><option value="">진로 목표에서 가져오기</option>{goals.map(g => <option key={g.id} value={g.text}>{g.text}</option>)}</select> : null} />
+      <p className="stu-sub">{waiting ? k?.history.filter(h => h.text === '선생님께 보냄').slice(-1).map(h => `${md(h.at.slice(0, 10))} 검토 요청함`) : accept ? '선생님이 넣은 초안이에요. 수정해도 되고, 그대로 적용해도 돼요.' : example ? '선생님이 넣은 예시예요. 내 목표와 숫자로 수정해요.' : `1~${KPI_MAX}개, 구분은 겹쳐도 돼요.`}</p>
+      <ul ref={gridRef} className={`mission-grid${editing ? ' editing' : ''}`}>
+        {shown.map((x, i) => editing
+          ? <MissionEditCard key={x.id} x={x} n={i + 1} set={p => set(x.id, p)} remove={items.length > 1 ? () => setAskDel(x.id) : undefined} showErr={showErr} />
+          : <MissionCard key={x.id} x={x} empty />)}
+      </ul>
+      {/* 아래 줄은 늘 같은 높이 (B-61 흔들림 0): 수정 중엔 왼쪽 「+ 지표 추가」, 보기엔 안내 · 오른쪽 「검토 요청 · 적용」(수정 중엔 자리만 남기고 숨김) */}
+      <div className="stu-kpi-acts stu-kpi-foot">
+        {editing
+          ? (items.length < KPI_MAX ? <button type="button" className="linklike" onClick={() => setItems(xs => [...xs, blankKpiItem(KPI_KINDS[xs.length % KPI_KINDS.length])])}>+ 지표 추가</button> : <span />)
+          : <span />} {/* 설명은 구역에 한 줄(위 줄)만 (B-61 톤 정리) */}
+        <button className={`btn primary${editing || waiting ? ' is-hidden' : ''}`} aria-hidden={editing || waiting || undefined} tabIndex={editing || waiting ? -1 : undefined} disabled={editing || waiting || !saved.length || (returned && !edited)} title={returned && !edited ? '수정한 뒤에 다시 요청할 수 있어요' : undefined} onClick={send}>{accept ? '적용' : returned ? '다시 검토 요청' : '검토 요청'}</button>
       </div>
-      <div className="stu-kpi-acts">
-        <span className="stu-sub">1~{KPI_MAX}개, 구분은 겹쳐도 돼요. 적는 대로 저장돼요. 다 쓰면 {hrText('담임', '선생님')}에게 보냅니다</span>
-        {autoMsg && !changed && <span className="stu-saved" role="status">{autoMsg}</span>}
-        <button className="stu-cta" disabled={!items.length || (returned && !edited)} title={returned && !edited ? '고친 뒤에 다시 보낼 수 있어요' : undefined} onClick={() => { if (numBlocked) { setShowErr(true); return; } void post({ op: 'send', items }); }}>{returned ? '다시 보내기' : `${hrText('담임', '선생님')}에게 보내기`}</button>
-      </div>
-      <button type="button" className="stu-kpi-plan" onClick={goPlan}>이번 주 계획으로 가기</button>
-    </div>
+      <button type="button" className="linklike" onClick={goPlan}>주간 계획</button>
+      {askDel && <ConfirmDialog title="이 지표를 삭제해요." ok="삭제" cancel="취소" danger onClose={() => setAskDel(null)} onOk={() => { setItems(xs => xs.filter(y => y.id !== askDel)); setAskDel(null); }}><p>저장하기 전까지는 취소로 되돌릴 수 있어요.</p></ConfirmDialog>}
+      {askCancel && <ConfirmDialog title={STUDENT_ASK_DISCARD_EDIT.title} ok={STUDENT_ASK_DISCARD_EDIT.ok} danger onClose={() => setAskCancel(false)} onOk={cancel}><p>{STUDENT_ASK_DISCARD_EDIT.body}</p></ConfirmDialog>}
+    </>
+  );
+}
+
+const numVal = (v: number | null) => (v === null || v === undefined || !Number.isFinite(v) ? '' : String(v));
+const toNum = (s: string): number | null => (s.trim() === '' ? null : Number.isFinite(Number(s)) ? Number(s) : null);
+/** 편집 중 카드 (B-61 상자 없는 제자리 입력): MissionCard와 같은 줄 · 같은 글꼴. 글자 자리만 .ei-text 입력(테두리 · 바탕 없음, 점선 밑줄)으로 바뀐다.
+ *  구분 = 같은 작은 회색 글자 + ▾, 삭제 = 같은 줄 오른쪽 회색 작은 글자 단추, 숫자 = 「현재 – / [목표][단위]」 · 「시작 [ ]」 문장 안 칸(글자 수만큼 폭). 칸 아래 글자는 오류만 */
+const chW = (v: string, min: number) => ({ '--ei-ch': `${Math.max(min, v.length) + 1}ch` } as React.CSSProperties);
+function MissionEditCard({ x, n, set, remove, showErr }: { x: KpiItem; n: number; set: (p: Partial<KpiItem>) => void; remove?: () => void; showErr: boolean }) {
+  const err = showErr ? numErrors(x) : {};
+  const nameErr = showErr && (!x.name.trim() || !nameOk(x)) ? '목표 이름을 적어 주세요' : '';
+  const t = numVal(x.target), st = numVal(x.start);
+  return (
+    <Card as="li" tone={catOf(x.kind)} editing className="mission"
+      cat={<select className="ei-text ei-select" value={x.kind} onChange={e => set({ kind: e.target.value as KpiKind })} aria-label={`목표 ${n} 구분`}>{KPI_KINDS.map(k => <option key={k}>{k}</option>)}</select>}
+      actions={remove && <button type="button" className="linklike small ei-del" onClick={remove} aria-label={`목표 ${n} 삭제`}>삭제</button>}>
+      <h3 className="mission-name"><textarea className="ei-text" rows={1} value={nameOk(x) ? x.name : x.name.slice(EX.length)} onChange={e => set({ name: e.target.value })} placeholder="지표 이름" aria-label={`목표 ${n} 이름`} aria-invalid={!!nameErr} /></h3>
+      {nameErr && <small className="ei-err" role="alert">{nameErr}</small>}
+      <p className="mission-measure"><textarea className="ei-text" rows={1} value={x.measure} onChange={e => set({ measure: e.target.value })} placeholder="측정 방법: 무엇을, 언제, 어떻게 세는지" aria-label={`목표 ${n} 측정 방법`} /></p>
+      <p className="mission-now"><span>현재</span> <b>–</b> <span>/ <input className="ei-text ei-fit" style={chW(t, 2)} type="number" inputMode="numeric" value={t} onChange={e => set({ target: toNum(e.target.value) })} placeholder="목표" aria-label={`목표 ${n} 목표 값`} aria-invalid={!!err.target} /><input className="ei-text ei-fit" style={chW(x.unit, 2)} value={x.unit} onChange={e => set({ unit: e.target.value })} placeholder="단위" aria-label={`목표 ${n} 단위`} aria-invalid={!!err.unit} /></span></p>
+      {(err.target || err.unit) && <small className="ei-err" role="alert">{err.target || err.unit}</small>}
+      <div className="mission-bar" aria-hidden><span /></div>
+      <p className="mission-foot">시작 <input className="ei-text ei-fit" style={chW(st, 2)} type="number" inputMode="numeric" value={st} onChange={e => set({ start: toNum(e.target.value) })} placeholder="0" aria-label={`목표 ${n} 시작`} aria-invalid={!!err.start} /> · 기록 없음</p>
+      {err.start && <small className="ei-err" role="alert">{err.start}</small>}
+    </Card>
   );
 }
 
@@ -214,7 +266,7 @@ function Progress({ k, kpi, week, final, post, goPlan }: {
     const had = x.log?.[week] !== undefined;
     if (v === '') {
       setBad('');
-      if (had && await post({ op: 'log', itemId: x.id, week, value: null })) setSaved({ id: x.id, text: final ? '최종 값을 지웠어요' : '이번 주 값을 지웠어요' });
+      if (had && await post({ op: 'log', itemId: x.id, week, value: null })) setSaved({ id: x.id, text: final ? '최종 값을 삭제했어요' : '그 주 값을 삭제했어요' });
       return;
     }
     if (!Number.isFinite(Number(v))) { setBad(x.id); return; }
@@ -234,37 +286,34 @@ function Progress({ k, kpi, week, final, post, goPlan }: {
   };
   return (
     <div className="stu-kpi-open">
-      {k.items.map(x => (
-        <div key={x.id} className="stu-kpi-item">
-          <span className="kind">{x.kind}</span>
-          <div><b className="iname">{x.name}</b><div className="stu-sub">{x.measure}</div>
-            <div className="stu-kpi-nums">
-              <span>출발 {x.start} → 목표 {x.target} {x.unit} · {rateWord(achievement(x))}</span>
-              {kpi.young ? (
-                <span className="stu-kpi-step">{final ? '최종' : '지금까지'} <b>{vals[x.id] !== '' ? vals[x.id] : now(x)}</b> {x.unit}
-                  <button type="button" className="stu-chip" onClick={() => bump(x, -1)} aria-label="하나 빼기">−1</button>
-                  <button type="button" className="stu-chip" onClick={() => bump(x, 1)} aria-label="하나 더하기">+1</button></span>
-              ) : (
-                <label>{final ? '최종' : '이번 주 지금까지'}<input type="number" inputMode="numeric" value={vals[x.id]} placeholder={now(x)}
-                  min={0} aria-invalid={bad === x.id || undefined}
-                  onChange={e => { setVals(v => ({ ...v, [x.id]: e.target.value })); setSaved(null); }}
-                  onBlur={() => saveOne(x)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void saveOne(x); } }} /> {x.unit}</label>
-              )}
-              {saved?.id === x.id && <span className="stu-saved" role="status">{saved.text}</span>}
-              {bad === x.id && <span className="stu-err" role="alert">0 이상인 숫자로 적어 주세요 (칸을 비우면 {final ? '최종' : '이번 주'} 값을 지워요)</span>}
-            </div></div>
-        </div>
-      ))}
+      <ul className="mission-grid">{k.items.map(x => (
+        <MissionCard key={x.id} x={x}>
+          <div className="mission-input">
+            {kpi.young ? (
+              <span className="stu-kpi-step">{final ? '최종' : '현재'} <b>{vals[x.id] !== '' ? vals[x.id] : now(x)}</b> {x.unit}
+                <button type="button" className="btn sm" onClick={() => bump(x, -1)} aria-label="1 감소">−1</button>
+                <button type="button" className="btn sm" onClick={() => bump(x, 1)} aria-label="1 증가">+1</button></span>
+            ) : (
+              <label>{final ? '최종' : '현재'}<input type="number" inputMode="numeric" value={vals[x.id]} placeholder={now(x)}
+                min={0} aria-invalid={bad === x.id || undefined}
+                onChange={e => { setVals(v => ({ ...v, [x.id]: e.target.value })); setSaved(null); }}
+                onBlur={() => saveOne(x)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void saveOne(x); } }} /> {x.unit}</label>
+            )}
+            {saved?.id === x.id && <span className="stu-saved" role="status">{saved.text}</span>}
+            {bad === x.id && <span className="stu-err" role="alert">0 이상인 숫자로 적어 주세요 (칸을 비우면 {final ? '최종' : '그 주'} 값을 삭제해요)</span>}
+          </div>
+        </MissionCard>
+      ))}</ul>
       <History k={k} />
       <div className="stu-kpi-acts">
         {final ? <>
           <span className="stu-sub">제출하면 고칠 수 없어요. 선생님이 발표 평가를 해요</span>
-          <button className="stu-cta" onClick={() => setAskClose(true)}>마감 제출</button>
-        </> : null}
+          <button className="btn primary" onClick={() => setAskClose(true)}>마감 제출</button>
+        </> : <button className="btn primary" onClick={async () => { if (await saveAll()) { setSaved(null); toast('저장했어요', 'ok'); } }}>저장</button>}
       </div>
-      <button type="button" className="stu-kpi-plan" onClick={goPlan}>이번 주 계획으로 가기</button>
+      <button type="button" className="linklike" onClick={goPlan}>주간 계획</button>
       {/* 돌이킬 수 없는 일이라 화면 안 창으로 묻는다 (manager · check Q 권장 7). 최종 값이 빈 KPI는 0%로 계산된다고 함께 알린다 */}
-      {askClose && <ConfirmDialog title="마감 제출할까요?" ok="마감 제출" onClose={() => setAskClose(false)}
+      {askClose && <ConfirmDialog title="마감 제출해요." ok="마감 제출" onClose={() => setAskClose(false)}
         onOk={async () => { if (await saveAll()) await post({ op: 'close' }); }}>
         <p>{empty.length ? `최종 값을 안 적은 목표가 ${empty.length}개 있어요(${empty.map(x => x.name).join(', ')}). 0%로 계산돼요. ` : ''}제출하면 고칠 수 없어요. 선생님이 발표를 듣고 평가해요.</p>
       </ConfirmDialog>}

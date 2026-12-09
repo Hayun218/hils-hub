@@ -95,7 +95,7 @@ export function kpiDocx(s: Student, year: string, sheets: QuarterKpi[], current:
       return [
         h(`${Number(per.slice(-1))}쿼터${k ? ` · ${word(k)}` : ' · 목표 없음'}`),
         ...(k ? [
-          table([['종류', '목표', '측정 방법', '출발', '최종', '목표 값', '달성'], ...k.items.map(x => [x.kind, x.name, x.measure, String(x.start), currentOf(x) === null ? '최종 값 없음' : String(currentOf(x)), `${x.target} ${x.unit}`, currentOf(x) === null ? '0%' : pct(achievement(x))])]),
+          table([['종류', '목표', '측정 방법', '시작', '최종', '목표 값', '달성'], ...k.items.map(x => [x.kind, x.name, x.measure, String(x.start), currentOf(x) === null ? '최종 값 없음' : String(currentOf(x)), `${x.target} ${x.unit}`, currentOf(x) === null ? '0%' : pct(achievement(x))])]),
           p(`쿼터 달성 ${pct(quarterRate(k)) || '–'}${k.presentation ? ` · 발표 평가 ${k.presentation.grade}${k.presentation.note ? ` (${k.presentation.note})` : ''}` : ''}`),
         ] : []),
         ...(r ? reflBlock(r, k) : []),
@@ -112,7 +112,7 @@ const fields = (r: StudentRecord) => Object.entries(r.data).filter(([, v]) => v 
 /** 면담: 종류 · 신청자 · 주제는 지금 규칙으로 한 줄(예전 "학습" → 신청 · 교과), 학생이 보낸 글(data.fromRequest)은 읽을 수 있게 풀어서, 나머지 칸은 그대로 */
 const interviewFields = (r: StudentRecord) => {
   const f = readFromRequest(r.data);
-  const sent = f ? [['학생이 보낸 글', [f.good && `잘한 것: ${f.good}`, f.hard && `어려웠던 것: ${f.hard}`, f.next && `다음 쿼터에 바꿀 것: ${f.next}`, f.ask && `${f.kind === '면담 신청' ? '이야기하고 싶은 것' : '묻고 싶은 것'}: ${f.ask}`, f.wantDiagnosis && `추가 진단평가 신청: ${f.wantDiagnosis}`].filter(Boolean).join('\n')]] : [];
+  const sent = f ? [['학생이 보낸 글', [f.good && `잘한 것: ${f.good}`, f.hard && `어려웠던 것: ${f.hard}`, f.next && `다음 쿼터에 바꿀 것: ${f.next}`, f.ask && `${f.kind === '면담 신청' ? '이야기하고 싶은 것' : '정기 면담 때 나눌 이야기'}: ${f.ask}`, f.wantDiagnosis && `진단평가 재응시 요청: ${f.wantDiagnosis}`].filter(Boolean).join('\n')]] : [];
   return [['면담 종류', interviewLabel(readInterview(r.data))], ...fields(r).filter(([k]) => !['면담 종류', 'topics', 'requester', 'fromRequest'].includes(k)), ...sent];
 };
 

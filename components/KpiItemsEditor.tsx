@@ -1,7 +1,7 @@
 'use client';
 // 쿼터 성장 목표 쓰기 칸 (오더 AE 추가, 하윤 12/8): 교사 검토 화면(/students/kpi/[학생])과 학생 화면 목표 쓰기가 같은 부품 · 같은 규칙.
 // - 목표마다 한 덩어리: 머리 "목표 N" + 오른쪽 "빼기", 안은 같은 격자
-//   1줄 구분 | 목표(여러 줄) / 2줄 측정 방법(전체 폭, 여러 줄 + 안내 한 줄) / 3줄 출발 | 목표 값 | 단위(같은 폭 세 칸)
+//   1줄 구분 | 목표(여러 줄) / 2줄 측정 방법(전체 폭, 여러 줄 + 안내 한 줄) / 3줄 시작 | 목표 값 | 단위(같은 폭 세 칸)
 // - 기본 3줄, "+ 목표 추가"로 KPI_MAX개까지(1개 이상), 구분은 겹쳐도 된다
 // - 숫자 칸은 빈 칸 = null(0이 채워진 것처럼 보이지 않게). showErrors면 칸 아래 한 줄(자리는 늘 남겨 줄 높이가 밀리지 않음)
 import { useLayoutEffect, useRef } from 'react';
@@ -45,7 +45,7 @@ export default function KpiItemsEditor({ items, onChange, showErrors, student, e
             <div className="kpi-ed-head">
               <b>목표 {i + 1}</b>
               <button type="button" className="linklike small kpi-ed-del" disabled={items.length <= 1} title={items.length <= 1 ? (student ? '목표는 하나 이상 있어야 해요' : '목표는 하나 이상 있어야 합니다.') : undefined}
-                onClick={() => onChange(xs => xs.filter(y => y.id !== x.id))} aria-label={`목표 ${i + 1} 빼기`}>빼기</button>
+                onClick={() => onChange(xs => xs.filter(y => y.id !== x.id))} aria-label={`목표 ${i + 1} 삭제`}>삭제</button>
             </div>
             <div className="kpi-ed-r1">
               <label className="kpi-ed-f"><span>구분</span>
@@ -61,7 +61,7 @@ export default function KpiItemsEditor({ items, onChange, showErrors, student, e
               <small id={hid} className="kpi-ed-hint">무엇을, 언제, 어떻게 세는지 적어 주세요.</small>
             </label>
             <div className="kpi-ed-r3">
-              <label className="kpi-ed-f"><span>출발</span>
+              <label className="kpi-ed-f"><span>시작</span>
                 <input className="input" type="number" inputMode="numeric" value={numVal(x.start)} onChange={e => set(x.id, { start: toNum(e.target.value) })} aria-invalid={!!err.start} />
                 <small className="field-err kpi-ed-err" role={err.start ? 'alert' : undefined}>{err.start || ''}</small>
               </label>

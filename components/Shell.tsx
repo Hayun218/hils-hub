@@ -1,9 +1,9 @@
 'use client';
-import { ask, CloseIcon, StudentPicker, useBlankCells } from '@/components/ui';
+import { ask, CloseIcon, PageLoading, StudentPicker, useBlankCells } from '@/components/ui';
 import { askDo, eul, PICKER } from '@/lib/messages';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
@@ -38,6 +38,8 @@ export default function Shell({ children }: { children: ReactNode }) {
   // 아래 탭 "학생 찾기": 학생 고르기 목록(StudentPicker) → 학생 상세
   const [finding, setFinding] = useState(false);
   const router = useRouter();
+  // 휴대폰 학생 찾기: 고르면 시트를 닫고 바로 본문 자리에 로딩을 보인다(새 화면이 올 때까지 이전 화면이 가만히 있지 않게, B-61)
+  const [navPending, startNav] = useTransition();
   // 위쪽 탭의 펼친 세부 메뉴는 늘 하나: 마우스 · 키보드가 같은 값을 쓴다 (전에는 :hover와 :focus-within이 따로라 눌렀던 탭 메뉴가 남았다)
   const [tabOpen, setTabOpen] = useState<string | null>(null);
   const escTab = useRef(false); // Esc로 닫고 탭 링크로 포커스를 돌릴 때 그 포커스로 다시 열지 않게
@@ -196,7 +198,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   const favList = (favs ?? []).filter(h => labelOf.has(h));
   const star = (href: string, label: string) => {
     const onFav = favList.includes(href);
-    return <button type="button" className={`fav-star${onFav ? ' on' : ''}`} aria-pressed={onFav} aria-label={onFav ? `${label} 즐겨찾기에서 빼기` : `${label} 즐겨찾기에 넣기`} title={onFav ? '즐겨찾기에서 빼기' : '즐겨찾기에 넣기'}
+    return <button type="button" className={`fav-star${onFav ? ' on' : ''}`} aria-pressed={onFav} aria-label={onFav ? `${label} 즐겨찾기 해제` : `${label} 즐겨찾기 추가`} title={onFav ? '즐겨찾기 해제' : '즐겨찾기 추가'}
       onClick={() => saveFavs(onFav ? favList.filter(h => h !== href) : [...favList, href])}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" /></svg>
     </button>;
@@ -300,7 +302,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       <div className="main">
         {pwOpen && <div className="pw-overlay"><ChangePasswordScreen onClose={() => setPwOpen(false)} /></div>}
         {CLOUD ? <CloudBanner /> : <div className="demo-banner demo-only no-print"><span className="banner-long">2027학년도부터 사용할 HILS 학교 운영 시스템 <b>시안</b>입니다. 데이터베이스 연결 전이라 입력한 기록은 이 브라우저에만 저장되고, 학생 이름은 가상입니다.</span><span className="banner-short"><b>시안</b> · 입력한 기록은 이 브라우저에만 저장되고, 학생 이름은 가상입니다.</span></div>}
-        {children}
+        {navPending ? <PageLoading /> : children}
       </div>
       <nav className="tabbar no-print" aria-label="자주 쓰는 메뉴">
         {TABBAR.map(t => {
@@ -310,7 +312,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         <button type="button" aria-haspopup="dialog" aria-expanded={finding} onClick={() => setFinding(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4" /></svg><span>학생 찾기</span></button>
         <button type="button" aria-expanded={drawer} onClick={() => setDrawer(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg><span>메뉴</span></button>
       </nav>
-      {finding && <StudentPicker bar={false} open title={PICKER.findTitle} students={activeStudents} onOpenChange={setFinding} onChange={id => { setFinding(false); router.push(`/students/${id}`); }} />}
+      {finding && <StudentPicker bar={false} open title={PICKER.findTitle} students={activeStudents} onOpenChange={setFinding} onChange={id => { setFinding(false); startNav(() => router.push(`/students/${id}`)); }} />}
     </div>
   );
 }

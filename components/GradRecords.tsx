@@ -12,9 +12,11 @@ import { today, gradeLabel } from '@/lib/rules';
 import { TRACK_LABEL, gradStatus, gradSummary, itemsOf, readingCount, trackOf, volunteerHours, type GradStatus } from '@/lib/graduation';
 import { deleteFile, openFile, putFile } from '@/lib/fileStore';
 import type { GradTrack, PresentType, Student, Submission, SubmissionKind } from '@/lib/types';
-import { Badge, ConfirmDialog, StudentPicker } from './ui';
+import { Badge, ConfirmDialog, StudentPicker, useExpand } from './ui';
 import { undoToast } from '@/lib/toast';
-import ReadingLogPaper from './ReadingLogPaper';
+import ReadingLogPaper, { ReadingFeedback } from './ReadingLogPaper';
+import ReadingLogBook from './ReadingLogBook';
+import { chapterCount } from '@/lib/readingLog';
 import GradMark from './GradMark';
 import { toast } from '@/lib/toast';
 import { quarterRate } from '@/lib/quarterKpi';
@@ -162,13 +164,15 @@ function RecSection({ title, sub, add, label, open, onOpen, children }: { title:
 /** 자료 목록: 날짜 · (종류) 제목 · 파일/링크 · 삭제 */
 function RecList({ items, onOpen }: { items: Submission[]; onOpen?: (x: Submission) => void }) {
   const hub = useHub();
-  if (!items.length) return null;
   // 파일도 지워져 되돌릴 수 없다 → 화면 안 확인 창 (오더 U 패턴 5, 브라우저 confirm 대신)
   const [ask, setAsk] = useState<Submission | null>(null);
+  // 독서록 줄 펼침 (B-61): 제목을 누르면 그 줄 바로 아래에 읽기 모양 + 교사 피드백 (공통 useExpand, 하나만 열림)
+  const { open, toggle } = useExpand();
   const remove = async (x: Submission) => {
     if (x.fileId) await deleteFile(x.fileId);
     hub.removeSubmission(x.id);
   };
+  if (!items.length) return null; // 훅을 모두 부른 뒤에 (줄이 0 ↔ 1개로 바뀌어도 훅 순서가 같게)
   return (
     <ul className="gr-list">
       {items.map(x => (
@@ -177,14 +181,20 @@ function RecList({ items, onOpen }: { items: Submission[]; onOpen?: (x: Submissi
           <span className="rec-title">
             {x.kind === '발표' ? <Badge tone={x.presentType === '포트폴리오 발표' ? 'deep' : 'line'}>{x.presentType || '발표'}</Badge>
               : x.kind !== '독서록' ? <Badge tone="line">{x.kind}</Badge> : null}
-            {x.kind === '독서록' ? `「${x.title}」` : x.title}
+            {x.kind === '독서록'
+              ? <button type="button" className="linklike rec-open" data-expand={x.id} aria-expanded={open === x.id} onClick={e => toggle(x.id, e.currentTarget)}>「{x.title}」{x.chapters?.length ? ` · ${chapterCount(x.chapters.length, x.totalChapters)}` : ''}{x.doneAt ? ' · 완료' : ''}{x.feedback ? ' · 피드백 있음' : ''}</button>
+              : x.title}
           </span>
           <span className="rec-files">
-            {x.content && onOpen && <button className="linklike small" onClick={() => onOpen(x)}>독서록 열기</button>}
             {x.fileId && <button className="linklike small" onClick={() => openFile(x.fileId!, x.fileName || x.title)}>{x.fileName || '파일'}</button>}
             {x.url && <a className="small" href={x.url} target="_blank" rel="noreferrer">링크</a>}
           </span>
           <button className="rec-del" onClick={() => setAsk(x)} aria-label={`${x.title} 삭제`} title="삭제">×</button>
+          {open === x.id && <div className="gr-open">
+            <ReadingLogBook x={{ ...x, feedbackName: x.feedbackBy ? hub.teachers.find(t => t.id === x.feedbackBy)?.name || x.feedbackBy : undefined }} file={<button type="button" className="linklike" onClick={() => openFile(x.fileId!, x.fileName || x.title)}>{x.fileName || '파일'}</button>} />
+            <ReadingFeedback key={`${x.id}-${x.feedbackAt || ''}`} x={x} />
+            {x.content && onOpen && <button className="linklike small" onClick={() => onOpen(x)}>A4 수정</button>}
+          </div>}
         </li>
       ))}
       {ask && (() => { const A = askRemove(`'${ask.title}'`, { extra: ask.fileId ? '올린 파일도 함께 삭제됩니다.' : undefined }); return (

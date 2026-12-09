@@ -66,7 +66,7 @@ export default function GradBulkUpload({ onClose }: { onClose: () => void }) {
                   <td><select className={`input compact${p.studentId ? '' : ' empty'}`} value={p.studentId} onChange={e => setPending(pending.map((x, j) => (j === i ? { ...x, studentId: e.target.value } : x)))} aria-label="학생"><option value="">학생 선택</option>{all.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></td>
                   <td><select className="input compact" value={p.kind} onChange={e => setPending(pending.map((x, j) => (j === i ? { ...x, kind: e.target.value as SubmissionKind } : x)))} aria-label="종류">{KINDS.map(k => <option key={k}>{k}</option>)}</select></td>
                   <td><CellInput className="input compact" style={{ width: '100%' }} value={p.title} onChange={e => setPending(pending.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} aria-label="제목" /></td>
-                  <td><button className="btn sm" onClick={() => setPending(pending.filter((_, j) => j !== i))}>빼기</button></td>
+                  <td><button className="btn sm" onClick={() => setPending(pending.filter((_, j) => j !== i))}>제외</button></td>
                 </tr>
               ))}
             </tbody>

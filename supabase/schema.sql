@@ -298,7 +298,13 @@ create table if not exists submissions (
   note text,
   content jsonb,                                -- 웹에서 쓴 독서록
   by_role text check (by_role in ('student', 'teacher')), -- 올린 사람
-  present_type text check (present_type in ('포트폴리오 발표', '3분 발표', '영어 발표', '프로젝트 발표', '진로 발표', '기타 발표'))
+  present_type text check (present_type in ('포트폴리오 발표', '3분 발표', '영어 발표', '프로젝트 발표', '진로 발표', '기타 발표')),
+  chapters jsonb,                               -- 독서록 챕터별 기록 [{id, name, date, text}]
+  total_chapters int,                           -- 독서록: 책의 전체 챕터 수 (선택)
+  done_at date,                                 -- 독서록: 학생이 완료 표시한 날
+  feedback text,                                -- 독서록 교사 피드백 (학생은 못 씀)
+  feedback_by text,                             -- 피드백한 교사
+  feedback_at date
 );
 create table if not exists grad_checks (
   student_id uuid not null references students (id) on delete cascade,
@@ -485,9 +491,10 @@ create table if not exists study_plans (
   id uuid primary key default gen_random_uuid(),
   student_id uuid not null references students (id) on delete cascade,
   week date not null,                           -- 그 주 월요일
-  items jsonb not null default '[]',            -- [{id, subject, book, amount, done}] 이번 주 할 일 · 진도 체크
+  items jsonb not null default '[]',            -- [{id, subject, book, amount, done, added}] 이번 주 할 일 · 진도 체크 (added: 작성 기간 뒤 더한 할 일)
   goals text not null default '', reading text not null default '', reflection text not null default '',
   feedback text, feedback_by text,
+  reopen_until date,                            -- 교사가 다시 연 마지막 날 (그날 끝까지 학생이 다시 고침)
   updated_at timestamptz not null default now(),
   unique (student_id, week)
 );
@@ -560,6 +567,7 @@ create table if not exists quarter_kpis (  -- 쿼터 KPI (학생 × 쿼터 한 �
   closed_by uuid references staff (id),
   presentation jsonb,                           -- {grade: 우수|충족|보완, note, by, at}
   history jsonb not null default '[]',          -- [{at, by, text, toStudent}]
+  sentence text,                                -- 나의 목표 한 문장 (B-61, 쿼터마다, 40자까지)
   change_request jsonb,                         -- 성장 목표 변경 요청서 {itemId, field: target|measure|name, from, to, why, at, status: 대기|승인|반려, note, by, decidedAt} (오더 AD)
   updated_at timestamptz not null default now(),
   unique (student_id, period)

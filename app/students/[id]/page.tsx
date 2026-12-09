@@ -11,7 +11,7 @@ import { entrySeason, invoiceFor, needsCommuteReason, pickEntryFee } from '@/lib
 import { COMMUTE } from '@/lib/messages';
 import type { RecordType, Student } from '@/lib/types';
 import { today, QUARTER_LABEL, age, demeritsInQuarter, gradeLabel, guidanceCount, meritsInQuarter, quarterOf, stageFor } from '@/lib/rules';
-import { backdropClose, PageHead, Badge, StatusBadge, ArtLink, EmptyState } from '@/components/ui';
+import { backdropClose, PageHead, Badge, StatusBadge, ArtLink, EmptyState, PageLoading } from '@/components/ui';
 import StudentEdit from '@/components/StudentEdit';
 import { toast } from '@/lib/toast';
 import StudentTop from '@/components/StudentFlow';
@@ -31,7 +31,7 @@ import { historyLabel, stageOf } from '@/lib/admission';
 
 
 export default function StudentPageWrap() {
-  return <Suspense><StudentPage /></Suspense>;
+  return <Suspense fallback={<PageLoading />}><StudentPage /></Suspense>;
 }
 
 function StudentPage() {
@@ -54,6 +54,7 @@ function StudentPage() {
 
   const openReport = useOpenReport(periodOf(today()));
   const records = useMemo(() => hub.records.filter(r => r.studentId === id).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)), [hub.records, id]);
+  if (!hub.loaded) return <PageLoading />;
   if (!s) return <div className="page flat"><PageHead back={{ href: '/students', label: '학생 명단' }} title="학생을 찾을 수 없습니다" desc="명단에서 빠졌거나 주소가 바뀌었습니다. 학생 명단에서 다시 찾아 주세요." /></div>;
   if (formNo) return <StudentFormScreen key={`${s.id}-${formNo}`} s={s} no={formNo} part={isTrialPart(part) ? part : null} />;
   const applying = !!stageOf(s); // 입학 절차 중(보류 · 불합격 포함): 입학 절차 구역이 머리 · 여정 · 입학 서류를 대신한다

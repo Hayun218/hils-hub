@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { DATE_NAV, PICKER, type AskSpec } from '@/lib/messages';
+import { DATE_NAV, LOADING, PICKER, type AskSpec } from '@/lib/messages';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react';
 import { gradeLabel, today as todayStr } from '@/lib/rules';
 import { DOW_KO, addMonth, dateLabel, monthCells, popPlace, shiftDate } from '@/lib/dateNav';
@@ -25,6 +25,17 @@ export function PageHead({ title, desc, right, back, refs, badge }: { title: str
   );
 }
 
+/** 데이터가 오기 전 화면 자리: 제목 줄 + 본문 줄 뼈대(.page-loading, 토큰만) + 읽기용 「불러오는 중…」. 빈 화면 · "찾을 수 없습니다" 깜빡임 대신. Suspense fallback · hub.loaded 전 · 학생 화면 첫 불러오기 공통 */
+export function PageLoading() {
+  return (
+    <div className="page flat page-loading" aria-busy="true">
+      <span className="sr-only" role="status">{LOADING}</span>
+      <i className="page-loading-bar title" aria-hidden />
+      <i className="page-loading-bar" aria-hidden /><i className="page-loading-bar" aria-hidden /><i className="page-loading-bar" aria-hidden />
+    </div>
+  );
+}
+
 export function Stat({ k, v, s }: { k: string; v: ReactNode; s?: ReactNode }) {
   return (
     <div className="card stat">
@@ -32,6 +43,28 @@ export function Stat({ k, v, s }: { k: string; v: ReactNode; s?: ReactNode }) {
       <div className="v">{v}</div>
       {s && <div className="s">{s}</div>}
     </div>
+  );
+}
+
+/* ── 공통 카드 (B-61): 흰 바탕 · 1px 선 · 카드 모서리 토큰 · 그림자 없음. 머리 줄 = 카테고리(점) · 제목 · 오른쪽 actions.
+   tone = 카테고리 색 1 · 2 · 3(tokens --cat-1/2/3, BI 세 색): 카드 위 띠 + 카테고리 점. editing = 테두리 deep(제자리 편집 중).
+   학생 화면 카드(미션 · 홈 · 요청 고르기 · 졸업 요건 요약)가 이것을 쓰고, 교직원 화면도 쓸 수 있다 ── */
+export type CardTone = 1 | 2 | 3;
+export function Card({ tone, cat, title, meta, actions, editing, as: Tag = 'div', className, children, ...rest }: {
+  tone?: CardTone; cat?: ReactNode; title?: ReactNode; meta?: ReactNode; actions?: ReactNode; editing?: boolean;
+  as?: 'div' | 'li' | 'section'; className?: string; children?: ReactNode; 'aria-label'?: string;
+}) {
+  const head = cat || title || meta || actions;
+  return (
+    <Tag className={['ui-card', tone ? `cat-${tone}` : '', editing ? 'editing' : '', className || ''].filter(Boolean).join(' ')} {...rest}>
+      {head && <div className="ui-card-head">
+        {cat && <span className="ui-card-cat">{tone && <i aria-hidden />}{cat}</span>}
+        {title && <h2 className="ui-card-title">{title}</h2>}
+        {meta && <span className="ui-card-meta">{meta}</span>}
+        {actions && <span className="ui-card-actions">{actions}</span>}
+      </div>}
+      {children}
+    </Tag>
   );
 }
 
@@ -74,7 +107,7 @@ export function ListTabs<T extends string>({ items, value, onChange }: { items: 
   return (
     <div className="tabs list-tabs" role="tablist">
       {items.map(i => (
-        <button key={i.key} role="tab" aria-selected={value === i.key} aria-label={i.short ? `${i.label || i.key}${i.count !== undefined ? ` ${i.count}` : ''}` : undefined} className={`${value === i.key ? 'on' : ''}${i.count === 0 ? ' empty' : ''}`} onClick={() => onChange(i.key)}>
+        <button key={i.key} role="tab" aria-selected={value === i.key} aria-label={i.short ? `${i.label || i.key}${i.count !== undefined ? ` ${i.count}` : ''}` : undefined} className={value === i.key ? 'on' : ''} onClick={() => onChange(i.key)}>
           {i.short ? <><span className="w-only">{i.label || i.key}</span><span className="m-only" aria-hidden>{i.short}</span></> : i.label || i.key}{i.count !== undefined && <span className="tab-count">{i.count}</span>}
         </button>
       ))}

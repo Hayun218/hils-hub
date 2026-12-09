@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { useHub } from '@/lib/store';
 import { periodLabel } from '@/lib/reports';
 import ReportSheet from '@/components/ReportSheet';
-import { EmptyState } from '@/components/ui';
+import { EmptyState, PageLoading } from '@/components/ui';
 
 function PrintAll() {
   const hub = useHub();
@@ -27,5 +27,5 @@ function PrintAll() {
 }
 
 export default function PrintPage() {
-  return <Suspense><PrintAll /></Suspense>;
+  return <Suspense fallback={<PageLoading />}><PrintAll /></Suspense>;
 }

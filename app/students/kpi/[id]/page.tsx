@@ -9,13 +9,14 @@ import { useAuth } from '@/lib/auth';
 import { today } from '@/lib/rules';
 import { periodOf } from '@/lib/reports';
 import { trackOf } from '@/lib/graduation';
-import { kpiWindow } from '@/lib/quarterKpi';
+import { kpiId, kpiWindow } from '@/lib/quarterKpi';
 import { loadKpiQueue } from '@/lib/kpiQueue';
 import { hrText } from '@/lib/homeroom';
 import KpiReview from '@/components/KpiReview';
+import { PageLoading } from '@/components/ui';
 
 export default function Page() {
-  return <Suspense><KpiStudentPage /></Suspense>;
+  return <Suspense fallback={<PageLoading />}><KpiStudentPage /></Suspense>;
 }
 
 function KpiStudentPage() {
@@ -33,6 +34,7 @@ function KpiStudentPage() {
   const queue = q && q.period === period && q.ids.includes(sid) ? q.ids : [sid];
   const back = q && q.period === period ? q.back : `/students/kpi${period !== periodOf(now) ? `?period=${period}` : ''}`;
   const s = hub.students.find(x => x.id === sid);
+  if (!hub.loaded) return <PageLoading />;
   if (!s) return <div className="page flat"><p className="muted">학생을 찾을 수 없습니다.</p></div>;
   const ctxFor = (x: string) => {
     const st = hub.students.find(y => y.id === x)!;
@@ -47,6 +49,7 @@ function KpiStudentPage() {
       ctxFor={ctxFor}
       onGo={x => router.push(`/students/kpi/${encodeURIComponent(x)}?period=${period}`)}
       onBack={() => router.push(back)}
+      top={<p className="kpi-goal-line"><span className="muted">나의 목표</span> <b>{(hub.quarterKpis || []).find(x => x.id === kpiId(sid, period))?.sentence || '–'}</b></p>}
     />
   );
 }

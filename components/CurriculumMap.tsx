@@ -96,7 +96,7 @@ export default function CurriculumMap({ groups, editable, open, setOpen, saveRm,
                   {/* 칸 바탕: 비어 있는 칸은 마우스를 올리면 "+ 수업", 채워진 칸은 오른쪽 아래 "+" */}
                   {BANDS.map((b, i) => (
                     <div key={b} className={`cm-cell b${i}${filled[i] ? '' : ' empty'}`} role="cell" style={{ gridColumn: i + 2, gridRow: `1 / span ${rows}` }}>
-                      {editable && <button type="button" className="cm-add" onClick={() => add(e, b)} title={`${BAND_CLASS[b]} 수업 더하기`}>+ 수업</button>}
+                      {editable && <button type="button" className="cm-add" onClick={() => add(e, b)} title={`${BAND_CLASS[b]} 수업 추가`}>+ 수업</button>}
                     </div>
                   ))}
                   {placed.map(({ t, span, row }) => {

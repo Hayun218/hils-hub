@@ -33,8 +33,8 @@ export const ro = (w: string) => `${w}${josa(w, '으로', '로', true)}`;
  *  - 저장된 기록을 고치던 중: 변경 사항 삭제 — 저장된 기록은 그대로 (단추는 둘 다 취소 / 삭제) */
 export const ASK_DISCARD_NEW: AskSpec = { title: '작성 중인 내용을 삭제하시겠습니까?', body: '저장하지 않은 내용은 복구할 수 없습니다.', cancel: '취소', ok: '삭제', danger: true };
 export const ASK_DISCARD_EDIT: AskSpec = { title: '변경 사항을 삭제하시겠습니까?', body: '저장된 기록은 그대로 유지됩니다.', cancel: '취소', ok: '삭제', danger: true };
-export const STUDENT_ASK_DISCARD_NEW: AskSpec = { title: '쓰던 내용을 삭제할까요?', body: '저장하지 않은 내용은 복구할 수 없어요.', cancel: '취소', ok: '삭제', danger: true };
-export const STUDENT_ASK_DISCARD_EDIT: AskSpec = { title: '고친 내용을 삭제할까요?', body: '저장된 내용은 그대로예요.', cancel: '취소', ok: '삭제', danger: true };
+export const STUDENT_ASK_DISCARD_NEW: AskSpec = { title: '쓰던 내용을 삭제해요.', body: '저장하지 않은 내용은 복구할 수 없어요.', cancel: '취소', ok: '삭제', danger: true };
+export const STUDENT_ASK_DISCARD_EDIT: AskSpec = { title: '고친 내용을 삭제해요.', body: '저장된 내용은 그대로예요.', cancel: '취소', ok: '삭제', danger: true };
 export const leaveSpec = (editing: boolean, student = false): AskSpec =>
   student ? (editing ? STUDENT_ASK_DISCARD_EDIT : STUDENT_ASK_DISCARD_NEW) : editing ? ASK_DISCARD_EDIT : ASK_DISCARD_NEW;
 
@@ -45,7 +45,7 @@ export const askRemove = (what: string, o: { undoable?: boolean; extra?: string 
   cancel: '취소', ok: '삭제', danger: true,
 });
 export const studentAskRemove = (what: string, extra?: string): AskSpec => ({
-  title: `${eul(what)} 삭제할까요?`, body: ['삭제하면 복구할 수 없어요.', extra].filter(Boolean).join(' '), cancel: '취소', ok: '삭제', danger: true,
+  title: `${eul(what)} 삭제해요.`, body: ['삭제하면 복구할 수 없어요.', extra].filter(Boolean).join(' '), cancel: '취소', ok: '삭제', danger: true,
 });
 
 /** 덮어쓰기 · 다시 가져오기 · 처음 값으로 되돌리기 */
@@ -69,6 +69,8 @@ export const done = {
   locked: (what: string, verb = '확정') => `${eul(what)} ${verb}했습니다`,
 };
 export const UNDO = '실행 취소';
+/** 데이터가 오기 전 화면 자리 표시 (components/ui.tsx PageLoading) */
+export const LOADING = '불러오는 중…';
 
 // ── 휴대폰 학생 고르기 (components/ui.tsx StudentPicker) ──
 export const PICKER = {

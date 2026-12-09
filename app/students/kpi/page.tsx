@@ -12,7 +12,7 @@ import { trackOf } from '@/lib/graduation';
 import { exampleItems, kpiId, kpiWindow, quarterRate, shownStatus, staffKpi } from '@/lib/quarterKpi';
 import { kpiNow } from '@/lib/kpiTodos';
 import type { QuarterKpi, ShownStatus } from '@/lib/types';
-import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select, ask } from '@/components/ui';
+import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select, ask, PageLoading } from '@/components/ui';
 import { rowLink } from '@/components/ui';
 import { askDo } from '@/lib/messages';
 import { toast } from '@/lib/toast';
@@ -36,7 +36,7 @@ const STATUS_TEXT: Partial<Record<ShownStatus, string>> = { 미작성: '미작�
 const TAB_PARAM: Record<string, Tab> = { review: '승인 · 평가 대기', missing: '미작성 · 작성 중 · 반려', evaluate: '승인 · 평가 대기', notClosed: '진행 중' };
 
 export default function Page() {
-  return <Suspense><KpiPage /></Suspense>;
+  return <Suspense fallback={<PageLoading />}><KpiPage /></Suspense>;
 }
 
 function KpiPage() {

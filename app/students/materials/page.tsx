@@ -4,14 +4,14 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useHub } from '@/lib/store';
-import { PageHead, ClassFilter, FilterBar } from '@/components/ui';
+import { PageHead, ClassFilter, FilterBar, PageLoading } from '@/components/ui';
 import GradRecords from '@/components/GradRecords';
 import GradBulkUpload from '@/components/GradBulkUpload';
 import { readingLogDocx } from '@/lib/readingLog';
 import { downloadBlob } from '@/lib/formDocx';
 
 export default function MaterialsPage() {
-  return <Suspense><Materials /></Suspense>;
+  return <Suspense fallback={<PageLoading />}><Materials /></Suspense>;
 }
 
 function Materials() {

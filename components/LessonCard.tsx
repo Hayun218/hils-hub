@@ -86,7 +86,7 @@ export function LessonCard({ rm, tid, editable, onChange, onClose }: { rm: Roadm
                   <div className="lc-level">
                     {editable ? <input className="lc-in one lv-name" data-row={i} value={l.name} placeholder="단계 (선택)" aria-label={`${i + 1}번째 줄 단계 이름`} onChange={e => lv(i, { name: e.target.value })} /> : <b>{l.name}</b>}
                     <Text value={l.books} editable={editable} onChange={v => lv(i, { books: v })} ph="교재" />
-                    {editable && <button type="button" className="rec-del" aria-label={`${l.name || `${i + 1}번째`} 줄 빼기`} onClick={() => { const run = () => onChange(removeBookRow(rm, t.id, i)); if (l.books.trim() || own.length) setAsk({ title: `${eul(`${l.name.trim() || `${i + 1}번째`} 줄`)} 빼시겠습니까?`, body: <p className="small">작성한 교재 내용도 함께 삭제됩니다.</p>, ok: '삭제', danger: true, run }); else run(); }}>×</button>}
+                    {editable && <button type="button" className="rec-del" aria-label={`${l.name || `${i + 1}번째`} 줄 삭제`} onClick={() => { const run = () => onChange(removeBookRow(rm, t.id, i)); if (l.books.trim() || own.length) setAsk({ title: `${eul(`${l.name.trim() || `${i + 1}번째`} 줄`)} 빼시겠습니까?`, body: <p className="small">작성한 교재 내용도 함께 삭제됩니다.</p>, ok: '삭제', danger: true, run }); else run(); }}>×</button>}
                   </div>
                   {own.length > 0 && <div className="lc-own"><span className="tiny muted">이 단계만 다른 점</span>{own.map(o => (
                     <div key={o.k} className="lc-own-row"><span className="tiny">{o.label}</span><Text value={l[o.k]} editable={editable} onChange={v => lv(i, { [o.k]: v })} /></div>
@@ -103,7 +103,7 @@ export function LessonCard({ rm, tid, editable, onChange, onClose }: { rm: Roadm
       <Row label="통과 기준"><Text value={t.pass} editable={editable} onChange={v => set({ pass: v })} ph="예: 80점 이상이면 다음 단계" /></Row>
       {editable && <footer className="lc-foot">
         {ask && <ConfirmDialog title={ask.title} ok={ask.ok} danger={ask.danger} onOk={ask.run} onClose={() => setAsk(null)}>{ask.body}</ConfirmDialog>}
-        <button type="button" className="linklike small" onClick={() => setAsk({ title: `${eul(`${t.name.trim() || '이'} 수업`)} 빼시겠습니까?`, body: <p className="small">작성한 내용도 함께 삭제됩니다.</p>, ok: '삭제', danger: true, run: () => { onChange(removeTrack(rm, t.id)); onClose(); } })}>이 수업 빼기</button>
+        <button type="button" className="linklike small" onClick={() => setAsk({ title: `${eul(`${t.name.trim() || '이'} 수업`)} 삭제하시겠습니까?`, body: <p className="small">작성한 내용도 함께 삭제됩니다.</p>, ok: '삭제', danger: true, run: () => { onChange(removeTrack(rm, t.id)); onClose(); } })}>수업 삭제</button>
       </footer>}
     </section>
   );

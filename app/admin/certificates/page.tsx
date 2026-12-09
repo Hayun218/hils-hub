@@ -50,22 +50,22 @@ export default function CertificatesPage() {
           </div>}
         </>} />
       {tab !== '학교 정보' && <ListTabs items={[
-        ...(approver ? [{ key: '신청' as Tab, label: canStaff ? '신청' : '학생 신청', count: pending.length }, { key: '발급 대장' as Tab, count: ledger.length }] : []),
-        ...(!admin ? [{ key: '내 신청' as Tab, label: '내 증명서 신청' }] : []),
+        ...(approver ? [{ key: '신청' as Tab, label: canStaff ? '요청' : '학생 요청', count: pending.length }, { key: '발급 대장' as Tab, count: ledger.length }] : []),
+        ...(!admin ? [{ key: '내 신청' as Tab, label: '내 증명서 요청' }] : []),
       ]} value={tab} onChange={setTab} />}
 
       {tab === '신청' && (reqs.length ? (
         <div className="card no-line" style={{ padding: 0, overflowX: 'auto' }}>
           <table className="t t-2line m-rows">
-            <thead><tr><th>신청일</th><th>대상</th><th>종류</th><th>용도</th><th>신청한 사람</th><th>상태</th><th /></tr></thead>
+            <thead><tr><th>요청일</th><th>대상</th><th>종류</th><th>용도</th><th>요청한 사람</th><th>상태</th><th /></tr></thead>
             <tbody>{reqs.map(r => (
               <tr key={r.id}>
                 <td className="small">{r.requestedAt.slice(0, 10)}</td>
                 <td className="m-main"><b>{name(r)}</b> <span className="tiny muted">{r.teacherId ? '교직원' : '학생'}</span></td>
                 <td>{r.kind}{r.year ? ` (${r.year})` : ''}</td>
                 <td className="small">{r.purpose}{r.submitTo ? ` · ${r.submitTo}` : ''}</td>
-                <td className="small" data-label="신청">{r.requestedBy}</td>
-                <td className="m-end"><Badge tone={TONE[r.status]}>{r.status}</Badge>{r.certNo && <div className="tiny muted">{r.certNo}</div>}{r.note && <div className="tiny muted">사유: {r.note}</div>}{r.decidedBy && <div className="tiny muted">{r.decidedBy} · {r.decidedAt?.slice(5, 10).replace('-', '/')}</div>}</td>
+                <td className="small" data-label="요청">{r.requestedBy}</td>
+                <td className="m-end"><Badge tone={TONE[r.status]}>{r.status === '신청' ? '요청' : r.status}</Badge>{r.certNo && <div className="tiny muted">{r.certNo}</div>}{r.note && <div className="tiny muted">사유: {r.note}</div>}{r.decidedBy && <div className="tiny muted">{r.decidedBy} · {r.decidedAt?.slice(5, 10).replace('-', '/')}</div>}</td>
                 <td className="m-line" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{r.status === '신청' && mayDecide(r) && <>
                   <button className="btn sm" onClick={() => setIssuing(r)}>{r.studentId ? '승인 · 발급' : '발급'}</button>{' '}
                   <button className="btn sm" onClick={() => setRejecting(r)}>반려</button>
@@ -74,7 +74,7 @@ export default function CertificatesPage() {
             ))}</tbody>
           </table>
         </div>
-      ) : <EmptyState>{canStaff ? '아직 신청이 없습니다. 교직원은 마이페이지, 학생은 학생 화면에서 신청합니다.' : '아직 학생 신청이 없습니다. 학생은 학생 화면 "신청"에서 신청합니다.'}</EmptyState>)}
+      ) : <EmptyState>{canStaff ? '아직 요청이 없습니다. 교직원은 마이페이지, 학생은 학생 화면에서 요청합니다.' : '아직 학생 요청이 없습니다. 학생은 학생 화면 "요청"에서 요청합니다.'}</EmptyState>)}
       {tab === '발급 대장' && approver && <Ledger certs={ledger} />}
       {tab === '내 신청' && <MyRequests head={false} />}
       {rejecting && <RejectDialog r={rejecting} by={auth.me?.name || ''} onClose={() => setRejecting(null)} />}
@@ -110,14 +110,14 @@ function RejectDialog({ r, by, onClose }: { r: CertRequest; by: string; onClose:
     if (!note.trim()) { setErr('반려 사유를 적으세요'); noteRef.current?.focus(); return; }
     const out = rejectRequest(r, note, by, new Date().toISOString());
     if ('error' in out) { toast(out.error, 'error'); return; }
-    hub.saveCertRequest(out); toast('증명서 신청을 반려했습니다', 'ok'); onClose();
+    hub.saveCertRequest(out); toast('증명서 요청을 반려했습니다', 'ok'); onClose();
   };
   return (
     <div className="modal-bg" onClick={backdropClose(onClose)}>
       <div className="modal" onClick={e => e.stopPropagation()}>
         <h2>반려 <span className="small muted">· {who} · {r.kind}</span></h2>
-        <label className="field" style={{ marginTop: 12 }}>반려 사유 (신청한 사람에게 보입니다)
-          <textarea ref={noteRef} rows={3} value={note} onChange={e => { setNote(e.target.value); setErr(''); }} aria-invalid={!!err} placeholder="예: 제출처를 정확히 적어 다시 신청해 주세요" autoFocus />
+        <label className="field" style={{ marginTop: 12 }}>반려 사유 (요청한 사람에게 보입니다)
+          <textarea ref={noteRef} rows={3} value={note} onChange={e => { setNote(e.target.value); setErr(''); }} aria-invalid={!!err} placeholder="예: 제출처를 정확히 적어 다시 요청해 주세요" autoFocus />
           {err && <span className="field-err" role="alert">{err}</span>}
         </label>
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
@@ -145,17 +145,17 @@ function MyRequests({ head = true }: { head?: boolean }) {
   };
   return (
     <div className={head ? 'page flat' : ''}>
-      {head && <PageHead title="증명서 신청" />}
+      {head && <PageHead title="증명서 요청" />}
       {!tid ? <div className="callout">이 계정과 이어진 교직원을 찾지 못했습니다. {can(auth.me, 'accounts') ? <Link href="/admin/staff">교직원 화면</Link> : '관리자에게 교직원 화면'}에서 계정 연결을 {can(auth.me, 'accounts') ? '해 주세요' : '부탁해 주세요'}.</div> : <>
         <div className="rec-add">
           <select className="input compact" value={kind} onChange={e => setKind(e.target.value as CertKind)}>{kinds.map(k => <option key={k}>{k}</option>)}</select>
           <input className="input compact rec-add-title" value={purpose} onChange={e => setPurpose(e.target.value)} placeholder="용도 (예: 대학원 입학 전형 제출용)" />
           <input className="input compact rec-add-url" value={submitTo} onChange={e => setSubmitTo(e.target.value)} placeholder="제출처 (선택)" />
-          <button className="btn sm primary" onClick={send} disabled={!purpose.trim()}>신청</button>
+          <button className="btn sm primary" onClick={send} disabled={!purpose.trim()}>요청</button>
         </div>
         {mine.length ? <ul className="gr-list">{mine.map(r => (
-          <li key={r.id}><span className="rec-date">{r.requestedAt.slice(0, 10)}</span><span className="rec-title">{r.kind} · {r.purpose}</span><span className="rec-files"><Badge tone={TONE[r.status]}>{r.status}</Badge>{r.note && <span className="tiny muted">{r.note}</span>}</span><span /></li>
-        ))}</ul> : <EmptyState>신청한 증명서가 없습니다.</EmptyState>}
+          <li key={r.id}><span className="rec-date">{r.requestedAt.slice(0, 10)}</span><span className="rec-title">{r.kind} · {r.purpose}</span><span className="rec-files"><Badge tone={TONE[r.status]}>{r.status === '신청' ? '요청' : r.status}</Badge>{r.note && <span className="tiny muted">{r.note}</span>}</span><span /></li>
+        ))}</ul> : <EmptyState>요청한 증명서가 없습니다.</EmptyState>}
       </>}
     </div>
   );
