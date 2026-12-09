@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { DATE_NAV, PICKER, type AskSpec } from '@/lib/messages';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { gradeLabel, today as todayStr } from '@/lib/rules';
-import { DOW_KO, addMonth, dateLabel, monthCells, shiftDate } from '@/lib/dateNav';
+import { DOW_KO, addMonth, dateLabel, monthCells, popPlace, shiftDate } from '@/lib/dateNav';
+import { createPortal } from 'react-dom';
 export { dateLabel, monthCells, shiftDate } from '@/lib/dateNav';
 import type { Student } from '@/lib/types';
 import { fieldChanged, isWritingField, rebase } from '@/lib/discard';
@@ -386,9 +387,10 @@ export function CloseIcon() {
   return <svg className="icon-line md" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>;
 }
 
-/* ── 날짜 고르기 (공통 부품, 하윤 2026-12-08): ‹ [4월 21일 (수) 오늘 ▾] › ──
+/* ── 날짜 고르기 (공통 부품, 하윤 2026-12-08 · 12-09 화살표 모으기): ‹ › [4월 21일 (수) 오늘 ▾] ──
    날짜 글자는 상자 없는 글자 단추(hover · 포커스 때만 같은 크기 옅은 바탕). 폭은 --date-label-w로 고정("12월 30일 (수) 오늘" 기준)이라
-   ‹ › 와 같은 줄의 요약이 날짜에 따라 움직이지 않고, 안에서는 글자 바로 뒤에 "오늘" · ▾ 가 붙는다(왼쪽 맞춤). 다른 해는 "26. 12. 30 (화)" 짧은 꼴. 누르면 직접 만든 달력(데스크톱 = 아래 작은 판, 휴대폰 = 아래 시트).
+   ‹ › 와 같은 줄의 요약이 날짜에 따라 움직이지 않고, 안에서는 글자 바로 뒤에 "오늘" · ▾ 가 붙는다(왼쪽 맞춤). 다른 해는 "26. 12. 30 (화)" 짧은 꼴. 누르면 직접 만든 달력(데스크톱 = 아래 작은 판, 아래 공간이 모자라고 위가 더 넉넉하면 위로 · 휴대폰 = 아래 시트).
+   포커스 이동은 모두 preventScroll — 달력을 열고 닫아도 화면이 밀리지 않는다(B-14).
    max를 주면 그 뒤 날짜는 고를 수 없고 › 도 막힌다. isOff = 수업 없는 날(흐리게, lib/weeks.ts isNoClassDay를 화면이 넘긴다) */
 
 export function DateNav({ value, onChange, max, isOff, label = DATE_NAV.open }: { value: string; onChange: (d: string) => void; max?: string; isOff?: (d: string) => boolean; label?: string }) {
@@ -396,29 +398,49 @@ export function DateNav({ value, onChange, max, isOff, label = DATE_NAV.open }: 
   const [sheet, setSheet] = useState(false);
   const wrap = useRef<HTMLSpanElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<ReturnType<typeof popPlace> | null>(null);
   const now = todayStr();
   const nextOk = !max || shiftDate(value, 1) <= max;
-  const close = () => { setOpen(false); btn.current?.focus(); };
-  // 데스크톱 판: 바깥을 누르면 닫힘 (휴대폰 시트는 .modal-bg가 받는다)
+  const close = () => { setOpen(false); btn.current?.focus({ preventScroll: true }); };
+  // 데스크톱 판: document.body에 position: fixed로 그려 잘라내는 조상(.table-wrap 등)에 잘리거나 그 상자를 스크롤시키지 않는다.
+  // 열린 뒤(그리기 전) 재서 아래 공간이 모자라고 위가 더 넉넉하면 위로, 가로는 창 안으로 맞춘다 (popPlace).
+  // 재기 전 한 번은 opacity 0(visibility hidden이면 달력 첫 칸 포커스가 안 걸림). 판은 body 끝에 있어 Tab · Shift+Tab은 닫고 날짜 단추로 돌린다
+  useLayoutEffect(() => {
+    if (!open || sheet) { setPlace(null); return; }
+    const w = wrap.current?.getBoundingClientRect(), el = pop.current;
+    if (!w || !el) return;
+    const gap = parseFloat(getComputedStyle(el).getPropertyValue('--s-1')) || 0;
+    setPlace(popPlace(w, el.offsetWidth, el.offsetHeight, document.documentElement.clientWidth, window.innerHeight, gap));
+  }, [open, sheet]);
+  // 데스크톱 판: 바깥을 누르면 닫힘(판은 body에 있어 함께 검사) · 바깥이 스크롤되거나 창 크기가 바뀌면 닫힘(자리를 따라가며 흔들리지 않게)
   useEffect(() => {
     if (!open || sheet) return;
-    const down = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
+    const inside = (t: EventTarget | null) => !!t && (wrap.current?.contains(t as Node) || pop.current?.contains(t as Node));
+    const down = (e: MouseEvent) => { if (!inside(e.target)) setOpen(false); };
+    const scroll = (e: Event) => { if (!inside(e.target)) setOpen(false); };
+    const resize = () => setOpen(false);
     document.addEventListener('mousedown', down);
-    return () => document.removeEventListener('mousedown', down);
+    document.addEventListener('scroll', scroll, true);
+    window.addEventListener('resize', resize);
+    return () => { document.removeEventListener('mousedown', down); document.removeEventListener('scroll', scroll, true); window.removeEventListener('resize', resize); };
   }, [open, sheet]);
   const pick = (d: string) => { onChange(d); close(); };
   const cal = <Calendar value={value} max={max} isOff={isOff} onPick={pick} onClose={close} />;
   return (
     <span className="date-nav" ref={wrap}>
       <IconButton label={DATE_NAV.prev} onClick={() => onChange(shiftDate(value, -1))}><Chevron dir="left" /></IconButton>
+      <IconButton label={DATE_NAV.next} onClick={() => onChange(shiftDate(value, 1))} disabled={!nextOk}><Chevron dir="right" /></IconButton>
       <button ref={btn} type="button" className="date-nav-btn" aria-haspopup="dialog" aria-expanded={open} aria-label={`${label}: ${dateLabel(value, now)}`}
         onClick={() => { setSheet(window.matchMedia('(max-width: 760px)').matches); setOpen(o => !o); }}>
         <span className="date-nav-text">{dateLabel(value, now)}</span>
         {value === now && <span className="date-nav-today">{DATE_NAV.today}</span>}
         <Chevron dir="down" size="sm" />
       </button>
-      <IconButton label={DATE_NAV.next} onClick={() => onChange(shiftDate(value, 1))} disabled={!nextOk}><Chevron dir="right" /></IconButton>
-      {open && !sheet && <div className="date-pop" role="dialog" aria-label={label}>{cal}</div>}
+      {open && !sheet && createPortal(
+        <div ref={pop} className={`date-pop${place?.up ? ' up' : ''}`} role="dialog" aria-label={label}
+          onKeyDown={e => { if (e.key === 'Tab') { e.preventDefault(); close(); } }}
+          style={place ? { left: place.left, top: place.top, bottom: place.bottom } : { opacity: 0, pointerEvents: 'none' }}>{cal}</div>, document.body)}
       {open && sheet && (
         <div className="modal-bg picker-bg" onClick={backdropClose(close)}>
           <div className="picker-sheet date-sheet" role="dialog" aria-modal="true" aria-label={label}>{cal}</div>
@@ -436,8 +458,8 @@ function Calendar({ value, max, isOff, onPick, onClose }: { value: string; max?:
   const grid = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
   useEffect(() => {
-    if (!moved.current) { moved.current = true; grid.current?.querySelector<HTMLElement>(`[data-d="${focus}"]`)?.focus(); return; }
-    grid.current?.querySelector<HTMLElement>(`[data-d="${focus}"]`)?.focus();
+    if (!moved.current) { moved.current = true; grid.current?.querySelector<HTMLElement>(`[data-d="${focus}"]`)?.focus({ preventScroll: true }); return; }
+    grid.current?.querySelector<HTMLElement>(`[data-d="${focus}"]`)?.focus({ preventScroll: true });
   }, [focus, month]);
   const blocked = (d: string) => !!max && d > max;
   const nextMonthOk = !max || `${addMonth(month, 1)}-01` <= max;

@@ -224,7 +224,7 @@ table.t td { padding: var(--table-cell-pad); border-bottom: 1px solid var(--tabl
   background: var(--chip-bg); color: var(--chip-fg); font: 600 var(--chip-font); letter-spacing: var(--chip-ls);
   transition: background 0.12s, color 0.12s;
 }
-.filter-chips button:hover:not(.on) { background: var(--surface-tertiary); color: var(--fg-primary); }
+.filter-chips button:hover:not(.on) { background: var(--chip-bg-hover); color: var(--fg-primary); }
 .filter-chips button.on { background: var(--chip-bg-on); color: var(--chip-fg-on); }
 .filter-chips button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 /* 요약 한 줄 (담임 배정 등): 버튼처럼 보이지 않게 글자로만 */
@@ -820,7 +820,7 @@ table.t td { height: var(--table-row-h); padding: 0 var(--table-cell-pad); }
 .stu-seg button.on { color: var(--brand); font-weight: 700; border-bottom-color: var(--brand); } /* 학생 화면(이 묶음 밖)은 그대로 */
 .stu-seg button.on::after { background: var(--brand); }
 .list-tabs button.on .n, .tabs button.on .n { color: var(--brand); }
-:root { --chip-bg-on: var(--brand); --chip-fg-on: #fff; --brand-weak-nav: rgba(18, 64, 70, 0.12); }
+:root { --brand-weak-nav: rgba(18, 64, 70, 0.12); } /* 칩 켜짐 색은 tokens.css --chip-*-on 한 곳 */
 .chip.on, .filter-chips button.on, .class-filter button.on, .filter-chips button[aria-pressed="true"] { background: var(--brand); color: #fff; font-weight: 600; }
 .nav a.on, .stu-nav button.on { background: var(--brand-weak-nav); }
 /* 로그인 학생/교직원: 두 칸 같은 너비 위쪽 탭 */
@@ -1161,15 +1161,18 @@ table.t td { height: var(--table-row-h); padding: 0 var(--table-cell-pad); }
 }
 @media (prefers-reduced-motion: reduce) { .tab-menu { transition: none !important; } }
 
-/* ── 화면 안 탭은 밑줄 없이 색으로 (사용자 피드백 2026-12-03: 위쪽 탭과 둘 다 밑줄이라 어색) ──
-   위쪽 1단계 탭만 밑줄. 화면 안 탭(.tabs · ListTabs)은 알약 모양: 안 고른 것 회색 글자, 마우스를 올리면 옅은 회색 바탕,
-   고른 것 = 옅은 deep 바탕 + deep 굵은 글자. 탭 줄 아래 선도 없앤다. */
-.tabs, .page .tabs, .flat .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 0; padding: 0; }
-.tabs button, .flat .tabs button { height: 36px; padding: 0 14px; margin: 0; border: 0; border-bottom: 0; border-radius: 18px; background: none; color: var(--fg-tertiary); font: 600 var(--t-label1); }
-.tabs button:hover:not(.on) { background: var(--surface-tertiary); color: var(--fg-primary); }
-.tabs button.on, .flat .tabs button.on { background: var(--brand-weak-nav, rgba(18,64,70,.12)); color: var(--brand); box-shadow: none; } /* 테두리는 평소에도 0 (위 규칙). 굵기는 평소와 같은 600 — 고르면 색 · 바탕으로만 구분해 폭이 변하지 않는다 (칩과 같은 방식, 디자인 검수 묶음 1) */
+/* ── 화면 안 탭(.tabs · ListTabs) = 글자 + deep 밑줄 (하윤 2026-12-09, 예전 알약 대신) ──
+   바탕이 없는 것은 글자를 본문 시작선에: 좌우 안쪽 0(글자 = 상자), 호버는 글자색만(상자가 새로 생기지 않음),
+   고른 것 = deep 글자 + 글자 폭 deep 밑줄. 굵기는 같아 폭이 변하지 않는다. 탭 줄 아래 가는 선은 없다(구역은 여백).
+   위쪽 1단계 탭 · 학생 화면 .stu-seg는 따로(아래 #24 규칙). */
+.tabs, .page .tabs, .flat .tabs { display: flex; flex-wrap: wrap; gap: var(--tab-gap); border-bottom: 0; padding: 0; }
+.tabs button, .flat .tabs button { height: auto; padding: var(--tab-pad-y) 0; margin: 0; border: 0; border-bottom: var(--tab-underline) solid transparent; border-radius: 0; background: none; color: var(--fg-tertiary); font: 600 var(--t-label1); }
+.tabs button:hover:not(.on) { background: none; color: var(--fg-primary); }
+.tabs button.on, .flat .tabs button.on { background: none; color: var(--brand); border-bottom-color: var(--brand); box-shadow: none; }
 .tabs button::after { display: none !important; }
-.tabs.sm button { height: 32px; padding: 0 12px; font: 600 var(--t-label2); }
+.tabs.sm { gap: var(--tab-gap-sm); }
+.tabs button:focus-visible, .tabs button.on:focus-visible, .flat .tabs button:focus-visible, .flat .tabs button.on:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); border-radius: var(--r-4); } /* 탭 줄이 가로 넘김(overflow)이라 바깥 링은 잘림 → 안쪽 링 */
+.tabs.sm button { padding: var(--tab-pad-y) 0; font: 600 var(--t-label2); }
 .list-tabs button .n, .tabs button .n { margin-left: 4px; }
 .list-tabs button.empty { color: var(--fg-quaternary); }
 
@@ -1367,7 +1370,7 @@ table.t td { height: var(--table-row-h); padding: 0 var(--table-cell-pad); }
 /* 꽉 찬 deep 배지는 "고른 것"처럼 보여 쓰지 않는다 → 옅은 회색(neutral) */
 .flat .events .k-검정고시, .events .k-검정고시 { background: var(--surface-tertiary, #F4F4F5); color: var(--fg-secondary); }
 .badge.kind-core { background: var(--surface-tertiary, #F4F4F5); color: var(--fg-primary, #171719); border-color: transparent; }
-.badge.kind-core:hover { background: var(--line-secondary, #E1E2E4); }
+.badge.kind-core:hover { background: var(--surface-strong); } /* 바탕이 이미 --row-hover 값이라 한 단계 진하게 */
 /* 면담 쓰기 화면: 서식 밖(목록 버튼 · 학생 글)은 본문 시작선에 맞춘다 */
 .page.flat .paper-wrap > .paper-top, .page.flat .paper-wrap > .iv-from-req { align-self: flex-start; max-width: 820px; }
 @media screen and (max-width: 760px) {
@@ -1702,10 +1705,10 @@ table.t td { height: var(--table-row-h); padding: 0 var(--table-cell-pad); }
 .sr-q { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-left: 8px; padding: 0; vertical-align: 2px; border: 1px solid var(--line-normal, #E1E2E4); border-radius: 50%; background: none; color: var(--fg-tertiary); font: 600 12px/1 var(--font-ui); cursor: pointer; }
 .sr-q:hover, .sr-q.on { color: var(--brand); border-color: var(--brand); }
 .more-menu > label { text-align: left; padding: 8px 12px; border-radius: 8px; font-size: 14px; color: var(--ink); cursor: pointer; }
-.more-menu > label:hover { background: var(--g10); }
+.more-menu > label:hover { background: var(--row-hover); }
 /* 졸업 요건 학생 기록 (오더 M 2단계): 교사 기입 지표는 지표 칸을 눌러 확인 · 메모, 읽기 전용 구역은 접힘 */
 button.rec-ind.teach { border: 0; background: none; padding: 4px 6px; margin: -4px -6px; text-align: left; font: inherit; cursor: pointer; border-radius: 8px; }
-button.rec-ind.teach:hover, button.rec-ind.teach.on { background: var(--cn-5, #F7F7F8); }
+button.rec-ind.teach:hover, button.rec-ind.teach.on { background: var(--row-hover); }
 button.rec-ind.teach .rec-ind-label { text-decoration: underline; text-decoration-color: var(--line-normal, #E1E2E4); text-underline-offset: 3px; }
 button.rec-ind.need .rec-ind-detail { color: var(--tone-caution-fg); font-weight: 600; }
 .rec-indicators .rec-check-pop { grid-column: 1 / -1; margin: 0; padding: 8px 0; }
@@ -1748,7 +1751,7 @@ table.grad .grad-check-box { width: 0; min-width: 100%; }
 table.grad .grad-check-box .rec-check-pop { margin: 0; padding: 8px 0; border-top: 0; white-space: normal; }
 /* 학생 자료 요약의 교사 기입 칸: 보기만, 누르면 졸업 요건 현황의 그 학생 줄 */
 a.rec-ind.teach { color: inherit; text-decoration: none; padding: 4px 6px; margin: -4px -6px; border-radius: 8px; }
-a.rec-ind.teach:hover { background: var(--cn-5, #F7F7F8); }
+a.rec-ind.teach:hover { background: var(--row-hover); }
 a.rec-ind.need .rec-ind-detail { color: var(--tone-caution-fg); font-weight: 600; }
 .grad-sub { display: block; min-height: 16px; font: 400 var(--t-caption1); color: var(--fg-tertiary); white-space: nowrap; }
 /* 졸업 지표 점: --tone-* 한 벌 (components/GradMark.tsx, 반드시 5) */
@@ -1805,7 +1808,7 @@ button.rec-ind.teach::after { content: "›"; position: absolute; right: 6px; to
 /* 빈 칸에는 흐린 + 를 늘 보이게 (check R1-3: 마우스를 올려야만 보이면 누를 수 있다는 단서가 없다) */
 .cm-cell.empty .cm-add { opacity: .35; }
 .cm-cell.empty .cm-add { inset: 0; width: 100%; text-align: center; }
-.cm-cell:hover { background: var(--g10, #f5f6f6); }
+.cm-cell:hover { background: var(--row-hover); }
 .cm-cell:hover .cm-add, .cm-cell .cm-add:focus-visible { opacity: 1; }
 .cm-lesson { z-index: 1; align-self: start; display: flex; align-items: baseline; gap: 6px; min-width: 0; text-align: left; border: 1px solid transparent; background: var(--deep10, #e8f0f0); color: var(--deep); font: inherit; font-size: 14px; font-weight: 600; padding: 6px 10px; border-radius: 8px; cursor: pointer; margin-right: 64px; }
 .cm-lesson.wide { margin-right: 64px; }
@@ -2027,7 +2030,7 @@ table.t.t-2line td { height: var(--table-row-h-2); }
 .quick-merit-custom { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .quick-merit-custom .input { flex: 1; min-width: 0; }
 .quick-merit-x { flex: none; width: 32px; height: 32px; border: 0; background: none; color: var(--text-muted, #888); font-size: 18px; cursor: pointer; border-radius: 8px; }
-.quick-merit-x:hover { background: var(--bg-secondary, #F4F4F5); }
+.quick-merit-x:hover { background: var(--row-hover); }
 /* 직접 입력: 글 칸이 남는 폭, 점수는 좁은 고정 폭으로 항목 칸 안에 (check AE 반드시 2: 1512에서 점수 select가 교사 · 닫기 밑으로 넘침) */
 .quick-merit-item { min-width: 0; }
 .quick-merit-item .quick-merit-custom { flex: 1 1 0; min-width: 0; }
@@ -2228,11 +2231,11 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .rec-student { margin-left: 0; margin-right: 0; }
 }
 
-/* 휴대폰(≤760) 화면 안 탭(ListTabs · .tabs): 360 폭에서도 한 줄 — 사이 · 안쪽만 줄이고 누르는 높이 36은 그대로 */
+/* 휴대폰(≤760) 화면 안 탭(ListTabs · .tabs): 360 폭에서도 한 줄, 넘치면 가로 넘김 — 좌우 안쪽 0, 사이만 --m-tab-gap */
 @media screen and (max-width: 760px) {
   .tabs, .page .tabs, .flat .tabs { flex-wrap: nowrap; overflow-x: auto; gap: var(--m-tab-gap); scrollbar-width: none; }
   .tabs::-webkit-scrollbar { display: none; }
-  .tabs button, .flat .tabs button { flex: none; padding: 0 var(--m-tab-pad); font: 600 var(--m-tab-font); }
+  .tabs button, .flat .tabs button { flex: none; min-height: var(--m-tab-h); padding: var(--tab-pad-y) 0; font: 600 var(--m-tab-font); } /* 누르는 높이만 키움, 글자는 가운데 · 밑줄은 아래끝 */
   .list-tabs button .tab-count, .list-tabs button .n { margin-left: var(--s-1); }
 }
 /* 표 위 도구 줄(.toolbar): 위 규칙의 gap이 먹도록 flex — 이름표(종류 · 주제 · 상태)가 앞 칩에 붙어 있었다 (FilterBar와 같은 간격 24) */
@@ -2291,8 +2294,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .t td.chev::after { content: ""; display: inline-block; vertical-align: middle; width: var(--icon-sm); height: var(--icon-sm); background: currentColor; -webkit-mask: var(--chev-right) center / contain no-repeat; mask: var(--chev-right) center / contain no-repeat; }
 :root { --chev-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 6l6 6-6 6' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 
-/* 날짜 고르기 (DateNav): ‹ [날짜 글자 ▾] › — 글자 단추는 상자 없음, 폭 고정(--date-label-w) */
+/* 날짜 고르기 (DateNav): ‹ › [날짜 글자 ▾] — 화살표는 앞에 모음(하윤 12-09), 글자 단추는 상자 없음, 폭 고정(--date-label-w) */
 .date-nav { position: relative; display: inline-flex; align-items: center; gap: 0; flex: none; }
+.date-nav > .btn.icon { border-radius: var(--r-full); } /* ‹ › 호버 면은 원 */
+.date-nav > .btn.icon:first-child { margin-left: calc(-1 * var(--icon-btn-inset)); } /* ‹ 아이콘을 본문 시작선에, 호버 원은 바깥으로 (하윤 2026-12-09) */
 .date-nav-btn { box-sizing: border-box; width: var(--date-label-w); height: var(--btn-h); display: inline-flex; align-items: center; justify-content: flex-start; gap: var(--s-1); padding: 0 var(--s-2); border: 0; border-radius: var(--btn-radius); background: none; color: var(--fg-primary); font: 600 var(--t-body2); letter-spacing: var(--ls-body2); font-variant-numeric: tabular-nums; cursor: pointer; }
 @media (hover: hover) { .date-nav-btn:hover { background: var(--row-hover); } }
 .date-nav-btn[aria-expanded="true"] { background: var(--row-hover); }
@@ -2300,8 +2305,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .date-nav-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .date-nav-today { flex: none; padding: 0 var(--badge-pad-x-sm); border-radius: var(--badge-radius); background: var(--tone-neutral-bg); color: var(--fg-secondary); font: 600 var(--t-caption1); line-height: var(--badge-h-sm); }
 .date-nav-btn .icon-line { color: var(--fg-tertiary); }
-.date-pop { position: absolute; top: calc(100% + var(--s-1)); left: 50%; transform: translateX(-50%); z-index: 40; padding: var(--cal-pad); background: var(--bg-primary); border: 1px solid var(--line-secondary); border-radius: var(--r-12); box-shadow: var(--elev-lg); }
+.date-pop { position: fixed; top: 0; left: 0; z-index: 40; padding: var(--cal-pad); background: var(--bg-primary); border: 1px solid var(--line-secondary); border-radius: var(--r-12); box-shadow: var(--elev-lg); }
+.date-pop.up { top: auto; bottom: calc(100% + var(--s-1)); } /* 아래 공간이 모자라면 위로. 판은 body에 fixed + 인라인 bottom(popPlace)을 쓰므로 이 bottom 값은 쓰이지 않고 top: auto만 쓰인다 — 인수 시험이 찾는 표시 */
 .date-sheet { gap: 0; }
+.save-state { flex: none; min-width: var(--save-state-w); text-align: right; } /* 저장 상태 글자 고정 자리 (FormWorkspace) */
 /* 달력: 7 × (요일 1 + 6주) 고정 — 달을 넘겨도 판 크기 그대로 */
 .cal { display: flex; flex-direction: column; gap: var(--s-2); width: calc(7 * var(--cal-cell)); margin: 0 auto; }
 .cal-head { display: grid; grid-template-columns: var(--btn-h) 1fr var(--btn-h); align-items: center; }
@@ -2349,8 +2356,8 @@ table.t tr.quick-merit-row > td { padding: var(--s-2) 0 var(--s-3) !important; h
 .qm-box .quick-merit-custom { display: flex; align-items: center; gap: var(--s-1); }
 .qm-box .quick-merit-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--btn-h); height: var(--btn-h); border: 0; background: none; color: var(--fg-tertiary); border-radius: var(--btn-radius); cursor: pointer; }
 .qm-box .qm-pts { align-self: flex-start; }
-.qm-box .date-nav { display: flex; align-self: stretch; width: calc(100% + var(--s-2)); min-width: 0; margin-left: calc(-1 * var(--s-2)); } /* ‹ 아이콘 단추의 안쪽 여백만큼 당겨 글자 시작선을 칸과 맞춤, 상자 폭 안에서 끝난다 */
-.qm-box .date-nav-btn { flex: 1 1 0; min-width: 0; width: auto; } /* 날짜 단추 = 상자 폭 − 두 단추 (날짜가 바뀌어도 그대로) */
+.qm-box .date-nav { display: flex; align-self: stretch; width: 100%; min-width: 0; } /* ‹ 를 시작선에 당기는 것은 공통 .date-nav > :first-child 규칙 하나 (두 번 당기지 않음) */
+.qm-box .date-nav-btn { flex: 1 1 0; min-width: 0; width: auto; } /* ‹ › 뒤 날짜 단추 = 상자 폭 − 두 단추 (날짜가 바뀌어도 그대로) */
 .qm-acts { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: var(--inline-gap); }
 .qm-box .field-err { margin: 0; }
 @media screen and (max-width: 760px) {

@@ -161,7 +161,7 @@ export default function FormWorkspace({ no, md }: { no: number; md: string }) {
               <select value={cur.status} onChange={e => edit({ status: e.target.value as FormRecord['status'] })}><option>작성중</option><option>완료</option></select>
             </label>
             <div className="row" style={{ alignSelf: 'flex-end' }}>
-              <span className="tiny muted">{saved ? '저장됨' : '저장 중…'}</span>
+              <span className="tiny muted save-state">{saved ? '저장됨' : '저장 중…'}</span>
               {!f.original && <button className="btn" onClick={() => word(cur)}>Word</button>}
               <button className="btn" onClick={() => window.print()}>인쇄</button>
               <button className="btn warn" onClick={async () => { if (await ask(askRemove('이 기록'))) { hub.removeForm(cur.id); setCur(null); setMode('list'); } }}>삭제</button>

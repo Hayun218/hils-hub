@@ -21,3 +21,15 @@ export function monthCells(month: string): (string | null)[] {
 }
 export const addMonth = (month: string, n: number) => { const x = new Date(`${month}-01T00:00:00`); x.setMonth(x.getMonth() + n); return ymd(x).slice(0, 7); };
 
+/** 데스크톱 달력 판을 위로 열지 (B-14): 아래 공간(화면 높이 − 단추 아래)이 판에 필요한 높이보다 모자라고 위 공간이 더 넉넉할 때만 */
+export const popOpensUp = (top: number, bottom: number, need: number, viewH: number) => {
+  const below = viewH - bottom;
+  return below < need && top > below;
+};
+/** 데스크톱 달력 판 자리 (창 기준, position: fixed). 잘라내는 조상(.table-wrap 등) 밖 document.body에 그린다(B-14 2바퀴).
+    위/아래는 popOpensUp, 가로는 날짜 고르기 가운데 기준이되 창(0 ~ viewW) 밖으로 나가지 않게 맞춘다. 위로 열면 bottom, 아래로 열면 top을 준다 */
+export function popPlace(anchor: { top: number; bottom: number; left: number; right: number }, popW: number, popH: number, viewW: number, viewH: number, gap: number) {
+  const up = popOpensUp(anchor.top, anchor.bottom, popH + gap, viewH);
+  const left = Math.max(0, Math.min((anchor.left + anchor.right) / 2 - popW / 2, viewW - popW));
+  return up ? { up, left, bottom: viewH - anchor.top + gap } : { up, left, top: anchor.bottom + gap };
+}
