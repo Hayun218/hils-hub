@@ -9,7 +9,7 @@ import { loadCloud, pushChanged, snapshot, subscribe, uploadLocal } from './clou
 import { lateSubscription } from './realtimeChannel';
 import { applyRemote, fromStored, json, toStored } from './kv';
 import { listFiles } from './fileStore';
-import { useAuth } from './auth';
+import { TeachersCtx, useAuth } from './auth';
 import type { QuarterKpi, RecurringTask, SchoolDocument, MonthlyLog, InterviewRequest,
   HubState, Student, StudentRecord, PurchaseRequest, Teacher, RoadmapCell, ProgressReport, TimetableBlock,
   AttendanceEntry, GradeSheet, SchoolInfo, CertificateIssue, CertRequest, StudyPlan, CareerPlan, FormRecord, RoadmapDef, ReportTemplate, GedExam, SyllabusPlan, ArchiveEntry, Submission, GradCheck, GradSettings, SchoolRecordDoc, DiagnosticExam, Textbook,
@@ -425,7 +425,8 @@ export function HubProvider({ children }: { children: ReactNode }) {
     },
   }), [state, source, loaded, cloudStatus, cloudMsg]);
 
-  return <Ctx.Provider value={hub}>{children}</Ctx.Provider>;
+  // 교직원 명단을 계정 쪽에 넘겨 로그인한 나의 교직원 연결을 이름으로도 찾게 한다 (lib/auth.tsx useAuth)
+  return <Ctx.Provider value={hub}><TeachersCtx.Provider value={hub.teachers}>{children}</TeachersCtx.Provider></Ctx.Provider>;
 }
 
 export function useHub(): Hub {

@@ -50,7 +50,7 @@ export default function Dashboard() {
   });
   // 결재 대기는 회계 권한자에게만 (담임 홈에는 학생 일만)
   const waitingPurchase = can(auth.me, 'accounting') ? hub.purchases.filter(p => p.status === '신청') : [];
-  const pendingAccounts = can(auth.me, 'admin') ? auth.accounts.filter(a => a.status === '대기').length : 0;
+  const pendingAccounts = can(auth.me, 'accounts') ? auth.accounts.filter(a => a.status === '대기').length : 0;
   // 재무 (회계 권한): 미납 학생 · 확인할 입금
   const fin = financeOf(hub);
   const money = can(auth.me, 'accounting') ? {
@@ -198,8 +198,8 @@ export default function Dashboard() {
 
       <CadenceTodos students={mine.length ? mine : active} today={today} scope={mine.length ? '내 담임 학생' : '전체 재학생'} />
 
-      {HOMEROOM_ON && !me && can(auth.me, 'admin') && (
-        <p className="small muted">이 계정은 교사와 연결되어 있지 않습니다. <Link href="/admin/users">계정 · 권한</Link>에서 교사와 연결하면 내 담임 학생의 할 일이 먼저 나옵니다.</p>
+      {HOMEROOM_ON && !me && can(auth.me, 'accounts') && (
+        <p className="small muted">이 계정과 이어진 교직원을 찾지 못했습니다. <Link href="/admin/staff">교직원 화면</Link>에서 계정을 연결하면 내 담임 학생의 할 일이 먼저 나옵니다.</p>
       )}
     </div>
   );

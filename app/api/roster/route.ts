@@ -70,7 +70,8 @@ export async function GET() {
       schoolLevel: col(r, '학년').startsWith('초') ? '초등' : '중고등',
       classGroup: col(r, '반') || undefined,
       gender: gender === '남' || gender === '여' ? gender : undefined,
-      boarding: col(r, '기숙') !== '통학',
+      // 기숙 칸: '통학' → 통학, '기숙' → 기숙, 비어 있으면 반으로 (어니스트반 = 통학, 드림 · 콜링 = 기숙, 개발자 12/9). 저장된 값은 store mergeRoster가 덮지 않는다
+      boarding: col(r, '기숙') === '통학' ? false : col(r, '기숙') === '기숙' ? true : col(r, '반') !== '어니스트반',
       dutyExempt: col(r, '당번') === '제외',
       status: '재학',
       homeroom: '',

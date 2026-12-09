@@ -1111,17 +1111,19 @@ table.t td { height: var(--table-row-h); padding: 0 var(--table-cell-pad); }
   .app > .main { grid-column: 2; grid-row: 2; min-width: 0; }
   .side-collapse, .rail-expand { display: none !important; }
 }
-/* 접기 손잡이: 메뉴 오른쪽 경계선 위(위에서 24), 흰 원 28 + 가는 테두리 + 그림자, 화살표만. 접으면 16 너비 띠의 경계에 그대로 */
+/* 접기 손잡이: 펼침 = 메뉴 오른쪽 경계선 위(위에서 24), 흰 원 28 + 가는 테두리 + 그림자, 화살표만.
+   접힘 = 띠 · 경계선 없이 화면 왼쪽 끝에 아이콘만, 올렸을 때만 회색 바탕 (개발자 12/9) */
 .side-handle { display: none; }
 @media screen and (min-width: 1001px) {
-  html[data-side="collapsed"] .app { grid-template-columns: 16px minmax(0, 1fr); }
-  html[data-side="collapsed"] .app > .side { border-right-color: var(--line-secondary); padding: 0; }
+  html[data-side="collapsed"] .app { grid-template-columns: 0 minmax(0, 1fr); }
+  html[data-side="collapsed"] .app > .side { border-right: 0; padding: 0; }
   html[data-side="collapsed"] .app > .side .nav-sub { visibility: hidden; }
   .topnav-brandcell { justify-content: flex-start; }
   .side-handle { display: inline-flex; position: fixed; z-index: 25; top: calc(64px + 20px); left: calc(var(--side-w) - 14px); width: 28px; height: 28px; padding: 0; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid var(--line-primary, #E1E2E4); background: var(--bg-primary); color: var(--fg-secondary); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08); cursor: pointer; }
-  html[data-side="collapsed"] .side-handle { left: calc(16px - 14px); }
+  html[data-side="collapsed"] .side-handle { left: 0; width: var(--side-handle-collapsed-w); height: var(--side-handle-collapsed-w); border: 0; border-radius: 0 var(--r-6) var(--r-6) 0; background: transparent; box-shadow: none; color: var(--fg-tertiary); }
   html.side-anim .side-handle { transition: left .2s ease, background .12s, color .12s; }
   .side-handle:hover { background: var(--brand); border-color: var(--brand); color: #fff; }
+  html[data-side="collapsed"] .side-handle:hover { background: var(--side-handle-hover-bg); color: var(--fg-primary); }
   .side-handle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   .panel-toggle { display: none !important; }
 }
@@ -2328,7 +2330,13 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .cal-day:disabled { color: var(--fg-quaternary); cursor: default; }
 .cal-day:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .cal-day.empty { cursor: default; }
-.cal-foot { display: flex; justify-content: center; }
+.cal-foot { display: flex; justify-content: center; gap: var(--inline-gap); }
+/* 날짜 입력 칸 (DateField): 입력 칸 모양 그대로, 칸 폭은 부모 칸을 따른다(글자에 따라 흔들리지 않음). 판은 DateNav와 같은 .date-pop · .cal */
+.date-field { display: block; width: 100%; }
+.date-field-btn { width: 100%; text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.date-field-btn:disabled { cursor: default; }
+.cal-jump { display: inline-flex; justify-content: center; gap: var(--s-1); }
+.cal-jump select { width: auto; }
 .cal-today { font: 600 var(--t-label1); color: var(--brand); min-height: var(--btn-h-sm); }
 
 /* 고르기 칸 화살표 한 벌 (하윤 2026-12-08): 모든 select = 브라우저 화살표 끔 + chevron-down 하나.
@@ -2434,7 +2442,7 @@ table.t tr.quick-merit-row > td { padding: var(--s-2) 0 var(--s-3) !important; h
 .filter-chips button.empty:not(.on) { color: var(--fg-quaternary); }
 
 /* 교직원 펼침(StaffPanel): 구역 제목 + 이름표 위 · 입력 아래 격자(웹 3~4열, 휴대폰 2열), 입력은 모두 --input-h · 칸 전체 폭 */
-.staff-panel { display: flex; flex-direction: column; gap: var(--s-6); }
+.staff-panel { display: flex; flex-direction: column; padding: 0 var(--row-hover-x) var(--s-4); background: var(--surface-secondary); border-radius: 0 0 var(--row-hover-radius) var(--row-hover-radius); } /* 펼친 칸 한 덩어리: 옅은 바탕, 구역은 .staff-sec 두 단 (개발자 12/9) */
 .staff-panel h3 { margin: 0 0 var(--s-3); font: 700 var(--t-body1); color: var(--fg-primary); }
 .hr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--hr-col-min), 1fr)); gap: var(--s-4) var(--s-4); align-items: start; }
 .hr-grid > .field { min-width: 0; }
@@ -2442,5 +2450,71 @@ table.t tr.quick-merit-row > td { padding: var(--s-2) 0 var(--s-3) !important; h
 .hr-grid > .hr-wide { grid-column: 1 / -1; }
 .hr-auto { display: flex; align-items: center; height: var(--input-h); font: 400 var(--t-body2); color: var(--fg-primary); } /* 자동 값: 읽기 전용 글자, 입력 칸과 같은 높이 */
 .staff-panel-acts { display: flex; justify-content: flex-end; gap: var(--inline-gap); }
-.staff-panel-acts .btn.warn { margin-right: auto; }
+.staff-panel-acts > .linklike { margin-right: auto; align-self: center; color: var(--fg-tertiary); font: 600 var(--t-caption1); letter-spacing: var(--ls-caption1); } /* 완전 삭제: 왼쪽 흐린 글자 단추 */
 @media screen and (max-width: 760px) { .hr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4) var(--s-3); } }
+/* 교직원 펼침 구역 두 단 (개발자 12/9 가독성): 다른 ExpandItem 화면은 그대로(.staff-panel · .staff-sec에만) */
+.x-open > .staff-panel { margin: calc(-1 * var(--s-3)) calc(-1 * var(--row-hover-x)) 0; } /* 펼친 줄 머리 바로 아래에 붙여 한 덩어리로 (글자 시작선은 줄 제목과 같음) */
+.x-list > li.on:has(> .x-open > .staff-panel) > .x-row { border-radius: var(--row-hover-radius) var(--row-hover-radius) 0 0; }
+.staff-sec { display: grid; grid-template-columns: var(--staff-sec-head-w) minmax(0, var(--staff-sec-body-max)); gap: var(--s-3) var(--s-6); padding: var(--s-5) 0; }
+.staff-sec + .staff-sec { border-top: 1px solid var(--line-secondary); }
+.staff-sec-head h3 { margin: 0; }
+.staff-sec-head p { margin: var(--s-1) 0 0; font: 400 var(--t-caption1); letter-spacing: var(--ls-caption1); color: var(--fg-tertiary); }
+.staff-sec .hr-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.staff-sec .hr-grid > .hr-span2 { grid-column: span 2; }
+.staff-panel > .staff-panel-acts { padding-top: var(--s-4); border-top: 1px solid var(--line-secondary); }
+@media screen and (max-width: 760px) {
+  .staff-sec { grid-template-columns: minmax(0, 1fr); }
+  .staff-sec .hr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* 재무 화면 (B-05 범위 추가 16 · 17): 구역 사이는 --section-gap(단추와 다음 구역 제목이 붙지 않게) */
+.page.flat .fin-sections > * + * { margin-top: var(--section-gap); }
+.page.flat .fin-sections > section > h2 { margin: 0 0 var(--control-gap); }
+/* 월별 내역 머리: 왼쪽 요약 한 줄, 같은 높이 오른쪽 주요 「자동 기입」(청구는 규칙대로 자동 기록) */
+.page.flat .fin-month-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3) var(--s-6); flex-wrap: wrap; }
+.page.flat .fin-month-head .summary-line { margin: 0; }
+.page.flat .fin-month-acts { display: flex; align-items: flex-start; gap: var(--inline-gap); flex-wrap: wrap; }
+.page.flat .fin-month-acts > .small { align-self: center; }
+/* 입금 자동 기입 창: 설명 세 줄 · 파일 놓는 자리(끌어 놓기 + 「파일 선택」) */
+.dep-steps { margin: var(--s-2) 0 var(--s-4); padding-left: var(--s-5); }
+.dep-steps > li + li { margin-top: var(--s-1); }
+.dep-drop { display: flex; align-items: center; justify-content: center; gap: var(--s-3); flex-wrap: wrap; min-height: var(--s-16); padding: var(--s-4); border: 1px dashed var(--line-primary); border-radius: var(--tile-radius); background: var(--bg-secondary); }
+.dep-drop.over { border-color: var(--brand); background: var(--brand-weak); }
+.dep-file { display: inline-flex; align-items: baseline; gap: var(--s-2); }
+/* 표 합계 줄: 누를 수 없음(› · hover 없음), 위 굵은 선, 굵은 글자 */
+.page.flat table.t tr.t-sum > td { border-top: var(--table-sum-line); border-bottom: 0; font-weight: 700; color: var(--fg-primary); }
+/* 학생 수납 상세 금액표: 줄을 누르면 그 줄 아래 조정 펼침(목록 펼침 .x-open과 같은 옅은 바탕) */
+.page.flat table.t tr.row-link.on > td { background: var(--brand-weak); }
+.page.flat table.t tr.fin-adj-row > td { padding: var(--s-3) var(--row-hover-x) var(--s-5); background: var(--surface-secondary); }
+.page.flat .fin-adj > * + * { margin-top: var(--s-3); }
+.page.flat .fin-adj .disc-form { margin-bottom: 0; }
+.page.flat .fin-amount { width: var(--fin-amount-w); text-align: right; font-variant-numeric: tabular-nums; }
+.page.flat .fin-reason .input { width: var(--fin-reason-w); }
+.page.flat table.t.fin-adj-hist { width: auto; }
+/* 목록 펼침 아래쪽 「삭제」: 왼쪽 작은 흐린 글자 단추 (교직원 펼침의 완전 삭제와 같은 모양) */
+.page.flat .fin-panel-acts { display: flex; margin-top: var(--s-4); padding-top: var(--s-3); border-top: 1px solid var(--line-secondary); }
+.page.flat :is(.fin-panel-acts, .fin-adj-hist) .linklike, .page.flat .linklike.fin-del { color: var(--fg-tertiary); font: 600 var(--t-caption1); letter-spacing: var(--ls-caption1); }
+.page.flat .fin-add-form { padding: var(--s-3) 0; }
+/* 학부모 납부 안내 창: 가정 한 덩어리씩, 안내문은 옅은 바탕 글 */
+.notice-list { list-style: none; margin: var(--s-4) 0 0; padding: 0; }
+.notice-list > li { padding: var(--s-4) 0; border-top: 1px solid var(--line-tertiary); }
+.notice-text { margin: var(--s-2) 0; padding: var(--s-3); border-radius: var(--r-8); background: var(--bg-secondary); font: 400 var(--t-label1); white-space: pre-wrap; }
+/* 재무 학생 표 공통 (FinanceStudentTable · 미납 펼친 표): 이름은 학생 명단과 같은 굵기, 보조 값은 같은 칸 흐린 작은 글자 */
+.page.flat .fin-st-name { font-weight: 600; color: var(--fg-primary); }
+.page.flat .fin-month-sum { display: flex; align-items: center; gap: var(--s-3) var(--s-6); flex-wrap: wrap; }
+.page.flat .fin-month-sum .count-strip { margin: 0; }
+/* 비용표 안내: 한 줄에 한 가지 (B-05 2바퀴 P2-1) */
+.page.flat .fin-notes { margin: 0 0 var(--s-3); padding-left: var(--s-5); }
+.page.flat .fin-notes > li + li { margin-top: var(--s-1); }
+/* 창 아래 단추 줄: 오른쪽 끝 (B-05 2바퀴 P2-2, 인라인 style 대신) */
+.modal-actions.end { justify-content: flex-end; }
+/* 청구 펼침 (InvoiceEdit): 「연결된 입금」 머리는 「메모」 칸 이름과 같은 모양, 메모는 두 줄 */
+.inv-field-head { color: var(--fg-secondary); font: 600 var(--label-font); letter-spacing: var(--label-ls); margin-bottom: var(--s-1); }
+.inv-flush { margin: 0; }
+.inv-tx-list { list-style: none; margin: 0; padding: 0; }
+.inv-tx-list > li { gap: var(--s-3); }
+.field textarea.inv-memo { min-height: var(--fin-memo-h); }
+.page.flat .input.fin-text { width: 100%; max-width: var(--fin-text-w); }
+.dep-act { gap: var(--s-2); }
+/* 월별 내역 맨 아래 「확인할 입금 N건 · 확인」 흐린 한 줄, 자동 기입 창 첫 화면의 남은 확인 줄 (B-05 2바퀴 M1) */
+.page.flat .fin-check-line { display: flex; align-items: baseline; gap: var(--s-2); margin: 0; }
+.dep-pending { justify-content: space-between; gap: var(--s-3); margin: var(--s-2) 0; padding: var(--s-3); border-radius: var(--r-8); background: var(--bg-secondary); }

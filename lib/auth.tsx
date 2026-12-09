@@ -11,7 +11,8 @@
 // 운영 모드(CLOUD, lib/supabase.ts): Supabase Auth + profiles 표(supabase/hub_phase1.sql). 아이디(예: hils1103) 또는 이메일로 로그인하고,
 // 자동 관리자 진입은 없다. 관리자가 만든 계정은 첫 로그인 때 비밀번호를 바꾼다.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Account, AccountStatus, Permission } from './types';
+import type { Account, AccountStatus, Permission, StaffAccountRole, Teacher } from './types';
+import { isStaffRole, resolveTeacherId } from './permissions';
 import { CLOUD, supabase, toEmail, toLoginId } from './supabase';
 import { toast } from '@/lib/toast';
 import { passwordErrorMessage } from './passwordError';
@@ -51,6 +52,8 @@ interface Auth {
   enterAsAdmin: () => void;
   setStatus: (id: string, status: AccountStatus) => void;
   setPermissions: (id: string, permissions: Permission[]) => void;
+  /** 교직원 역할만 저장 (권한은 바꾸지 않는다) */
+  setStaffRole: (id: string, role: StaffAccountRole | undefined) => void;
   linkTeacher: (id: string, teacherId: string | undefined) => void;
   removeAccount: (id: string) => void;
 }
@@ -140,6 +143,7 @@ function LocalAuthProvider({ children }: { children: ReactNode }) {
       },
       setStatus: (id, status) => update(id, { status, approvedBy: status === '승인' ? me?.id : undefined }),
       setPermissions: (id, permissions) => update(id, { permissions }),
+      setStaffRole: (id, staffRole) => update(id, { staffRole }),
       linkTeacher: (id, teacherId) => update(id, { teacherId }),
       removeAccount: (id) => setSaved(x => ({ ...x, accounts: x.accounts.filter(a => a.id !== id) })),
     };
@@ -149,9 +153,9 @@ function LocalAuthProvider({ children }: { children: ReactNode }) {
 }
 
 /** 운영: Supabase Auth 세션 + profiles 한 줄 = 계정 */
-type ProfileRow = { id: string; login_id: string; name: string; role: 'staff' | 'student'; status: AccountStatus; permissions: string[]; teacher_id: string | null; student_id: string | null; must_change_password: boolean; approved_by: string | null; created_at: string };
+type ProfileRow = { id: string; login_id: string; name: string; role: 'staff' | 'student'; status: AccountStatus; permissions: string[]; teacher_id: string | null; student_id: string | null; must_change_password: boolean; approved_by: string | null; created_at: string; staff_role?: string | null };
 const toAccount = (p: ProfileRow): Account => ({
-  id: p.id, email: p.login_id, name: p.name, status: p.status, permissions: p.permissions as Permission[], teacherId: p.teacher_id || undefined,
+  id: p.id, email: p.login_id, name: p.name, status: p.status, permissions: p.permissions as Permission[], teacherId: p.teacher_id || undefined, staffRole: isStaffRole(p.staff_role) ? p.staff_role : undefined,
   createdAt: p.created_at, approvedBy: p.approved_by || undefined, salt: '', hash: '', role: p.role, studentId: p.student_id || undefined, mustChangePassword: p.must_change_password,
 });
 
@@ -234,6 +238,8 @@ function CloudAuthProvider({ children }: { children: ReactNode }) {
       enterAsAdmin: () => {},
       setStatus: (id, status) => patch(id, { status, approved_by: status === '승인' ? me?.id || null : null }),
       setPermissions: (id, permissions) => patch(id, { permissions }),
+      // staff_role 칸이 아직 운영 DB에 없으면(SQL 적용 전) 저장 실패 알림만 뜨고 다른 저장은 그대로 된다
+      setStaffRole: (id, role) => patch(id, { staff_role: role || null }),
       linkTeacher: (id, teacherId) => patch(id, { teacher_id: teacherId || null }),
       removeAccount: async (id) => {
         const t = (await sb.auth.getSession()).data.session?.access_token;
@@ -249,8 +255,17 @@ function CloudAuthProvider({ children }: { children: ReactNode }) {
 
 export const AuthProvider = CLOUD ? CloudAuthProvider : LocalAuthProvider;
 
+/** 교직원 명단 (HubProvider가 넣어 준다). useAuth가 로그인한 나(me)의 교직원 연결을 이름으로 찾는 데 쓴다 */
+export const TeachersCtx = createContext<Pick<Teacher, 'id' | 'name'>[]>([]);
+
+/** 계정. me.teacherId는 resolveTeacherId로 채운다: 저장된 연결이 명단에 있으면 그것, 없으면 같은 이름 교직원이 한 명일 때 그 사람
+ *  (화면에서만 읽는 값, 저장값 · 운영 DB는 바꾸지 않음). 명단이 아직 없으면(불러오는 중 · HubProvider 밖) 저장값 그대로 */
 export function useAuth(): Auth {
   const v = useContext(Ctx);
+  const teachers = useContext(TeachersCtx);
   if (!v) throw new Error('AuthProvider가 필요합니다');
-  return v;
+  const me = v.me;
+  // 계정 목록을 받아야 추정한다(다른 계정이 저장 연결한 교직원은 빼려고). 못 받으면 저장값만
+  const tid = me && me.role !== 'student' && teachers.length && v.accounts.length ? resolveTeacherId(me, teachers, v.accounts) : me?.teacherId;
+  return useMemo(() => (me && tid !== me.teacherId ? { ...v, me: { ...me, teacherId: tid } } : v), [v, me, tid]);
 }

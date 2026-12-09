@@ -7,7 +7,8 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { financeOf, useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/permissions';
-import { invoiceFor } from '@/lib/finance';
+import { entrySeason, invoiceFor, needsCommuteReason, pickEntryFee } from '@/lib/finance';
+import { COMMUTE } from '@/lib/messages';
 import type { RecordType, Student } from '@/lib/types';
 import { today, QUARTER_LABEL, age, demeritsInQuarter, gradeLabel, guidanceCount, meritsInQuarter, quarterOf, stageFor } from '@/lib/rules';
 import { backdropClose, PageHead, Badge, StatusBadge, ArtLink, EmptyState } from '@/components/ui';
@@ -77,7 +78,8 @@ function StudentPage() {
       <PageHead
         back={{ href: '/students', label: '학생 명단' }}
         title={s.name}
-        desc={<>{gradeLabel(s.birthYear)}{gradeLabel(s.birthYear).startsWith('만') ? '' : ` · ${age(s.birthYear)}세`} · {s.schoolLevel} · {s.boarding ? '기숙' : '통학'}{HOMEROOM_ON && ` · 담임 ${hub.teacherName(s.homeroom)}`}</>}
+        desc={<>{gradeLabel(s.birthYear)}{gradeLabel(s.birthYear).startsWith('만') ? '' : ` · ${age(s.birthYear)}세`} · {s.schoolLevel} · {s.boarding ? '기숙' : s.commuteReason?.reason ? `통학 (${s.commuteReason.reason})` : '통학'}
+          {needsCommuteReason(s) && <> · <button type="button" className="linklike" onClick={() => setEditing(true)}>{COMMUTE.need}</button></>}{HOMEROOM_ON && ` · 담임 ${hub.teacherName(s.homeroom)}`}</>}
         /* 입학 절차 중이면 단계 낱말(상담 · 합격 …), 아니면 학적 상태. 표시는 이름 바로 옆, 머리 오른쪽에는 단추만 (하윤 2026-12-08). 입학 절차의 주요 단추는 아래 "입학 절차" 구역 하나 (오더 AA) */
         badge={stageOf(s) ? <Badge tone={stageOf(s) === '합격' ? 'green' : stageOf(s) === '보류' || stageOf(s) === '불합격' ? 'line' : 'gold'}>{stageOf(s)}</Badge> : <StatusBadge s={s.status} />}
         right={<>
@@ -180,20 +182,18 @@ function AdmitModal({ s, onClose }: { s: Student; onClose: (done?: boolean) => v
   // 빠진 칸 = 단추는 늘 눌리고 그 칸 아래 한 줄 + 첫 빈 칸 포커스 (패턴 4-1, check 학적 권장)
   const [errs, setErrs] = useState<{ consent?: boolean; devices?: boolean; hr?: boolean }>({});
   const winRef = useRef<HTMLDivElement>(null);
-  // 입학금: 회계 권한이 있고 비용표에 "입학금"(한 번)이 있으면 이 달 청구를 같이 만든다 (기획 4-2)
+  // 입학금: 입학 처리는 청구를 직접 쓰지 않는다. 회계 담당이 수납 화면을 열 때 입학일의 시기에 맞는 항목으로 자동 기록(entryInvoices, 기한 입학일 + 30일, 학칙 제28조 제7항).
+  // 창에는 안내 한 줄만(회계 권한이 없어도 보임, 금액은 항목을 읽을 수 있을 때만)
   const auth = useAuth();
-  const fin = can(auth.me, 'accounting') ? financeOf(hub) : null;
-  const entryFee = fin?.feeItems.find(f => f.active && f.cycle === '한 번' && f.name.includes('입학'));
-  const [billFee, setBillFee] = useState(true);
+  const fin = financeOf(hub);
+  const season = entrySeason(today(), hub.calendar || []);
+  const entryFee = fin.feeItems.find(f => f.id === pickEntryFee(fin.feeItems, today(), hub.calendar || []).selected);
+  const entryAmount = entryFee ? invoiceFor({ ...s, status: '재학', classGroup: cls }, entryFee, today().slice(0, 7), fin.discounts).amount : undefined;
   const admit = () => {
     const e = { consent: !consent, devices: !devices, hr: HOMEROOM_ON && !hr }; // 담임 스위치가 꺼져 있으면 담임은 고르지 않는다 (오더 Z)
     setErrs(e);
     const first = e.consent ? 'consent' : e.devices ? 'devices' : e.hr ? 'hr' : '';
     if (first) { winRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus(); return; }
-    if (entryFee && billFee) {
-      const inv = invoiceFor({ ...s, status: '재학' }, entryFee, today().slice(0, 7), fin!.discounts);
-      hub.updateFinance(x => ({ invoices: x.invoices.some(y => y.id === inv.id) ? x.invoices : [...x.invoices, inv] }));
-    }
     hub.updateStudent(s.id, { status: '재학', consent, devicesSubmitted: devices, enLevel: en, mathLevel: math, admittedAt: today(), classGroup: cls, ...(HOMEROOM_ON ? { homeroom: hr } : {}) });
     hub.addRecord({ studentId: s.id, type: 'level', date: today(), title: `입학 레벨 확정 영어 ${en} · 수학 ${math}`, author: hr || defaultTeacher(hub.teachers, todayKst(), auth.me?.teacherId), private: false, data: { subject: '영어·수학', from: '', to: `${en} / ${math}` } });
     toast(`${s.name} 학생을 재학으로 전환했습니다`, 'ok');
@@ -217,7 +217,7 @@ function AdmitModal({ s, onClose }: { s: Student; onClose: (done?: boolean) => v
             <label className="field">반<select value={cls} onChange={e => setCls(e.target.value)}>{['어니스트반', '드림반', '콜링반'].map(c => <option key={c}>{c}</option>)}</select></label>
             {HOMEROOM_ON && <label className="field">담임<select name="hr" value={hr} aria-invalid={!!errs.hr} onChange={e => { setHr(e.target.value); setErrs({ ...errs, hr: false }); }}><option value="">고르세요</option>{homerooms.map(({ t, n }) => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())} (담임 학생 {n}명)</option>)}</select>{errs.hr && <span className="field-err" role="alert">담임을 고르세요</span>}</label>}
           </div>
-          {entryFee && <label className="check"><input type="checkbox" checked={billFee} onChange={e => setBillFee(e.target.checked)} /> {entryFee.name} 청구 만들기 ({entryFee.amount.toLocaleString('ko-KR')}원, 수납에 바로 보입니다)</label>}
+          <p className="small muted">{entryAmount !== undefined ? `입학금 ${entryAmount.toLocaleString('ko-KR')}원(${season === '시즌' ? '입학 시즌' : '시즌 밖'})은` : '입학금은'} 입학일부터 30일 이내에 납부합니다.</p>
         </div>
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 18 }}>
           <button className="btn" onClick={() => onClose()}>취소</button>

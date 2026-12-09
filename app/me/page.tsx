@@ -51,7 +51,7 @@ export default function MyPage() {
           {HOMEROOM_ON && <><dt>담임</dt><dd>{teacher?.homeroomFor ? `${teacher.homeroomFor} 담임 · 학생 ${homeroom.length}명` : <span className="muted">-</span>}</dd></>}
           <dt>과목</dt><dd>{teacher?.subjects.join(', ') || <span className="muted">-</span>}</dd>
         </dl>
-        {!teacher && <p className="small muted">교사 명단과 연결되어 있지 않습니다. 관리자가 계정 화면에서 연결하면 {HOMEROOM_ON ? '담임 · 과목' : '과목'}이 보입니다.</p>}
+        {!teacher && <p className="small muted">이 계정과 이어진 교직원을 찾지 못했습니다. {can(auth.me, 'accounts') ? <><Link href="/admin/staff">교직원 화면</Link>에서 계정을 연결해 주세요.</> : '관리자에게 교직원 화면에서 계정 연결을 부탁해 주세요.'}</p>}
       </section>
 
       <section className="me-sec">

@@ -89,4 +89,15 @@ export const DATE_NAV = {
   nextMonth: '다음 달',
   today: '오늘',
   close: '닫기',
+  clear: '지우기',
+  year: '해',
+  month: '달',
+};
+
+/** 통학 사유 (B-05: 드림 · 콜링 학생이 통학이면 학생 정보 수정에서 받는다, 학칙 제23조 기숙사제) */
+export const COMMUTE = {
+  label: '통학 사유',
+  file: '근거 파일 (선택, PDF · 이미지)',
+  need: '통학 사유를 적어 주세요.',
+  fileErr: 'PDF나 이미지 파일만 올릴 수 있습니다.',
 };

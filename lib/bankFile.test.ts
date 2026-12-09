@@ -57,3 +57,14 @@ test('readXlsxRows: 첫 시트 · 공유 문자열', async () => {
   const buf = await zip.generateAsync({ type: 'arraybuffer' });
   assert.deepEqual(await readXlsxRows(buf), [['거래일자', '', '입금'], ['2027-03-05', '김하윤', '300000']]);
 });
+
+test('입금 칸만 있는 입금 내역: 다시 올리면 새 입금 0건, 금액 + 구분 파일은 예전처럼 (B-05 범위 추가 16)', () => {
+  const rows = [['거래일자', '입금자명', '입금액'], ['2027-02-10', '가상보호자', '100,000'], ['2027-02-11', '가상둘', '50000']];
+  const first = rowsToTx(rows, '운영 계좌', 'a');
+  assert.equal(first.length, 2);
+  assert.ok(first.every(t => t.outAmount === 0));
+  const again = mergeTx(first, rowsToTx(rows, '운영 계좌', 'b'));
+  assert.equal(again.added, 0);
+  const kind = rowsToTx([['거래일', '구분', '거래금액', '적요'], ['2027-02-10', '출금', '3000', '가상'], ['2027-02-11', '입금', '7000', '가상']], '운영 계좌', 'x');
+  assert.deepEqual(kind.map(t => [t.inAmount, t.outAmount]), [[0, 3000], [7000, 0]]);
+});

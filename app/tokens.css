@@ -79,6 +79,8 @@
 :root {
   /* 사이드 메뉴 */
   --side-w: 240px;
+  --side-handle-collapsed-w: 24px;          /* 메뉴를 접었을 때 왼쪽 끝 손잡이(아이콘만) 너비 · 높이, 띠 · 경계선 없음 (B-05 범위 추가 12) */
+  --side-handle-hover-bg: var(--surface-secondary);
   --nav-font: var(--t-body2);        --nav-ls: var(--ls-body2);        /* 메뉴 항목 15px */
   --nav-sub-font: var(--t-label1);   --nav-sub-ls: var(--ls-label1);   /* 셋째 단계 메뉴 14px */
   --nav-group-font: var(--t-label2); --nav-group-ls: var(--ls-label2); /* 묶음 이름 13px */
@@ -136,6 +138,10 @@
   --table-head-font: var(--t-label2); --table-head-ls: var(--ls-label2);
   --table-cell-pad: 16px;
   --table-head-h: 40px; --table-row-h: 52px;   /* 표 머리 · 한 줄 (DESIGN 0.5) */
+  --table-sum-line: 2px solid var(--line-primary); /* 표 합계 줄 위 굵은 선 (누를 수 없는 줄) */
+  --fin-amount-w: 120px; --fin-reason-w: 200px;  /* 재무 한 줄 양식: 금액 · 사유 칸 */
+  --fin-text-w: 480px;        /* 재무 긴 글 한 줄 칸 (납부 안내) */
+  --fin-memo-h: 64px;         /* 청구 메모: 두 줄 높이 */
   --table-row-h-2: 64px;
   --table-group-gap: 16px;                       /* 묶음 머리가 있는 표: 묶음 사이 여백 (선 없음) */
   --mark-cell: 24px;                             /* 표 안 점 칸(누르는 칸 · 그냥 칸 같은 크기) */                         /* 값 아래 작은 글이 한 줄 더 있는 표 (졸업 요건 현황) */
@@ -191,6 +197,8 @@
   --qm-pts-w: 96px; --qm-num-w: 72px;  /* 생활 기록 입력 상자: 점수 고르기 · 점수 숫자 칸 폭 */
   --m-row-h: 52px;              /* 휴대폰 목록 한 줄 높이 (학생 고르기 목록 등) */
   --hr-col-min: 200px;          /* 교직원 인사 기록 격자 칸 최소 폭 (웹 3~4열) */
+  --staff-sec-head-w: 200px;    /* 교직원 펼침 구역 왼쪽 단(제목 + 설명) 폭 */
+  --staff-sec-body-max: 720px;  /* 교직원 펼침 오른쪽 칸 격자 최대 폭 (읽을 폭, 3열) */
   --score-col-w: 96px;          /* 성적 점수 칸 폭 (점수 입력 칸 72 + 칸 안쪽) */
 
   /* 휴대폰 · 태블릿 메뉴 서랍(.nav-full): 큰 묶음 > 세부 (하윤 2026-12-08: 세부가 더 커 보였음) */

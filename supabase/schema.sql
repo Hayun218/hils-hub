@@ -37,6 +37,7 @@ create table if not exists students (
   birth_year int not null,
   school_level text not null check (school_level in ('초등', '중고등')),
   boarding boolean not null default true,
+  commute_reason jsonb,                          -- 중등 이상 통학 사유 {reason, fileId, fileName, at, by}
   status text not null default '문의' check (status in ('문의', '체험입학', '재학', '졸업', '퇴교')),
   admission jsonb,                              -- 입학 진행 {stage 문의·상담·체험·합격·보류·불합격, inquiredAt, consultAt, trialFrom, trialTo(체험 끝), decidedAt, source, note, consults[{id, date, time, by, attendees[], traits, attitude, family}]}
   history jsonb not null default '[]',          -- 학적 이력 [{date, status, note}]
@@ -454,7 +455,8 @@ create table if not exists school_info (
   history text,                                 -- 연혁 (증명서 아래)
   seal_file text,                               -- 직인 이미지 (Storage 경로)
   cert_issued_before jsonb not null default '{}', -- 연도 → 시스템 전에 그해 낸 마지막 번호
-  fiscal_start_month int not null default 1 check (fiscal_start_month between 1 and 12) -- 회계 연도 시작 달 (결정 대기)
+  fiscal_start_month int not null default 1 check (fiscal_start_month between 1 and 12), -- 회계 연도 시작 달 (결정 대기)
+  payment_notice text                           -- 납부 안내 문구(계좌 · 예금주)
 );
 create table if not exists certificates (
   id uuid primary key default gen_random_uuid(),
@@ -579,8 +581,11 @@ create table if not exists fee_items (          -- 비용표: 등록금 · 입�
   cycle text not null check (cycle in ('한 번', '매월', '쿼터', '학기')),
   due_day int not null default 10,
   class_amounts jsonb,                          -- 반 이름 → 금액
+  student_amounts jsonb,                        -- 학생별 금액 조정 [{studentId, amount, from(YYYY-MM), reason, by, at}]
   boarding_only boolean not null default false,
-  active boolean not null default true
+  entry_season text check (entry_season in ('시즌', '시즌 밖')), -- 한 번 항목의 입학 시기 (null = 구분 없음)
+  active boolean not null default true,
+  active_from text                              -- 사용을 켠 달 YYYY-MM (자동 청구 시작)
 );
 create table if not exists discounts (          -- 감면: 형제 · 장학
   id text primary key,
@@ -603,12 +608,14 @@ create table if not exists invoices (           -- 학생별 청구 (비용 × �
   due date not null,
   status text not null check (status in ('청구', '일부', '납부', '면제', '취소')),
   tx_ids text[] not null default '{}',
-  note text
+  note text,
+  notices jsonb                                 -- 납부 안내 보낸 기록 [{at, by, channel}]
 );
 create table if not exists bank_tx (            -- 은행 거래 (거래내역 파일 올리기). id는 내용으로 만든 값
   id text primary key,
   account text not null,
   date date not null,
+  time text,                                    -- 거래 시각 HH:MM(:SS), 파일에 있을 때만
   in_amount int not null default 0,
   out_amount int not null default 0,
   memo text not null default '',

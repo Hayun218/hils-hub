@@ -13,6 +13,7 @@ import { backdropClose, PageHead, Badge, StatusBadge, ArtLink, ListTabs, FilterB
 import { rowLink } from '@/components/ui';
 import { optionLabel, pickable } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
+import { defaultBoarding } from '@/lib/finance';
 
 // 탭은 셋 (오더 M 2단계, check 목록 2 D-1): 전체 = 재학 + 재학 아님(졸업 · 퇴교). 문의 · 체험입학은 입학 화면에서 보고,
 // 이름 검색으로만 명단에서도 찾아진다 (check R1: 탭 수가 맞게)
@@ -125,12 +126,13 @@ function AddStudent({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const [name, setName] = useState('');
   const [birthYear, setBirthYear] = useState(2013);
-  const [boarding, setBoarding] = useState(true);
+  const [boardingSet, setBoarding] = useState<boolean | null>(null);
   const [homeroom, setHomeroom] = useState('');
   const [guardian, setGuardian] = useState('');
   const [phone, setPhone] = useState('');
   const [status, setStatus] = useState<StudentStatus>('체험입학');
   const schoolLevel: SchoolLevel = schoolLevelOf(birthYear);
+  const boarding = boardingSet ?? defaultBoarding(schoolLevel); // 손으로 바꾸기 전에는 학교급 기본값(초등 = 통학)
   const teachers = homeroomCandidates(hub.teachers);
 
   // 빠진 칸이면 단추는 늘 눌리고 칸 아래 한 줄 + 그 칸 포커스 (오더 U 패턴 4-1, check 1차 (11))

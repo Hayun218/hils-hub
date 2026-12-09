@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { DATE_NAV, PICKER, type AskSpec } from '@/lib/messages';
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react';
 import { gradeLabel, today as todayStr } from '@/lib/rules';
 import { DOW_KO, addMonth, dateLabel, monthCells, popPlace, shiftDate } from '@/lib/dateNav';
 import { createPortal } from 'react-dom';
@@ -125,12 +125,13 @@ export function IconButton({ label, onClick, children, size, disabled, expanded 
 export type Tone = 'ok' | 'caution' | 'danger' | 'neutral';
 
 /** 수 요약 한 줄: "출석 18 · 지각 1 · 결석 0 …". 수가 0이 아닐 때만 그 상태의 색 점과 숫자 색을 쓴다 (상자·알약 없음) */
-export function CountStrip({ items }: { items: { label: string; n: number; tone?: Tone }[] }) {
+/** text = 숫자 대신 보일 글(금액 등, 예: 1,000원). 색 · 0 흐림은 n으로 정한다 */
+export function CountStrip({ items }: { items: { label: string; n: number; tone?: Tone; text?: string }[] }) {
   return (
     <div className="count-strip">
       {items.map(i => (
         <span key={i.label} className={`count-item ${i.n ? `t-${i.tone || 'neutral'}` : 'zero'}`}>
-          <span className="count-label">{i.label}</span><b>{i.n}</b>
+          <span className="count-label">{i.label}</span><b>{i.text ?? i.n}</b>
         </span>
       ))}
     </div>
@@ -140,14 +141,16 @@ export function CountStrip({ items }: { items: { label: string; n: number; tone?
 /* ── 펼침 목록 (Select) ──
    여러 값 중 하나를 고르는 "기간·버전·대상" (학년도, 쿼터, 회차, 학생)은 가로 토글이 아니라 펼침 목록으로 고른다.
    값이 늘어나도 자리가 그대로이고, 지금 고른 값 하나만 보여서 화면이 조용하다. */
-export function Select<T extends string | number>({ value, onChange, options, label, title }: {
-  value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label?: string; title?: string;
+/** placeholder: 아직 고르지 않았을 때(value가 options에 없을 때, 보통 '') 닫힌 칸에만 보이는 자리 글자 — 펼친 목록에는 나오지 않는다("선택", 개발자 12/9) */
+export function Select<T extends string | number>({ value, onChange, options, label, title, placeholder }: {
+  value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label?: string; title?: string; placeholder?: string;
 }) {
   return (
     <label className="pick" title={title}>
       {label && <span className="pick-label">{label}</span>}
       <select value={String(value)} aria-label={label || title}
         onChange={e => { const o = options.find(x => String(x.value) === e.target.value); if (o) onChange(o.value); }}>
+        {placeholder && <option value="" disabled hidden>{placeholder}</option>}
         {options.map(o => <option key={String(o.value)} value={String(o.value)}>{o.label}</option>)}
       </select>
     </label>
@@ -394,25 +397,66 @@ export function CloseIcon() {
    max를 주면 그 뒤 날짜는 고를 수 없고 › 도 막힌다. isOff = 수업 없는 날(흐리게, lib/weeks.ts isNoClassDay를 화면이 넘긴다) */
 
 export function DateNav({ value, onChange, max, isOff, label = DATE_NAV.open }: { value: string; onChange: (d: string) => void; max?: string; isOff?: (d: string) => boolean; label?: string }) {
-  const [open, setOpen] = useState(false);
-  const [sheet, setSheet] = useState(false);
   const wrap = useRef<HTMLSpanElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
-  const pop = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<ReturnType<typeof popPlace> | null>(null);
+  const dp = useDatePop(wrap, btn);
   const now = todayStr();
   const nextOk = !max || shiftDate(value, 1) <= max;
+  const pick = (d: string) => { onChange(d); dp.close(); };
+  return (
+    <span className="date-nav" ref={wrap}>
+      <IconButton label={DATE_NAV.prev} onClick={() => onChange(shiftDate(value, -1))}><Chevron dir="left" /></IconButton>
+      <IconButton label={DATE_NAV.next} onClick={() => onChange(shiftDate(value, 1))} disabled={!nextOk}><Chevron dir="right" /></IconButton>
+      <button ref={btn} type="button" className="date-nav-btn" aria-haspopup="dialog" aria-expanded={dp.open} aria-label={`${label}: ${dateLabel(value, now)}`}
+        onClick={dp.toggle}>
+        <span className="date-nav-text">{dateLabel(value, now)}</span>
+        {value === now && <span className="date-nav-today">{DATE_NAV.today}</span>}
+        <Chevron dir="down" size="sm" />
+      </button>
+      {dp.layer(`date-pop${dp.up ? ' up' : ''}`, label, <Calendar value={value} max={max} isOff={isOff} onPick={pick} onClose={dp.close} />)}
+    </span>
+  );
+}
+
+/** 날짜 입력 칸 (양식용, B-05): 입력 칸 모양 + 짧은 글자 "2027. 4. 21.", 비면 흐린 "날짜 고르기". 누르면 DateNav와 같은 달력 판(useDatePop · Calendar)이
+ *  열리고, 머리에서 해 · 달을 바로 고른다(생년월일처럼 먼 해). 판 안 「지우기」로 비운다(onChange('')). disabled면 열리지 않는다 */
+export function DateField({ value, onChange, disabled, min, max, placeholder = DATE_NAV.open, 'aria-label': ariaLabel, title }: {
+  value: string; onChange: (d: string) => void; disabled?: boolean; min?: string; max?: string; placeholder?: string; 'aria-label'?: string; title?: string;
+}) {
+  const wrap = useRef<HTMLSpanElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const dp = useDatePop(wrap, btn);
+  const pick = (d: string) => { onChange(d); dp.close(); };
+  const text = value ? `${Number(value.slice(0, 4))}. ${Number(value.slice(5, 7))}. ${Number(value.slice(8, 10))}.` : '';
+  const label = ariaLabel || placeholder;
+  return (
+    <span className="date-field" ref={wrap}>
+      <button ref={btn} type="button" className="input date-field-btn" disabled={disabled} title={title} aria-haspopup="dialog" aria-expanded={dp.open}
+        aria-label={`${label}: ${text || '비어 있음'}`} onClick={() => { if (!disabled) dp.toggle(); }}>
+        {text ? <span>{text}</span> : <span className="muted">{placeholder}</span>}
+      </button>
+      {!disabled && dp.layer(`date-pop${dp.up ? ' up' : ''}`, label, <Calendar value={value} min={min} max={max} jump onPick={pick} onClose={dp.close} onClear={value ? () => pick('') : undefined} />)}
+    </span>
+  );
+}
+
+/** 달력 판 열기 · 자리 · 닫기 (DateNav · DateField 공통). 데스크톱 판은 document.body에 position: fixed로 그려 잘라내는 조상(.table-wrap 등)에
+ *  잘리거나 그 상자를 스크롤시키지 않는다. 열린 뒤(그리기 전) 재서 아래 공간이 모자라고 위가 더 넉넉하면 위로, 가로는 창 안으로 맞춘다 (popPlace).
+ *  재기 전 한 번은 opacity 0(visibility hidden이면 달력 첫 칸 포커스가 안 걸림). 판은 body 끝에 있어 Tab · Shift+Tab은 닫고 여는 단추로 돌린다 */
+function useDatePop(wrap: RefObject<HTMLElement | null>, btn: RefObject<HTMLButtonElement | null>) {
+  const [open, setOpen] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const pop = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<ReturnType<typeof popPlace> | null>(null);
   const close = () => { setOpen(false); btn.current?.focus({ preventScroll: true }); };
-  // 데스크톱 판: document.body에 position: fixed로 그려 잘라내는 조상(.table-wrap 등)에 잘리거나 그 상자를 스크롤시키지 않는다.
-  // 열린 뒤(그리기 전) 재서 아래 공간이 모자라고 위가 더 넉넉하면 위로, 가로는 창 안으로 맞춘다 (popPlace).
-  // 재기 전 한 번은 opacity 0(visibility hidden이면 달력 첫 칸 포커스가 안 걸림). 판은 body 끝에 있어 Tab · Shift+Tab은 닫고 날짜 단추로 돌린다
+  const toggle = () => { setSheet(window.matchMedia('(max-width: 760px)').matches); setOpen(o => !o); };
   useLayoutEffect(() => {
     if (!open || sheet) { setPlace(null); return; }
     const w = wrap.current?.getBoundingClientRect(), el = pop.current;
     if (!w || !el) return;
     const gap = parseFloat(getComputedStyle(el).getPropertyValue('--s-1')) || 0;
     setPlace(popPlace(w, el.offsetWidth, el.offsetHeight, document.documentElement.clientWidth, window.innerHeight, gap));
-  }, [open, sheet]);
+  }, [open, sheet, wrap]);
   // 데스크톱 판: 바깥을 누르면 닫힘(판은 body에 있어 함께 검사) · 바깥이 스크롤되거나 창 크기가 바뀌면 닫힘(자리를 따라가며 흔들리지 않게)
   useEffect(() => {
     if (!open || sheet) return;
@@ -424,48 +468,57 @@ export function DateNav({ value, onChange, max, isOff, label = DATE_NAV.open }: 
     document.addEventListener('scroll', scroll, true);
     window.addEventListener('resize', resize);
     return () => { document.removeEventListener('mousedown', down); document.removeEventListener('scroll', scroll, true); window.removeEventListener('resize', resize); };
-  }, [open, sheet]);
-  const pick = (d: string) => { onChange(d); close(); };
-  const cal = <Calendar value={value} max={max} isOff={isOff} onPick={pick} onClose={close} />;
-  return (
-    <span className="date-nav" ref={wrap}>
-      <IconButton label={DATE_NAV.prev} onClick={() => onChange(shiftDate(value, -1))}><Chevron dir="left" /></IconButton>
-      <IconButton label={DATE_NAV.next} onClick={() => onChange(shiftDate(value, 1))} disabled={!nextOk}><Chevron dir="right" /></IconButton>
-      <button ref={btn} type="button" className="date-nav-btn" aria-haspopup="dialog" aria-expanded={open} aria-label={`${label}: ${dateLabel(value, now)}`}
-        onClick={() => { setSheet(window.matchMedia('(max-width: 760px)').matches); setOpen(o => !o); }}>
-        <span className="date-nav-text">{dateLabel(value, now)}</span>
-        {value === now && <span className="date-nav-today">{DATE_NAV.today}</span>}
-        <Chevron dir="down" size="sm" />
-      </button>
-      {open && !sheet && createPortal(
-        <div ref={pop} className={`date-pop${place?.up ? ' up' : ''}`} role="dialog" aria-label={label}
-          onKeyDown={e => { if (e.key === 'Tab') { e.preventDefault(); close(); } }}
-          style={place ? { left: place.left, top: place.top, bottom: place.bottom } : { opacity: 0, pointerEvents: 'none' }}>{cal}</div>, document.body)}
-      {open && sheet && (
-        <div className="modal-bg picker-bg" onClick={backdropClose(close)}>
-          <div className="picker-sheet date-sheet" role="dialog" aria-modal="true" aria-label={label}>{cal}</div>
-        </div>
-      )}
-    </span>
-  );
+  }, [open, sheet, wrap]);
+  /** 판 그리기: 데스크톱 = body에 fixed 판, 휴대폰 = 아래 시트 */
+  const layer = (className: string, label: string, cal: ReactNode) => <>
+    {open && !sheet && createPortal(
+      <div ref={pop} className={className} role="dialog" aria-label={label}
+        onKeyDown={e => { if (e.key === 'Tab') { e.preventDefault(); close(); } }}
+        style={place ? { left: place.left, top: place.top, bottom: place.bottom } : { opacity: 0, pointerEvents: 'none' }}>{cal}</div>, document.body)}
+    {open && sheet && (
+      <div className="modal-bg picker-bg" onClick={backdropClose(close)}>
+        <div className="picker-sheet date-sheet" role="dialog" aria-modal="true" aria-label={label}>{cal}</div>
+      </div>
+    )}
+  </>;
+  return { open, up: !!place?.up, toggle, close, layer };
 }
 
 /** 월 달력 (DateNav 안): 머리 "2027년 4월" + ‹ ›, 요일 줄, 6주 칸. 화살표 키로 날짜 이동 · Enter 고르기 · Esc 닫기 */
-function Calendar({ value, max, isOff, onPick, onClose }: { value: string; max?: string; isOff?: (d: string) => boolean; onPick: (d: string) => void; onClose: () => void }) {
+function Calendar({ value, min, max, isOff, jump, onPick, onClose, onClear }: {
+  value: string; min?: string; max?: string; isOff?: (d: string) => boolean; onPick: (d: string) => void; onClose: () => void;
+  jump?: boolean; // 머리에서 해 · 달 바로 고르기 (DateField)
+  onClear?: () => void; // 값 지우기 (DateField, 값 있을 때만)
+}) {
   const now = todayStr();
-  const [month, setMonth] = useState(value.slice(0, 7));
-  const [focus, setFocus] = useState(value);
+  const start = value || (max && now > max ? max : min && now < min ? min : now);
+  const [month, setMonth] = useState(start.slice(0, 7));
+  const [focus, setFocus] = useState(start);
   const grid = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
+  const keepFocus = useRef(false); // 해 · 달 고르기 뒤에는 포커스를 고르기 칸에 둔다
   useEffect(() => {
+    if (keepFocus.current) { keepFocus.current = false; return; }
     if (!moved.current) { moved.current = true; grid.current?.querySelector<HTMLElement>(`[data-d="${focus}"]`)?.focus({ preventScroll: true }); return; }
     grid.current?.querySelector<HTMLElement>(`[data-d="${focus}"]`)?.focus({ preventScroll: true });
   }, [focus, month]);
-  const blocked = (d: string) => !!max && d > max;
+  const blocked = (d: string) => (!!max && d > max) || (!!min && d < min);
   const nextMonthOk = !max || `${addMonth(month, 1)}-01` <= max;
+  const prevMonthOk = !min || `${month}-31` >= min;
+  // 해 · 달 고르기: 고른 달로 넘기고 포커스도 그 달 같은 날(없으면 말일)로
+  const jumpTo = (ym: string) => {
+    keepFocus.current = true;
+    setMonth(ym);
+    const last = monthCells(ym).filter(Boolean).pop()!;
+    const d = `${ym}-${focus.slice(8)}`;
+    setFocus(d > last ? last : d);
+  };
+  const yearNow = Number(now.slice(0, 4));
+  const years = jump ? Array.from({ length: (max ? Number(max.slice(0, 4)) : yearNow + 10) - (min ? Number(min.slice(0, 4)) : 1940) + 1 }, (_, i) => (max ? Number(max.slice(0, 4)) : yearNow + 10) - i) : [];
   const onKey = (e: ReactKeyboardEvent) => {
     const step: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); return; }
+    if ((e.target as HTMLElement).tagName === 'SELECT') return; // 해 · 달 고르기 칸의 화살표는 그 칸 몫
     if (!(e.key in step)) return;
     e.preventDefault();
     const d = shiftDate(focus, step[e.key]);
@@ -476,8 +529,13 @@ function Calendar({ value, max, isOff, onPick, onClose }: { value: string; max?:
   return (
     <div className="cal" onKeyDown={onKey}>
       <div className="cal-head">
-        <IconButton label={DATE_NAV.prevMonth} onClick={() => setMonth(addMonth(month, -1))}><Chevron dir="left" /></IconButton>
-        <b className="cal-title" aria-live="polite">{y}년 {m}월</b>
+        <IconButton label={DATE_NAV.prevMonth} onClick={() => setMonth(addMonth(month, -1))} disabled={!prevMonthOk}><Chevron dir="left" /></IconButton>
+        {jump ? (
+          <span className="cal-title cal-jump">
+            <select className="input compact" aria-label={DATE_NAV.year} value={y} onChange={e => jumpTo(`${e.target.value}-${String(m).padStart(2, '0')}`)}>{(years.includes(y) ? years : [y, ...years]).map(n => <option key={n} value={n}>{n}년</option>)}</select>
+            <select className="input compact" aria-label={DATE_NAV.month} value={m} onChange={e => jumpTo(`${y}-${String(e.target.value).padStart(2, '0')}`)}>{Array.from({ length: 12 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n}월</option>)}</select>
+          </span>
+        ) : <b className="cal-title" aria-live="polite">{y}년 {m}월</b>}
         <IconButton label={DATE_NAV.nextMonth} onClick={() => setMonth(addMonth(month, 1))} disabled={!nextMonthOk}><Chevron dir="right" /></IconButton>
       </div>
       <div className="cal-grid" role="grid" ref={grid}>
@@ -491,6 +549,7 @@ function Calendar({ value, max, isOff, onPick, onClose }: { value: string; max?:
       </div>
       <div className="cal-foot">
         <button type="button" className="linklike cal-today" onClick={() => onPick(max && now > max ? max : now)}>{DATE_NAV.today}</button>
+        {onClear && <button type="button" className="linklike cal-clear" onClick={onClear}>{DATE_NAV.clear}</button>}
       </div>
     </div>
   );

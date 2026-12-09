@@ -26,6 +26,7 @@ export interface Student {
   birthYear: number;
   schoolLevel: SchoolLevel;
   boarding: boolean; // 기숙 여부
+  commuteReason?: { reason: string; fileId?: string; fileName?: string; at: string; by: string }; // 중등 이상(드림 · 콜링) 통학 사유 (B-05, 기숙으로 바꿔도 지우지 않음)
   status: StudentStatus;
   homeroom: string; // 예전 담임 교사 id. 담임 제도는 없앴다(오더 Z, 2026-12-08) — 저장 값만 남기고 읽지 않는다. 학생별 면담 교사를 나누게 되면 되살릴 수 있다
   enLevel?: string; // EN-E · EN-MH · EN-B · EN-A
@@ -157,6 +158,7 @@ export interface SchoolInfo {
   sealFileId?: string; // 직인 이미지 (파일 저장소, 저장소에는 올리지 않는다)
   certIssuedBefore?: Record<string, number>; // 연도 → 이 시스템 전에 그해 이미 낸 마지막 번호 (예: { '2026': 3 } → 다음은 0004)
   fiscalStartMonth?: number; // 회계 연도 시작 달 1–12 (없으면 1월 = 달력 해, 결정 대기라 화면 칸 없음)
+  paymentNotice?: string; // 납부 안내 문구(계좌 · 예금주), 학부모 안내문 끝에 붙는다. 실제 계좌는 화면에서만 넣는다
 }
 /** 증명서 종류: 교직원(재직·경력), 학생(재학·졸업·수료·성적) */
 export type CertKind = '재직증명서' | '경력증명서' | '재학증명서' | '졸업예정증명서' | '졸업증명서' | '수료증명서' | '성적증명서';
@@ -233,8 +235,11 @@ export interface FeeItem {
   cycle: FeeCycle; // 매월 = 매달, 쿼터 = 3·6·9·12월, 학기 = 3·9월, 한 번 = 입학 때 손으로
   dueDay: number; // 그달 납부 기한 (일)
   classAmounts?: Record<string, number>; // 반 이름 → 금액
+  studentAmounts?: { studentId: string; amount: number; from: string; reason: string; by: string; at: string }[]; // 학생별 금액 조정 (from = 시작 달 YYYY-MM, 반별 · 기본 금액 대신, 감면은 그 위에)
   boardingOnly?: boolean; // 기숙 학생만 (기숙비)
+  entrySeason?: '시즌' | '시즌 밖'; // '한 번' 항목의 입학 시기 (없으면 구분 없음, lib/finance.ts entrySeason)
   active: boolean;
+  activeFrom?: string; // 사용을 켠 달 YYYY-MM (자동 청구는 이 달부터, 없으면 예전 규칙)
 }
 /** 감면: 형제 · 장학 등. feeId가 없으면 모든 비용에 */
 export interface Discount { id: string; studentId: string; feeId?: string; percent?: number; amount?: number; from: string; to?: string; reason: string }
@@ -252,12 +257,14 @@ export interface Invoice {
   status: InvoiceStatus;
   txIds: string[]; // 연결된 은행 거래
   note?: string;
+  notices?: { at: string; by: string; channel: '복사' }[]; // 학부모 납부 안내를 보낸 기록 (가정의 그달 청구마다 한 줄, 알림톡은 후속 카드에서 channel 추가)
 }
 /** 은행 거래 한 줄 (거래내역 파일 올리기). id는 내용으로 만든 값이라 같은 파일을 두 번 올려도 겹치지 않는다 */
 export interface BankTx {
   id: string;
   account: string; // 계좌 이름 (예: 운영 계좌)
   date: string; // YYYY-MM-DD
+  time?: string; // 거래 시각 HH:MM(:SS), 파일에 있을 때만 (같은 입금 판정)
   inAmount: number;
   outAmount: number;
   memo: string; // 적요 · 입금자명 · 받는 분
@@ -281,7 +288,10 @@ export interface MatchRule { id: string; pattern: string; studentId?: string; ca
 // ───────── 교직원 계정 (시안: localStorage, 운영: Supabase auth.users + staff) ─────────
 
 export type AccountStatus = '대기' | '승인' | '거절';
-export type Permission = 'admin' | 'hakchik' | 'students' | 'private' | 'accounting' | 'schedule';
+export type Permission = 'admin' | 'accounts' | 'certificates' | 'hakchik' | 'students' | 'private' | 'accounting' | 'schedule';
+/** 교직원 역할 (B-05, 하윤 2026-12-09): 고르면 기본 권한이 채워지고 관리자가 칸별로 바꾼다. 관리자(admin)는 역할과 따로 */
+export const STAFF_ROLES = ['관리자', '학교장', '교사', '파트 교사', '보조 직원'] as const; // 관리자 = 관리자 표시(admin, 모든 권한), 관리자만 줄 수 있다
+export type StaffAccountRole = typeof STAFF_ROLES[number]; // 계정 역할 (Teacher.role의 StaffRole = 인사 직위와 다름)
 
 export interface Account {
   id: string;
@@ -290,6 +300,7 @@ export interface Account {
   status: AccountStatus; // 가입 → 관리자 승인 후 사용
   permissions: Permission[];
   teacherId?: string; // 연결된 교사 (Teacher.id)
+  staffRole?: StaffAccountRole; // 교직원 역할 (비어 있으면 역할 미정, 학생 계정은 없음)
   createdAt: string;
   approvedBy?: string; // Account.id
   salt: string; // 시안 전용: 비밀번호 해시. 운영에서는 Supabase Auth가 맡는다

@@ -8,6 +8,11 @@ import { backdropClose, ArtLink } from './ui';
 import { HOMEROOM_ON, homeroomCandidates } from '@/lib/homeroom';
 import { optionLabel } from '@/lib/staff';
 import { today as todayKst } from '@/lib/rules';
+import { useAuth } from '@/lib/auth';
+import { needsCommuteReason } from '@/lib/finance';
+import { putFile, openFile } from '@/lib/fileStore';
+import { COMMUTE } from '@/lib/messages';
+import { toast } from '@/lib/toast';
 
 const STATUSES: StudentStatus[] = ['문의', '체험입학', '재학', '졸업', '퇴교'];
 const LEAVE: { k: LeaveType; d: string }[] = [
@@ -21,10 +26,28 @@ export default function StudentEdit({ s, onClose }: { s: Student; onClose: () =>
   const hub = useHub();
   const [v, setV] = useState<Student>(s);
   const set = (patch: Partial<Student>) => setV(x => ({ ...x, ...patch }));
-  const changed = JSON.stringify(v) !== JSON.stringify(s);
+  const [pending, setPending] = useState<File | null>(null); // 통학 근거 파일: 저장할 때 올린다(취소하면 남는 파일 없음)
+  const changed = JSON.stringify(v) !== JSON.stringify(s) || !!pending;
   const needsReason = v.status === '퇴교' && !v.statusReason?.trim();
-  const save = () => {
+  const auth = useAuth();
+  // 드림 · 콜링 통학이면 사유 필수 (기숙으로 바꾸면 칸만 숨기고 값은 그대로 둔다)
+  const commuteAsk = !v.boarding && (v.classGroup === '드림반' || v.classGroup === '콜링반');
+  const needsCommute = needsCommuteReason(v);
+  const blockCommute = needsCommute && s.boarding; // 이번 수정에서 기숙 → 통학으로 바꾼 경우만 저장을 막는다 (이미 통학이던 학생은 안내만)
+  const setCommute = (patch: Partial<NonNullable<Student['commuteReason']>>) =>
+    set({ commuteReason: { reason: '', ...v.commuteReason, ...patch, at: todayKst(), by: auth.me?.name || '' } });
+  const pickFile = (file?: File) => {
+    if (!file) return;
+    if (!/^(application\/pdf|image\/)/.test(file.type)) { toast(COMMUTE.fileErr, 'error'); return; }
+    setPending(file);
+  };
+  const clearFile = () => { setPending(null); if (v.commuteReason?.fileId) setCommute({ fileId: undefined, fileName: undefined }); };
+  const fileName = pending?.name || v.commuteReason?.fileName;
+  const save = async () => {
     const out = { ...v, name: v.name.trim() };
+    if (pending && out.commuteReason) {
+      try { out.commuteReason = { ...out.commuteReason, fileId: await putFile(pending), fileName: pending.name }; } catch (e) { toast((e as Error).message, 'error'); return; }
+    }
     if (out.status !== '퇴교') out.leaveType = undefined;
     if (out.status !== s.status && !out.statusDate) out.statusDate = today();
     hub.updateStudent(s.id, out);
@@ -67,6 +90,22 @@ export default function StudentEdit({ s, onClose }: { s: Student; onClose: () =>
             </div>
           </div>
         </div>
+        {commuteAsk && (
+          <div className="grid g2" style={{ marginTop: 10 }}>
+            <label className="field">{COMMUTE.label}
+              <input value={v.commuteReason?.reason || ''} onChange={e => setCommute({ reason: e.target.value })} aria-invalid={needsCommute} />
+              {needsCommute && <span className={blockCommute ? 'field-err' : 'tiny muted'}>{COMMUTE.need}</span>}
+            </label>
+            <div className="field">{COMMUTE.file}
+              <div className="row">
+                <label className="btn sm" style={{ cursor: 'pointer' }}>{fileName ? '바꾸기' : '붙이기'}<input type="file" accept="application/pdf,image/*" hidden onChange={e => { pickFile(e.target.files?.[0]); e.target.value = ''; }} /></label>
+                {fileName && (pending ? <span className="small">{fileName}</span>
+                  : <button type="button" className="linklike small" onClick={() => openFile(v.commuteReason!.fileId!, fileName)}>{fileName}</button>)}
+                {fileName && <button type="button" className="linklike small" onClick={clearFile}>삭제</button>}
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="grid g3" style={{ marginTop: 10 }}>
           <label className="field">영어 레벨 (별표 7)<select value={v.enLevel || ''} onChange={e => set({ enLevel: e.target.value || undefined })}><option value="">-</option>{['EN-E', 'EN-MH', 'EN-B', 'EN-A'].map(l => <option key={l}>{l}</option>)}</select></label>
@@ -128,8 +167,9 @@ export default function StudentEdit({ s, onClose }: { s: Student; onClose: () =>
 
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
           {needsReason && <span className="tiny muted">퇴교는 사유를 남겨 주세요</span>}
+          {blockCommute && <span className="tiny muted">{COMMUTE.need}</span>}
           <button className="btn" onClick={onClose}>취소</button>
-          <button className="btn primary" onClick={save} disabled={!changed || !v.name.trim()}>저장</button>
+          <button className="btn primary" onClick={save} disabled={!changed || !v.name.trim() || blockCommute}>저장</button>
         </div>
       </div>
     </div>

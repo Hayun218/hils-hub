@@ -517,7 +517,7 @@ function DiagWin({ mine, saveAsk, onClose }: { mine?: InterviewRequest; saveAsk:
         <h2>추가 진단평가 신청</h2>
         <p className="stu-meta">학기당 1회, 시행 여부는 {hrText('담임이', '선생님이')} 정해요.</p>
         <Field label="과목"><select value={subj} autoFocus onChange={e => { setSubj(e.target.value); setErr(''); }}>
-          <option value="">고르기</option><option>영어</option><option>수학</option><option>문해력</option>
+          <option value="" disabled hidden>선택</option><option>영어</option><option>수학</option><option>문해력</option>
         </select></Field>
         {err && <p className="stu-err stu-err-line" role="alert">{err}</p>}
         <div className="row modal-actions">

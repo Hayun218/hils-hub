@@ -78,6 +78,18 @@ const amountOf = (s: string) => {
 };
 
 /** 여러 모양의 날짜 → YYYY-MM-DD. 엑셀 날짜 숫자(1900 기준 일수)도 */
+/** 거래일시 칸의 시각 'HH:MM' 또는 'HH:MM:SS' (없으면 undefined). 엑셀 날짜 숫자는 소수 부분 */
+export function timeOf(s: string): string | undefined {
+  const v = String(s ?? '').trim();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  if (/^\d{5}\.\d+$/.test(v)) {
+    const sec = Math.round((Number(v) % 1) * 86400);
+    return sec ? `${pad(Math.floor(sec / 3600))}:${pad(Math.floor(sec / 60) % 60)}:${pad(sec % 60)}` : undefined;
+  }
+  const m = v.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  return m ? `${pad(Number(m[1]))}:${m[2]}${m[3] ? `:${m[3]}` : ''}` : undefined;
+}
+
 function dateOf(s: string): string | null {
   const v = String(s ?? '').trim();
   if (/^\d{5}(\.\d+)?$/.test(v)) {
@@ -100,7 +112,8 @@ function findHeader(rows: string[][]): { at: number; cols: Cols } | null {
     const out = find(x => /찾으신/.test(x) || (/출금/.test(x) && !/출금처|구분/.test(x)));
     const amount = find(x => /^(거래)?금액/.test(x));
     const kind = find(x => /구분/.test(x));
-    if (date < 0 || !((inc >= 0 && out >= 0) || (amount >= 0 && kind >= 0))) continue;
+    // 입금 · 출금 칸, 금액 + 구분 칸, 또는 입금 칸만(수납용 입금 내역: 거래일자 · 입금자명 · 입금액, 출금은 0)
+    if (date < 0 || !((inc >= 0 && out >= 0) || (amount >= 0 && kind >= 0) || inc >= 0)) continue;
     const balance = find(x => /잔액/.test(x));
     const used = new Set([date, inc, out, amount, kind, balance]);
     const memo = h.map((x, i) => (!used.has(i) && /적요|내용|입금자|입금처|출금처|보낸|받는|기재|메모|상대|거래처|의뢰인|수취인|예금주|통장표시/.test(x) ? i : -1)).filter(i => i >= 0);
@@ -129,6 +142,7 @@ export function rowsToTx(rows: string[][], account: string, uploadedAt: string):
     let inAmount = 0;
     let outAmount = 0;
     if (cols.inc >= 0 && cols.out >= 0) { inAmount = Math.abs(amountOf(r[cols.inc])); outAmount = Math.abs(amountOf(r[cols.out])); }
+    else if (cols.amount < 0 || cols.kind < 0) inAmount = Math.abs(amountOf(r[cols.inc])); // 입금 칸만 있는 파일
     else {
       const n = Math.abs(amountOf(r[cols.amount]));
       if (/입/.test(r[cols.kind] || '')) inAmount = n; else outAmount = n;
@@ -137,7 +151,9 @@ export function rowsToTx(rows: string[][], account: string, uploadedAt: string):
     const memo = cols.memo.map(i => String(r[i] ?? '').trim()).filter(Boolean).join(' ');
     const balance = cols.balance >= 0 && String(r[cols.balance] ?? '').trim() ? amountOf(r[cols.balance]) : undefined;
     const t = { account, date, inAmount, outAmount, memo, ...(balance !== undefined ? { balance } : {}) };
-    out.push({ id: txId(t), ...t, uploadedAt });
+    const time = timeOf(r[cols.date]);
+    // 시각은 id에 넣지 않는다(저장된 id 규칙 그대로). 같은 입금 판정에만 쓴다 (lib/finance.ts suggestMatch)
+    out.push({ id: txId(t), ...t, ...(time ? { time } : {}), uploadedAt });
   }
   return out;
 }

@@ -9,7 +9,7 @@ import { useHub } from '@/lib/store';
 import { useAuth } from '@/lib/auth';
 import { getFile } from '@/lib/fileStore';
 import { certBody, defaultExpectedGrad, isStaffKind, kindsFor, printCert } from '@/lib/certificates';
-import { can } from '@/lib/permissions';
+import { can, canApproveCert } from '@/lib/permissions';
 import type { CertKind, CertRequest, CertificateIssue, HubState } from '@/lib/types';
 import { toast } from '@/lib/toast';
 import { eul } from '@/lib/messages';
@@ -27,7 +27,10 @@ export default function CertIssue({ init, onClose }: { init?: Partial<CertReques
   const hub = useHub();
   const auth = useAuth();
   // 기본 대상은 학생(증명서는 학적 메뉴, manager 14:05 권장). 교직원을 정해 열 때만 교직원
-  const [target, setTarget] = useState<'교직원' | '학생'>(init?.teacherId ? '교직원' : '학생');
+  // 고를 수 있는 대상은 승인 권한대로 (canApproveCert: 학생 = 학생 증명서 발급, 교직원 = 계정 관리)
+  const targets = [...(canApproveCert(auth.me, 'student') ? ['학생' as const] : []), ...(canApproveCert(auth.me, 'staff') ? ['교직원' as const] : [])];
+  // 기본 대상도 고를 수 있는 대상(targets) 안에서만. 고를 대상이 없으면 창을 열지 않는다(아래 return null)
+  const [target, setTarget] = useState<'교직원' | '학생'>(init?.teacherId && targets.includes('교직원') ? '교직원' : init?.studentId && targets.includes('학생') ? '학생' : targets[0] || '학생');
   // 교직원을 정해 열면 그 사람(퇴직자 경력증명서 포함), 아니면 퇴직이 아닌 첫 교직원
   const [teacherId, setTeacherId] = useState(() => init?.teacherId || defaultTeacher(hub.teachers, todayKst()));
   const [studentId, setStudentId] = useState(init?.studentId || '');
@@ -68,6 +71,7 @@ export default function CertIssue({ init, onClose }: { init?: Partial<CertReques
     onClose();
   };
 
+  if (!targets.length || !targets.includes(target)) return null;
   return (
     <div className="modal-bg" onClick={backdropClose(onClose)}>
       <div className="modal wide" onClick={e => e.stopPropagation()}>
@@ -77,7 +81,7 @@ export default function CertIssue({ init, onClose }: { init?: Partial<CertReques
           {fromReq
             ? <div className="field"><span>{target}</span><b className="cert-fixed">{target === '교직원' ? hub.teacherName(teacherId) : `${hub.students.find(x => x.id === studentId)?.name || ''} · ${hub.students.find(x => x.id === studentId)?.status || ''}`}</b></div>
             : <label className="field">대상
-              <select value={target} onChange={e => setTarget(e.target.value as '교직원' | '학생')}><option>학생</option><option>교직원</option></select>
+              <select value={target} onChange={e => setTarget(e.target.value as '교직원' | '학생')}>{targets.map(t => <option key={t}>{t}</option>)}</select>
             </label>}
           {fromReq ? <div /> : target === '교직원'
             ? <label className="field">교직원<select value={teacherId} onChange={e => setTeacherId(e.target.value)}>{hub.teachers.map(t => <option key={t.id} value={t.id}>{optionLabel(t, todayKst())}</option>)}</select></label>

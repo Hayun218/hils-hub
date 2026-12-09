@@ -80,7 +80,7 @@ export default function StudentKpi({ kpi, career, post, goPlan, children, pastNo
       {children}
 
       {kpi.past.length > 0 && <div className="stu-kpi-past">
-        <Select label="지난 쿼터" value={pastId} onChange={setPastId} options={[{ value: '', label: '고르기' }, ...kpi.past.map(x => ({ value: x.id, label: periodLabel(x.period) }))]} />
+        <Select label="지난 쿼터" value={pastId} onChange={setPastId} placeholder="선택" options={kpi.past.map(x => ({ value: x.id, label: periodLabel(x.period) }))} />
         {past && <Read k={past} />}
         {past && pastNote?.(past.period)}
       </div>}

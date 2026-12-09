@@ -30,7 +30,6 @@ export const MENU: Node[] = [
       { href: '/students', label: '학생 명단' }, // 학생 상세(/students/[id])도 여기 — 위쪽 탭은 학적
       { href: '/students/admission', label: '입학' },
       { href: '/students/graduation', label: '졸업 요건' },
-      { href: '/admin/certificates', label: '증명서' }, // 재학 · 졸업 · 성적 증명은 학적 일 (주소는 그대로)
     ],
   },
   {
@@ -47,6 +46,7 @@ export const MENU: Node[] = [
     id: 'admin', label: '행정', items: [
       { href: '/admin/calendar', label: '학사일정' },
       { href: '/admin/duty', label: '당번표' },
+      { href: '/admin/certificates', label: '증명서' }, // 재직 · 재학 · 졸업 · 성적 증명 (개발자 12/9 학적 → 행정, 주소는 그대로)
       { href: '/admin/routine', label: '정기 업무', more: true },
     ],
   },
@@ -56,6 +56,7 @@ export const MENU: Node[] = [
       { href: '/admin/accounting', label: '구입 신청' },
       { href: '/admin/accounting/approve', label: '결재', perm: 'accounting' },
       { href: '/admin/finance', label: '수납', perm: 'accounting' },
+      { href: '/admin/finance/budget', label: '예산 · 결산', perm: 'accounting' }, // 거래 내역 · 예산 · 결산 (수납은 학생 교육비만, 개발자 12/9)
       { href: '/admin/accounting/ledger', label: '회계 장부', perm: 'accounting' },
     ],
   },

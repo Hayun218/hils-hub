@@ -124,7 +124,9 @@ export default function Shell({ children }: { children: ReactNode }) {
   const isAdmin = can(auth.me, 'admin');
   const pending = auth.accounts.filter(a => a.status === '대기').length;
   // 메뉴: 묶음마다 핵심 → 가는 구분선 → 보조(흐린 글자, lib/menu.ts more). 위쪽 탭 · 왼쪽 · 서랍 · 즐겨찾기 고르기가 같은 순서
-  const fullMenu: Node[] = isAdmin ? [...MENU, accountsGroup(pending)] : MENU;
+  // 계정 묶음(교직원 · 계정 · 권한)과 승인 대기 배지는 계정 관리 권한(학교장 기본, 관리자는 모두)
+  const canAccounts = can(auth.me, 'accounts');
+  const fullMenu: Node[] = canAccounts ? [...MENU, accountsGroup(pending)] : MENU;
   const menu = fullMenu;
 
   // 권한이 없는 메뉴는 숨기고, 항목이 하나뿐인 그룹은 접기 없이 그 항목만 보인다
@@ -171,7 +173,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   };
   // 승인 대기 수는 계정 · 권한이 든 묶음에 같은 배지 (위쪽 탭 · 서랍의 접힌 묶음)
   const hasUsers = (n: Node): boolean => (isGroup(n) ? n.items.some(hasUsers) : n.href === '/admin/users');
-  const pendingBadge = isAdmin && pending ? <span className="n">{pending}</span> : null;
+  const pendingBadge = canAccounts && pending ? <span className="n">{pending}</span> : null;
   const topOn = (n: Node) => (isGroup(n) ? contains(n) : on(n.href));
   // 보이는 세부 메뉴가 하나뿐이라 상단 탭이 그 메뉴 하나로 접힌 묶음(예: 교사 계정의 재무 → 구입 신청)도
   // 왼쪽에는 즐겨찾기가 아니라 그 묶음의 메뉴 한 줄을 보인다
@@ -211,7 +213,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       {profileOpen && <>
         <div className="profile-scrim" onClick={() => setProfileOpen(false)} aria-hidden />
         <div className="profile-menu" role="menu" onClick={() => setProfileOpen(false)}>
-          <div className="profile-head"><b>{auth.me!.name}</b><span>{isAdmin ? '관리자' : '교사'} · {QUARTER_LABEL[quarterOf(today())]}</span></div>
+          <div className="profile-head"><b>{auth.me!.name}</b><span>{isAdmin ? '관리자' : auth.me!.staffRole || '교사'} · {QUARTER_LABEL[quarterOf(today())]}</span></div>
           <Link role="menuitem" href="/me">마이페이지</Link>
           {!CLOUD && <>
             <div className="profile-sep" />

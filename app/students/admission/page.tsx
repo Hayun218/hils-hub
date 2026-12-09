@@ -13,6 +13,7 @@ import { rowLink } from '@/components/ui';
 import { AdmissionAction } from '@/components/AdmissionFlow';
 import { toast } from '@/lib/toast';
 import type { Student } from '@/lib/types';
+import { defaultBoarding } from '@/lib/finance';
 
 const md = (d?: string) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : '');
 const dateOf = (s: Student, step: Step | null) => {
@@ -104,7 +105,7 @@ function InquiryModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
     if (e.name) { nameRef.current?.focus(); return; }
     if (e.birthYear) { byRef.current?.focus(); return; }
     hub.addStudent({
-      name: f.name.trim(), birthYear: by, schoolLevel: schoolLevelOf(by, y), boarding: false, status: '문의', homeroom: '',
+      name: f.name.trim(), birthYear: by, schoolLevel: schoolLevelOf(by, y), boarding: defaultBoarding(schoolLevelOf(by, y)), status: '문의', homeroom: '',
       guardian: f.guardian.trim(), guardianPhone: f.guardianPhone.trim(), consent: false, devicesSubmitted: false,
       admission: { stage: '문의', inquiredAt: today(), source: f.source.trim() || undefined, note: f.note.trim() || undefined },
     });

@@ -12,6 +12,7 @@ create table if not exists public.profiles (
   status text not null default '대기' check (status in ('대기', '승인', '거절')),
   permissions text[] not null default '{}',      -- lib/permissions.ts (admin, hakchik, students, private, accounting, schedule)
   teacher_id text,                               -- HubState.teachers[].id
+  -- staff_role text (교직원 역할, 2026-12-09): supabase/changes/2026-12-09-staff-role.sql로 따로 더한다
   student_id text,                               -- HubState.students[].id (학생 계정)
   must_change_password boolean not null default false,
   approved_by uuid references auth.users (id),
