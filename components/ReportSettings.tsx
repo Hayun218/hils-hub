@@ -1,7 +1,7 @@
 'use client';
 // 학습 진도 보고서 설정: 보고서 제목, 과목 평가의 기본 과목 (초등·중고등). 교과 로드맵(커리큘럼)과 분리한다.
 // 보고서 모양 자체는 고정 서식 (components/ReportSheet.tsx)이라 여기서 바꾸지 않는다.
-import { ask } from '@/components/ui';
+import { ask, Chevron } from '@/components/ui';
 import { askOverwrite } from '@/lib/messages';
 import { useState } from 'react';
 import { useHub } from '@/lib/store';
@@ -31,7 +31,7 @@ export default function ReportSettings() {
   return (
     <div className="card report-settings">
       <div className="row" style={{ alignItems: 'center', gap: 8 }}>
-        <button type="button" className="btn sm" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? '보고서 설정 닫기' : '보고서 설정'}</button>
+        <button type="button" className="btn sm" onClick={() => setOpen(!open)} aria-expanded={open}>보고서 설정<Chevron dir={open ? 'up' : 'down'} size="sm" /></button>{/* 글자는 하나로 고정, 열림은 aria-expanded + 화살표만 (B-14: 옆 글자가 밀리지 않게) */}
         <span className="small muted">제목 「{tpl.title}」 · 과목 평가 기본 과목</span>
       </div>
       {open && (

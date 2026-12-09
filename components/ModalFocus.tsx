@@ -28,11 +28,11 @@ export default function ModalFocus() {
             const box = bg.querySelector<HTMLElement>('.modal') || bg;
             // 입력 칸이 없는 창은 주요 단추가 아니라 "닫기 · 취소"(없으면 창 자체)로 — Enter 한 번에 배정 · 불러오기가 실행되지 않게 (오더 Y #17)
             const field = box.querySelector<HTMLElement>(FIELD);
-            if (field) { field.focus(); return; }
+            if (field) { field.focus({ preventScroll: true }); return; }
             const safe = [...box.querySelectorAll<HTMLElement>('button:not([disabled])')].find(b => /^(닫기|취소)$/.test(b.textContent?.trim() || ''));
-            if (safe) { safe.focus(); return; }
+            if (safe) { safe.focus({ preventScroll: true }); return; }
             if (!box.hasAttribute('tabindex')) box.setAttribute('tabindex', '-1');
-            box.focus();
+            box.focus({ preventScroll: true });
           });
         }
       }
@@ -42,7 +42,7 @@ export default function ModalFocus() {
         if (o.bg.isConnected) continue;
         open.splice(i, 1);
         const opener = o.opener;
-        requestAnimationFrame(() => { if (outside(document.activeElement) && opener?.isConnected) opener.focus(); });
+        requestAnimationFrame(() => { if (outside(document.activeElement) && opener?.isConnected) opener.focus({ preventScroll: true }); });
       }
     });
     document.addEventListener('focusin', onFocus, true);

@@ -41,6 +41,7 @@
   --danger: #c2410c;
   --danger-weak: #fdeee6;
   --focus-ring: 0 0 0 3px rgba(30, 141, 139, 0.24);
+  --focus-ring-inset: inset 0 0 0 2px rgba(30, 141, 139, 0.48); /* 바탕 없는 글자 탭: 탭 줄 overflow에 잘리지 않게 안쪽 링 (밑줄은 테두리라 겹치지 않음) */
 
   /* 그림자 (Montage elevation, normal) */
   --elev-xs: 0 1px 2px -1px rgba(23, 23, 23, 0.1);
@@ -124,6 +125,10 @@
 
   /* 탭 · 세그먼트 · 배지 · 표 */
   --tab-font: var(--t-body2); --tab-ls: var(--ls-body2); --tab-gap: 24px;
+  /* 화면 안 탭(.tabs · ListTabs, 하윤 2026-12-09): 글자 + deep 밑줄. 좌우 안쪽 0(글자 = 상자) → 첫 탭 글자가 본문 시작선 */
+  --tab-gap-sm: 16px;                              /* 탭 글자 사이: 기본 --tab-gap 24, 문서 안 작은 탭 .tabs.sm 16 */
+  --tab-pad-y: var(--s-1);                         /* 글자 ↔ 밑줄 */
+  --tab-underline: 2px;                            /* 고른 탭 밑줄 두께 (글자 폭) */
   --seg-font: var(--t-label1); --seg-ls: var(--ls-label1);
   --badge-font: var(--t-caption1); --badge-ls: var(--ls-caption1); --badge-radius: var(--r-6);
   --badge-pad-x-sm: 6px; --badge-h-sm: 20px;   /* 글자 옆 작은 표시(날짜의 "오늘" 등) */
@@ -196,15 +201,20 @@
   --drawer-leaf-indent: 24px;           /* 세부 글자 시작 (큰 묶음 12 + 12) */
 
   /* 휴대폰(≤760) 화면 안 탭: 360 폭에서 한 줄 (높이 36 그대로) */
-  --m-tab-gap: 0px; --m-tab-pad: var(--s-2); --m-tab-font: var(--t-label2);
+  --m-tab-h: 40px;            /* 휴대폰 화면 안 탭 누르는 높이 (밑줄은 누르는 면 아래끝) */
+  --m-tab-gap: var(--s-4); --m-tab-font: var(--t-label2); /* 탭은 좌우 안쪽 0이라 사이 간격만 (2026-12-09) */
 
   /* 선 아이콘 (Chevron · CloseIcon) */
   --icon-md: 20px; --icon-sm: 16px; --icon-stroke: 1.8;
+  --icon-btn-inset: calc((var(--btn-h) - var(--icon-md)) / 2); /* 아이콘 단추 안 아이콘까지 여백: 줄 맨 앞 아이콘을 시작선에 당길 때 */
 
   /* 날짜 고르기 (DateNav) · 달력 */
   --date-label-w: 12em;                /* 날짜 글자 단추 고정 폭: "12월 30일 (수) 오늘 ▾" 기준 (다른 해는 짧은 꼴 "26. 12. 30 (화)"). 글자가 바뀌어도 ‹ › · 같은 줄 요약이 그대로 */
   --cal-cell: 40px;                    /* 달력 날짜 칸 (누르는 크기) */
   --cal-pad: 16px;
+
+  /* 서식 작성 (별지 FormWorkspace) 단추 줄 */
+  --save-state-w: 4.5em;               /* 저장 상태 글자 자리 ("저장 중…" 기준): 저장됨 ↔ 저장 중… 이 바뀌어도 옆 단추가 그대로 (B-14) */
 }
 
 /* 거르기 (FilterChips · FilterBar · ListTabs) */
@@ -212,10 +222,11 @@
   --chip-h: 32px;
   --chip-pad: 0 12px;
   --chip-font: var(--t-label2); --chip-ls: var(--ls-label2);
-  --chip-bg: transparent;
-  --chip-bg-on: var(--brand-weak);
+  --chip-bg: var(--surface-secondary);   /* 안 고른 칩도 옅은 바탕이 늘 보임 → 상자 끝이 시작선 (하윤 2026-12-09) */
+  --chip-bg-hover: var(--surface-strong);
+  --chip-bg-on: var(--brand);            /* 켜짐 = deep 바탕 + 흰 글자 (한 곳에서만 정함) */
   --chip-fg: var(--fg-tertiary);
-  --chip-fg-on: var(--brand);
+  --chip-fg-on: #fff;
   --filter-gap: 24px;
 }
 

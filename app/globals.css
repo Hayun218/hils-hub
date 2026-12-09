@@ -111,7 +111,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: #fff; color: var(--deep);
   padding: 7px 14px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; white-space: nowrap;
 }
-.btn:hover { background: var(--g10); text-decoration: none; }
+.btn:hover { background: var(--row-hover); text-decoration: none; }
 .btn.primary { background: var(--deep); border-color: var(--deep); color: #fff; }
 .btn.primary:hover { background: #0d3236; }
 .btn.accent { background: var(--green); border-color: var(--green); color: #fff; }
@@ -141,14 +141,14 @@ table.t td.num, table.t th.num { text-align: right; font-variant-numeric: tabula
 .callout.red { border-color: var(--red); background: var(--red10); }
 
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: 12px; border: 1px solid var(--g40); background: #fff; color: #146b69; }
-.chip:hover { background: var(--g10); text-decoration: none; }
+.chip:hover { background: var(--row-hover); text-decoration: none; }
 .chip.sys { border-color: #f1d27a; color: #6b5100; background: var(--gold10); }
 
 /* ── 학칙 문서 ── */
 .doc-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; align-items: start; }
 .toc { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; font-size: 13px; padding-right: 6px; }
 .toc a { display: block; padding: 3px 8px; color: var(--muted); border-radius: 6px; }
-.toc a:hover { background: var(--g10); color: var(--deep); text-decoration: none; }
+.toc a:hover { background: var(--row-hover); color: var(--deep); text-decoration: none; }
 .toc a.l2 { color: var(--deep); font-weight: 500; margin-top: 8px; }
 .toc a.l3 { padding-left: 18px; }
 .toc input { width: 100%; margin-bottom: 8px; }
@@ -179,7 +179,7 @@ table.t td.num, table.t th.num { text-align: right; font-variant-numeric: tabula
 .doc td { border: 1px solid var(--line); padding: 7px 10px; vertical-align: top; }
 .doc tr:nth-child(even) td { background: #fafcfc; }
 .doc a.ref { border-bottom: 1px dotted var(--green); }
-.doc a.ref:hover { text-decoration: none; background: var(--g10); }
+.doc a.ref:hover { text-decoration: none; background: var(--row-hover); }
 .doc a.ref.form { color: #8a5a00; border-bottom-color: var(--orange); }
 .art-links { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 8px; }
 
@@ -368,7 +368,7 @@ button.rm-cell:hover { outline: 2px solid var(--green); outline-offset: -2px; }
 .re-list-head { display: flex; justify-content: space-between; align-items: center; padding: 0 8px 10px; }
 .re-list-head b { color: var(--deep); font-size: 13px; }
 .re-item { display: flex; justify-content: space-between; align-items: center; width: 100%; border: 0; background: transparent; padding: 7px 8px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 13.5px; text-align: left; }
-.re-item:hover { background: var(--g10); }
+.re-item:hover { background: var(--row-hover); }
 .re-item.on { background: var(--deep); color: #fff; }
 .re-item.on .muted { color: var(--g40); }
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--line); flex: none; }
@@ -428,7 +428,7 @@ button.rm-cell:hover { outline: 2px solid var(--green); outline-offset: -2px; }
 .att-month td.m-지각, .att-month td.m-조퇴, .att-month td.m-외출 { background: var(--gold10); font-weight: 600; }
 .sheet-list { list-style: none; margin: 0; padding: 0; max-height: 70vh; overflow-y: auto; }
 .sheet-list button { display: flex; flex-direction: column; gap: 2px; width: 100%; border: 0; border-bottom: 1px solid var(--line); background: #fff; padding: 10px 14px; text-align: left; cursor: pointer; font: inherit; font-size: 14px; }
-.sheet-list button:hover { background: var(--g10); }
+.sheet-list button:hover { background: var(--row-hover); }
 .sheet-list button.on { background: var(--g10); box-shadow: inset 3px 0 0 var(--deep); }
 .input.score { width: 72px; text-align: right; padding: 5px 8px; }
 .pick { display: flex; flex-wrap: wrap; gap: 6px 14px; max-height: 160px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
@@ -443,7 +443,7 @@ button.rm-cell:hover { outline: 2px solid var(--green); outline-offset: -2px; }
 .tt-axis { position: relative; }
 .tt-axis div { position: absolute; right: 8px; font-size: 11px; color: var(--muted); transform: translateY(-50%); }
 .tt-col { position: relative; border-left: 1px solid var(--line); }
-.tt-col:hover { background: rgba(232, 244, 243, 0.35); }
+.tt-col:hover { background: var(--row-hover); }
 .tt-line { position: absolute; left: 0; right: 0; border-top: 1px dashed #e6ecec; }
 .tt-block { position: absolute; border-radius: 6px; padding: 3px 6px 6px; font-size: 11.5px; line-height: 1.3; overflow: hidden; cursor: grab; display: flex; flex-direction: column; border: 1px solid rgba(18, 64, 70, 0.18); box-shadow: 0 1px 2px rgba(0,0,0,0.04); touch-action: none; }
 .tt-block b { font-size: 12px; color: var(--deep); }
@@ -518,7 +518,7 @@ button.rm-cell:hover { outline: 2px solid var(--green); outline-offset: -2px; }
 
 /* ── 보고서 양식 편집 ── */
 .rm-empty.add { border-top: 0; border-left: 0; font: inherit; color: transparent; cursor: pointer; background: #fff; }
-.rm-empty.add:hover { color: var(--green); background: var(--g10); }
+.rm-empty.add:hover { color: var(--green); background: var(--row-hover); }
 .rm-cell.picked { outline: 3px solid var(--deep) !important; outline-offset: -3px; z-index: 2; }
 .rm-cell.bad { box-shadow: inset 0 0 0 2px var(--red); }
 .tpl-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
@@ -609,12 +609,12 @@ tr.leaving td { background: #f6f7f7; color: var(--muted); }
 .xl-grid { user-select: none; position: relative; }
 .xl-grid > * { position: relative; }
 .xl-cell { cursor: cell; }
-.xl-cell:hover { background: #f4f8f8; }
+.xl-cell:hover { background: var(--row-hover); }
 .xl-head, .xl-rowhead { cursor: default; }
 .xl-tri { position: absolute; top: 2px; right: 2px; border: 0; background: none; font-size: 9px; color: var(--muted); cursor: pointer; opacity: 0; padding: 0 2px; }
 .xl-head:hover .xl-tri, .xl-rowhead:hover .xl-tri { opacity: 1; }
 .xl-add { border: 1px dashed #b9c6c6 !important; background: #fafcfc; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; min-height: 26px !important; }
-.xl-add:hover { background: var(--g10); color: var(--deep); }
+.xl-add:hover { background: var(--row-hover); color: var(--deep); }
 .xl-add.row { grid-column: 1; }
 .xl-item { cursor: grab; z-index: 1; }
 .xl-item.picked { outline: 2px solid var(--deep) !important; outline-offset: -2px; z-index: 2; }
@@ -627,7 +627,7 @@ tr.leaving td { background: #f6f7f7; color: var(--muted); }
 .xl-input { width: 100%; height: 100%; min-height: 24px; border: 0; outline: 2px solid var(--green); background: #fff; font: inherit; font-size: 11.5px; text-align: center; resize: none; padding: 2px; }
 .xl-menu { position: absolute; z-index: 20; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); padding: 4px; min-width: 170px; display: flex; flex-direction: column; }
 .xl-menu button { border: 0; background: none; text-align: left; padding: 6px 10px; font: inherit; font-size: 13px; border-radius: 5px; cursor: pointer; }
-.xl-menu button:hover:not(:disabled) { background: var(--g10); }
+.xl-menu button:hover:not(:disabled) { background: var(--row-hover); }
 .xl-menu button:disabled { color: #b5bcbf; cursor: default; }
 .xl-menu button.danger { color: var(--red); }
 .xl-menu hr { border: 0; border-top: 1px solid var(--line); margin: 3px 0; }
@@ -661,7 +661,7 @@ tr.leaving td { background: #f6f7f7; color: var(--muted); }
 .paper-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 18px; }
 .rec-list { list-style: none; margin: 0; padding: 0; max-height: 70vh; overflow-y: auto; }
 .rec-list button { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: #fff; padding: 9px 10px; cursor: pointer; font: inherit; }
-.rec-list button:hover { background: var(--g10); }
+.rec-list button:hover { background: var(--row-hover); }
 .rec-list button.on { background: var(--g10); box-shadow: inset 3px 0 0 var(--deep); }
 @media (max-width: 1100px) { .paper-layout { grid-template-columns: 1fr; } .paper { padding: 22px 18px; min-height: 0; } }
 @media print {
@@ -673,7 +673,7 @@ tr.leaving td { background: #f6f7f7; color: var(--muted); }
 .xl-tools { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .xl-tools button { border: 0; border-right: 1px solid var(--line); background: #fff; font: inherit; font-size: 12px; padding: 3px 9px; cursor: pointer; color: var(--ink); }
 .xl-tools button:last-child { border-right: 0; }
-.xl-tools button:hover:not(:disabled) { background: var(--g10); }
+.xl-tools button:hover:not(:disabled) { background: var(--row-hover); }
 .xl-tools button:disabled { color: #c3c9cb; cursor: default; }
 .xl-menu .kbd { float: right; color: var(--muted); font-size: 11px; margin-left: 14px; }
 .tt-slot { position: absolute; left: 2px; right: 2px; height: 0; border-top: 2px solid var(--green); pointer-events: none; }
@@ -703,7 +703,7 @@ tr.leaving td { background: #f6f7f7; color: var(--muted); }
 .cal-m { font-size: 16px; font-weight: 500; align-self: center; text-align: center; }
 .cal-ev { list-style: none; margin: 0; padding: 0; }
 .cal-line { display: grid; grid-template-columns: 118px 1fr; gap: 8px; font-size: 13.5px; padding: 2px 4px; border-radius: 4px; cursor: pointer; line-height: 1.45; }
-.cal-line:hover { background: var(--g10); }
+.cal-line:hover { background: var(--row-hover); }
 .cal-line .d { font-variant-numeric: tabular-nums; }
 .cal-line em { font-style: normal; color: #2d5f93; font-size: 12.5px; }
 .cal-line.holiday { color: var(--red); }
@@ -772,7 +772,7 @@ tr.leaving td { background: #f6f7f7; color: var(--muted); }
 .t.grad td:first-child { text-align: left; }
 .grad-cell { border: 0; background: none; font-size: 18px; line-height: 1; cursor: default; padding: 2px 6px; }
 button.grad-cell { cursor: pointer; border-radius: 6px; }
-button.grad-cell:hover { background: var(--g10); }
+button.grad-cell:hover { background: var(--row-hover); }
 .g-충족 .grad-cell { color: var(--green); }
 .g-진행 .grad-cell { color: #b98a00; }
 .g-미충족 .grad-cell { color: #b8bfc2; }
@@ -937,7 +937,7 @@ a.card:hover, .card.tile:hover { box-shadow: var(--shadow-md); text-decoration: 
 
 /* 버튼 */
 .btn { min-height: 36px; padding: 7px 15px; border-radius: var(--radius-sm); font-weight: 600; box-shadow: var(--shadow-sm); transition: background 0.15s, border-color 0.15s, box-shadow 0.15s; }
-.btn:hover { background: var(--g10); border-color: var(--g40); text-decoration: none; color: var(--deep); }
+.btn:hover { background: var(--row-hover); border-color: var(--g40); text-decoration: none; color: var(--deep); }
 .btn:focus-visible, .seg button:focus-visible, .tabs button:focus-visible, a:focus-visible { outline: none; box-shadow: var(--ring); }
 .btn.primary { box-shadow: 0 1px 2px rgba(18, 64, 70, 0.2); }
 .btn.primary:hover { background: var(--deep-hover); border-color: var(--deep-hover); color: #fff; }
@@ -1010,7 +1010,7 @@ table.t tbody tr:last-child td { border-bottom: 0; }
 .more { position: relative; }
 .more-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 220px; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-md); padding: 6px; display: flex; flex-direction: column; }
 .more-menu > button, .more-menu > a { text-align: left; border: 0; background: none; padding: 8px 12px; border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); cursor: pointer; font-weight: 400; }
-.more-menu > button:hover, .more-menu > a:hover { background: var(--g10); text-decoration: none; }
+.more-menu > button:hover, .more-menu > a:hover { background: var(--row-hover); text-decoration: none; }
 .more-menu .danger { color: var(--red); }
 .more-menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; }
 .more-archive { padding: 4px 8px; }
@@ -1047,7 +1047,7 @@ table.t tbody tr:last-child td { border-bottom: 0; }
 .subj-item.on .subj-count { color: var(--g40); }
 .subj-add { display: flex; flex-direction: column; gap: 2px; padding: 6px; border: 1px dashed var(--g40); border-radius: 10px; }
 .subj-add button { border: 0; background: none; text-align: left; padding: 6px 8px; border-radius: 6px; font: inherit; font-size: 13.5px; cursor: pointer; color: var(--deep); }
-.subj-add button:hover { background: var(--g10); }
+.subj-add button:hover { background: var(--row-hover); }
 
 .cur-main { background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-sm); padding: 24px 28px 22px; min-width: 0; }
 .cur-main-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
