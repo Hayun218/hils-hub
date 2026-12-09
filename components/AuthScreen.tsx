@@ -95,7 +95,7 @@ export function ChangePasswordScreen({ onClose }: { onClose?: () => void } = {})
         </div>
         <label className="field">새 비밀번호<input type="password" value={pw} onChange={e => setPw(e.target.value)} autoComplete="new-password" minLength={8} required /></label>
         <label className="field">한 번 더<input type="password" value={pw2} onChange={e => setPw2(e.target.value)} autoComplete="new-password" minLength={8} required /></label>
-        <p className="tiny muted" style={{ margin: 0 }}>8자 이상. 아이디와 같은 비밀번호는 쓰지 않습니다.</p>
+        <p className="tiny muted" style={{ margin: 0 }}>8자 이상.</p>
         {msg && <div className={`callout small ${msg.ok ? '' : 'red'}`}>{msg.text}</div>}
         <button className="btn primary" type="submit" disabled={busy} style={{ justifyContent: 'center' }}>바꾸기</button>
         {onClose

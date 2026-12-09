@@ -18,6 +18,7 @@ export default function MyPage() {
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pwErr, setPwErr] = useState('');
   const [cert, setCert] = useState<{ kind: '재직증명서' | '경력증명서'; purpose: string }>({ kind: '재직증명서', purpose: '' });
   if (!me) return null;
   const teacher = hub.teachers.find(t => t.id === me.teacherId);
@@ -28,12 +29,12 @@ export default function MyPage() {
 
   const change = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (pw !== pw2) { toast('두 비밀번호가 다릅니다', 'error'); return; }
+    if (pw !== pw2) { setPwErr('두 비밀번호가 다릅니다'); return; }
     setBusy(true);
     const r = await auth.changePassword(pw);
     setBusy(false);
-    toast(r.message, r.ok ? 'ok' : 'error');
-    if (r.ok) { setPw(''); setPw2(''); }
+    if (r.ok) { toast(r.message, 'ok'); setPw(''); setPw2(''); setPwErr(''); }
+    else setPwErr(r.message);
   };
 
   return (
@@ -57,9 +58,10 @@ export default function MyPage() {
         <h2>비밀번호 바꾸기</h2>
         {auth.cloud ? (
           <form className="me-form" onSubmit={change}>
-            <label className="field">새 비밀번호<input className="input" type="password" value={pw} onChange={e => setPw(e.target.value)} autoComplete="new-password" minLength={8} required /></label>
-            <label className="field">한 번 더<input className="input" type="password" value={pw2} onChange={e => setPw2(e.target.value)} autoComplete="new-password" minLength={8} required /></label>
-            <p className="small muted" style={{ margin: 0 }}>8자 이상. 아이디와 같은 비밀번호는 쓰지 않습니다.</p>
+            <label className="field">새 비밀번호<input className="input" type="password" value={pw} onChange={e => { setPw(e.target.value); setPwErr(''); }} autoComplete="new-password" minLength={8} required /></label>
+            <label className="field">한 번 더<input className="input" type="password" value={pw2} onChange={e => { setPw2(e.target.value); setPwErr(''); }} autoComplete="new-password" minLength={8} required /></label>
+            <p className="small muted" style={{ margin: 0 }}>8자 이상.</p>
+            {pwErr && <div className="callout small red">{pwErr}</div>}
             <div><button className="btn primary" type="submit" disabled={busy}>비밀번호 바꾸기</button></div>
           </form>
         ) : <p className="small muted">시안 모드에서는 비밀번호를 바꾸지 않습니다. 운영 서버에서 바꿀 수 있습니다.</p>}

@@ -14,6 +14,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { Account, AccountStatus, Permission } from './types';
 import { CLOUD, supabase, toEmail, toLoginId } from './supabase';
 import { toast } from '@/lib/toast';
+import { passwordErrorMessage } from './passwordError';
 
 const KEY = 'hils-hub-auth-v1';
 const MANUAL = 'hils-hub-manual-login'; // sessionStorage: 이 탭에서 로그아웃함
@@ -210,7 +211,7 @@ function CloudAuthProvider({ children }: { children: ReactNode }) {
       changePassword: async (password) => {
         if (password.length < 8) return { ok: false, message: '비밀번호는 8자 이상으로 정하세요' };
         const { error } = await sb.auth.updateUser({ password });
-        if (error) return { ok: false, message: error.message };
+        if (error) return { ok: false, message: passwordErrorMessage(error) };
         await sb.rpc('password_changed');
         await loadMe(me?.id);
         return { ok: true, message: '비밀번호를 바꿨습니다' };
