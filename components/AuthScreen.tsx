@@ -10,19 +10,32 @@ export default function AuthScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // switchTo: 고른 역할이 계정과 다를 때 맞는 쪽 (안내 칸 안 단추로 바로 다시 로그인, B-48)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string; switchTo?: 'staff' | 'student' } | null>(null);
   const [busy, setBusy] = useState(false);
   // 운영 모드: 한 화면 위쪽에서 학생 / 교직원을 고르고 바로 로그인한다 (단계를 늘리지 않는다, 사용자 결정 2026-12-02)
   const [who, setWho] = useState<'교직원' | '학생'>(auth.cloud ? '학생' : '교직원');
   const pick = (w: '교직원' | '학생') => { setWho(w); setMsg(null); setMode('login'); };
 
+  const login = async (as: '교직원' | '학생') => {
+    setBusy(true);
+    const r = await auth.login(email, password, as === '학생' ? 'student' : 'staff');
+    setBusy(false);
+    setMsg(r.message ? { ok: r.ok, text: r.message, switchTo: r.switchTo } : null);
+  };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (mode === 'login') { await login(who); return; }
     setBusy(true);
-    const r = mode === 'login' ? await auth.login(email, password, who === '학생' ? 'student' : 'staff') : await auth.signup(name, email, password);
+    const r = await auth.signup(name, email, password);
     setBusy(false);
     setMsg(r.message ? { ok: r.ok, text: r.message } : null);
-    if (r.ok && mode === 'signup' && !first) { setMode('login'); setPassword(''); }
+    if (r.ok && !first) { setMode('login'); setPassword(''); }
+  };
+  const switchLogin = (to: 'staff' | 'student') => {
+    const w = to === 'student' ? '학생' : '교직원';
+    setWho(w);
+    login(w);
   };
 
   return (
@@ -49,7 +62,16 @@ export default function AuthScreen() {
           <input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength={mode === 'signup' ? 8 : undefined} />
         </label>
         {mode === 'signup' && first && <p className="tiny muted" style={{ margin: 0 }}>처음 가입하는 계정은 관리자가 됩니다.</p>}
-        {msg && <div className={`callout small ${msg.ok ? '' : 'red'}`}>{msg.text}</div>}
+        {msg && (
+          <div className={`callout small ${msg.ok ? '' : 'red'} auth-msg`} role="alert">
+            <span>{msg.text}</span>
+            {msg.switchTo && mode === 'login' && (
+              <button type="button" className="btn sm" disabled={busy} onClick={() => switchLogin(msg.switchTo!)}>
+                {msg.switchTo === 'student' ? '학생으로 로그인' : '교직원으로 로그인'}
+              </button>
+            )}
+          </div>
+        )}
         {!auth.cloud && who === '학생' && mode === 'login' && (
           <div className="callout small">학생 로그인은 데이터베이스가 연결된 운영 서버에서만 됩니다. 이 시안 화면은 교직원(관리자)만 들어갑니다.</div>
         )}

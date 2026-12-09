@@ -10,11 +10,12 @@
 //    (Supabase Auth로 바꿀 때 이 자동 진입은 없앤다)
 // 운영 모드(CLOUD, lib/supabase.ts): Supabase Auth + profiles 표(supabase/hub_phase1.sql). 아이디(예: hils1103) 또는 이메일로 로그인하고,
 // 자동 관리자 진입은 없다. 관리자가 만든 계정은 첫 로그인 때 비밀번호를 바꾼다.
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Account, AccountStatus, Permission } from './types';
 import { CLOUD, supabase, toEmail, toLoginId } from './supabase';
 import { toast } from '@/lib/toast';
 import { passwordErrorMessage } from './passwordError';
+import { createLoginGate, loginRefusal, type LoginRole } from './loginGate';
 
 const KEY = 'hils-hub-auth-v1';
 const MANUAL = 'hils-hub-manual-login'; // sessionStorage: 이 탭에서 로그아웃함
@@ -44,7 +45,8 @@ interface Auth {
   me: Account | null;
   accounts: Account[];
   signup: (name: string, email: string, password: string) => Promise<{ ok: boolean; message: string }>;
-  login: (email: string, password: string, as?: 'staff' | 'student') => Promise<{ ok: boolean; message: string }>;
+  /** switchTo: 고른 역할이 계정과 다를 때 맞는 쪽 (로그인 화면이 그쪽으로 바로 로그인하는 단추를 보인다) */
+  login: (email: string, password: string, as?: LoginRole) => Promise<{ ok: boolean; message: string; switchTo?: LoginRole }>;
   logout: () => void;
   enterAsAdmin: () => void;
   setStatus: (id: string, status: AccountStatus) => void;
@@ -123,8 +125,8 @@ function LocalAuthProvider({ children }: { children: ReactNode }) {
         // 아이디로 로그인 (운영 모드와 같게): @가 없으면 아이디@hils-hub.local, 있으면 그대로. 예전에 이메일 · 아이디 그대로 저장한 계정도 찾는다
         const a = saved.accounts.find(x => norm(x.email) === toEmail(email)) || saved.accounts.find(x => norm(x.email) === norm(email));
         if (!a || !a.hash || (await hashPassword(password, a.salt)) !== a.hash) return { ok: false, message: '아이디 또는 비밀번호가 맞지 않습니다' };
-        if (a.status === '대기') return { ok: false, message: '관리자 승인을 기다리는 중입니다' };
-        if (a.status === '거절') return { ok: false, message: '가입이 승인되지 않았습니다. 관리자에게 문의하세요' };
+        const refused = loginRefusal({ status: a.status }); // 로컬 계정은 역할을 보지 않는다 (학생 로그인은 화면에서 막음)
+        if (refused) return { ok: false, message: refused.message };
         setSaved(x => ({ ...x, session: a.id }));
         return { ok: true, message: '' };
       },
@@ -158,23 +160,28 @@ function CloudAuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [me, setMe] = useState<Account | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
+  // 로그인 확인 중에는 인증 이벤트를 화면에 반영하지 않고(튕김 방지), 늦게 끝난 loadMe 결과는 버린다 (B-48)
+  const gate = useRef(createLoginGate()).current;
 
   const loadMe = useCallback(async (uid: string | undefined) => {
+    const t = gate.ticket();
     if (!uid) { setMe(null); setAccounts([]); return; }
     const { data } = await sb.from('profiles').select('*').eq('id', uid).maybeSingle();
+    if (!gate.current(t)) return;
     const a = data ? toAccount(data as ProfileRow) : null;
     setMe(a);
     if (a && a.role !== 'student' && a.status === '승인') {
       const { data: all } = await sb.from('profiles').select('*').order('created_at');
+      if (!gate.current(t)) return;
       setAccounts(((all || []) as ProfileRow[]).map(toAccount));
     } else setAccounts(a ? [a] : []);
-  }, [sb]);
+  }, [sb, gate]);
 
   useEffect(() => {
     sb.auth.getSession().then(async ({ data }) => { await loadMe(data.session?.user.id); setReady(true); });
-    const { data: sub } = sb.auth.onAuthStateChange((_e, session) => { loadMe(session?.user.id); });
+    const { data: sub } = sb.auth.onAuthStateChange((_e, session) => { if (gate.blocked()) return; loadMe(session?.user.id); });
     return () => sub.subscription.unsubscribe();
-  }, [sb, loadMe]);
+  }, [sb, loadMe, gate]);
 
   const auth = useMemo<Auth>(() => {
     const patch = async (id: string, p: Partial<ProfileRow>) => {
@@ -198,15 +205,22 @@ function CloudAuthProvider({ children }: { children: ReactNode }) {
         return { ok: true, message: data.session ? '가입 신청을 받았습니다. 관리자가 승인하면 로그인할 수 있습니다' : '확인 메일을 보냈습니다. 메일의 링크를 누른 뒤 관리자 승인을 기다리세요' };
       },
       login: async (id, password, as) => {
-        const { data, error } = await sb.auth.signInWithPassword({ email: toEmail(id), password });
-        if (error || !data.user) return { ok: false, message: '아이디 또는 비밀번호가 맞지 않습니다' };
-        const { data: p } = await sb.from('profiles').select('*').eq('id', data.user.id).maybeSingle();
-        if (!p) { await sb.auth.signOut(); return { ok: false, message: '계정 정보가 없습니다. 관리자에게 문의하세요' }; }
-        if (as && p.role !== as) { await sb.auth.signOut(); return { ok: false, message: p.role === 'student' ? '학생 계정입니다. 처음 화면에서 "학생"을 골라 들어오세요' : '교직원 계정입니다. 처음 화면에서 "교직원"을 골라 들어오세요' }; }
-        if (p.status === '대기') { await sb.auth.signOut(); return { ok: false, message: '관리자 승인을 기다리는 중입니다' }; }
-        if (p.status === '거절') { await sb.auth.signOut(); return { ok: false, message: '가입이 승인되지 않았습니다. 관리자에게 문의하세요' }; }
-        await loadMe(data.user.id);
-        return { ok: true, message: '' };
+        gate.begin();
+        try {
+          const { data, error } = await sb.auth.signInWithPassword({ email: toEmail(id), password });
+          if (error || !data.user) return { ok: false, message: '아이디 또는 비밀번호가 맞지 않습니다' };
+          const { data: p } = await sb.from('profiles').select('*').eq('id', data.user.id).maybeSingle();
+          const refused = loginRefusal(p as ProfileRow | null, as);
+          if (refused) {
+            await sb.auth.signOut();
+            gate.ticket(); // 그 사이 시작된 loadMe 결과는 버린다
+            return { ok: false, message: refused.message, switchTo: refused.switchTo };
+          }
+          await loadMe(data.user.id);
+          return { ok: true, message: '' };
+        } finally {
+          gate.end();
+        }
       },
       changePassword: async (password) => {
         if (password.length < 8) return { ok: false, message: '비밀번호는 8자 이상으로 정하세요' };
@@ -228,7 +242,7 @@ function CloudAuthProvider({ children }: { children: ReactNode }) {
         await loadMe(me?.id);
       },
     };
-  }, [sb, ready, me, accounts, loadMe]);
+  }, [sb, ready, me, accounts, loadMe, gate]);
 
   return <Ctx.Provider value={auth}>{children}</Ctx.Provider>;
 }
