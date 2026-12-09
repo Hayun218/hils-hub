@@ -33,9 +33,8 @@ const STAGES = [
 ];
 
 const GUIDE = [
-  { n: '1건', step: '1단계', who: '교사 면담' },
-  { n: '2건', step: '2단계', who: '학교장 면담' },
-  { n: '3건+', step: '3단계', who: '학부모·학교장 면담 (이어지면 퇴교 판단)' },
+  { n: '1건', step: '1단계', who: '학교장 면담' },
+  { n: '2건+', step: '2단계', who: '학부모·학교장 면담 (이어지면 퇴교 판단)' },
 ];
 
 export default function FlowPage() {

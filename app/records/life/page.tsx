@@ -165,7 +165,7 @@ function Life() {
                         <td><b>{s.name}</b> <span className="tiny muted">{s.classGroup || ''}</span></td>
                         <td className="num">{m}</td>
                         <td className="num" style={{ color: d % 5 >= 3 ? 'var(--red)' : undefined }}>{d}</td>
-                        <td className="tiny">{st ? <Badge tone={st.step >= 3 ? 'red' : 'orange'}>{st.label}</Badge> : accumulation(m, d).demerit || (m ? '메릿마켓' : '')}</td>
+                        <td className="tiny">{st ? <Badge tone={st.step >= 2 ? 'red' : 'orange'}>{st.label}</Badge> : accumulation(m, d).demerit || (m ? '메릿마켓' : '')}</td>
                       </tr>
                       {open && <tr className="row-detail"><td colSpan={4}>
                         {mineRecs.length === 0 ? <span className="small muted">{q}쿼터 기록 없음</span> : <ul className="life-sum-list">
@@ -192,7 +192,7 @@ function IncidentView({ r, onBack, name, teacher }: { r: StudentRecord; onBack: 
   const reason = d.reason === '제32조 행동' ? '공동체 질서 위반 행동 · 제32조 ②' : d.reason === '전자기기' ? '전자기기 미제출 · 미반납 · 제31조 ②' : d.triggers ? `벌점 누적 · 별표 8` : String(d.reason || '기타');
   const rows: [string, string][] = [
     ['학생', name], ['일시', r.date], ['장소', String(d.place || '')], ['관련 학생', String(d.others || '')], ['발견 · 기록 교사', teacher],
-    ['지도 사유', reason], ['사실 기록', String(d.fact || '')], ['면담 단계', d.step ? (Number(d.step) >= 4 ? stepLabel(d.step as number) : stageFor(Number(d.step))?.label || '') : ''], ['안전 사안', d.safety ? '안전 관련 사안 · 당일 보호자 통보' : '해당 없음'],
+    ['지도 사유', reason], ['사실 기록', String(d.fact || '')], ['면담 단계', d.step ? stepLabel(d.step as number) : ''], ['안전 사안', d.safety ? '안전 관련 사안 · 당일 보호자 통보' : '해당 없음'],
   ];
   return (
     <div className="paper-wrap">

@@ -193,16 +193,15 @@ export interface Stage {
   who: string;
 }
 
-/** 제33조 제2항의 단계표 (3단계, 오더 Z 2026-12-08: 학교장이 목사님이라 목사 · 학교장 단계를 합침). 3건 이상은 3단계 */
+/** 제33조 제2항의 단계표 (2단계, 학칙 묶음 2026-12-09): 1건 = 학교장 면담, 2건 이상 = 학부모·학교장 면담. 담당은 둘 다 학교장 */
 export function stageFor(count: number): Stage | null {
   if (count <= 0) return null;
-  if (count === 1) return { step: 1, label: '1단계 · 교사 면담', who: '교사' };
-  if (count === 2) return { step: 2, label: '2단계 · 학교장 면담', who: '학교장' };
-  return { step: 3, label: '3단계 · 학부모·학교장 면담', who: '학부모, 학교장' };
+  if (count === 1) return { step: 1, label: '1단계 · 학교장 면담', who: '학교장' };
+  return { step: 2, label: '2단계 · 학부모·학교장 면담', who: '학교장' };
 }
 
-/** 저장된 단계 글자: 예전 4단계 기록은 고치지 않고 "4단계 (예전)"으로 보여 준다 */
-export const stepLabel = (step: number | string | undefined) => (Number(step) >= 4 ? `${Number(step)}단계 (예전)` : `${Number(step) || 1}단계`);
+/** 저장된 단계 글자: 예전 3 · 4단계 기록은 고치지 않고 "3단계 (예전)"처럼 보여 준다 */
+export const stepLabel = (step: number | string | undefined) => (Number(step) >= 3 ? `${Number(step)}단계 (예전)` : `${Number(step) || 1}단계`);
 
 /** 별지 8 제목 규칙 */
 export function interviewTitle(kind: '정기' | '신청' | '지도', name: string, date: string, opts: { step?: number; reason?: string; topics?: string[] } = {}) {
