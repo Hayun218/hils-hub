@@ -806,6 +806,10 @@ table.t td { height: var(--table-row-h); padding: 0 var(--table-cell-pad); }
 .auth-card .field { gap: 8px; }
 .auth-card .field + .field { margin-top: 20px; }
 .auth-card .callout { margin-top: 20px; }
+/* 역할을 잘못 골랐을 때 안내 + 맞는 쪽 로그인 단추 (B-48): 좁으면 단추가 안내 아래로 내려간다 */
+.auth-card .auth-msg { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-3); }
+.auth-card .auth-msg > span { flex: 1 1 12em; min-width: 0; }
+.auth-card .auth-msg .btn { flex: none; white-space: nowrap; }
 .auth-card .auth-submit { margin-top: 32px; min-height: var(--btn-h-lg); }
 .auth-card .auth-foot { margin-top: 16px; text-align: left; font: 400 var(--t-label2); color: var(--fg-tertiary); }
 .auth-card .auth-foot + * { margin-top: 8px; }
