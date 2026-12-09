@@ -41,7 +41,7 @@ npm test           # 규칙 검사 (node --test, lib/*.test.ts)
 2. 첫 관리자: `node scripts/create-admin.mjs` (첫 로그인 때 비밀번호 바꿈)
 3. 관리자가 상단 **계정 관리**에서 교직원·학생 계정을 아이디 + 첫 비밀번호로 만든다 (아이디는 `아이디@hils-hub.local`로 저장)
 4. 정규화 표 `supabase/schema.sql`(`lib/types.ts`와 1:1)은 2단계
-- **백업**: 이 앱에는 운영 데이터 내보내기 화면이 없다(하윤 결정 2026-12-05). 백업은 Supabase 쪽뿐이다. Supabase 문서(Backups, 2026-12-05 확인) 기준으로 ① 자동 일일 백업은 Pro · Team · Enterprise 요금제만(보관 7 · 14 · 최대 30일), **Free 요금제에는 자동 백업이 없다** ② **DB 백업에는 Storage 파일(`hub-files` 버킷: 포트폴리오 · 스캔본 · 직인 등)이 들어가지 않는다** ③ 시점 복구(PITR)는 Pro부터 유료 추가 기능. 지금 요금제 · 백업 주기 · 파일 백업 방법은 **확인 필요**. 로컬 모드 프로필 메뉴의 "데이터 내보내기"는 그 브라우저 기록만 받는다.
+- **백업**: 이 앱에는 운영 데이터 내보내기 화면이 없다(하윤 결정 2026-12-05). 백업은 Supabase 쪽뿐이다. Supabase 문서(Backups, 2026-12-05 확인) 기준으로 ① 자동 일일 백업은 Pro · Team · Enterprise 요금제만(보관 7 · 14 · 최대 30일), **Free 요금제에는 자동 백업이 없다** ② **DB 백업에는 Storage 파일(`hub-files` 버킷: 포트폴리오 · 스캔본 · 직인 등)이 들어가지 않는다** ③ 시점 복구(PITR)는 Pro부터 유료 추가 기능. 지금 요금제 · 백업 주기 · 파일 백업 방법은 **확인 필요**. 로컬 모드 프로필 메뉴의 "데이터 내보내기"는 그 브라우저 기록만 받는다. 수동 백업: `node scripts/ops/backup-hub.mjs .env.local ~/hils-hub-backups/YYYY-MM-DD-이름`(읽기 전용, hub_kv · profiles · hub-files 파일을 저장소 밖 폴더로, 파일 600). 2026-12-09 학교장 1차 컨펌 전에 한 번 받음.
 5. **운영 DB 변경 절차** (하윤 승인 2026-12-05): 바꾸는 SQL은 변경마다 `supabase/changes/YYYY-MM-DD-이름.sql`(무엇 · 왜 · 오더 번호, 적용 SQL, 되돌리는 SQL) → 데이터를 고치면 먼저 백업(DB 안 `backup_YYYYMMDD_이름` 또는 `reference/private/backups/`) → check 검수 → 실행 → `docs/log`에 한 줄. DROP · TRUNCATE · 조건 없는 DELETE/UPDATE는 금지. 기존 `hub_phase1*.sql`은 고치지 않는다.
 
 **사용자**: 관리자(교직원 + `admin` 권한) · 교사(교직원 + 고른 권한) · 학생(본인 화면만). 로그인 첫 화면에서 학생/교직원을 고른다.
