@@ -2774,3 +2774,36 @@ table.t tr.quick-merit-row > td { padding: var(--s-2) 0 var(--s-3) !important; h
   :is(.page.flat, .stu-page) :is(.linklike, .rec-del, .grad-cell:is(button, a), .page-back, .chip.art-ref, a.ref) { position: relative; }
   :is(.page.flat, .stu-page) :is(.linklike, .rec-del, .grad-cell:is(button, a), .page-back, .chip.art-ref, a.ref)::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, var(--tap-min)); height: var(--tap-min); transform: translate(-50%, -50%); }
 }
+
+/* ───────── 휴대폰 화면 수정 묶음 2 (B-77 남은 것, 2026-12-10) ───────── */
+@media screen and (max-width: 760px) {
+  /* 학생 독서록 「읽은 책」 목록: 공통 표 칸 규칙(높이 48 · 칸마다 아래 선 · 좌우 12)에 밀려 칸이 조각났다 → 줄마다 1줄 제목, 2줄 「이름표 값」 흐름, 선은 줄에만. 두 줄 목록(.m-rows)으로 바꾼 표는 그 규칙을 따른다(학생 「자료」 표 등 남은 .rl-list용) */
+  .stu-page table.t.rl-list:not(.m-rows) { display: block; width: 100%; min-width: 0; }
+  .stu-page table.t.rl-list:not(.m-rows) > tbody { display: block; }
+  .stu-page table.t.rl-list:not(.m-rows) tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--m-row-line-gap) var(--s-3); padding: var(--m-row-pad-y) 0; border-bottom: 1px solid var(--table-line); }
+  .stu-page table.t.rl-list:not(.m-rows) tr > td { display: block; height: auto !important; min-width: 0; padding: 0 !important; border: 0 !important; background: none; text-align: left !important; font: 400 var(--m-row-sub-font); letter-spacing: var(--m-row-sub-ls); color: var(--fg-secondary); }
+  .stu-page table.t.rl-list:not(.m-rows) tr > td:first-child { flex: 1 1 100%; font: 600 var(--m-row-main-font); letter-spacing: var(--m-row-main-ls); color: var(--fg-primary); overflow-wrap: anywhere; }
+  /* 학생 주간 계획 표: 교재 · 분량이 말줄임으로 잘리던 것 → 휴대폰에서는 줄을 바꿔 다 보인다 */
+  .stu-page .plan-table td { height: auto; min-height: var(--table-row-h); padding-top: var(--s-3); padding-bottom: var(--s-3); }
+  .stu-page .plan-table .pf-ro { overflow: visible; text-overflow: clip; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+  /* 생활 기록 삭제 뒤 줄(.row-gone): 칸 바탕이 겹쳐 여백 없는 회색 띠로 보였다 → 줄에 바탕 · 안쪽 여백, 글 왼쪽 · 「실행 취소」 오른쪽 한 줄 */
+  .page.flat table.t tr.row-gone { display: flex !important; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-3) !important; margin: var(--s-1) 0; border-radius: var(--r-8); background: var(--surface-secondary); }
+  .page.flat table.t tr.row-gone > td { display: block; flex: none; width: auto !important; height: auto !important; padding: 0 !important; border: 0 !important; background: none !important; }
+  .page.flat table.t tr.row-gone > td:first-child { flex: 1 1 0; }
+  /* 계정 · 권한: 권한 체크 칸을 글자 흐름이 아니라 두 칸 격자로(칸마다 이름표 + 체크, 누름면 44), 역할은 한 줄 가득 */
+  .page.flat table.t.m-rows tr > td:has(> input[type="checkbox"]:only-child) { order: 5; flex: 0 0 50%; display: flex !important; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: var(--s-2); min-height: var(--tap-min); margin-top: 0; }
+  .page.flat table.t.m-rows tr > td:has(> input[type="checkbox"]:only-child)::before { content: attr(data-label) !important; white-space: normal; }
+  .page.flat table.t.m-rows tr > td:has(> input[type="checkbox"]:only-child) > input { width: 20px; height: 20px; flex: none; margin: 0; }
+  .page.flat table.t.m-rows tr > td[data-label="역할"] { order: 4; flex: 1 1 100%; margin-top: var(--s-2); }
+  .page.flat table.t.m-rows tr > td[data-label="역할"]::before { content: attr(data-label) " " !important; }
+  /* 학칙 편집 미리보기 · 문서 표: 좁은 첫 칸에서 낱말이 중간에 끊기던 것(「문서/명」) → 낱말 단위로 줄바꿈 */
+  .doc table :is(th, td) { word-break: keep-all; overflow-wrap: anywhere; }
+  /* 학사일정 포스터 제목: 화면에서 오른쪽이 잘리던 것 → 휴대폰 화면에서만 글자를 폭에 맞춰 줄임(한 줄 그대로, 인쇄 · 웹 모양은 그대로) */
+  .cal-poster .cal-title h1 { font-size: min(34px, 4.6vw); }
+  /* 창 단추 줄: 휴대폰에서는 큰 단추 반반(주 동작 오른쪽), 창은 좌우 --modal-gutter-m */
+  .modal-bg:not(.picker-bg) { padding-left: var(--modal-gutter-m); padding-right: var(--modal-gutter-m); }
+  .modal :is(.modal-actions, .modal-btns), .modal > .row:last-child:has(> .btn) { gap: var(--s-2); flex-wrap: wrap; }
+  .modal :is(.modal-actions, .modal-btns) > .grow, .modal > .row:last-child:has(> .btn) > .grow { display: none; }
+  .modal :is(.modal-actions, .modal-btns) > .btn, .modal > .row:last-child:has(> .btn) > .btn { flex: 1 1 calc(50% - var(--s-2)); min-width: 0; height: var(--btn-h-lg); min-height: var(--btn-h-lg); white-space: normal; }
+  .modal :is(.modal-actions, .modal-btns) > :not(.btn, .grow), .modal > .row:last-child:has(> .btn) > :not(.btn, .grow) { flex: 1 1 100%; }
+}
