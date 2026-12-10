@@ -164,6 +164,8 @@ export interface SchoolInfo {
 export type CertKind = '재직증명서' | '경력증명서' | '재학증명서' | '졸업예정증명서' | '졸업증명서' | '수료증명서' | '성적증명서';
 /** 증명서 발급 대장 (번호 HILS-연도-0001) */
 export interface CertificateIssue { id: string; no: string; kind: CertKind; teacherId?: string; studentId?: string; purpose: string; submitTo?: string; year?: number; /** 졸업예정증명서의 졸업 예정일 (YYYY-MM-DD, 발급할 때 넣음) */ expectedGradDate?: string; issuedAt: string; issuedBy?: string; requestId?: string }
+/** 교육비 납입 증명서 발급 기록 (재무, 회계 권한만, B-64): 기간 'YYYY-MM' ~ 'YYYY-MM', 발급 때 합계 · 건수 */
+export interface TuitionCertIssue { id: string; studentId: string; from: string; to: string; total: number; count: number; payer?: string; issuedAt: string; issuedBy: string }
 /** 증명서 신청: 교직원·학생 본인이 신청 → 관리자가 발급 또는 반려 */
 export interface CertRequest { id: string; kind: CertKind; teacherId?: string; studentId?: string; purpose: string; submitTo?: string; year?: number; requestedBy: string; requestedAt: string; status: '신청' | '발급' | '반려'; certificateId?: string; certNo?: string; note?: string; decidedBy?: string; decidedAt?: string } // 오더 C: 학생 신청은 교직원 누구나 승인(발급) · 반려(사유 필수), 누가 언제 정했는지
 
@@ -682,4 +684,5 @@ export interface HubState {
   invoices?: Invoice[]; // 재무: 학생별 청구
   bankTx?: BankTx[]; // 재무: 은행 거래
   matchRules?: MatchRule[]; // 재무: 매칭 규칙
+  tuitionCerts?: TuitionCertIssue[]; // 재무: 교육비 납입 증명서 발급 기록
 }

@@ -161,10 +161,10 @@ const upsert = <T extends { id: string }>(list: T[], item: T) =>
   list.some(x => x.id === item.id) ? list.map(x => (x.id === item.id ? item : x)) : [...list, item];
 
 /** 예전 버전에서 저장한 데이터에 없는 칸을 채운다 */
-export type FinanceState = Required<Pick<HubState, 'feeItems' | 'discounts' | 'invoices' | 'bankTx' | 'matchRules' | 'budgetLines'>>;
+export type FinanceState = Required<Pick<HubState, 'feeItems' | 'discounts' | 'invoices' | 'bankTx' | 'matchRules' | 'budgetLines' | 'tuitionCerts'>>;
 /** 재무 모음 (없으면 빈 목록). 기본값을 state에 넣지 않는 것은, 권한 없는 교직원이 빈 모음을 올리지 않게 하려고 (RLS) */
 export const financeOf = (x: HubState): FinanceState => ({
-  feeItems: x.feeItems || [], discounts: x.discounts || [], invoices: x.invoices || [], bankTx: x.bankTx || [], matchRules: x.matchRules || [], budgetLines: x.budgetLines || [],
+  feeItems: x.feeItems || [], discounts: x.discounts || [], invoices: x.invoices || [], bankTx: x.bankTx || [], matchRules: x.matchRules || [], budgetLines: x.budgetLines || [], tuitionCerts: x.tuitionCerts || [],
 });
 
 const withDefaults = (s: Partial<HubState>): HubState => {

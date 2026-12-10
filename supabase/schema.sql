@@ -640,3 +640,14 @@ create table if not exists match_rules (        -- 입금자명 · 거래처 →
   student_id uuid references students (id) on delete cascade,
   category text
 );
+create table if not exists tuition_certs (      -- 재무: 교육비 납입 증명서 발급 기록 (회계 권한만, 금액 포함)
+  id text primary key,
+  student_id uuid not null references students (id) on delete cascade,
+  "from" text not null,                         -- YYYY-MM (입금된 날 기준 기간 시작 달)
+  "to" text not null,                           -- YYYY-MM (끝 달, 포함)
+  total int not null default 0,                 -- 발급 때 납입 합계
+  count int not null default 0,                 -- 발급 때 입금 건수
+  payer text,                                   -- 납입자 (기본 보호자 이름, 발급 때 고침)
+  issued_at timestamptz not null default now(),
+  issued_by text not null
+);

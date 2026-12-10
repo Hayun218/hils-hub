@@ -1,5 +1,5 @@
 'use client';
-// 학생별 수납 상세 (B-05, 회계 권한): 머리 · 기준 달 · 요약 한 줄 → 청구 · 납부(InvoiceEdit) → 금액표(기본 → 학생별 조정 → 감면 · 장학 → 최종, 줄을 누르면 조정) → 장학 · 감면.
+// 학생별 수납 상세 (B-05, 회계 권한): 머리 · 기준 달 · 요약 한 줄 → 청구 · 납부(InvoiceEdit) → 금액표(기본 → 학생별 조정 → 감면 · 장학 → 최종, 줄을 누르면 조정) → 장학 · 감면 → 교육비 납입 증명서(B-64).
 // 계산은 lib/finance.ts feeBreakdown(청구 invoiceFor와 같은 계산). 학생별 금액은 비용표(feeItems) 안 studentAmounts라 재무 RLS 그대로.
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
@@ -14,6 +14,7 @@ import { today as kstToday, won } from '@/lib/rules';
 import { askRemove } from '@/lib/messages';
 import { CountStrip, PageHead, Select, EmptyState, ask, rowLink, PageLoading } from '@/components/ui';
 import InvoiceEdit from '@/components/InvoiceEdit';
+import TuitionCert from '@/components/TuitionCert';
 import { useAutoBilling } from '@/components/Finance';
 import type { FeeItem, Student } from '@/lib/types';
 
@@ -102,6 +103,12 @@ function StudentFinance() {
               ))}</tbody></table></div>
           )}
           <p className="small muted">장학 · 감면은 <Link href="/admin/finance">수납</Link> 기본 설정 탭의 감면에서 고칩니다.</p>
+        </section>
+
+        <section>
+          <h2>교육비 납입 증명서</h2>
+          {/* 연말정산용: 기간 안에 청구와 연결된 입금만, 입금된 날 기준 (lib/tuitionCert.ts). 발급하면 기록 + 인쇄 */}
+          <TuitionCert student={s} />
         </section>
       </div>
     </div>

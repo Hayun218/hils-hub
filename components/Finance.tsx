@@ -12,7 +12,6 @@ import { dayShort } from '@/lib/weeks';
 import { byClassName, dueInvoices, entryInvoices, feeBreakdown, familyArrears, isOpen, learnRule, periodLabel, previewInvoices, remaining, unpaidInvoices, withClassAmount } from '@/lib/finance';
 import { CLASSES } from '@/lib/curriculum';
 import { EXPENSE_CATEGORIES, FIXED_CATEGORIES, budgetReport, fiscalMonths, monthClose, projectSummary, schoolYearOf } from '@/lib/budget';
-import TuitionCert from '@/components/TuitionCert';
 import { InvoiceBadge } from '@/components/InvoiceEdit';
 import DepositUpload, { DepositAutoWindow } from '@/components/DepositUpload';
 import FinanceStudentTable from '@/components/FinanceStudentTable';
@@ -317,7 +316,6 @@ function PaymentsTab({ month, today }: { month: string; today: string }) {
         badgeHead="상태"
         rowProps={id => ({...rowLink(() => router.push(href(id)))})} />
       <p className="tiny muted">청구는 비용표 · 학생별 금액 · 감면으로 계산합니다. 학생 줄을 누르면 그 학생의 청구 · 입금 연결 · 메모 · 면제 · 취소를 봅니다.</p>
-      <TuitionCert />
     </div>
   );
 }
