@@ -7,7 +7,7 @@ import { useHub } from '@/lib/store';
 import { schoolYear, gradeLabel, today as todayKst } from '@/lib/rules';
 import { pickable } from '@/lib/staff';
 import { downloadBlob } from '@/lib/formDocx';
-import { EXAMPLE, EXAMPLE_STUDENT, GUIDE, LIMITS, SUBJECT_KINDS, attendanceOf, blankRecord, blankSubject, recordTeacher, type Attendance } from '@/lib/schoolRecordModel';
+import { EXAMPLE, EXAMPLE_STUDENT, GUIDE, LIMITS, SUBJECT_KINDS, attendanceOf, blankRecord, blankSubject, filledOf, isEmptyRecord, recordTeacher, type Attendance } from '@/lib/schoolRecordModel';
 import { useAuth } from '@/lib/auth';
 import type { HubState, SchoolRecordDoc, SchoolRecordSubject, SrActivity, SrSubjectKind, Student } from '@/lib/types';
 import { PageHead, Badge, ClassFilter, ConfirmDialog, FilterBar, YearSelect } from '@/components/ui';
@@ -24,6 +24,9 @@ export default function SchoolRecordPage() {
   const auth = useAuth();
   const [year, setYear] = useState(schoolYear());
   const [openId, setOpenId] = useState<string | null>(null);
+  // 아직 저장하지 않은 초안: 열기만 해서는 저장하지 않고, 처음 고칠 때(RecordSheet up · 기록 반영) 저장된다 (B-08)
+  const [draftDoc, setDraftDoc] = useState<SchoolRecordDoc | null>(null);
+  const close = () => { setOpenId(null); setDraftDoc(null); };
   const [example, setExample] = useState(false);
   const [cls, setCls] = useState('전체');
   // 목록 ↔ 편집 · 예시: 열 때는 문서 맨 위에서, 목록으로 돌아오면 보던 자리로 (manager 2026-12-07)
@@ -38,30 +41,28 @@ export default function SchoolRecordPage() {
   }, [view]);
   const students = hub.students.filter(s => s.status === '재학' && (cls === '전체' || s.classGroup === cls)).sort((a, b) => b.birthYear - a.birthYear || a.name.localeCompare(b.name)); // 명단 · 출석과 같은 순서(어린 학년부터)
   const docOf = (sid: string, y = year) => hub.schoolRecords.find(r => r.studentId === sid && r.year === y);
-  // 처음 만들 때 한 번만 성적 · 독서록 · 검정고시 합격을 채운다. 그 뒤 지운 줄은 다시 생기지 않고, 다시 넣으려면 "⋯ 다시 가져오기" (check R1)
+  // 처음 만들 때(초안) 한 번만 성적 · 독서록 · 검정고시 합격을 채운다. 그 뒤 지운 줄은 다시 생기지 않고, 다시 넣으려면 "⋯ 다시 가져오기" (check R1)
   const open = (s: Student, y = year) => {
     const cur = docOf(s.id, y);
-    if (cur) { setOpenId(cur.id); return; }
+    if (cur) { setDraftDoc(null); setOpenId(cur.id); return; }
     const d = blankRecord(s.id, y, hub.newId('sr'));
     // 작성 교사 = 처음 연 교직원과 연결된 교사 (머리 표 "담당 교사", 오더 Z)
     const filled: SchoolRecordDoc = { ...d, ...(auth.me?.teacherId ? { writer: auth.me.teacherId } : {}), subjects: gradeRows(hub.grades, s.id, y, []), reading: readingRows(hub.submissions, s.id, y), special: gedLine(hub.gedExams, s.id, y) };
-    hub.saveSchoolRecord(filled);
+    setDraftDoc(filled);
     setOpenId(filled.id);
   };
-  const doc = hub.schoolRecords.find(r => r.id === openId);
+  // 저장된 뒤에는 hub의 문서를 본다
+  const doc = hub.schoolRecords.find(r => r.id === openId) || (draftDoc && draftDoc.id === openId ? draftDoc : undefined);
   // 한 부 = 화면 전환 양식: 주소에 학생 · 학년도, 브라우저 뒤로 = 목록 (면담 일지와 같은 부품, manager 14:05 반드시 3). 자동 저장이라 묻지 않는다
   useFormRoute({
     open: !!doc && !example, params: doc ? { student: doc.studentId, year: String(doc.year) } : { student: '', year: '' },
-    onBack: () => setOpenId(null),
+    onBack: close,
     onOpen: q => { const s = hub.students.find(x => x.id === q.get('student')); const y = Number(q.get('year')) || year; if (!s) return; setYear(y); open(s, y); },
   });
   if (example) return <ExampleSheet onBack={() => setExample(false)} />;
-  if (doc) return <RecordSheet doc={doc} onBack={() => setOpenId(null)} onExample={() => setExample(true)} />;
-  const filledOf = (d: SchoolRecordDoc) =>
-    [d.activities.autonomy.text, d.activities.club.text, d.activities.career.text, d.behavior].filter(x => x.trim()).length
-    + d.subjects.filter(x => x.detail.trim()).length + (d.reading.length ? 1 : 0) + (d.volunteer.length ? 1 : 0);
+  if (doc) return <RecordSheet doc={doc} onBack={close} onExample={() => setExample(true)} />;
   // 열어 보기만 해서 생긴 빈 기록(작성중 · 0개 항목)은 미작성으로 센다
-  const stateOf = (d?: SchoolRecordDoc) => (!d || (d.status === '작성중' && filledOf(d) === 0) ? '미작성' : d.status);
+  const stateOf = (d?: SchoolRecordDoc) => (!d || isEmptyRecord(d) ? '미작성' : d.status);
   const st = (x: SchoolRecordDoc['status']) => students.filter(s => stateOf(docOf(s.id)) === x).length;
 
   return (

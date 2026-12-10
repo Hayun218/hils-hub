@@ -30,6 +30,12 @@ export const blankRecord = (studentId: string, year: number, id: string): School
   activities: { autonomy: emptyActivity(), club: { ...emptyActivity(), club: '' }, career: { ...emptyActivity(), hope: '' } },
   volunteer: [], subjects: [], reading: [], behavior: '', status: '작성중', updatedAt: new Date().toISOString(),
 });
+/** 채운 항목 수: 활동 세 칸 · 행동특성 · 과목 세부(detail) · 독서 줄 · 봉사 줄 (목록 「N개 항목」) */
+export const filledOf = (d: SchoolRecordDoc) =>
+  [d.activities.autonomy.text, d.activities.club.text, d.activities.career.text, d.behavior].filter(x => x.trim()).length
+  + d.subjects.filter(x => x.detail.trim()).length + (d.reading.length ? 1 : 0) + (d.volunteer.length ? 1 : 0);
+/** 빈 기록(작성중 · 채운 항목 0): 열어 보기만 해서 생긴 기록. 목록은 미작성, 학기 할 일은 고친 기록 없음으로 센다 (B-08) */
+export const isEmptyRecord = (d: SchoolRecordDoc) => d.status === '작성중' && filledOf(d) === 0;
 export const blankSubject = (kind: SrSubjectKind, semester = '1'): SchoolRecordSubject =>
   ({ kind, semester, area: '', subject: '', units: '', score: '', achievement: '', rank: '', detail: '' });
 

@@ -10,6 +10,7 @@ import { reviewedThisSemester, semesterEnd, semesterOf } from '@/lib/graduation'
 import type { Student } from '@/lib/types';
 import { isMoreHref } from '@/lib/menu';
 import { hrText } from '@/lib/homeroom';
+import { isEmptyRecord } from '@/lib/schoolRecordModel';
 
 const dday = (today: string, end: string) => {
   const n = Math.round((new Date(end).getTime() - new Date(today).getTime()) / 86400000);
@@ -44,7 +45,7 @@ export default function CadenceTodos({ students, today, scope }: { students: Stu
   ];
   const semesterly: Item[] = [
     { label: '학교생활기록부', total: n, href: '/records/schoolrecord', note: `${q <= 2 ? 1 : 2}학기에 고친 기록이 없는 학생`,
-      left: count(s => !hub.schoolRecords.some(d => d.studentId === s.id && d.year === Number(year) && semesterOf(d.updatedAt.slice(0, 10)) === sem)) },
+      left: count(s => !hub.schoolRecords.some(d => d.studentId === s.id && d.year === Number(year) && !isEmptyRecord(d) && semesterOf(d.updatedAt.slice(0, 10)) === sem)) },
     { label: '졸업·수료 지표 점검', total: n, href: '/students/graduation', note: '제16조 제5항',
       left: count(s => !reviewedThisSemester(hub, s.id, today)) },
   ];

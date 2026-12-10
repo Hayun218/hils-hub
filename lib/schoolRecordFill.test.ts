@@ -69,3 +69,16 @@ test('기록 반영(syncPlan): 출결 · 성적 · 독서 · 검정고시 · 듣
   const archives = [{ id: 'a1', kind: 'timetable', year: 2027, label: '2027학년도 1쿼터', savedAt: '2027-03-01', data: [{ id: 'x', day: 2, start: '09:00', end: '10:00', subject: '역사', group: '', students: ['s1'] }] }, { id: 'a2', kind: 'timetable', year: 2026, label: '2026학년도 4쿼터', savedAt: '2026-12-01', data: [{ id: 'y', day: 2, start: '09:00', end: '10:00', subject: '지리', group: '', students: ['s1'] }] }];
   assert.deepEqual(takenSubjects(blocks as never, archives as never, 's1', 2027, '2027-09-01'), [{ semester: '2', subject: '과학' }, { semester: '1', subject: '역사' }]);
 });
+
+test('isEmptyRecord: 작성중 · 채운 항목 0만 빈 기록 (B-08)', async () => {
+  const { blankRecord, blankSubject, filledOf, isEmptyRecord } = await import('./schoolRecordModel.ts');
+  const b = blankRecord('s1', 2027, 'sr1');
+  assert.equal(filledOf(b), 0);
+  assert.equal(isEmptyRecord(b), true);
+  assert.equal(isEmptyRecord({ ...b, status: '검토' }), false);
+  assert.equal(isEmptyRecord({ ...b, behavior: '  ' }), true);
+  assert.equal(isEmptyRecord({ ...b, activities: { ...b.activities, club: { ...b.activities.club, text: '독서 동아리' } } }), false);
+  assert.equal(isEmptyRecord({ ...b, subjects: [blankSubject('일반')] }), true); // 세부 비면 항목 아님
+  assert.equal(isEmptyRecord({ ...b, subjects: [{ ...blankSubject('일반'), detail: '탐구 태도가 좋음' }] }), false);
+  assert.equal(isEmptyRecord({ ...b, reading: [{ semester: '1', area: '', books: '가상 책' } as never] }), false);
+});
