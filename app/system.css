@@ -2329,7 +2329,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .page.flat table.t.m-rows tr > td.m-line { order: 4 !important; flex: 1 1 100% !important; margin-top: var(--s-2) !important; }
   .page.flat table.t.m-rows tr > td.m-line::before { content: none !important; }
   /* 빈 줄 · 펼친 줄(colSpan) */
-  .page.flat table.t.m-rows tr > td[colspan] { order: 0; flex: 1 1 100%; font: 400 var(--empty-font); color: var(--fg-secondary); }
+  /* 빈 줄 · 한 칸 줄: 첫 칸 규칙(flex 1 1 0)에 밀려 폭이 0이 되던 것(별지 상세 빈 문장이 한 글자씩 세로로 쌓임, B-77) → 첫 칸이어도 한 줄 가득 */
+  .page.flat table.t.m-rows tr > td[colspan], .page.flat table.t.m-rows tr:not(:has(> .m-main)) > td[colspan]:first-child { order: 0; flex: 1 1 100%; font: 400 var(--empty-font); color: var(--fg-secondary); }
   .page.flat table.t.m-rows tr > td.empty-cell { color: var(--empty-fg); }
   /* 줄 안 단추 · 입력은 누르는 크기 그대로 */
   .page.flat table.t.m-rows tr > td :is(.btn, select, input:not([type="checkbox"]):not([type="radio"])) { font: var(--btn-font-sm); }
@@ -2740,3 +2741,36 @@ table.t tr.quick-merit-row > td { padding: var(--s-2) 0 var(--s-3) !important; h
 .stu-page :is(.stu-rows small, .stu-rows em) { font: 500 var(--t-label2); }
 .stu-page .events .when { color: var(--fg-secondary); font-weight: 400; }
 
+
+/* ───────── 휴대폰 화면 수정 묶음 (B-77, 2026-12-10 전수 점검 반영) ─────────
+   값은 tokens.css 맨 아래 「휴대폰 기준점 · 창 폭」. 웹(≥761) 모양은 바꾸지 않는다(학사일정 입력 상자 높이 통일만 전 폭). */
+/* 학사일정 「+ 일정」 · 일정 수정 입력 상자: 칸 높이 33 · 29 · 31 → 줄 안 입력 높이 하나(--input-h-sm), 이름표 · 글자는 공통 토큰 */
+.page.flat .cal-pop { gap: var(--cal-pop-gap); border-color: var(--line-secondary); border-radius: var(--r-12); box-shadow: var(--elev-lg); }
+.page.flat .cal-pop label { gap: var(--s-1); font: 600 var(--label-font); letter-spacing: var(--label-ls); color: var(--fg-secondary); }
+.page.flat .cal-pop :is(input, select) { box-sizing: border-box; height: var(--input-h-sm); min-height: var(--input-h-sm); padding-top: 0; padding-bottom: 0; border-color: var(--line-primary); border-radius: var(--btn-radius-sm); font: 400 var(--input-font); letter-spacing: var(--input-ls); color: var(--fg-primary); }
+.page.flat .cal-pop-row { gap: var(--cal-pop-gap); }
+@media screen and (max-width: 760px) {
+  /* 두 줄 목록(.m-rows) 첫 칸: 상태 칸(.m-end)이 없는 줄에서는 첫 칸(바탕 폭 0)과 줄 나눔(100%)이 한 줄에 들어가 첫 칸 폭이 0이 됐다
+     (안전 정보 이름이 한 글자씩 세로로 쌓임). 바탕 폭을 1px로 두어 줄 나눔이 늘 다음 줄로 간다 */
+  .page.flat table.t.m-rows tr:not(:has(> .m-main)) > td:first-child:not([colspan]),
+  .page.flat table.t.m-rows tr > td.m-main { flex-basis: 1px; }
+  /* 화면 머리: 돌아가기 줄(‹ 목록 이름)이 있으면 오른쪽 단추를 그 줄이 아니라 제목 줄에 맞춘다 (학생 상세 · 안전 정보 · 학생 수납) */
+  .flat .page-head:has(.page-back) > .row { margin-top: var(--page-back-h); }
+  /* 머리 단추 묶음이 화면 폭을 넘지 않게: 묶음은 본문 폭 안에서 줄을 바꾼다 (375에서 두 단추가 오른쪽 여백을 넘던 것) */
+  .flat .page-head > .row { max-width: 100%; }
+  .flat .page-head > .row .btn { max-width: 100%; white-space: normal; height: auto; min-height: var(--btn-h); text-align: left; }
+  /* 거르기 줄 고르기 칸: 글자 16(iOS 확대 방지) · 높이는 머리 단추와 같은 40 */
+  .page.flat :is(.pick, .year-pick, .report-bar, .period-bar, .filter-bar, .toolbar) select:not([multiple]):not(:where(.modal *, .qm-box *, .picker-sheet *, .paper *, .form-doc *, td *)) {
+    height: var(--btn-h) !important; min-height: var(--btn-h) !important; font: 600 var(--m-input-font) !important; letter-spacing: var(--m-input-ls);
+  }
+  /* 학사일정 입력 상자: 화면 폭 안(좌우 여백 = 창 여백), 칸은 휴대폰 입력 높이 · 글자 16, 날짜 둘 + 구분은 두 줄 */
+  .page.flat .cal-pop { position: fixed; left: var(--modal-gutter-m); right: var(--modal-gutter-m); top: auto; bottom: calc(var(--tabbar-h) + var(--safe-bottom) + var(--modal-gutter-m)); width: auto; z-index: 60; }
+  .page.flat .cal-cols > div:last-child .cal-pop { left: var(--modal-gutter-m); right: var(--modal-gutter-m); }
+  .page.flat .cal-pop :is(input, select) { height: var(--input-h); min-height: var(--input-h); font: 400 var(--m-input-font); letter-spacing: var(--m-input-ls); }
+  .page.flat .cal-pop-row { grid-template-columns: 1fr 1fr; }
+  .page.flat .cal-pop-row > label:last-child { grid-column: 1 / -1; }
+  .page.flat .cal-pop-actions .btn { min-height: var(--btn-h); height: var(--btn-h); padding: var(--btn-pad); font: 600 var(--btn-font); }
+  /* 누름면: 보이는 크기는 그대로, 누르는 면만 --tap-min (글자 단추 · 삭제 × · 졸업 요건 확인 칸) */
+  :is(.page.flat, .stu-page) :is(.linklike, .rec-del, .grad-cell:is(button, a), .page-back, .chip.art-ref, a.ref) { position: relative; }
+  :is(.page.flat, .stu-page) :is(.linklike, .rec-del, .grad-cell:is(button, a), .page-back, .chip.art-ref, a.ref)::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, var(--tap-min)); height: var(--tap-min); transform: translate(-50%, -50%); }
+}
