@@ -7,6 +7,7 @@ import { askRemove } from '@/lib/messages';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useHub } from '@/lib/store';
+import { MONTHLY_ON } from '@/lib/monthlySwitch';
 import { today as kstToday } from '@/lib/rules';
 import { daysBetween, dueState, expiryState, nextDue } from '@/lib/recurring';
 import { ListTabs, PageHead, backdropClose, EmptyState } from '@/components/ui';
@@ -29,7 +30,7 @@ const when = (t: RecurringTask) =>
 /** 처음 쓸 때 고를 수 있는 예시 (학교가 실제로 쓰는 것만 남기면 된다) */
 const SAMPLES: Omit<RecurringTask, 'id'>[] = [
   { title: '은행 거래내역 올리기 · 월 결산', cadence: '매월', dueDay: 5, href: '/admin/finance' },
-  { title: '지난달 학부모 월간 일지 보내기', cadence: '매월', dueDay: 10, href: '/students/monthly' },
+  ...(MONTHLY_ON ? [{ title: '지난달 학부모 월간 일지 보내기', cadence: '매월' as const, dueDay: 10, href: '/students/monthly' }] : []), // B-70 스위치
   { title: '소방 시설 자체 점검', cadence: '쿼터' },
   { title: '학기 말 졸업 지표 · 생기부 점검', cadence: '학기', dueDay: 20, href: '/students/graduation' },
   { title: '교육비 납입 증명서 일괄 발급 (연말정산)', cadence: '매년', dueMonthDay: '01-15', href: '/admin/finance' },

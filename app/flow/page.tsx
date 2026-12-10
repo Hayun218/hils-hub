@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { PageHead, ArtLink, FormLink, Badge } from '@/components/ui';
 import { HOMEROOM_ON } from '@/lib/homeroom';
+import { MONTHLY_ON } from '@/lib/monthlySwitch';
 
 export const metadata = { title: '학생 여정 · HILS Hub' };
 
@@ -67,7 +68,7 @@ export default function FlowPage() {
             <li><b>입력</b> · 교사가 학생 상세 화면에서 기록을 남긴다. 기록 종류마다 근거 서식이 정해져 있다 (면담 → 별지 8, 지도 사유 → 별지 4, 상점·벌점 → 별표 8).</li>
             <li><b>자동 판단</b> · 시스템이 학칙 규칙을 적용한다. 벌점이 쿼터 안에서 5점이 될 때마다 지도 사유를 만들고, 누적 건수로 면담 단계를 정하고, 면담 일지 제목을 규칙대로 붙인다.</li>
             <li><b>공개 범위</b> · 지도 사유와 지도 면담은 비공개로 저장한다 (제38조).</li>
-            <li><b>출력</b> · 월간 일지(학부모용)와 쿼터 성장 보고서(별지 3)는 공개 기록만 모아 자동으로 만든다.</li>
+            <li><b>출력</b> · {MONTHLY_ON ? '월간 일지(학부모용)와 쿼터 성장 보고서(별지 3)는' : '쿼터 성장 보고서(별지 3)는'} 공개 기록만 모아 자동으로 만든다.</li>
             <li><b>졸업 심사</b> · 입학부터 쌓인 기록을 근거로 별지 5를 채운다.</li>
           </ol>
         </div>

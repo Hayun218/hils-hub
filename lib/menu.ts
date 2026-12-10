@@ -3,6 +3,7 @@
 // 핵심 · 보조를 바꾸려면 그 항목의 `more: true` 한 줄만 넣거나 뺀다. 주소 · 권한 · 화면은 그대로.
 // Shell(위쪽 탭 메뉴 · 왼쪽 메뉴 · 서랍 · 즐겨찾기 고르기)과 홈("그 밖의 할 일")이 같은 표시를 읽는다.
 import type { Permission } from './types';
+import { MONTHLY_ON } from './monthlySwitch.ts';
 
 export interface Leaf { href: string; label: string; badge?: string; perm?: Permission; more?: boolean }
 export interface Group { id: string; label: string; items: (Leaf | Group)[]; home?: string } // home: 위쪽 탭을 눌렀을 때 열 화면(없으면 첫 항목)
@@ -22,7 +23,7 @@ export const MENU: Node[] = [
       { href: '/students/materials', label: '학생 자료' }, // 독서록 · 발표 · 과제 보관 (예전 졸업 요건의 "학생 기록" 탭)
       { href: '/records/schoolrecord', label: '학교생활기록부' },
       { href: '/students/plans', label: '주간 계획', more: true }, // 학생이 쓰는 계획, 교사는 필요할 때 점검만
-      { href: '/students/monthly', label: '월간 일지', more: true },
+      ...(MONTHLY_ON ? [{ href: '/students/monthly', label: '월간 일지', more: true }] : []), // B-70: 스위치가 꺼져 있는 동안 메뉴에서 숨김 (lib/monthlySwitch.ts)
     ],
   },
   {

@@ -5,9 +5,10 @@ import { MENU, accountsGroup, isGroup, isMoreHref, sections, type Group, type No
 const labels = (ns: Node[]): string[] => ns.flatMap(n => (isGroup(n) ? labels(n.items) : [n.label]));
 const g = (id: string) => [...MENU, accountsGroup(2)].find(n => isGroup(n) && n.id === id) as Group;
 
-test('묶음 안 핵심 → 보조: 생활 · 기록 6 ┃ 2 · 학적 4 · 교과 4 ┃ 2 · 행정 2 ┃ 1, 학적 · 재무 · 계정 · 학칙은 보조 없음 (오더 AB 2026-12-08)', () => {
+test('묶음 안 핵심 → 보조: 생활 · 기록 6 ┃ 1(월간 일지는 B-70 스위치로 숨김) · 학적 4 · 교과 4 ┃ 2 · 행정 2 ┃ 1, 학적 · 재무 · 계정 · 학칙은 보조 없음 (오더 AB 2026-12-08)', () => {
   const sp = (id: string) => { const x = sections(g(id).items); return [labels(x.core), labels(x.more)]; };
-  assert.deepEqual(sp('students'), [['출석', '생활 기록', '면담 일지', '쿼터 성장 목표', '학생 자료', '학교생활기록부'], ['주간 계획', '월간 일지']]);
+  assert.deepEqual(sp('students'), [['출석', '생활 기록', '면담 일지', '쿼터 성장 목표', '학생 자료', '학교생활기록부'], ['주간 계획']]);
+  assert.ok(!labels(MENU).includes('월간 일지'), 'MONTHLY_ON이 꺼져 있는 동안 메뉴에 없다');
   assert.deepEqual(sp('hakjeok'), [['학생 명단', '입학', '졸업 요건'], []]);
   assert.equal(g('hakjeok').home, '/students'); // 학적 탭을 누르면 학생 명단
   assert.equal(g('students').home, '/records/attendance'); // 생활 · 기록 탭을 누르면 출석
@@ -20,7 +21,7 @@ test('묶음 안 핵심 → 보조: 생활 · 기록 6 ┃ 2 · 학적 4 · 교�
 });
 
 test('isMoreHref: 가장 길게 맞는 항목 기준, 쿼리 무시, 재무 · 계정 · 메뉴 밖 주소는 보조가 아니다', () => {
-  assert.equal(isMoreHref('/students/monthly'), true);
+  assert.equal(isMoreHref('/students/monthly'), false); // 꺼져 있는 동안 메뉴 밖 주소 (B-70)
   assert.equal(isMoreHref('/students/kpi?tab=review'), false);
   assert.equal(isMoreHref('/students/plans'), true);
   assert.equal(isMoreHref('/admin/routine'), true);

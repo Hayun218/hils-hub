@@ -16,6 +16,7 @@ import { dueSoon, expiring } from '@/lib/recurring';
 import { leaveTodos } from '@/lib/staff';
 import { kpiTodos } from '@/lib/kpiTodos';
 import { isMoreHref } from '@/lib/menu';
+import { MONTHLY_ON } from '@/lib/monthlySwitch';
 import { HOMEROOM_ON, myHomeroomStudents, scopeStudents } from '@/lib/homeroom';
 
 const prevMonth = (d: string) => { const x = new Date(`${d.slice(0, 7)}-01T00:00:00`); x.setMonth(x.getMonth() - 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
@@ -64,8 +65,8 @@ export default function Dashboard() {
   const planStudents = scopeStudents(active, auth.me?.teacherId, hub.students);
   const kpi = kpiTodos(hub.quarterKpis || [], planStudents, hub.calendar || [], today, hub.interviewRequests || []);
   const todos: { label: string; href: string; n: number; tone?: 'red' | 'gold' }[] = [
-    // 월간 일지: 매달 1~10일에 지난달 일지를 아직 보내지 않은 학생 (담임이면 내 담임만)
-    ...(Number(today.slice(8, 10)) <= 10 ? [{ label: '지난달 월간 일지 보내기', href: '/students/monthly', n: planStudents.filter(s => (hub.monthlyLogs || []).find(l => l.studentId === s.id && l.month === prevMonth(today))?.status !== '발송').length }] : []),
+    // 월간 일지: 스위치가 켜져 있을 때만(B-70, lib/monthlySwitch.ts), 매달 1~10일에 지난달 일지를 아직 보내지 않은 학생 (담임이면 내 담임만)
+    ...(MONTHLY_ON && Number(today.slice(8, 10)) <= 10 ? [{ label: '지난달 월간 일지 보내기', href: '/students/monthly', n: planStudents.filter(s => (hub.monthlyLogs || []).find(l => l.studentId === s.id && l.month === prevMonth(today))?.status !== '발송').length }] : []),
     // 쿼터 KPI (묶음 K5): 상태 기준. 검토 대기는 늘, 안 쓴 학생은 마감 창 전까지, 발표 평가는 마감 제출이 있을 때, 마감 안 함은 쿼터 마지막 주
     // 안 쓴 학생: 마감 창 전까지 센다. 첫 주가 지나면 빨강 "아직 없는" (KPI는 쿼터 초 필수, 오더 Q)
     { label: kpi.late ? '쿼터 성장 목표 아직 없는 학생' : '쿼터 성장 목표 안 쓴 학생', href: '/students/kpi?tab=missing', n: kpi.missing, ...(kpi.late ? { tone: 'red' as const } : {}) },
