@@ -24,7 +24,7 @@ export type StudentWriteBody =
   | { action: 'readingLog'; log: ReadingLogReq };
 /** 학생 웹 독서록 저장 (B-61): id가 본인 독서록이면 고치기, 아무 기록에도 없는 새 id(화면이 만든 sub…)면 그 id로 새로 — 자동 임시 저장이 같은 독서록을 이어 고치게.
  *  done: 없으면 완료 표시를 건드리지 않음(자동 임시 저장), true = 읽기 완료(챕터 하나 이상 · 챕터마다 150자 검사), false = 읽는 중으로. 피드백 · 올린 날 · 파일은 학생이 못 바꾼다 */
-export interface ReadingLogReq { id?: string; content?: Record<string, string>; chapters?: unknown; totalChapters?: number | null; done?: boolean }
+export interface ReadingLogReq { id?: string; content?: Record<string, string>; chapters?: unknown; totalChapters?: number | null; done?: boolean; lang?: unknown }
 
 /** 규칙에 쓰는 저장소 키 (서버가 먼저 읽어 넘긴다) */
 export const WRITE_CONTEXT_KEYS = ['calendar', 'students', 'quarterKpis', 'grades'] as const;
@@ -140,6 +140,8 @@ export function studentWrite(b: StudentWriteBody, c: StudentWriteCtx): StudentWr
         title: content.title.trim(), author: content.author?.trim() || undefined, date: old?.date || c.today,
         content: cleanReadingContent(l.content, old?.content),
         chapters, totalChapters, doneAt,
+        // 언어(B-63 공통 목표 국문 · 영문): '국문' · '영문'만 받고, 그 밖의 값이나 없으면 이전 값(없으면 제목으로 판정)
+        lang: l.lang === '국문' || l.lang === '영문' ? l.lang : old?.lang,
         // 파일 · 링크 · 교사 피드백은 이전 값 그대로 (학생이 보낸 값은 버린다: 피드백 위조 차단)
         fileId: old?.fileId, fileName: old?.fileName, url: old?.url, note: old?.note,
         feedback: old?.feedback, feedbackBy: old?.feedbackBy, feedbackAt: old?.feedbackAt,

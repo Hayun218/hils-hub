@@ -35,6 +35,14 @@ export function can(a: Account | null | undefined, p: Permission): boolean {
   return a.permissions.includes('admin') || a.permissions.includes(p);
 }
 
+/** 쿼터 공통 목표(B-63) 수정: 관리자 + 풀타임 교사만 (개발자 결정 12/10). 계정 역할 관리자 · 학교장 · 교사, 또는 관리자 표시(admin).
+ *  파트 교사 · 보조 직원 · 역할 미정 · 학생 계정은 못 고친다. 화면 단추와 저장 함수(store.saveCommonGoals)가 같이 본다 (DB 권한은 B-58) */
+export const COMMON_GOAL_ROLES: StaffAccountRole[] = ['관리자', '학교장', '교사'];
+export function canEditCommonGoals(a: Pick<Account, 'status' | 'permissions' | 'staffRole' | 'role'> | null | undefined): boolean {
+  if (!a || a.status !== '승인' || a.role === 'student') return false;
+  return a.permissions.includes('admin') || (!!a.staffRole && COMMON_GOAL_ROLES.includes(a.staffRole));
+}
+
 /** 그 계정을 고칠 수 있는가: 관리자는 모두, 계정 관리 권한은 관리자 계정이 아닌 계정만 */
 export function canEditAccount(me: Account | null | undefined, target: Account): boolean {
   if (can(me, 'admin')) return true;

@@ -417,7 +417,12 @@ export interface Submission {
   feedback?: string; // 독서록 교사 피드백 (학생은 못 씀, lib/studentWrite.ts가 이전 값으로 덮음)
   feedbackBy?: string; // 피드백한 교사 id
   feedbackAt?: string; // 피드백한 날 YYYY-MM-DD
+  lang?: '국문' | '영문'; // 독서록 언어 (비우면 제목으로 판정, B-63 lib/commonGoal bookLang)
 }
+/** 쿼터 공통 목표 한 줄 (B-63): 학교가 쿼터마다 정하는 필수 지표. lang이 있으면 그 언어의 읽기 완료 독서록 수로 자동 집계, classes가 비면 전체 반 */
+export interface CommonGoal { id: string; name: string; lang?: '국문' | '영문'; target: number; classes?: ClassGroupName[] }
+/** 쿼터 공통 목표 한 벌: period 'YYYY-Qn'. 그 쿼터 이후는 다음 벌이 생길 때까지 이 값이 이어진다 */
+export interface CommonGoalSet { period: string; items: CommonGoal[]; by?: string; at?: string }
 /** 독서록 챕터 한 덩어리: 챕터(「1장. 챕터 제목」 꼴, 챕터 하나 = 덩어리 하나) · 읽은 날 · 기록(읽은 내용과 생각을 통으로, 줄바꿈 그대로) */
 export interface ReadingChapter { id: string; name: string; date: string; text: string }
 
@@ -673,6 +678,7 @@ export interface HubState {
   certRequests?: CertRequest[]; // 증명서 신청
   studyPlans?: StudyPlan[]; // 학생 자기주도 학습 주간 계획
   quarterKpis?: QuarterKpi[]; // 쿼터 KPI (학생 × 쿼터 한 장)
+  commonGoals?: CommonGoalSet[]; // 쿼터 공통 목표 (B-63, 쿼터마다 한 벌, 다음 쿼터는 가장 최근 벌이 이어짐 lib/commonGoal)
   interviewRequests?: InterviewRequest[]; // 학생 자기 평가 · 면담 신청 (면담 일지로 이어짐)
   monthlyLogs?: MonthlyLog[]; // 학부모 월간 일지 (담임 한마디 · 상태 · 보낸 글)
   budgetLines?: BudgetLine[]; // 재무: 학년도 예산 (회계 권한만)

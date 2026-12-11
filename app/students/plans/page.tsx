@@ -40,7 +40,9 @@ function PlansPage() {
   // ?student=로 들어오면(쿼터 KPI 검토 창의 "주간 계획 보기") 그 학생을 연 채로, 반은 전체
   const initial = params.get('student');
   const [cls, setCls] = useState(hasMine && !initial ? '내 담임' : '전체');
-  const [state, setState] = useState<PlanState | '전체'>('전체');
+  // ?state=미제출로 들어오면(홈 할 일 「주간 계획 미작성」, B-63) 그 탭으로 연다
+  const stateParam = params.get('state') as PlanState | null;
+  const [state, setState] = useState<PlanState | '전체'>(stateParam && STATES.includes(stateParam) ? stateParam : '전체');
   const [openId, setOpenId] = useState<string | null>(initial);
 
   const students = hub.students

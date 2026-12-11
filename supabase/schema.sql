@@ -304,7 +304,8 @@ create table if not exists submissions (
   done_at date,                                 -- 독서록: 학생이 완료 표시한 날
   feedback text,                                -- 독서록 교사 피드백 (학생은 못 씀)
   feedback_by text,                             -- 피드백한 교사
-  feedback_at date
+  feedback_at date,
+  lang text check (lang in ('국문', '영문'))     -- 독서록 언어 (비우면 제목으로 판정, B-63)
 );
 create table if not exists grad_checks (
   student_id uuid not null references students (id) on delete cascade,
@@ -554,6 +555,12 @@ create table if not exists interview_requests (  -- 학생 자기 평가 · 면�
   -- 추가 진단평가 신청 결정 (오더 AD, 면담 일지 "학생 신청" 탭): 반려는 사유 필수
   diagnosis_decision text check (diagnosis_decision in ('승인', '반려')), diagnosis_note text,
   diagnosis_by uuid references staff (id), diagnosis_at timestamptz
+);
+create table if not exists common_goals (  -- 쿼터 공통 목표 (B-63, lib/commonGoal.ts): 쿼터마다 한 벌, 벌이 없는 쿼터는 가장 최근 벌이 이어짐
+  period text primary key,                      -- 'YYYY-Qn'
+  items jsonb not null default '[]',            -- [{id, name, lang: 국문|영문, target, classes[반]}] classes가 비면 전체 반
+  by text,                                      -- 정한 교직원
+  at timestamptz
 );
 create table if not exists quarter_kpis (  -- 쿼터 KPI (학생 × 쿼터 한 장, lib/quarterKpi.ts)
   id text primary key,                          -- 'kpi-학생-YYYY-Qn'

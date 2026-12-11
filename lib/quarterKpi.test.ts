@@ -39,7 +39,8 @@ test('예시 틀 그대로는 못 보낸다 · 출발 = 목표면 학생 보내�
   assert.equal(validateItems([it({ name: '예시 · 독서 권수' })], false), '예시를 내 목표로 고쳐 주세요');
   assert.deepEqual(sameStartTarget([it({ start: 0, target: 0 })]), ['수학 단원']);
   const items = [it({ start: 3, target: 3 })];
-  const r = studentKpi([], { op: 'send', items }, sctx());
+  const withSentence = studentKpi([], { op: 'sentence', sentence: '끝까지 묻는 연구자' }, sctx()) as QuarterKpi[]; // 나의 목표 없이는 보내기 전에 막힌다 (B-63)
+  const r = studentKpi(withSentence, { op: 'send', items }, sctx());
   assert.deepEqual(r, { error: '시작과 목표 값이 같은 목표가 있어요' });
   const sheet: QuarterKpi = { id: kpiId('s1', '2027-Q1'), studentId: 's1', period: '2027-Q1', status: '검토 대기', items, history: [], updatedAt: 't' };
   assert.deepEqual(staffKpi(sheet, { op: 'approve' }, tctx()), { error: '시작과 목표 값이 같은 목표가 있습니다' });
@@ -68,7 +69,7 @@ test('검사: 1~KPI_MAX개 · 구분은 겹쳐도 됨 · 필수 칸 · 숫자 �
   assert.equal(KPI_MAX, 5);
   assert.equal(validateItems([], false), '목표를 하나 이상 적어 주세요');
   const six = Array.from({ length: 6 }, (_, i) => it({ id: `x${i}` }));
-  assert.equal(validateItems(six, false), '목표는 5개까지예요');
+  assert.equal(validateItems(six, false), '본인 지표는 5개까지 쓸 수 있어요.');
   assert.equal(validateItems(six.slice(0, 5), false), null); // 5개 · 구분 겹침 허용
   assert.equal(validateItems([it({}), it({ id: 'b' })], false), null);
   // 빈 칸(null)은 숫자가 아니다. 0은 직접 적으면 인정
@@ -93,6 +94,7 @@ test('검사: 1~KPI_MAX개 · 구분은 겹쳐도 됨 · 필수 칸 · 숫자 �
 test('학생 전이: 보내기 → 회수 → 다시 보내기, 승인 뒤엔 log만', () => {
   let l = studentKpi([], { op: 'save', items: [it({})] }, sctx()) as QuarterKpi[];
   assert.equal(one(l).status, '작성 중');
+  l = studentKpi(l, { op: 'sentence', sentence: '끝까지 묻는 연구자' }, sctx()) as QuarterKpi[]; // 나의 목표가 있어야 보낸다 (B-63)
   assert.equal(one(l).id, 'kpi-s1-2027-Q1');
   l = studentKpi(l, { op: 'send' }, sctx()) as QuarterKpi[];
   assert.equal(one(l).status, '검토 대기');

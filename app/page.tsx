@@ -15,6 +15,7 @@ import { stepOf, trialDue } from '@/lib/admissionFlow';
 import { dueSoon, expiring } from '@/lib/recurring';
 import { leaveTodos } from '@/lib/staff';
 import { kpiTodos } from '@/lib/kpiTodos';
+import { planMissing } from '@/lib/studyPlan';
 import { isMoreHref } from '@/lib/menu';
 import { MONTHLY_ON } from '@/lib/monthlySwitch';
 import { HOMEROOM_ON, myHomeroomStudents, scopeStudents } from '@/lib/homeroom';
@@ -60,7 +61,8 @@ export default function Dashboard() {
   } : null;
 
   // 할 일 범위: 담임이면 내 담임 학생만 (월간 일지 · 쿼터 KPI · 자기 평가 신청)
-  // 주간 계획 피드백은 할 일로 세지 않는다: 학생이 쓰는 계획이고 교사는 필요할 때 점검만 (오더 M, 하윤 2026-12-07)
+  // 주간 계획 피드백은 할 일로 세지 않는다: 학생이 쓰는 계획이고 교사는 필요할 때 점검만 (오더 M, 2026-12-07).
+  // 다만 작성 기간이 끝났는데 그 주 계획이 없는 학생은 센다 (B-63 「주간 계획 미작성」, lib/studyPlan planMissing)
   // 담임 스위치가 꺼져 있으면(오더 Z) 늘 전체 재학생
   const planStudents = scopeStudents(active, auth.me?.teacherId, hub.students);
   const kpi = kpiTodos(hub.quarterKpis || [], planStudents, hub.calendar || [], today, hub.interviewRequests || []);
@@ -75,6 +77,7 @@ export default function Dashboard() {
     { label: '쿼터 성장 목표 마감 안 한 학생', href: '/students/kpi?tab=notClosed', n: kpi.notClosed },
     // 입학 절차 (오더 AA): 입학 절차 중인 학생 모두(문의 ~ 입학), 각자 다음 할 일은 입학 화면 줄의 단추
     // 정기 업무 · 문서 만료 (지난 것 + 곧 다가오는 것)
+    { label: '주간 계획 미작성', href: '/students/plans?state=미제출', n: planMissing(hub.studyPlans, planStudents, today, d => isNoClassDay(hub.calendar, d)).length, tone: 'gold' },
     { label: '정기 업무', href: '/admin/routine', n: dueSoon(hub.duties || [], today, hub.calendar).length },
     // 이직 예정 교직원: 예정일 14일 전부터(지나도 계속) 담임 · 시간표 · 정기 업무가 남아 있으면 관리자에게 (오더 S)
     ...(can(auth.me, 'admin') ? [{ label: HOMEROOM_ON ? '이직 예정 교직원의 담임 · 시간표 넘기기' : '이직 예정 교직원의 시간표 · 정기 업무 넘기기', href: '/admin/staff', n: leaveTodos(hub.teachers, hub, today).length, tone: 'gold' as const }] : []),

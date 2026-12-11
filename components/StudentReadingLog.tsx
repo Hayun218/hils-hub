@@ -18,10 +18,11 @@ import { downloadBlob } from '@/lib/formDocx';
 import { studentAskRemove } from '@/lib/messages';
 import { Badge, Card, ConfirmDialog, rowLink } from './ui';
 import ReadingLogBook from './ReadingLogBook';
+import { BOOK_LANGS, bookLang, type BookLang } from '@/lib/commonGoal';
 
 export type MeSubmission = Omit<Submission, 'feedbackBy'> & { hasContent: boolean; feedbackName?: string };
 type TeacherRead = { id: string; date: string; title: string };
-export type SaveLog = (log: { id: string; content: Record<string, string>; chapters: ReadingChapter[]; totalChapters: number | null; done?: boolean }, quiet?: boolean) => Promise<boolean>;
+export type SaveLog = (log: { id: string; content: Record<string, string>; chapters: ReadingChapter[]; totalChapters: number | null; done?: boolean; lang?: BookLang }, quiet?: boolean) => Promise<boolean>;
 
 const rid = () => `ch${Math.random().toString(36).slice(2, 10)}`;
 const newLogId = () => `sub${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -117,12 +118,12 @@ function LogList({ rows, studentName, pick, add, upload }: {
         <span className="row"><button type="button" className="btn" onClick={() => setUp(false)}>취소</button><button type="button" className="btn" onClick={send} disabled={busy || (!t.trim() && !file)}>{busy ? '올리는 중…' : '업로드'}</button></span>
       </div>}
       {rows.length ? (
-        <table className="t rl-list">
+        <table className="t m-rows rl-list">{/* 휴대폰: 공통 두 줄 목록(m-rows) — 제목 · 날짜 한 줄, 나머지는 「칸 이름 값」 둘째 줄 */}
           <thead><tr><th>책 제목</th><th>지은이</th><th className="num">챕터</th><th>완료</th><th>교사 피드백</th><th>올린 사람</th><th className="num">날짜</th></tr></thead>
           <tbody>{rows.map(r => (
             <tr key={r.id} {...rowLink(() => pick(r.id))}>
-              <td data-k="책 제목"><b>{r.title}</b></td><td data-k="지은이">{r.author || '–'}</td><td className="num" data-k="챕터">{r.chapters}</td>
-              <td data-k="완료">{r.done}</td><td data-k="교사 피드백">{r.fb}</td><td data-k="올린 사람">{r.who}</td><td className="num" data-k="날짜">{mdDate(r.date)}</td>
+              <td className="m-main"><b>{r.title}</b></td><td data-label="지은이">{r.author || '–'}</td><td className="num" data-label="챕터">{r.chapters}</td>
+              <td data-label="완료">{r.done}</td><td data-label="교사 피드백">{r.fb}</td><td data-label="올린 사람">{r.who}</td><td className="num m-end">{mdDate(r.date)}</td>
             </tr>
           ))}</tbody>
         </table>
@@ -161,7 +162,11 @@ function LogDetail({ id, studentId, x, teacherRead, isNew, back, save, remove, o
   const [touched, setTouched] = useState(false); // 새 독서록: 쓰기 시작하면 복구 제안을 내린다
   const offer = mine && (isNew ? !touched && !!local && !sameDraft(local.d, draftOf(undefined)) : !editing && offerLocalDraft(local, saved.current));
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pending = () => !sameDraft(dRef.current, saved.current);
+  // 언어 (B-63 공통 목표 국문 · 영문): 고르지 않으면 제목으로 판정한 값을 보이고 저장하지 않는다
+  const [lang, setLangRaw] = useState<BookLang | undefined>(x?.lang);
+  const langRef = useRef(lang); langRef.current = lang;
+  const savedLang = useRef<BookLang | undefined>(x?.lang);
+  const pending = () => !sameDraft(dRef.current, saved.current) || langRef.current !== savedLang.current;
 
   /** 자동 임시 저장: 완료 표시(done)는 보내지 않는다 → 서버가 doneAt을 그대로 둔다. 책 제목이 없으면 브라우저 보관만 */
   const flush = async (): Promise<boolean> => {
@@ -171,9 +176,11 @@ function LogDetail({ id, studentId, x, teacherRead, isNew, back, save, remove, o
     if (!now.content.title?.trim()) return false;
     setSt({ k: 'saving' });
     const total = Number(now.total);
-    const ok = await save({ id, content: now.content, chapters: now.chapters, totalChapters: Number.isInteger(total) && total > 0 ? total : null }, true);
+    const nowLang = langRef.current;
+    const ok = await save({ id, content: now.content, chapters: now.chapters, totalChapters: Number.isInteger(total) && total > 0 ? total : null, lang: nowLang }, true);
     if (!ok) { setSt({ k: 'error' }); return false; }
     saved.current = now;
+    savedLang.current = nowLang;
     const k = draftKey(studentId, id);
     if (keyRef.current !== k) { dropLocal(keyRef.current); keyRef.current = k; } // 새 독서록이 처음 저장됨: 「new」 보관본은 그 id로
     if (sameDraft(dRef.current, now)) dropLocal(k); else writeLocal(k, dRef.current);
@@ -211,6 +218,7 @@ function LogDetail({ id, studentId, x, teacherRead, isNew, back, save, remove, o
   useLayoutEffect(() => { box.current?.querySelectorAll<HTMLTextAreaElement>('textarea.ei-text').forEach(t => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; }); }, [d, editing]);
 
   const setField = (k: string, v: string) => setD({ ...d, content: { ...d.content, [k]: v } });
+  const setLang = (v: BookLang) => { setLangRaw(v); langRef.current = v; setD({ ...d }); };
   const setCh = (cid: string, p: Partial<ReadingChapter>) => setD({ ...d, chapters: d.chapters.map(c => (c.id === cid ? { ...c, ...p } : c)) });
   /** 「완료」: 편집 닫기 (되돌리기 없음, 남은 글은 저장) */
   const closeEdit = async () => {
@@ -234,7 +242,7 @@ function LogDetail({ id, studentId, x, teacherRead, isNew, back, save, remove, o
     setAsk(null);
     const s = saved.current;
     const total = Number(s.total);
-    await save({ id, content: s.content, chapters: s.chapters, totalChapters: Number.isInteger(total) && total > 0 ? total : null, done: true });
+    await save({ id, content: s.content, chapters: s.chapters, totalChapters: Number.isInteger(total) && total > 0 ? total : null, done: true, lang: savedLang.current });
   };
 
   const stText = st.k === 'saving' ? '저장 중' : st.k === 'saved' ? `임시 저장 · ${st.at}` : '';
@@ -249,7 +257,7 @@ function LogDetail({ id, studentId, x, teacherRead, isNew, back, save, remove, o
           </span>
         : <span className="row">
             {!x?.doneAt && !x?.fileId && <button type="button" className="btn sm" onClick={markDone}>읽기 완료</button>}
-            <button type="button" className="btn sm" onClick={() => { const v = draftOf(x); saved.current = v; setDRaw(v); dRef.current = v; setSt({ k: 'idle' }); setEditing(true); }}>수정</button>
+            <button type="button" className="btn sm" onClick={() => { const v = draftOf(x); saved.current = v; setDRaw(v); dRef.current = v; setLangRaw(x?.lang); langRef.current = x?.lang; savedLang.current = x?.lang; setSt({ k: 'idle' }); setEditing(true); }}>수정</button>
             <button type="button" className="btn sm" onClick={() => setAsk('del')}>삭제</button>
           </span>}
     </div>
@@ -276,6 +284,12 @@ function LogDetail({ id, studentId, x, teacherRead, isNew, back, save, remove, o
           {area({ ...head('publisher'), hint: '예: 열린책들' })}
           {area({ ...head('period'), hint: '예: 3/2–3/16' })}
           {area({ ...head('category'), hint: '예: 자유' })}
+          <label className="rl-f">
+            <span className="rl-lab">언어</span>
+            <select className="rl-input" value={lang || bookLang({ title: d.content.title || '' })} onChange={e => setLang(e.target.value as BookLang)}>
+              {BOOK_LANGS.map(v => <option key={v}>{v}</option>)}
+            </select>
+          </label>
         </div>
         {x?.content?.summary && <p className="stu-sub">{READING_FIELDS.find(f => f.key === 'summary')!.label} · {x.content.summary}</p>}
         <label className="rl-total">전체 챕터 수 <input className="rl-input rl-num" inputMode="numeric" value={d.total} onChange={e => setD({ ...d, total: e.target.value.replace(/\D/g, '').slice(0, 3) })} placeholder="선택" />장</label>

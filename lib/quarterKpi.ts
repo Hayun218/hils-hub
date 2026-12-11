@@ -10,7 +10,11 @@ export const KPI_KINDS: KpiKind[] = ['학업 결과', '학업 과정', '성장·
 /** 목표 개수: 기본 3줄, 5개까지(1개 이상). 구분은 겹쳐도 된다 (오더 AE 추가, 하윤 12/8 — 숫자는 여기 한 곳) */
 export const KPI_MAX = 5;
 export const KPI_DEFAULT_ROWS = 3;
-const TOO_MANY = `목표는 ${KPI_MAX}개까지예요`;
+/** 본인 지표 상한 안내 (B-63: 공통 목표는 개수에 들지 않는다). 학생 말투 · 교직원 말투 */
+const TOO_MANY = `본인 지표는 ${KPI_MAX}개까지 쓸 수 있어요.`;
+export const TOO_MANY_STAFF = `본인 지표는 ${KPI_MAX}개까지 작성합니다.`;
+/** 나의 목표 한 문장 없이 보내기 막음 (B-63) */
+export const NEED_SENTENCE = '나의 목표를 먼저 적어 주세요.';
 const isNum = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v);
 export const PRESENT_GRADES = ['우수', '충족', '보완'] as const;
 export type PresentGrade = typeof PRESENT_GRADES[number];
@@ -194,6 +198,7 @@ export function studentKpi(list: QuarterKpi[], req: StudentKpiOp, ctx: StudentCt
   }
   if (req.op === 'send') {
     if (!editable) return { error: NO };
+    if (!base.sentence?.trim()) return { error: NEED_SENTENCE };
     const items = req.items ? cleanItems(req.items, base.items) : base.items;
     const bad = validateItems(items, ctx.calling);
     if (bad) return { error: bad };
@@ -273,7 +278,7 @@ export function staffKpi(s: QuarterKpi | undefined, op: StaffKpiOp, ctx: StaffCt
     const base = s || blank(ctx.sid, ctx.period, ctx.now);
     // 이름 · 측정 방법 · 단위 · 숫자가 모두 빈 줄은 빼고 넣는다 (check AE 2라운드 권장 1)
     const items = cleanItems(op.items, base.items).filter(x => x.name || x.measure || x.unit || x.start !== null || x.target !== null);
-    if (items.length > KPI_MAX) return { error: TOO_MANY };
+    if (items.length > KPI_MAX) return { error: TOO_MANY_STAFF };
     return { ...base, items, status: '작성 중', draftedBy: ctx.by, history: [...base.history, h(`${hrText('담임이', '교사가')} 초안을 넣음`)], updatedAt: ctx.now };
   }
   if (!s) return { error: NO };

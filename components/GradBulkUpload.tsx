@@ -39,7 +39,7 @@ export default function GradBulkUpload({ onClose }: { onClose: () => void }) {
     const ok = pending.filter(x => x.studentId);
     for (const p of ok) {
       const fileId = await putFile(p.file);
-      hub.saveSubmission({ id: hub.newId('sub'), studentId: p.studentId, kind: p.kind, title: p.title, date: today(), fileId, fileName: p.file.name, ...(p.kind === '발표' ? { presentType: '기타 발표' as const } : {}) });
+      hub.saveSubmission({ id: hub.newId('sub'), studentId: p.studentId, kind: p.kind, title: p.title, date: today(), fileId, fileName: p.file.name, by: 'teacher', ...(p.kind === '발표' ? { presentType: '기타 발표' as const } : {}) });
     }
     setPending(p => p.filter(x => !x.studentId));
     setDone(`${ok.length}개를 학생 자료에 넣었습니다`);

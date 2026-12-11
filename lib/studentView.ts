@@ -9,6 +9,7 @@ import { isNoClassDay } from './weeks';
 import { periodOf } from './reports';
 import { gradeLabel, schoolYear, today } from './rules';
 import { kpiId, kpiWindow, shownStatus } from './quarterKpi';
+import { countRangeOf, goalsForStudent } from './commonGoal';
 import { metricsFor, pastQuarters } from './quarterReflection';
 import { HOMEROOM_ON } from './homeroomSwitch.ts';
 import { upcoming } from './calendar';
@@ -60,7 +61,7 @@ export function studentView(h: Partial<HubState>, sid: string) {
     careerPlan: (h.careerPlans || {})[sid] || null,
     certKinds: kindsFor({ ...mini, teachers: [] } as unknown as HubState, { studentId: sid }),
     certRequests: (h.certRequests || []).filter(r => r.studentId === sid).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)),
-    kpi: kpiOf(h, sid, t === '고등', ['초1', '초2'].includes(gradeLabel(s.birthYear))),
+    kpi: kpiOf(h, sid, t === '고등', ['초1', '초2'].includes(gradeLabel(s.birthYear)), s.classGroup),
     // 쿼터 돌아보기 (오더 Q): 자동 지표(본인 · 공개 기록만) + 지난 쿼터의 달성 · 발표 평가 · 돌아보기 · 피드백
     reflection: (() => {
       const period = periodOf(today());
@@ -74,13 +75,17 @@ export function studentView(h: Partial<HubState>, sid: string) {
 }
 
 /** 쿼터 KPI: 이번 쿼터 장 + 지난 쿼터(승인 뒤) 장. 상태 문구는 저장하지 않는 계산 값 */
-function kpiOf(h: Partial<HubState>, sid: string, calling: boolean, young: boolean) {
+function kpiOf(h: Partial<HubState>, sid: string, calling: boolean, young: boolean, classGroup?: string) {
   const period = periodOf(today());
   const window = kpiWindow(h.calendar || [], period, today());
   const mine = (h.quarterKpis || []).filter(x => x.studentId === sid);
   const current = mine.find(x => x.id === kpiId(sid, period)) || null;
   return {
     period, calling, young, window, current,
+    // 쿼터 공통 목표 (B-63): 학교가 정한 필수 지표 중 내 반 것. 실적은 화면이 내 독서록으로 센다(lib/commonGoal commonProgress)
+    commonGoals: goalsForStudent(h.commonGoals, period, classGroup),
+    countRange: countRangeOf(period, h.calendar || []), // 공통 목표 집계 기간: 개학 전 방학 + 그 쿼터 수업 기간 (개발자 결정 12/10: 방학 중 완료는 다음 쿼터)
+
     shown: shownStatus(current || undefined, window.ended),
     past: mine.filter(x => x.period < period && ['승인', '마감 제출', '확정'].includes(x.status)).sort((a, b) => b.period.localeCompare(a.period)),
   };

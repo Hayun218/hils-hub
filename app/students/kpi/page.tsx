@@ -14,10 +14,12 @@ import { kpiNow } from '@/lib/kpiTodos';
 import type { QuarterKpi, ShownStatus } from '@/lib/types';
 import { CLASS_OPTIONS, FilterBar, FilterChips, ListTabs, PageHead, Select, ask, PageLoading } from '@/components/ui';
 import { rowLink } from '@/components/ui';
-import { askDo } from '@/lib/messages';
+import { ASK_DISCARD_EDIT, askDo } from '@/lib/messages';
 import { toast } from '@/lib/toast';
 import { saveKpiQueue } from '@/lib/kpiQueue';
 import { hrText, myHomeroomStudents } from '@/lib/homeroom';
+import { allMet, commonProgress, countRangeOf, goalsForStudent, progressShort } from '@/lib/commonGoal';
+import CommonGoalLine from '@/components/CommonGoalLine';
 
 // 탭 3 + 전체 (오더 M 2단계, check 목록 3 I-2): "지금 할 일" = 교사가 손댈 것(검토 대기 + 발표 평가 대기). 수는 탭에만
 type Tab = '승인 · 평가 대기' | '미작성 · 작성 중 · 반려' | '진행 중' | '전체';
@@ -62,7 +64,9 @@ function KpiPage() {
   const sync = (t: Tab, c: string, p: string) => router.replace(listUrl(t, c, p), { scroll: false });
   const setTab = (t: Tab) => { setTabRaw(t); sync(t, cls, period); };
   const setCls = (c: string) => { setClsRaw(c); sync(tab, c, period); };
-  const setPeriod = (p: string) => { setPeriodRaw(p); sync(tab, cls, p); };
+  // 공통 목표를 고치는 중이면 쿼터를 바꾸기 전에 묻는다 (B-63: 적던 값이 묻지 않고 사라지지 않게)
+  const goalDirty = useRef(false);
+  const setPeriod = async (p: string) => { if (goalDirty.current && !(await ask(ASK_DISCARD_EDIT))) return false; goalDirty.current = false; setPeriodRaw(p); sync(tab, cls, p); return true; };
   const [more, setMore] = useState(false);
 
   const students = hub.students
@@ -127,16 +131,18 @@ function KpiPage() {
         )}
       />
       <div className="period-bar">
-        <Select title="쿼터" value={period} onChange={v => setPeriod(v)} options={periods.map(p => ({ value: p, label: `${periodLabel(p)}${p === thisPeriod ? ' (현재)' : ''}` }))} />
+        <Select title="쿼터" value={period} onChange={v => void setPeriod(v)} options={periods.map(p => ({ value: p, label: `${periodLabel(p)}${p === thisPeriod ? ' (현재)' : ''}` }))} />
         {isCurrent && pastFirst && (
-        <p className="summary-line">{(() => { const ps = [...new Set(pastWaiting.map(x => x.period))].sort(); const y1 = new Set(ps.map(p => p.slice(0, 4))).size > 1; return ps.map(p => (y1 ? periodLabel(p) : `${Number(p.slice(6))}쿼터`)).join(' · '); })()} {pastWaiting.some(x => x.evaluate) ? '발표 평가' : ''}{pastWaiting.some(x => x.evaluate) && pastWaiting.some(x => x.reflection) ? ' · ' : ''}{pastWaiting.some(x => x.reflection) ? '돌아보기 확인' : ''} 대기 {pastWaiting.length} · <button className="linklike" onClick={() => { setPeriod(pastFirst); setTab('승인 · 평가 대기'); }}>{periodLabel(pastFirst)} 보기</button></p>
+        <p className="summary-line">{(() => { const ps = [...new Set(pastWaiting.map(x => x.period))].sort(); const y1 = new Set(ps.map(p => p.slice(0, 4))).size > 1; return ps.map(p => (y1 ? periodLabel(p) : `${Number(p.slice(6))}쿼터`)).join(' · '); })()} {pastWaiting.some(x => x.evaluate) ? '발표 평가' : ''}{pastWaiting.some(x => x.evaluate) && pastWaiting.some(x => x.reflection) ? ' · ' : ''}{pastWaiting.some(x => x.reflection) ? '돌아보기 확인' : ''} 대기 {pastWaiting.length} · <button className="linklike" onClick={async () => { if (await setPeriod(pastFirst)) setTab('승인 · 평가 대기'); }}>{periodLabel(pastFirst)} 보기</button></p>
         )}
       </div>
+      {/* 쿼터 공통 목표 (B-63): 학교가 정하는 필수 지표 한 줄, 「수정」은 현재 쿼터만. 실적은 독서록 읽기 완료로 자동 */}
+      <CommonGoalLine key={period} period={period} editable={isCurrent} onDirty={d => { goalDirty.current = d; }} />
       <ListTabs value={tab} onChange={setTab} items={TABS.map(t => ({ key: t, short: TAB_SHORT[t] !== t ? TAB_SHORT[t] : undefined, count: rows.filter(r => inTabRow(t, r)).length }))} />
       <FilterBar><FilterChips label="반" options={hasMine ? ['내 담임', ...CLASS_OPTIONS] : (CLASS_OPTIONS as readonly string[])} value={cls} onChange={setCls} /></FilterBar>
 
       <div className="table-wrap"><table className="t m-rows">
-        <thead><tr><th>이름</th><th>상태</th><th>목표</th><th className="num">달성률</th><th /></tr></thead>
+        <thead><tr><th>이름</th><th>상태</th><th>목표</th><th>공통 목표 (자동)</th><th className="num">달성률</th><th /></tr></thead>
         <tbody>
           {shown.map(({ s, k, st, rf }) => {
             const rate = k && ['승인', '마감 제출', '확정'].includes(k.status) ? quarterRate(k) : null;
@@ -150,13 +156,18 @@ function KpiPage() {
                   return rf ? <>돌아보기 확인 <span className="muted">· 목표 {label}</span>{ch}</> : st === '미작성' || st === '작성 안 함' ? <span className="muted">{label}</span> : <>{label}{ch}</>;
                 })()}</td>
                 <td className="small kpi-names">{k?.items.map(x => x.name).join(' · ')}</td>
+                <td className="small" data-label="공통 목표">{(() => {
+                  // 자동 집계가 되는 항목(언어가 있는 독서 목표)만: 「국 2/3 · 영 1/2」, 다 채우면 ok 점
+                  const p = commonProgress(hub.submissions, s.id, countRangeOf(period, hub.calendar || []), goalsForStudent(hub.commonGoals, period, s.classGroup).filter(g => g.lang));
+                  return p.length ? <span className={`count-item${allMet(p) ? ' t-ok' : ''}`}>{progressShort(p)}</span> : null;
+                })()}</td>
                 <td className="num" data-label="달성률">{rate === null ? '' : `${Math.round(rate * 100)}%`}</td>
                 <td className="chev" aria-hidden>›</td>
               </tr>
             );
           })}
           {/* 빈 상태는 다음 할 일로 (I-5) */}
-          {shown.length === 0 && <tr><td colSpan={5} className="empty-cell">{!rows.length ? '조건에 맞는 학생이 없습니다. 반을 바꿔 주세요.'
+          {shown.length === 0 && <tr><td colSpan={6} className="empty-cell">{!rows.length ? '조건에 맞는 학생이 없습니다. 반을 바꿔 주세요.'
             : tab === '승인 · 평가 대기' ? (() => { const left = rows.filter(r => inTab('미작성 · 작성 중 · 반려', r.st)).length; return <>승인 · 평가를 기다리는 목표가 없습니다.{left > 0 && <> <button type="button" className="linklike" onClick={() => setTab('미작성 · 작성 중 · 반려')}>미작성 · 작성 중 · 반려 {left}명 ›</button></>}</>; })()
             : '이 상태의 학생이 없습니다.'}</td></tr>}
         </tbody>

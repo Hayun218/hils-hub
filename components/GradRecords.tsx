@@ -17,6 +17,7 @@ import { undoToast } from '@/lib/toast';
 import ReadingLogPaper, { ReadingFeedback } from './ReadingLogPaper';
 import ReadingLogBook from './ReadingLogBook';
 import { chapterCount } from '@/lib/readingLog';
+import { BOOK_LANGS, bookLang, type BookLang } from '@/lib/commonGoal';
 import GradMark from './GradMark';
 import { toast } from '@/lib/toast';
 import { quarterRate } from '@/lib/quarterKpi';
@@ -191,6 +192,8 @@ function RecList({ items, onOpen }: { items: Submission[]; onOpen?: (x: Submissi
           </span>
           <button className="rec-del" onClick={() => setAsk(x)} aria-label={`${x.title} 삭제`} title="삭제">×</button>
           {open === x.id && <div className="gr-open">
+            {/* 언어 (B-63 공통 목표 국문 · 영문): 기본은 제목으로 판정한 값, 고르면 저장 */}
+            <label className="small">언어 <select className="input compact" value={bookLang(x)} onChange={e => hub.saveSubmission({ ...x, lang: e.target.value as BookLang })} aria-label="독서록 언어">{BOOK_LANGS.map(v => <option key={v}>{v}</option>)}</select></label>
             <ReadingLogBook x={{ ...x, feedbackName: x.feedbackBy ? hub.teachers.find(t => t.id === x.feedbackBy)?.name || x.feedbackBy : undefined }} file={<button type="button" className="linklike" onClick={() => openFile(x.fileId!, x.fileName || x.title)}>{x.fileName || '파일'}</button>} />
             <ReadingFeedback key={`${x.id}-${x.feedbackAt || ''}`} x={x} />
             {x.content && onOpen && <button className="linklike small" onClick={() => onOpen(x)}>A4 수정</button>}
@@ -226,7 +229,7 @@ function AddRow({ studentId, kinds, present, titleHolder, extra, onClose }: { st
     setErr('');
     setBusy(true);
     const fileId = file ? await putFile(file) : undefined;
-    hub.saveSubmission({ id: hub.newId('sub'), studentId, kind, title: name, date, fileId, fileName: file?.name, url: url.trim() || undefined, ...(present ? { presentType: ptype } : {}) });
+    hub.saveSubmission({ id: hub.newId('sub'), studentId, kind, title: name, date, fileId, fileName: file?.name, url: url.trim() || undefined, by: 'teacher', ...(present ? { presentType: ptype } : {}) });
     setTitle(''); setFile(null); setUrl(''); setFileKey(k => k + 1); setBusy(false);
     toast(`${eul(name)} 저장했습니다`.replace('을(를)', /[가-힣]$/.test(name) && (name.charCodeAt(name.length - 1) - 0xac00) % 28 ? '을' : '를'), 'ok');
     titleRef.current?.focus();

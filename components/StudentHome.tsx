@@ -245,7 +245,7 @@ export default function StudentHome({ preview }: { preview?: { me: unknown; exit
                 post={(req: SelfEvalReq, quiet?: boolean) => post({ action: 'selfEval', req }).then(ok => { if (ok && !quiet) toast(req.part === 'reflection' && req.submit ? '돌아보기를 제출했어요' : '저장했어요', 'ok'); return ok; })} />
             : <>
               <PageHead title="쿼터 성장 목표" />
-              {me.kpi ? <StudentKpi kpi={me.kpi} career={me.careerPlan} friday={friday}
+              {me.kpi ? <StudentKpi kpi={me.kpi} career={me.careerPlan} friday={friday} studentId={me.student.id} subs={me.submissions}
                 post={req => post({ action: 'kpi', req })} goPlan={() => goTab('주간 계획')}
                 pastNote={p => { const r = me.reflection?.past.find(x => x.period === p)?.reflection; return r && <PastReflection r={r} />; }}>
                 <TalkLine key={`${me.kpi.period}-${selfEval?.ask || ''}`} mine={selfEval} save={ask => post({ action: 'selfEval', req: { part: 'ask', ask, wantDiagnosis: selfEval?.wantDiagnosis || undefined } }).then(ok => { if (ok) toast('저장했어요', 'ok'); return ok; })} />

@@ -29,7 +29,7 @@ export async function GET(req: Request) {
   const p = await student(req);
   if (!p) return NextResponse.json({ error: '학생 계정만 볼 수 있습니다' }, { status: 403 });
   const sid = p.student_id!;
-  const h = await readKeys(['students', 'teachers', 'grades', 'submissions', 'records', 'attendance', 'studyPlans', 'careerPlans', 'gradSettings', 'gradChecks', 'gedExams', 'schoolRecords', 'forms', 'certRequests', 'roadmaps', 'interviewRequests', 'calendar', 'quarterKpis']);
+  const h = await readKeys(['students', 'teachers', 'grades', 'submissions', 'records', 'attendance', 'studyPlans', 'careerPlans', 'gradSettings', 'gradChecks', 'gedExams', 'schoolRecords', 'forms', 'certRequests', 'roadmaps', 'interviewRequests', 'calendar', 'quarterKpis', 'commonGoals']);
   setQuarterStarts(h.calendar || []); // 쿼터는 학사일정 개학 날짜로 (교사 화면과 같게)
   const v = studentView(h, sid);
   if (!v) return NextResponse.json({ error: '학생 정보를 찾을 수 없습니다' }, { status: 404 });

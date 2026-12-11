@@ -101,3 +101,13 @@ export function planState(p: StudyPlan | undefined): PlanState {
   if (p.feedback?.trim()) return '피드백 완료';
   return p.reflection.trim() ? '돌아보기' : '진행';
 }
+
+/** 주간 계획 미작성 (B-63, 교사 홈 할 일): 재학생 중 현재 주 계획이 「미제출」인 학생 id.
+ *  그 주 작성 기간이 끝난 날(잠금 날, 보통 월요일)부터 센다. 다음 주 작성 기간(금요일~)이 열리면 다음 주 잠금 날까지 세지 않는다 */
+export function planMissing(plans: StudyPlan[] | undefined, students: { id: string; status: string }[], today: string, isNoClass: (d: string) => boolean): string[] {
+  const week = mondayOf(today);
+  if (today >= planWindow(addDays(week, 7), today, isNoClass).opensAt) return [];
+  if (today < planWindow(week, today, isNoClass).locksAt) return [];
+  const list = plans || [];
+  return students.filter(s => s.status === '재학' && planState(list.find(p => p.studentId === s.id && p.week === week)) === '미제출').map(s => s.id);
+}

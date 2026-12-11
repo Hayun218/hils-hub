@@ -10,7 +10,7 @@ import { lateSubscription } from './realtimeChannel';
 import { applyRemote, fromStored, json, toStored } from './kv';
 import { listFiles } from './fileStore';
 import { TeachersCtx, useAuth } from './auth';
-import type { QuarterKpi, RecurringTask, SchoolDocument, MonthlyLog, InterviewRequest,
+import type { CommonGoalSet, QuarterKpi, RecurringTask, SchoolDocument, MonthlyLog, InterviewRequest,
   HubState, Student, StudentRecord, PurchaseRequest, Teacher, RoadmapCell, ProgressReport, TimetableBlock,
   AttendanceEntry, GradeSheet, SchoolInfo, CertificateIssue, CertRequest, StudyPlan, CareerPlan, FormRecord, RoadmapDef, ReportTemplate, GedExam, SyllabusPlan, ArchiveEntry, Submission, GradCheck, GradSettings, SchoolRecordDoc, DiagnosticExam, Textbook,
 } from './types';
@@ -19,6 +19,8 @@ import { normalizeRound } from './diagnosis';
 import { withCurrentStages } from './curriculum';
 import { seed } from './seed';
 import { dropStudents } from './quarterKpi';
+import { upsertGoalSet } from './commonGoal';
+import { canEditCommonGoals } from './permissions';
 import { today, demeritsInQuarter, guidanceCount, quarterOf, setQuarterStarts, stageFor } from './rules';
 import { HOMEROOM_ON, assignHomerooms } from './homeroom';
 import { toast } from '@/lib/toast';
@@ -138,6 +140,8 @@ interface Hub extends HubState {
   saveInterviewRequest: (r: InterviewRequest) => void;
   /** 쿼터 KPI 한 장 저장 (규칙은 lib/quarterKpi.ts staffKpi로 만든 결과만 넣는다) */
   saveQuarterKpi: (s: QuarterKpi) => void;
+  /** 쿼터 공통 목표 한 벌 저장 (B-63, 그 쿼터 벌만 바꾸고 다른 쿼터는 그대로, lib/commonGoal upsertGoalSet) */
+  saveCommonGoals: (set: CommonGoalSet) => void;
   /** 로컬 검수 미리보기 전용 (가상 명단 저장소, lib/preview reviewStoreOpen): lib/studentWrite.ts가 만든 새 값으로 한 키를 바꾸거나 가상 기록을 채운다. 운영 모드에서는 아무것도 하지 않는다 */
   putPreview: (patch: Partial<Pick<HubState, 'interviewRequests' | 'quarterKpis' | 'certRequests' | 'studyPlans' | 'careerPlans' | 'submissions' | 'records' | 'grades' | 'attendance'>>) => void;
   saveMonthlyLog: (l: MonthlyLog) => void;
@@ -184,6 +188,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
   const [source, setSource] = useState<'roster' | 'demo'>('demo');
 
   const auth = useAuth();
+  const meRef = useRef(auth.me); meRef.current = auth.me; // 저장 함수 권한 검사용 (hub 메모의 의존성에 계정을 넣지 않으려고)
   const staffId = auth.me && auth.me.role !== 'student' && auth.me.status === '승인' ? auth.me.id : null;
   const [cloudStatus, setCloudStatus] = useState<Hub['cloud']['status']>(CLOUD ? 'wait' : 'off');
   const [cloudMsg, setCloudMsg] = useState('');
@@ -387,6 +392,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
     saveMonthlyLog: (l) => setState(x => ({ ...x, monthlyLogs: upsert(x.monthlyLogs || [], l) })),
     saveInterviewRequest: (r) => setState(x => ({ ...x, interviewRequests: upsert(x.interviewRequests || [], r) })),
     saveQuarterKpi: (s) => setState(x => ({ ...x, quarterKpis: upsert(x.quarterKpis || [], s) })),
+    saveCommonGoals: (set) => { if (!canEditCommonGoals(meRef.current)) { toast('공통 목표는 관리자 · 교사만 수정합니다.', 'error'); return; } setState(x => ({ ...x, commonGoals: upsertGoalSet(x.commonGoals, set) })); },
     putPreview: (patch) => { if (CLOUD) return; setState(x => ({ ...x, ...patch })); },
     saveStudyPlan: (p) => setState(x => ({ ...x, studyPlans: upsert(x.studyPlans || [], { ...p, updatedAt: new Date().toISOString() }) })),
     saveCareerPlan: (p) => setState(x => ({ ...x, careerPlans: { ...(x.careerPlans || {}), [p.studentId]: { ...p, updatedAt: new Date().toISOString() } } })),
