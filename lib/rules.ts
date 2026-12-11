@@ -227,6 +227,7 @@ export const MERIT_ITEMS = [
 export const DEMERIT_ITEMS: { area: string; label: string; points: number; action?: string }[] = [
   { area: '생활', label: '지각', points: 1, action: '당일 저녁 설거지' },
   { area: '생활', label: '청소·당번 불이행', points: 1 },
+  { area: '생활', label: '기숙사 점검(불시 점검 포함) 청결 불량', points: 1 },
   { area: '학습', label: '과제·준비물 미이행 (같은 주 2회 이상)', points: 1 },
   { area: '학습', label: '교사 지시 불응, 수업 방해', points: 2 },
   { area: '언어', label: '제31조 제1항 위반', points: 2 },
